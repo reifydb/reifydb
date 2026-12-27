@@ -16,7 +16,7 @@ use reifydb_sub_core::registry::PromoteResult;
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
 use reifydb_value::value::{
 	Value,
-	diff_type::DiffType,
+	change_op::ChangeOp,
 	duration::Duration,
 	row_number::RowNumber,
 	system_columns::SystemColumn,
@@ -29,11 +29,11 @@ use super::*;
 fn deliver(
 	registry: &impl EphemeralSubscriptionDelivery,
 	id: &EphemeralSubscriptionId,
-	op: DiffType,
+	op: ChangeOp,
 	columns: (RowLayout, Vec<Row>),
 ) -> DeliveryResult {
 	let (layout, rows) = columns;
-	registry.try_deliver(id, op, Arc::new(layout), rows)
+	registry.try_deliver(id, vec![(op, Arc::new(layout), rows)])
 }
 
 fn test_clock_and_rng() -> (MockClock, Clock, Rng) {
@@ -70,7 +70,7 @@ fn columns_with_row_number(id: i64, row_number: u64) -> (RowLayout, Vec<Row>) {
 
 fn encode_one(
 	sub_id: EphemeralSubscriptionId,
-	op: DiffType,
+	op: ChangeOp,
 	columns: (RowLayout, Vec<Row>),
 	format: WireFormat,
 ) -> PushMessage {
@@ -125,7 +125,7 @@ fn ephemeral_subscribe_shaped(
 		connection_id,
 		sink.clone(),
 		WireFormat::Frames,
-		None,
+		false,
 		Duration::from_milliseconds(throttle).unwrap(),
 		Duration::from_milliseconds(linger).unwrap(),
 	);
@@ -134,12 +134,12 @@ fn ephemeral_subscribe_shaped(
 #[test]
 fn every_wire_format_reports_the_same_row_number_and_op() {
 	let sub_id = EphemeralSubscriptionId(7);
-	let op = DiffType::Update;
+	let op = ChangeOp::Update;
 
 	let json = push_body(encode_one(sub_id, op, columns_with_row_number(500, 42), WireFormat::Json));
 	let envelope = json.as_array().expect("json format encodes one envelope per frame");
 	assert_eq!(envelope.len(), 1);
-	assert_eq!(envelope[0]["op"], JsonValue::from(DiffType::as_u8(op)));
+	assert_eq!(envelope[0]["op"], JsonValue::from(ChangeOp::as_u8(op)));
 	let json_rows = envelope[0]["rows"].as_array().expect("envelope carries rows");
 	assert_eq!(json_rows.len(), 1);
 	assert_eq!(json_rows[0][SystemColumn::RowNumbers.name()], JsonValue::from(42u64));
@@ -147,7 +147,7 @@ fn every_wire_format_reports_the_same_row_number_and_op() {
 
 	let frames = push_body(encode_one(sub_id, op, columns_with_row_number(500, 42), WireFormat::Frames));
 	let frame = &frames["frames"].as_array().expect("frames format carries a frame list")[0];
-	assert_eq!(frame["op"], JsonValue::from(DiffType::as_u8(op)));
+	assert_eq!(frame["op"], JsonValue::from(ChangeOp::as_u8(op)));
 	let row_number_column = frame["columns"]
 		.as_array()
 		.expect("frames format carries a column list")
@@ -170,7 +170,7 @@ fn every_wire_format_reports_the_same_row_number_and_op() {
 #[test]
 fn a_user_column_named_id_never_shadows_the_row_number() {
 	let columns = columns_with_row_number(1, 99);
-	let json = push_body(encode_one(EphemeralSubscriptionId(1), DiffType::Insert, columns, WireFormat::Json));
+	let json = push_body(encode_one(EphemeralSubscriptionId(1), ChangeOp::Insert, columns, WireFormat::Json));
 	let row = &json.as_array().unwrap()[0]["rows"].as_array().unwrap()[0];
 
 	assert_eq!(row["id"], JsonValue::from("1"));
@@ -183,7 +183,7 @@ fn insert_update_remove_report_the_same_row_number() {
 	let sub_id = EphemeralSubscriptionId(3);
 	let row_number = RowNumber::new(1234);
 
-	let ops = [DiffType::Insert, DiffType::Update, DiffType::Remove];
+	let ops = [ChangeOp::Insert, ChangeOp::Update, ChangeOp::Remove];
 	let seen: Vec<(u8, u64)> = ops
 		.iter()
 		.map(|op| {
@@ -210,7 +210,7 @@ async fn test_ephemeral_subscribe_unsubscribe() {
 		connection_id,
 		sink,
 		WireFormat::Frames,
-		None,
+		false,
 		Duration::zero(),
 		Duration::zero(),
 	);
@@ -238,7 +238,7 @@ async fn test_cleanup_connection() {
 		connection_id,
 		WsWireSink::new(tx1),
 		WireFormat::Json,
-		None,
+		false,
 		Duration::zero(),
 		Duration::zero(),
 	);
@@ -247,7 +247,7 @@ async fn test_cleanup_connection() {
 		connection_id,
 		WsWireSink::new(tx2),
 		WireFormat::Json,
-		None,
+		false,
 		Duration::zero(),
 		Duration::zero(),
 	);
@@ -268,11 +268,11 @@ async fn one_flush_coalesces_two_ephemeral_subscriptions_of_a_connection() {
 	ephemeral_subscribe_shaped(&registry, sub_b, connection_id, &sink, 0, 0);
 
 	assert!(matches!(
-		deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("value", 10)),
+		deliver(&registry, &sub_a, ChangeOp::Insert, single_int_columns("value", 10)),
 		DeliveryResult::Delivered
 	));
 	assert!(matches!(
-		deliver(&registry, &sub_b, DiffType::Insert, single_int_columns("value", 20)),
+		deliver(&registry, &sub_b, ChangeOp::Insert, single_int_columns("value", 20)),
 		DeliveryResult::Delivered
 	));
 
@@ -296,8 +296,8 @@ async fn one_flush_merges_repeated_ephemeral_subscription_deliveries() {
 	let sub_a = EphemeralSubscriptionId(100);
 	ephemeral_subscribe_shaped(&registry, sub_a, connection_id, &sink, 0, 0);
 
-	deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("value", 1));
-	deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("value", 2));
+	deliver(&registry, &sub_a, ChangeOp::Insert, single_int_columns("value", 1));
+	deliver(&registry, &sub_a, ChangeOp::Insert, single_int_columns("value", 2));
 
 	registry.flush();
 
@@ -318,17 +318,17 @@ async fn test_warming_buffers_until_promote() {
 		connection_id,
 		sink,
 		WireFormat::Frames,
-		Some(16),
+		true,
 		Duration::zero(),
 		Duration::zero(),
 	);
 
 	assert!(matches!(
-		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1)),
+		deliver(&registry, &sub, ChangeOp::Insert, single_int_columns("v", 1)),
 		DeliveryResult::Delivered
 	));
 	assert!(matches!(
-		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 2)),
+		deliver(&registry, &sub, ChangeOp::Insert, single_int_columns("v", 2)),
 		DeliveryResult::Delivered
 	));
 	registry.flush();
@@ -348,7 +348,7 @@ async fn test_warming_buffers_until_promote() {
 	assert!(push_rx.try_recv().is_err());
 
 	assert!(matches!(
-		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 3)),
+		deliver(&registry, &sub, ChangeOp::Insert, single_int_columns("v", 3)),
 		DeliveryResult::Delivered
 	));
 	assert!(push_rx.try_recv().is_err(), "a live change waits for the next flush");
@@ -367,18 +367,44 @@ async fn test_warming_overflow_marks_ephemeral_subscription() {
 		connection_id,
 		sink,
 		WireFormat::Frames,
-		Some(2),
+		true,
 		Duration::zero(),
 		Duration::zero(),
 	);
 
-	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1));
-	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 2));
-	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 3));
+	for v in 0..1_025 {
+		deliver(&registry, &sub, ChangeOp::Insert, single_int_columns("v", v));
+	}
 
 	match registry.promote_to_live(sub) {
 		PromoteResult::Overflowed => {}
 		other => panic!("expected Overflowed, got {:?}", other),
+	}
+}
+
+#[tokio::test]
+async fn test_warming_at_the_limit_keeps_every_change() {
+	// A limit reached too early would end a healthy subscription while it still gets its start rows.
+	let (_, registry, connection_id, sink, _push_rx) = registry_with_sink();
+
+	let sub = EphemeralSubscriptionId(7002);
+	registry.ephemeral_subscribe(
+		sub,
+		connection_id,
+		sink,
+		WireFormat::Frames,
+		true,
+		Duration::zero(),
+		Duration::zero(),
+	);
+
+	for v in 0..1_024 {
+		deliver(&registry, &sub, ChangeOp::Insert, single_int_columns("v", v));
+	}
+
+	match registry.promote_to_live(sub) {
+		PromoteResult::Promoted(1_024) => {}
+		other => panic!("expected Promoted(1024), got {:?}", other),
 	}
 }
 
@@ -401,8 +427,8 @@ async fn test_linger_respects_each_ephemeral_subscription_independently_not_max(
 	ephemeral_subscribe_shaped(&registry, sub_short, connection_id, &sink, 0, 5);
 	ephemeral_subscribe_shaped(&registry, sub_long, connection_id, &sink, 0, 50);
 
-	deliver(&registry, &sub_short, DiffType::Insert, single_int_columns("v", 1));
-	deliver(&registry, &sub_long, DiffType::Insert, single_int_columns("v", 2));
+	deliver(&registry, &sub_short, ChangeOp::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub_long, ChangeOp::Insert, single_int_columns("v", 2));
 
 	registry.flush();
 	assert!(push_rx.try_recv().is_err(), "no subscription is due before its own linger elapses");
@@ -435,9 +461,9 @@ async fn test_linger_concatenates_changes_within_its_window() {
 	let sub_a = EphemeralSubscriptionId(7);
 	ephemeral_subscribe_shaped(&registry, sub_a, connection_id, &sink, 0, 10);
 
-	deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub_a, ChangeOp::Insert, single_int_columns("v", 1));
 	mock.advance_millis(5);
-	deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("v", 2));
+	deliver(&registry, &sub_a, ChangeOp::Insert, single_int_columns("v", 2));
 
 	registry.flush();
 	assert!(
@@ -460,7 +486,7 @@ async fn test_linger_zero_flushes_on_the_next_flush() {
 	let sub_z = EphemeralSubscriptionId(9);
 	ephemeral_subscribe_shaped(&registry, sub_z, connection_id, &sink, 0, 0);
 
-	deliver(&registry, &sub_z, DiffType::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub_z, ChangeOp::Insert, single_int_columns("v", 1));
 	registry.flush();
 	let entries = entries_of(
 		push_rx.try_recv().expect("a zero-linger subscription is due immediately, with no added latency"),
@@ -482,12 +508,12 @@ async fn test_single_ephemeral_subscription_honors_linger() {
 		connection_id,
 		sink,
 		WireFormat::Frames,
-		None,
+		false,
 		Duration::zero(),
 		Duration::from_milliseconds(10).unwrap(),
 	);
 
-	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub, ChangeOp::Insert, single_int_columns("v", 1));
 	registry.flush();
 	assert!(
 		push_rx.try_recv().is_err(),
@@ -506,12 +532,12 @@ async fn an_ephemeral_subscription_honors_throttle() {
 	let sub = EphemeralSubscriptionId(22);
 	ephemeral_subscribe_shaped(&registry, sub, connection_id, &sink, 10, 0);
 
-	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub, ChangeOp::Insert, single_int_columns("v", 1));
 	registry.flush();
 	assert!(push_rx.try_recv().is_ok(), "the first change flushes immediately (throttle not yet fired)");
 
 	mock.advance_millis(5);
-	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 2));
+	deliver(&registry, &sub, ChangeOp::Insert, single_int_columns("v", 2));
 	registry.flush();
 	assert!(push_rx.try_recv().is_err(), "throttle must hold a second change that lands inside its interval");
 
@@ -529,8 +555,8 @@ async fn test_linger_next_deadline_tracks_the_nearest_ephemeral_subscription() {
 	ephemeral_subscribe_shaped(&registry, sub_a, connection_id, &sink, 0, 5);
 	ephemeral_subscribe_shaped(&registry, sub_b, connection_id, &sink, 0, 50);
 
-	deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("v", 1));
-	deliver(&registry, &sub_b, DiffType::Insert, single_int_columns("v", 2));
+	deliver(&registry, &sub_a, ChangeOp::Insert, single_int_columns("v", 1));
+	deliver(&registry, &sub_b, ChangeOp::Insert, single_int_columns("v", 2));
 
 	assert_eq!(
 		registry.flush(),
@@ -553,8 +579,8 @@ async fn an_ephemeral_unsubscribed_subscription_sends_none_of_its_queued_changes
 	let sub_b = EphemeralSubscriptionId(2);
 	ephemeral_subscribe_shaped(&registry, sub_a, connection_id, &sink, 0, 0);
 	ephemeral_subscribe_shaped(&registry, sub_b, connection_id, &sink, 0, 0);
-	deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("value", 1));
-	deliver(&registry, &sub_b, DiffType::Insert, single_int_columns("value", 2));
+	deliver(&registry, &sub_a, ChangeOp::Insert, single_int_columns("value", 1));
+	deliver(&registry, &sub_b, ChangeOp::Insert, single_int_columns("value", 2));
 
 	registry.ephemeral_unsubscribe(sub_a);
 	registry.flush();

@@ -16,11 +16,11 @@ use reifydb::{
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::interface::catalog::{
 	config::ConfigKey,
-	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::EphemeralSubscriptionSubsystem};
+use reifydb_sub_subscription_ephemeral::{store::commits::Commits, subsystem::EphemeralSubscriptionSubsystem};
 use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_value::{
 	error::ValueError,
@@ -72,13 +72,7 @@ impl Function for LatchedPass {
 }
 
 fn ephemeral_subscribe(db: &TestDb, rql: &str) -> EphemeralSubscriptionId {
-	let options = EphemeralSubscribeOptions {
-		hydration: HydrationConfig {
-			enabled: false,
-			rows_max: None,
-		},
-		..EphemeralSubscribeOptions::default()
-	};
+	let options = EphemeralSubscribeOptions::default();
 	match db.engine()
 		.ephemeral_subscribe_as(IdentityId::root(), rql, Params::None, options)
 		.expect("subscribe as root")
@@ -95,7 +89,7 @@ fn ephemeral_subscribe(db: &TestDb, rql: &str) -> EphemeralSubscriptionId {
 
 fn drained_ids(subsystem: &EphemeralSubscriptionSubsystem, sub_id: EphemeralSubscriptionId) -> Vec<i32> {
 	let mut out = Vec::new();
-	for (_, layout, rows) in subsystem.store().drain(&sub_id, Batches::new(usize::MAX)) {
+	for (_, layout, rows) in subsystem.store().drain(&sub_id, Commits::new(usize::MAX)).into_iter().flatten() {
 		let batch = collect_rows(&layout, &rows).unwrap();
 		let id_col = column_values(&batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
@@ -152,7 +146,7 @@ fn a_dispatch_publishes_nothing_until_every_worker_has_finished() {
 		.expect("the held worker must reach the latch while evaluating the insert");
 
 	let subsystem = db.subsystem::<EphemeralSubscriptionSubsystem>().expect("subscription subsystem present");
-	let pollable_while_held = subsystem.store().pending_batches();
+	let pollable_while_held = subsystem.store().pending_commits();
 
 	latch.closed.store(false, Ordering::Release);
 	release_tx.send(()).unwrap();

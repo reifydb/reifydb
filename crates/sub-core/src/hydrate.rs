@@ -4,12 +4,10 @@
 use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError};
 use reifydb_model::{
 	common::CommitVersion,
-	interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch},
+	interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedCommit},
 };
 use reifydb_transaction::multi::lease::VersionLeaseGuard;
-use reifydb_value::value::{
-	duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId,
-};
+use reifydb_value::value::{duration::Duration, identity::IdentityId};
 #[cfg(not(reifydb_single_threaded))]
 use tokio::task::spawn_blocking;
 
@@ -18,9 +16,8 @@ pub fn run_hydrate_sync(
 	ephemeral_subscription_id: EphemeralSubscriptionId,
 	identity: IdentityId,
 	lease: VersionLeaseGuard,
-	rows_max: HydrationRows,
-) -> Result<(CommitVersion, Vec<StagedBatch>, Duration), HydrateError> {
-	let outcome = service.hydrate(ephemeral_subscription_id, identity, lease, rows_max)?;
+) -> Result<(CommitVersion, StagedCommit, Duration), HydrateError> {
+	let outcome = service.hydrate(ephemeral_subscription_id, identity, lease)?;
 
 	Ok((outcome.version, outcome.batches, outcome.total))
 }
@@ -31,9 +28,8 @@ pub async fn run_hydrate(
 	ephemeral_subscription_id: EphemeralSubscriptionId,
 	identity: IdentityId,
 	lease: VersionLeaseGuard,
-	rows_max: HydrationRows,
-) -> Result<(CommitVersion, Vec<StagedBatch>, Duration), HydrateError> {
-	spawn_blocking(move || run_hydrate_sync(service, ephemeral_subscription_id, identity, lease, rows_max))
+) -> Result<(CommitVersion, StagedCommit, Duration), HydrateError> {
+	spawn_blocking(move || run_hydrate_sync(service, ephemeral_subscription_id, identity, lease))
 		.await
 		.map_err(|e| HydrateError::Internal(e.to_string()))?
 }

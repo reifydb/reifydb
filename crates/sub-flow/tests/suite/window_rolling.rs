@@ -5,11 +5,14 @@
 // is its own commit, so a wrong total means the state carried over disagrees with what was
 // committed - a double-merge, a stale high_water, or a missed eviction.
 
-use reifydb_model::interface::catalog::ephemeral_subscription::HydrationConfig;
+use reifydb_model::interface::catalog::ephemeral_subscription::EphemeralSubscriptionRows;
 use reifydb_testing::{assert::rows, db::TestDb, prelude::*};
 use reifydb_value::{
 	params::Params,
-	value::{Value, digest::Digest, duration::Duration, value_type::ValueType},
+	value::{
+		Value, digest::Digest, duration::Duration, ephemeral_subscription::hydrate_rows::HydrateRows,
+		value_type::ValueType,
+	},
 };
 
 use crate::state_keys::keyspace_keys;
@@ -511,7 +514,14 @@ fn a_row_behind_the_flow_watermark_reaches_no_subscriber_of_a_rolling_view() {
 					by { g }
 		}"#);
 	let sub = db
-		.ephemeral_subscribe_as_root("FROM app::r MAP { g, total }", Params::None, HydrationConfig::default())
+		.ephemeral_subscribe_as_root(
+			"FROM app::r MAP { g, total }",
+			Params::None,
+			EphemeralSubscriptionRows {
+				hydrate: Some(HydrateRows::new(100_000)),
+				rows_max: None,
+			},
+		)
 		.expect("subscribe to the rolling view");
 
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 10.0, ts: "2026-01-01T12:00:00Z" }]"#);

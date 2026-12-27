@@ -22,7 +22,7 @@ export const monitors = rql(
     last_checked_at: Shape.option(Shape.datetime()),
     consecutive_failures: Shape.int32(),
   }),
-)`from uptime::monitors`.options({ config: { hydration: { enabled: true, maxRows: 1000 } } })
+)`from uptime::monitors`.options({ config: { hydrate: 1000 } })
 
 export type MonitorRow = InferShape<typeof monitors.shape>
 
@@ -34,7 +34,7 @@ export const monitorRegions = rql(
     last_checked_at: Shape.option(Shape.datetime()),
     consecutive_failures: Shape.int32(),
   }),
-)`from uptime::monitor_regions`.options({ config: { hydration: { enabled: true, maxRows: 5000 } } })
+)`from uptime::monitor_regions`.options({ config: { hydrate: 1024 } })
 
 export type MonitorRegionRow = InferShape<typeof monitorRegions.shape>
 
@@ -43,7 +43,7 @@ export const regions = rql(
     id: Shape.uuid7(),
     label: Shape.utf8(),
   }),
-)`from uptime::regions`.options({ config: { hydration: { enabled: true, maxRows: 1000 } } })
+)`from uptime::regions`.options({ config: { hydrate: 1000 } })
 
 export type RegionRow = InferShape<typeof regions.shape>
 
@@ -58,7 +58,7 @@ export const results = rql(
     error: Shape.option(Shape.utf8()),
   }),
 )<{ monitor_id: string }>`from uptime::results filter { monitor_id == $monitor_id } map { region_id, probe, checked_at, success, response_time, status_code, error } take 200`.options({
-  config: { hydration: { enabled: true, maxRows: 200 } },
+  config: { hydrate: 200 },
 })
 
 export type ResultRow = InferShape<typeof results.shape>
@@ -72,9 +72,9 @@ const dailyShape = Shape.object({
 export type DailyRow = InferShape<typeof dailyShape>
 
 export const dailyTotals = rql(dailyShape)`from uptime::daily_totals`.options({
-  config: { hydration: { enabled: true, maxRows: 20000 } },
+  config: { hydrate: 1024 },
 })
 
 export const dailyUps = rql(dailyShape)`from uptime::daily_ups`.options({
-  config: { hydration: { enabled: true, maxRows: 20000 } },
+  config: { hydrate: 1024 },
 })

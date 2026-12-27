@@ -252,7 +252,7 @@ impl IntoDiagnostic for TransactionError {
 				fragment: Fragment::None,
 				label: None,
 				help: Some(
-					"Acquire the hydration lease against a more recent version, or subscribe with WITH { hydration: { enabled: false } }."
+					"Acquire the hydration lease against a more recent version, or subscribe without `hydrate`."
 						.to_string(),
 				),
 				notes: vec![],

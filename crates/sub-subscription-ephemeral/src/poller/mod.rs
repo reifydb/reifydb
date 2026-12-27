@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_model::{
 	error::diagnostic::ephemeral_subscription::ephemeral_subscription_lagged,
-	interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch},
+	interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedCommit},
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
@@ -19,12 +19,12 @@ use tokio::{
 };
 use tracing::instrument;
 
-use crate::store::{EphemeralSubscriptionStore, batches::Batches};
+use crate::store::{EphemeralSubscriptionStore, commits::Commits};
 
 #[derive(Default)]
 struct PollScratch {
 	active: Vec<EphemeralSubscriptionId>,
-	drained: Vec<StagedBatch>,
+	drained: Vec<StagedCommit>,
 }
 
 pub struct StoreBackedPoller {
@@ -59,6 +59,7 @@ impl StoreBackedPoller {
 			active,
 			drained,
 		} = &mut *scratch;
+		let mut more = false;
 		for sub_id in active.iter() {
 			if self.store.is_hydrating(sub_id) {
 				continue;
@@ -77,9 +78,10 @@ impl StoreBackedPoller {
 				continue;
 			}
 			drained.clear();
-			self.store.drain_into(sub_id, Batches::new(self.batch_size), drained);
-			for (op, layout, rows) in drained.drain(..) {
-				match delivery.try_deliver(sub_id, op, layout, rows) {
+			self.store.drain_into(sub_id, Commits::new(self.batch_size), drained);
+			more |= drained.len() == self.batch_size;
+			for commit in drained.drain(..) {
+				match delivery.try_deliver(sub_id, commit) {
 					DeliveryResult::Delivered => {}
 					DeliveryResult::Disconnected => {
 						self.store.unregister(sub_id);
@@ -92,7 +94,10 @@ impl StoreBackedPoller {
 		let next_deadline = delivery.flush();
 		drop(coord);
 		self.clean_up_ended(delivery.take_ended());
-		next_deadline
+		match more {
+			true => Some(Duration::zero()),
+			false => next_deadline,
+		}
 	}
 
 	fn clean_up_ended(&self, ended: Vec<EphemeralSubscriptionId>) {

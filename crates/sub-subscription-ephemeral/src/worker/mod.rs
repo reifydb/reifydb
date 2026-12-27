@@ -32,14 +32,14 @@ use reifydb_runtime::{
 use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId, partition::ScanPartitions,
-	},
+	value::{identity::IdentityId, partition::ScanPartitions},
 };
 use tracing::error;
 
 use crate::{
-	consumer::WorkerDone, delivery::DeliveryBuffer, store::EphemeralSubscriptionStore,
+	consumer::WorkerDone,
+	delivery::{DeliveryBuffer, buffer::SubscriptionBuffer},
+	store::EphemeralSubscriptionStore,
 	subsystem::registration::register_ephemeral_flow,
 };
 
@@ -63,7 +63,6 @@ pub enum EphemeralSubscriptionWorkerMessage {
 		flow_id: FlowId,
 		flow_dag: FlowDag,
 		ctx: EphemeralSubscriptionContext,
-		hydration_enabled: bool,
 		reply: Box<dyn FnOnce(Result<(), ValueError>) + Send>,
 	},
 
@@ -81,7 +80,6 @@ pub enum EphemeralSubscriptionWorkerMessage {
 		flow_id: FlowId,
 		identity: IdentityId,
 		lease: VersionLeaseGuard,
-		rows_max: HydrationRows,
 		reply: Box<dyn FnOnce(Result<HydrateOutcome, HydrateError>) + Send>,
 	},
 }
@@ -94,6 +92,7 @@ struct EphemeralSubscriptionFlowState {
 	identity: IdentityId,
 	held: Option<Vec<Change>>,
 	partitions: BTreeMap<ObjectId, ScanPartitions>,
+	buffer: Arc<Mutex<SubscriptionBuffer>>,
 }
 
 impl EphemeralSubscriptionFlowState {
@@ -101,8 +100,9 @@ impl EphemeralSubscriptionFlowState {
 		id: EphemeralSubscriptionId,
 		gate: CommitVersion,
 		identity: IdentityId,
-		hydration_enabled: bool,
+		starting: bool,
 		partitions: BTreeMap<ObjectId, ScanPartitions>,
+		buffer: Arc<Mutex<SubscriptionBuffer>>,
 	) -> Self {
 		Self {
 			id,
@@ -110,8 +110,9 @@ impl EphemeralSubscriptionFlowState {
 			operator_queues: TxnOperatorQueues::default(),
 			gate,
 			identity,
-			held: hydration_enabled.then(Vec::new),
+			held: starting.then(Vec::new),
 			partitions,
+			buffer,
 		}
 	}
 }
@@ -183,9 +184,8 @@ impl Actor for EphemeralSubscriptionWorkerActor {
 					flow_id,
 					flow_dag,
 					ctx,
-					hydration_enabled,
 					reply,
-				} => self.handle_register(state, flow_id, flow_dag, ctx, hydration_enabled, reply),
+				} => self.handle_register(state, flow_id, flow_dag, ctx, reply),
 				EphemeralSubscriptionWorkerMessage::Unregister {
 					flow_id,
 					reply,
@@ -198,11 +198,9 @@ impl Actor for EphemeralSubscriptionWorkerActor {
 					flow_id,
 					identity,
 					lease,
-					rows_max,
 					reply,
 				} => {
-					let outcome =
-						self.run_hydrate(state, sub_id, flow_id, identity, lease, rows_max);
+					let outcome = self.run_hydrate(state, sub_id, flow_id, identity, lease);
 					reply(outcome);
 				}
 			}
@@ -222,7 +220,6 @@ impl EphemeralSubscriptionWorkerActor {
 		flow_id: FlowId,
 		flow_dag: FlowDag,
 		ctx: EphemeralSubscriptionContext,
-		hydration_enabled: bool,
 		reply: Box<dyn FnOnce(Result<(), ValueError>) + Send>,
 	) {
 		if state.flows.contains_key(&flow_id) {
@@ -230,6 +227,7 @@ impl EphemeralSubscriptionWorkerActor {
 			return;
 		}
 
+		let buffer = Arc::new(Mutex::new(SubscriptionBuffer::new(ctx.rows)));
 		let result = self.engine.begin_command(IdentityId::system()).and_then(|mut cmd| {
 			let mut txn = Transaction::Command(&mut cmd);
 			register_ephemeral_flow(
@@ -239,6 +237,7 @@ impl EphemeralSubscriptionWorkerActor {
 				flow_dag,
 				&ctx,
 				self.delivery.clone(),
+				buffer.clone(),
 			)
 		});
 
@@ -272,8 +271,9 @@ impl EphemeralSubscriptionWorkerActor {
 						ctx.id,
 						gate,
 						ctx.identity,
-						hydration_enabled,
+						ctx.rows.hydrate.is_some(),
 						ctx.partitions.clone(),
+						buffer,
 					),
 				);
 				reply(Ok(()));

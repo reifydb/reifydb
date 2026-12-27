@@ -18,7 +18,7 @@ export function useQuery<S extends ShapeNode | readonly ShapeNode[], P extends o
 ): Entry<SpecData<ReadSpec<S, P>>> {
     const store = useStore();
     const {enabled = true} = options;
-    const key = entryKey(spec.rql, params, spec.shape);
+    const key = entryKey(spec.rql, params, spec.shape, spec.config);
     useEffect(() => {
         if (enabled) {
             // The rejection is already recorded on the entry, so the promise only needs to be settled.

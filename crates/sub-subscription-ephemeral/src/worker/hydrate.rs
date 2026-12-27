@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, mem, num::NonZeroU64, sync::Arc};
+use std::{mem, num::NonZeroU64, ops::ControlFlow, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_engine::{
-	backfill,
+	backfill::{self, ScanOrder},
 	ephemeral_subscription::{HydrateError, HydrateOutcome},
 };
 use reifydb_flow_async::engine::FlowEngineInner;
@@ -18,7 +17,7 @@ use reifydb_model::{
 			flow::FlowId,
 			id::ephemeral_subscription::EphemeralSubscriptionId,
 		},
-		change::{Change, StagedBatch},
+		change::{Change, StagedCommit},
 	},
 	internal_err,
 };
@@ -29,18 +28,12 @@ use reifydb_transaction::{
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		diff_type::DiffType, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows,
-		identity::IdentityId, partition::ScanPartitions, row_number::RowNumber,
-	},
+	value::{duration::Duration, identity::IdentityId, partition::ScanPartitions},
 };
 
 use super::{EphemeralSubscriptionFlowState, EphemeralSubscriptionWorkerActor, EphemeralSubscriptionWorkerState};
 use crate::{
-	delivery::{
-		hydration::{backfill_sources, hydration_bound, sorted_view_source},
-		sink::staged_row_numbers,
-	},
+	delivery::hydration::{backfill_sources, start_reads_everything},
 	store::HydrationGuard,
 	transaction::EphemeralTransaction,
 };
@@ -53,7 +46,6 @@ impl EphemeralSubscriptionWorkerActor {
 		flow_id: FlowId,
 		identity: IdentityId,
 		lease: VersionLeaseGuard,
-		rows_max: HydrationRows,
 	) -> Result<HydrateOutcome, HydrateError> {
 		let hydrate_start = self.engine.clock().instant();
 		let Some(flow_state) = state.flows.get(&flow_id).filter(|flow_state| flow_state.identity == identity)
@@ -82,12 +74,10 @@ impl EphemeralSubscriptionWorkerActor {
 			.multi()
 			.begin_query_at_version(self.engine.multi().generate_transaction_id(), &lease)?;
 		let mut scan = self.engine.begin_query_at_version(&lease, identity)?;
-		let newest_first = !sorted_view_source(&self.catalog, &mut Transaction::Query(&mut scan), &sources)?;
+		let reads_everything = start_reads_everything(&flow);
 
 		let _hydration = HydrationGuard::new(&self.store, sub_id);
 
-		let mut snapshot = Snapshot::default();
-		let mut over_cap = false;
 		let backfilled = {
 			let EphemeralSubscriptionWorkerState {
 				flow_engine,
@@ -95,37 +85,26 @@ impl EphemeralSubscriptionWorkerActor {
 				..
 			} = &mut *state;
 			let flow_state = flows.get_mut(&flow_id).expect("hydrated flow registered");
+			let buffer = flow_state.buffer.clone();
 			backfill::run_partitioned(
 				&self.engine.services(),
 				Transaction::Query(&mut scan),
 				&partitioned,
 				batch_size,
+				ScanOrder::NewestFirst,
 				|_, change, _| {
 					self.apply_chunk(flow_engine, flow_state, &base_query, change, flow_id)?;
-					snapshot.fold(self.delivery.take_staged(sub_id))?;
-					if snapshot.len() > rows_max.rows() {
-						over_cap = true;
-						return internal_err!(
-							"the backfill of subscription {} passed its cap of {} rows",
-							sub_id.0,
-							rows_max.rows()
-						);
+					if !reads_everything && buffer.lock().start_is_full() {
+						return Ok(ControlFlow::Break(()));
 					}
-					Ok(())
+					Ok(ControlFlow::Continue(()))
 				},
 			)
 		};
-		let batches = match backfilled {
-			Ok(_) => snapshot.into_batches(newest_first).map_err(HydrateError::from),
-			Err(_) if over_cap => Err(HydrateError::RowCapExceeded {
-				cap: rows_max.rows(),
-				bound: hydration_bound(&flow),
-			}),
-			Err(e) => Err(HydrateError::from(e)),
-		};
-		let batches = batches.inspect_err(|_| self.discard_flow(state, sub_id, flow_id))?;
+		backfilled.inspect_err(|_| self.discard_flow(state, sub_id, flow_id))?;
 
 		let flow_state = state.flows.get_mut(&flow_id).expect("hydrated flow registered");
+		let batches = flow_state.buffer.lock().finish_start();
 		flow_state.gate = version;
 		let held = flow_state.held.take().unwrap_or_default();
 		self.replay_held(state, flow_id, &base_query, &held)
@@ -175,7 +154,7 @@ impl EphemeralSubscriptionWorkerActor {
 		&self,
 		version: CommitVersion,
 		hydrate_start: Instant,
-		batches: Vec<StagedBatch>,
+		batches: StagedCommit,
 	) -> HydrateOutcome {
 		let elapsed = hydrate_start.elapsed();
 		let elapsed_nanos = elapsed.as_nanos() as i64;
@@ -193,89 +172,5 @@ fn row_batch_size(catalog: &Catalog) -> Result<NonZeroU64, ValueError> {
 	match NonZeroU64::new(u64::from(catalog.get_config_uint16(ConfigKey::QueryRowBatchSize))) {
 		Some(batch_size) => Ok(batch_size),
 		None => internal_err!("QUERY_ROW_BATCH_SIZE is 0, which its config validation rejects"),
-	}
-}
-
-#[derive(Default)]
-struct Snapshot {
-	batches: Vec<(Arc<RowLayout>, Vec<Row>)>,
-	rows: HashMap<RowNumber, (usize, usize)>,
-	stored: usize,
-}
-
-impl Snapshot {
-	fn len(&self) -> u64 {
-		self.rows.len() as u64
-	}
-
-	fn fold(&mut self, staged: Vec<StagedBatch>) -> Result<(), ValueError> {
-		for (op, layout, rows) in staged {
-			if rows.is_empty() {
-				continue;
-			}
-			match op {
-				DiffType::Insert | DiffType::Update => {
-					let at = self.batches.len();
-					for (index, row_number) in
-						staged_row_numbers(&layout, &rows)?.iter().enumerate()
-					{
-						self.rows.insert(*row_number, (at, index));
-					}
-					self.stored += rows.len();
-					self.batches.push((layout, rows));
-				}
-				DiffType::Remove => {
-					for row_number in staged_row_numbers(&layout, &rows)? {
-						self.rows.remove(&row_number);
-					}
-				}
-			}
-		}
-		if self.stored > 2 * self.rows.len() {
-			self.compact()?;
-		}
-		Ok(())
-	}
-
-	fn compact(&mut self) -> Result<(), ValueError> {
-		let mut live: Vec<(usize, usize)> = self.rows.values().copied().collect();
-		live.sort_unstable();
-		let mut batches: Vec<(Arc<RowLayout>, Vec<Row>)> = Vec::new();
-		for run in live.chunk_by(|left, right| left.0 == right.0) {
-			let (layout, rows) = &self.batches[run[0].0];
-			let picked = run.iter().map(|(_, index)| rows[*index].clone());
-			match batches.last_mut() {
-				Some((last, merged)) if **last == **layout => merged.extend(picked),
-				_ => batches.push((layout.clone(), picked.collect())),
-			}
-		}
-		self.rows.clear();
-		for (at, (layout, rows)) in batches.iter().enumerate() {
-			for (index, row_number) in staged_row_numbers(layout, rows)?.iter().enumerate() {
-				self.rows.insert(*row_number, (at, index));
-			}
-		}
-		self.stored = live.len();
-		self.batches = batches;
-		Ok(())
-	}
-
-	fn into_batches(mut self, newest_first: bool) -> Result<Vec<StagedBatch>, ValueError> {
-		self.compact()?;
-		if !newest_first {
-			return Ok(self
-				.batches
-				.into_iter()
-				.map(|(layout, rows)| (DiffType::Insert, layout, rows))
-				.collect());
-		}
-		Ok(self.batches
-			.into_iter()
-			.rev()
-			.map(|(layout, mut rows)| {
-				rows.reverse();
-				(DiffType::Insert, layout, rows)
-			})
-			.collect())
 	}
 }

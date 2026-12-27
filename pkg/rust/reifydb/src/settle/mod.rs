@@ -64,7 +64,7 @@ impl SettleBudget {
 }
 
 /// What a completed settle observed. `lagged` is deliberately separate from quiescence: a
-/// subscription that overflowed its queue reports no pending batches because the overflow threw the
+/// subscription that overflowed its queue reports no pending commits because the overflow threw the
 /// work away, so it settles like any other. Delivery completeness is therefore only claimable when
 /// `lagged` is empty.
 #[cfg(reifydb_dst)]
@@ -94,8 +94,8 @@ struct SettleState {
 	flow_caught_up: Option<CommitVersion>,
 	released: CommitVersion,
 	subscription: CommitVersion,
-	/// Batches staged for a subscriber but not yet drained by one.
-	pending_batches: usize,
+	/// Commits staged for a subscriber but not yet drained by one.
+	pending_commits: usize,
 }
 
 #[cfg(any(test, reifydb_dst))]
@@ -109,10 +109,10 @@ impl SettleState {
 			&& self.flow_caught_up.is_none_or(|flow| flow >= target)
 	}
 
-	/// `previous_pending` is the staged-batch count sampled before the last pass, so the fourth
-	/// signal reads "the pass produced no new batch".
+	/// `previous_pending` is the staged-commit count sampled before the last pass, so the fourth
+	/// signal reads "the pass produced no new commit".
 	///
-	/// It deliberately is not `pending_batches == 0`. Nothing inside an embedded database drains
+	/// It deliberately is not `pending_commits == 0`. Nothing inside an embedded database drains
 	/// a subscriber's queue; the caller does, after settling. Requiring an empty queue would make
 	/// every settle that actually delivered something spin until the budget ran out. `None` means
 	/// no pass has run yet, so nothing can be concluded.
@@ -120,7 +120,7 @@ impl SettleState {
 		!self.actors_pending
 			&& self.flow_caught_up.is_none_or(|flow| flow >= self.target)
 			&& self.subscription >= self.released
-			&& previous_pending == Some(self.pending_batches)
+			&& previous_pending == Some(self.pending_commits)
 	}
 }
 
@@ -129,7 +129,7 @@ impl fmt::Display for SettleState {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
 		write!(
 			f,
-			"actors_pending={}, tx_target={}, flow_caught_up={}, released={}, subscription={}, pending_batches={}",
+			"actors_pending={}, tx_target={}, flow_caught_up={}, released={}, subscription={}, pending_commits={}",
 			self.actors_pending,
 			self.target.0,
 			match self.flow_caught_up {
@@ -138,7 +138,7 @@ impl fmt::Display for SettleState {
 			},
 			self.released.0,
 			self.subscription.0,
-			self.pending_batches
+			self.pending_commits
 		)
 	}
 }
@@ -223,7 +223,7 @@ impl Database {
 			if passes >= passes_max {
 				return Err(ValueError(Box::new(internal!(
 					"settle_ephemeral_subscriptions did not reach quiescence within {} passes: {}, \
-					 staged_batches_before_last_pass={}",
+					 staged_commits_before_last_pass={}",
 					passes_max,
 					state,
 					match previous_pending {
@@ -232,7 +232,7 @@ impl Database {
 					}
 				))));
 			}
-			previous_pending = Some(state.pending_batches);
+			previous_pending = Some(state.pending_commits);
 			passes += 1;
 
 			system.advance_time(step);
@@ -260,7 +260,7 @@ impl Database {
 			flow_caught_up: engine.ioc().try_resolve::<FlowCaughtUpPosition>().map(|w| w.get()),
 			released: engine.commit_released(),
 			subscription: engine.reader_position(),
-			pending_batches: store.pending_batches(),
+			pending_commits: store.pending_commits(),
 		}
 	}
 }

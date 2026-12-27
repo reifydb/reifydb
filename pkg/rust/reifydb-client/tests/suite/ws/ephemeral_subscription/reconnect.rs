@@ -7,12 +7,21 @@
 
 use std::{future::Future, sync::Arc};
 
+use futures_util::{SinkExt, StreamExt};
 use reifydb_client::{
-	ChangeKind, EphemeralSubscribeItem, EphemeralSubscriptionConfig, HydrationConfig, ReconnectOptions, WireFormat,
-	WsClientOptions, reconnect_attempts::ReconnectAttempts,
+	ChangeKind, EphemeralSubscribeItem, EphemeralSubscriptionConfig, ReconnectOptions, WireFormat, WsClientOptions,
+	reconnect_attempts::ReconnectAttempts,
 };
 use reifydb_value::value::duration::Duration;
-use tokio::{runtime::Runtime, sync::mpsc, time::timeout};
+use serde_json::{Value, from_str, json};
+use tokio::{
+	join,
+	net::{TcpListener, TcpStream},
+	runtime::Runtime,
+	sync::mpsc,
+	time::timeout,
+};
+use tokio_tungstenite::{WebSocketStream, accept_async, tungstenite::Message};
 
 use super::{create_test_table, find_column, recv_with_timeout, unique_table_name};
 use crate::{
@@ -37,10 +46,8 @@ where
 /// produce changes, keeping the post-reconnect assertions unambiguous.
 fn no_hydration() -> EphemeralSubscriptionConfig {
 	EphemeralSubscriptionConfig {
-		hydration: HydrationConfig {
-			enabled: false,
-			rows_max: None,
-		},
+		hydrate: None,
+		rows_max: None,
 		throttle: None,
 		linger: None,
 	}
@@ -174,6 +181,65 @@ fn reconnect_ephemeral_resubscribes_every_item_of_one_call() {
 
 		client.close().await.unwrap();
 	});
+}
+
+async fn accept(listener: &TcpListener) -> WebSocketStream<TcpStream> {
+	accept_async(listener.accept().await.unwrap().0).await.unwrap()
+}
+
+async fn subscribe_request_id(server: &mut WebSocketStream<TcpStream>) -> String {
+	let Some(Ok(Message::Text(text))) = server.next().await else {
+		panic!("the client must send a subscribe request");
+	};
+	let request = from_str::<Value>(&text).unwrap();
+	assert_eq!(request["type"], "EphemeralSubscriptionSubscribe");
+	request["id"].as_str().unwrap().to_string()
+}
+
+async fn confirm(server: &mut WebSocketStream<TcpStream>, id: &str) {
+	let answer = json!({
+		"id": id,
+		"type": "EphemeralSubscriptionSubscribed",
+		"payload": { "ephemeral_subscriptions": [{ "index": 0, "ephemeral_subscription_id": id }] },
+	});
+	server.send(Message::text(answer.to_string())).await.unwrap();
+}
+
+#[tokio::test]
+async fn on_reconnect_waits_until_the_server_confirmed_every_subscription() {
+	// Firing before the last confirmation, a row written from the callback would never reach that subscription.
+	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+	let url = format!("ws://{}", listener.local_addr().unwrap());
+	let (recon_tx, mut recon_rx) = mpsc::unbounded_channel();
+	let reconnect = ReconnectOptions {
+		reconnect_delay_ms: 20,
+		reconnect_attempts_max: ReconnectAttempts::new(20),
+		on_reconnect: Some(signal_hook(recon_tx)),
+		..Default::default()
+	};
+	let (client, mut server) =
+		join!(reifydb_client::WsClient::connect_with_options(&url, options(reconnect)), accept(&listener));
+	let client = client.unwrap();
+	let mut subs = Vec::new();
+	for rql in ["from test::a", "from test::b"] {
+		let items = [EphemeralSubscribeItem::new(rql, no_hydration())];
+		let (sub, ()) = join!(client.ephemeral_subscribe(&items), async {
+			let id = subscribe_request_id(&mut server).await;
+			confirm(&mut server, &id).await;
+		});
+		subs.push(sub.unwrap());
+	}
+
+	drop(server);
+	let mut server = accept(&listener).await;
+	let first = subscribe_request_id(&mut server).await;
+	let second = subscribe_request_id(&mut server).await;
+	assert!(!fired_within(&mut recon_rx, 200).await, "no subscription is confirmed yet");
+	confirm(&mut server, &first).await;
+	assert!(!fired_within(&mut recon_rx, 200).await, "the second subscription is not confirmed yet");
+	confirm(&mut server, &second).await;
+	assert!(fired_within(&mut recon_rx, 5000).await, "every subscription is confirmed");
+	assert!(!fired_within(&mut recon_rx, 200).await, "one reconnect is announced once");
 }
 
 #[test]

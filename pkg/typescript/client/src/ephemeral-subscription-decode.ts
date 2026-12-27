@@ -163,7 +163,7 @@ export function reportEphemeralSubscriptionError(target: EphemeralSubscriptionTa
 }
 
 export function dispatchChangeFrame(target: EphemeralSubscriptionTarget, frame: any): void {
-    if (frame?.op !== undefined && frame.op !== 1 && frame.op !== 2 && frame.op !== 3) {
+    if (frame?.op !== undefined && ![1, 2, 3, 4, 5].includes(frame.op)) {
         throw new Error(`Unknown change op ${frame.op}`);
     }
 
@@ -176,6 +176,12 @@ export function dispatchChangeFrame(target: EphemeralSubscriptionTarget, frame: 
             break;
         case 3:
             target.callbacks.onRemove?.(rows);
+            break;
+        case 4:
+            target.callbacks.onEnter?.(rows);
+            break;
+        case 5:
+            target.callbacks.onLeave?.(rows);
             break;
         default:
             target.callbacks.onInsert?.(rows);

@@ -50,7 +50,7 @@ describe('store specs', () => {
     });
 
     it('subscribe hands the spec rql, params, shape and config to the client unchanged', async () => {
-        // A dropped config silently falls back to server defaults, so hydration and linger settings would never apply.
+        // A dropped config silently falls back to server defaults, so hydrate and linger settings would never apply.
         const client = new FakeClient();
         const store = new Store(client);
         const spec = rql(item)<{id: number}>`from test::items filter { id == $id }`.options({config});

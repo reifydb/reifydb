@@ -5,6 +5,7 @@ use std::{
 	collections::{BTreeMap, BTreeSet},
 	mem::replace,
 	num::NonZeroU64,
+	ops::ControlFlow,
 	sync::Arc,
 };
 
@@ -54,15 +55,23 @@ use crate::vm::{
 	},
 };
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ScanOrder {
+	OldestFirst,
+	NewestFirst,
+}
+
 pub fn run<'a>(
 	services: &Arc<Services>,
 	tx: Transaction<'a>,
 	sources: &BTreeSet<ObjectId>,
 	batch_size: NonZeroU64,
-	consume: impl FnMut(&mut TransactionScan<'a>, Change, &RowLayout) -> Result<(), ValueError>,
+	mut consume: impl FnMut(&mut TransactionScan<'a>, Change, &RowLayout) -> Result<(), ValueError>,
 ) -> Result<(), ValueError> {
 	let sources = whole_sources(sources);
-	run_partitioned(services, tx, &sources, batch_size, consume)
+	run_partitioned(services, tx, &sources, batch_size, ScanOrder::OldestFirst, |scan, change, layout| {
+		consume(scan, change, layout).map(ControlFlow::Continue)
+	})
 }
 
 fn whole_sources(sources: &BTreeSet<ObjectId>) -> BTreeMap<ObjectId, ScanPartitions> {
@@ -74,12 +83,14 @@ pub fn run_partitioned<'a>(
 	tx: Transaction<'a>,
 	sources: &BTreeMap<ObjectId, ScanPartitions>,
 	batch_size: NonZeroU64,
-	mut consume: impl FnMut(&mut TransactionScan<'a>, Change, &RowLayout) -> Result<(), ValueError>,
+	order: ScanOrder,
+	mut consume: impl FnMut(&mut TransactionScan<'a>, Change, &RowLayout) -> Result<ControlFlow<()>, ValueError>,
 ) -> Result<(), ValueError> {
 	let mut scan = TransactionScan {
 		services: Arc::clone(services),
 		tx,
 		opened: None,
+		order,
 	};
 	#[cfg(feature = "testing")]
 	if let Some(InstalledScanHooks(hooks)) = services.ioc.try_resolve::<InstalledScanHooks>() {
@@ -132,6 +143,7 @@ impl BackfillCursor {
 					services,
 					tx,
 					opened,
+					order: ScanOrder::OldestFirst,
 				};
 				let next = self.sources.next_change(&mut scan, batch_size);
 				self.parked = Parked::Plain(scan.opened);
@@ -143,6 +155,7 @@ impl BackfillCursor {
 					services,
 					tx,
 					opened,
+					order: ScanOrder::OldestFirst,
 				});
 				let next = self.sources.next_change(&mut scan, batch_size);
 				self.parked = Parked::Testing(scan.map(|scan| scan.opened));
@@ -156,6 +169,7 @@ pub struct TransactionScan<'a> {
 	services: Arc<Services>,
 	tx: Transaction<'a>,
 	opened: Option<Opened>,
+	order: ScanOrder,
 }
 
 struct Opened {
@@ -196,6 +210,7 @@ impl<'a> TransactionScan<'a> {
 	) -> Result<SourceNode, ValueError> {
 		let catalog = &self.services.catalog;
 		let tx = &mut self.tx;
+		let order = self.order;
 		match source {
 			ObjectId::Table(id) => {
 				let table = catalog.resolve_table(tx, id)?;
@@ -214,8 +229,11 @@ impl<'a> TransactionScan<'a> {
 						TableScanNode::new(table, None, Arc::clone(context), tx)?.exhausted()
 					}
 				}
-				.oldest_first()
 				.keep_dictionary_ids();
+				let node = match order {
+					ScanOrder::OldestFirst => node.oldest_first(),
+					ScanOrder::NewestFirst => node,
+				};
 				Ok((Box::new(node), false, layout))
 			}
 			ObjectId::View(id) => {
@@ -228,8 +246,11 @@ impl<'a> TransactionScan<'a> {
 				};
 				if view.def().storage_kind() == ViewStorageKind::RingBuffer {
 					let node = RingBufferScan::for_view(view, partition, Arc::clone(context), tx)?
-						.oldest_first()
 						.keep_dictionary_ids();
+					let node = match order {
+						ScanOrder::OldestFirst => node.oldest_first(),
+						ScanOrder::NewestFirst => node,
+					};
 					let node = if nothing {
 						node.exhausted()
 					} else {
@@ -238,8 +259,11 @@ impl<'a> TransactionScan<'a> {
 					return Ok((Box::new(node), false, layout));
 				}
 				let node = ViewScanNode::new(view, partition, Arc::clone(context), tx)?
-					.oldest_first()
 					.keep_dictionary_ids();
+				let node = match order {
+					ScanOrder::OldestFirst => node.oldest_first(),
+					ScanOrder::NewestFirst => node,
+				};
 				let node = if nothing {
 					node.exhausted()
 				} else {
@@ -251,8 +275,11 @@ impl<'a> TransactionScan<'a> {
 				let ringbuffer = catalog.resolve_ringbuffer(tx, id)?;
 				let layout = columns_layout(ringbuffer.columns(), RowFamily::RingBuffer)?;
 				let node = RingBufferScan::new(ringbuffer, None, Arc::clone(context), tx)?
-					.oldest_first()
 					.keep_dictionary_ids();
+				let node = match order {
+					ScanOrder::OldestFirst => node.oldest_first(),
+					ScanOrder::NewestFirst => node,
+				};
 				Ok((Box::new(node), false, layout))
 			}
 			ObjectId::Series(id) => {
@@ -262,12 +289,13 @@ impl<'a> TransactionScan<'a> {
 				let tagged = series.tag.is_some();
 				let series =
 					ResolvedSeries::new(Fragment::internal(series.name.clone()), namespace, series);
-				let node = TieredSeriesScanNode::new(
-					SeriesScanNode::new(series, None, None, None, None, Arc::clone(context))?
-						.oldest_first()
-						.keep_dictionary_ids(),
-				);
-				Ok((Box::new(node), tagged, layout))
+				let node = SeriesScanNode::new(series, None, None, None, None, Arc::clone(context))?
+					.keep_dictionary_ids();
+				let node = match order {
+					ScanOrder::OldestFirst => node.oldest_first(),
+					ScanOrder::NewestFirst => node,
+				};
+				Ok((Box::new(TieredSeriesScanNode::new(node)), tagged, layout))
 			}
 			ObjectId::TableVirtual(_) | ObjectId::Dictionary(_) | ObjectId::Queue(_) => {
 				internal_err!("backfill cannot scan source {:?}: it has no row scan node", source)

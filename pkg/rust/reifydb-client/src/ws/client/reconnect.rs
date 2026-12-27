@@ -134,6 +134,7 @@ impl WsClient {
 
 	async fn ephemeral_resubscribe_all(write: &mut WsWrite, shared: &Shared) {
 		shared.server_to_client_sub.lock().await.clear();
+		shared.resubscribing.lock().await.clear();
 
 		let mut calls: BTreeMap<u64, Vec<(u64, WireEphemeralSubscribeItem)>> = BTreeMap::new();
 		{
@@ -155,6 +156,7 @@ impl WsClient {
 				items.into_iter().unzip();
 			let req_id = generate_request_id();
 			shared.pending_sub_acks.lock().await.insert(req_id.clone(), cids);
+			shared.resubscribing.lock().await.insert(req_id.clone());
 			let request = Request {
 				id: req_id,
 				payload: RequestPayload::EphemeralSubscriptionSubscribe(

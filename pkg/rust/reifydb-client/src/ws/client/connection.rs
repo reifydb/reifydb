@@ -43,7 +43,9 @@ impl WsClient {
 	) {
 		let mut attempt = 0u32;
 		loop {
-			match Self::pump(&mut write, &mut read, &mut request_rx, &mut shutdown_rx, &shared).await {
+			match Self::pump(&mut write, &mut read, &mut request_rx, &mut shutdown_rx, &shared, &options)
+				.await
+			{
 				PumpOutcome::Shutdown => {
 					let _ = write.send(Message::Close(None)).await;
 					break;
@@ -71,7 +73,9 @@ impl WsClient {
 						Some((new_write, new_read)) => {
 							write = new_write;
 							read = new_read;
-							fire(&options.on_reconnect);
+							if shared.resubscribing.lock().await.is_empty() {
+								fire(&options.on_reconnect);
+							}
 						}
 						None => {
 							Self::end_ephemeral_subscriptions(&shared).await;
@@ -94,8 +98,10 @@ impl WsClient {
 		request_rx: &mut mpsc::Receiver<(Request, oneshot::Sender<ClientResponse>)>,
 		shutdown_rx: &mut mpsc::Receiver<()>,
 		shared: &Shared,
+		options: &ReconnectOptions,
 	) -> PumpOutcome {
 		let mut received = false;
+		let mut resubscribing = !shared.resubscribing.lock().await.is_empty();
 		loop {
 			select! {
 				msg = read.next() => {
@@ -104,6 +110,10 @@ impl WsClient {
 							match Self::dispatch_message(m, write, shared).await {
 								Flow::Closed => return PumpOutcome::Lost { received },
 								Flow::Continue => received = true,
+							}
+							if resubscribing && shared.resubscribing.lock().await.is_empty() {
+								resubscribing = false;
+								fire(&options.on_reconnect);
 							}
 						}
 						None => return PumpOutcome::Lost { received },
@@ -165,6 +175,7 @@ impl WsClient {
 	}
 
 	async fn fail_pending(shared: &Shared, id: String, reason: String) {
+		shared.resubscribing.lock().await.remove(&id);
 		let Some(tx) = shared.pending.lock().await.remove(&id) else {
 			return;
 		};
@@ -210,6 +221,7 @@ impl WsClient {
 			}
 			_ => {}
 		}
+		shared.resubscribing.lock().await.remove(&response.id);
 		if let Some(tx) = shared.pending.lock().await.remove(&response.id) {
 			let _ = tx.send(ClientResponse::Json(Box::new(response)));
 		}

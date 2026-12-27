@@ -50,7 +50,7 @@ async function paint(x: number, y: number, color: number) {
   await client.caughtUp()
 }
 
-type Chunk = { params: { keys: Array<{ value: number }> }; config: { hydration: { enabled: boolean } } }
+type Chunk = { params: { keys: Array<{ value: number }> }; config: { hydrate: number } }
 
 const range = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => from + i)
 
@@ -99,7 +99,7 @@ describe('tile stream', () => {
   })
 
   it('subscribes the canvas in 16 hydrated chunks, top-left first', async () => {
-    // Each chunk must stay under the hydration row cap, the start view must load first, and no tile may be missed.
+    // Each chunk must stay under the hydrate row limit, the start view must load first, and no tile may be missed.
     const subscribe = vi.spyOn(client, 'ephemeralSubscribe')
     const query = vi.spyOn(client, 'query')
 
@@ -110,7 +110,7 @@ describe('tile stream', () => {
     expect(subscribe).toHaveBeenCalledTimes(1)
     expect(chunks).toHaveLength(16)
     expect(keys[0]).toEqual(range(0, 1024))
-    expect(chunks.every((chunk) => chunk.config.hydration.enabled)).toBe(true)
+    expect(chunks.every((chunk) => chunk.config.hydrate === 1024)).toBe(true)
     expect(keys.flat().sort((a, b) => a - b)).toEqual(range(0, 16384))
     expect(query).not.toHaveBeenCalled()
   })
@@ -119,7 +119,7 @@ describe('tile stream', () => {
     // Snapshot and live rows can arrive in either order; routing must carry the version or a tile rolls back.
     const subscribe = vi.spyOn(client, 'ephemeralSubscribe')
     await stream.start()
-    const deliver = subscribe.mock.calls[0][0][0].callbacks.onInsert!
+    const deliver = subscribe.mock.calls[0][0][0].callbacks.onEnter!
 
     deliver([
       { tile: 1000, pixels: await tileBlob(25), commit_version: 2n },
@@ -140,7 +140,7 @@ describe('tile stream', () => {
   })
 
   it('reports a closed batch to its owner', async () => {
-    // A late hydration failure closes the chunk after the ack; without a report the canvas silently stalls.
+    // A late hydrate failure closes the chunk after the ack; without a report the canvas silently stalls.
     const subscribe = vi.spyOn(client, 'ephemeralSubscribe')
     await stream.start()
     const chunks = subscribe.mock.calls[0][0]
@@ -162,11 +162,12 @@ describe('tile stream', () => {
     expect(closed).toBe(16)
   })
 
-  it('handles changes delivered through onInsert as well as onUpdate', async () => {
-    // The engine delivers snapshot and changed rows through onInsert; ignoring it would leave every tile blank.
+  it('handles changes delivered through onEnter and onInsert as well as onUpdate', async () => {
+    // The engine delivers snapshot rows through onEnter and new rows through onInsert; ignoring onEnter would leave every tile blank.
     const subscribe = vi.spyOn(client, 'ephemeralSubscribe')
     await stream.start()
     const callbacks = subscribe.mock.calls[0][0][0].callbacks
+    expect(typeof callbacks.onEnter).toBe('function')
     expect(typeof callbacks.onInsert).toBe('function')
     expect(typeof callbacks.onUpdate).toBe('function')
 

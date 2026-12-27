@@ -456,14 +456,12 @@ fn ephemeral_subscribe_error_to_status(err: EphemeralSubscribeError<ExecuteError
 			..
 		} => Status::internal(message),
 		EphemeralSubscribeError::HydrationBackpressure => Status::resource_exhausted(
-			"Live diffs overflowed warming buffer during hydration; retry with smaller TAKE or lower hydration.max_rows",
+			"Live diffs overflowed warming buffer during hydration; retry with a smaller hydrate",
 		),
 		EphemeralSubscribeError::HydrationFailed {
 			error,
-			rql,
-			rows_max,
 			..
-		} => hydrate_error_to_status(error, &rql, rows_max.rows()),
+		} => hydrate_error_to_status(error),
 		EphemeralSubscribeError::HydrationServiceUnavailable(msg) => {
 			Status::internal(format!("subscription service unavailable: {}", msg))
 		}
@@ -474,15 +472,12 @@ fn ephemeral_subscribe_error_to_status(err: EphemeralSubscribeError<ExecuteError
 	}
 }
 
-fn hydrate_error_to_status(err: HydrateError, rql: &str, cap: u64) -> Status {
-	let msg = err.wire_message(rql, cap);
+fn hydrate_error_to_status(err: HydrateError) -> Status {
+	let msg = err.wire_message();
 	let evicted = err.is_version_evicted();
 	match err {
 		HydrateError::EphemeralSubscriptionNotFound => Status::not_found(msg),
 		HydrateError::UnsupportedSourceType => Status::unimplemented(msg),
-		HydrateError::RowCapExceeded {
-			..
-		} => Status::resource_exhausted(msg),
 		HydrateError::Engine(_) if evicted => Status::out_of_range(msg),
 		HydrateError::Engine(_) => Status::internal(msg),
 		HydrateError::Internal(_) => Status::internal(msg),

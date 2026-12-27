@@ -3,14 +3,14 @@
 
 use reifydb::Params;
 use reifydb_model::interface::catalog::{
-	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsystem;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
-	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId},
+	value::{duration::Duration, ephemeral_subscription::rows_max::RowsMax, identity::IdentityId},
 };
 
 fn make_db() -> TestDb {
@@ -51,9 +51,9 @@ fn active_ephemeral_subscriptions(db: &TestDb) -> Vec<EphemeralSubscriptionId> {
 
 fn rows_max(rows_max: Option<u64>) -> EphemeralSubscribeOptions {
 	EphemeralSubscribeOptions {
-		hydration: HydrationConfig {
-			enabled: true,
-			rows_max: rows_max.map(HydrationRows::new),
+		rows: EphemeralSubscriptionRows {
+			hydrate: None,
+			rows_max: rows_max.map(RowsMax::new),
 		},
 		..EphemeralSubscribeOptions::default()
 	}

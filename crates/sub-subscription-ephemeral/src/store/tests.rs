@@ -9,18 +9,18 @@ use std::{
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_value::value::{
 	Value,
-	diff_type::DiffType,
+	change_op::ChangeOp,
 	value_type::{ValueType, field::FieldType},
 };
 
-use super::{batches::Batches, store_capacity::StoreCapacity, *};
+use super::{commits::Commits, store_capacity::StoreCapacity, *};
 
 fn test_columns(value: u8) -> (Arc<RowLayout>, Vec<Row>) {
 	let layout = RowLayout::overlay([("test".to_string(), FieldType::from(ValueType::Uint8))]).unwrap();
 	(Arc::new(layout), vec![Row::new(Default::default(), [Value::Uint8(value)].into_iter().collect())])
 }
 
-fn stage(id: EphemeralSubscriptionId, values: &[u8]) -> HashMap<EphemeralSubscriptionId, Vec<StagedBatch>> {
+fn stage(id: EphemeralSubscriptionId, values: &[u8]) -> HashMap<EphemeralSubscriptionId, Vec<StagedCommit>> {
 	let mut map = HashMap::new();
 	map.insert(
 		id,
@@ -28,7 +28,7 @@ fn stage(id: EphemeralSubscriptionId, values: &[u8]) -> HashMap<EphemeralSubscri
 			.copied()
 			.map(|v| {
 				let (layout, rows) = test_columns(v);
-				(DiffType::Insert, layout, rows)
+				vec![(ChangeOp::Insert, layout, rows)]
 			})
 			.collect(),
 	);
@@ -43,7 +43,7 @@ fn test_register_and_commit() {
 
 	store.commit_staged(stage(id, &[1]));
 
-	let drained = store.drain(&id, Batches::new(10));
+	let drained = store.drain(&id, Commits::new(10));
 	assert_eq!(drained.len(), 1);
 }
 
@@ -54,7 +54,7 @@ fn test_commit_to_unregistered_is_dropped() {
 
 	store.commit_staged(stage(id, &[1]));
 
-	let drained = store.drain(&id, Batches::new(10));
+	let drained = store.drain(&id, Commits::new(10));
 	assert!(drained.is_empty());
 }
 
@@ -88,7 +88,7 @@ fn a_lagged_ephemeral_subscription_drops_its_queued_batches() {
 	store.commit_staged(stage(id, &[3]));
 
 	assert!(
-		store.drain(&id, Batches::new(10)).is_empty(),
+		store.drain(&id, Commits::new(10)).is_empty(),
 		"a lagged subscription must surrender its queue, not a prefix of it"
 	);
 }
@@ -106,7 +106,7 @@ fn a_lagged_ephemeral_subscription_accepts_no_further_batches() {
 
 	assert!(store.overrun(&id).is_some(), "the overrun must never clear back to none");
 	assert!(
-		store.drain(&id, Batches::new(10)).is_empty(),
+		store.drain(&id, Commits::new(10)).is_empty(),
 		"no batch may be queued after the subscription is lagged"
 	);
 }
@@ -120,7 +120,7 @@ fn an_ephemeral_subscription_under_capacity_is_never_lagged() {
 	store.commit_staged(stage(id, &[1, 2, 3]));
 
 	assert_eq!(store.overrun(&id), None);
-	assert_eq!(store.drain(&id, Batches::new(10)).len(), 3);
+	assert_eq!(store.drain(&id, Commits::new(10)).len(), 3);
 }
 
 #[test]
@@ -162,13 +162,13 @@ fn test_drain_partial_then_full() {
 
 	store.commit_staged(stage(id, &[1, 2, 3]));
 
-	let drained = store.drain(&id, Batches::new(2));
+	let drained = store.drain(&id, Commits::new(2));
 	assert_eq!(drained.len(), 2);
 
-	let remaining = store.drain(&id, Batches::new(10));
+	let remaining = store.drain(&id, Commits::new(10));
 	assert_eq!(remaining.len(), 1);
 
-	let empty = store.drain(&id, Batches::new(10));
+	let empty = store.drain(&id, Commits::new(10));
 	assert!(empty.is_empty());
 }
 
@@ -199,18 +199,18 @@ fn test_active_ephemeral_subscriptions() {
 }
 
 #[test]
-fn pending_batches_is_zero_until_something_is_committed() {
+fn pending_commits_is_zero_until_something_is_committed() {
 	let store = EphemeralSubscriptionStore::new(StoreCapacity::new(16));
-	assert_eq!(store.pending_batches(), 0, "a fresh store buffers nothing");
+	assert_eq!(store.pending_commits(), 0, "a fresh store buffers nothing");
 
 	let id = store.next_id();
 	store.register(id);
 
-	assert_eq!(store.pending_batches(), 0, "registering a subscription queues no work by itself");
+	assert_eq!(store.pending_commits(), 0, "registering a subscription queues no work by itself");
 }
 
 #[test]
-fn pending_batches_sums_every_ephemeral_subscription() {
+fn pending_commits_sums_every_ephemeral_subscription() {
 	let store = EphemeralSubscriptionStore::new(StoreCapacity::new(16));
 	let first = store.next_id();
 	let second = store.next_id();
@@ -218,30 +218,30 @@ fn pending_batches_sums_every_ephemeral_subscription() {
 	store.register(second);
 
 	store.commit_staged(stage(first, &[1, 2]));
-	assert_eq!(store.pending_batches(), 2);
+	assert_eq!(store.pending_commits(), 2);
 
 	store.commit_staged(stage(second, &[3, 4, 5]));
-	assert_eq!(store.pending_batches(), 5, "both queues must be counted");
+	assert_eq!(store.pending_commits(), 5, "both queues must be counted");
 }
 
 #[test]
-fn pending_batches_tracks_what_a_drain_leaves_behind() {
+fn pending_commits_tracks_what_a_drain_leaves_behind() {
 	let store = EphemeralSubscriptionStore::new(StoreCapacity::new(16));
 	let id = store.next_id();
 	store.register(id);
 
 	store.commit_staged(stage(id, &[1, 2, 3]));
-	assert_eq!(store.pending_batches(), 3);
+	assert_eq!(store.pending_commits(), 3);
 
-	assert_eq!(store.drain(&id, Batches::new(2)).len(), 2);
-	assert_eq!(store.pending_batches(), 1, "only the undrained remainder is still pending");
+	assert_eq!(store.drain(&id, Commits::new(2)).len(), 2);
+	assert_eq!(store.pending_commits(), 1, "only the undrained remainder is still pending");
 
-	assert_eq!(store.drain(&id, Batches::new(10)).len(), 1);
-	assert_eq!(store.pending_batches(), 0, "a fully drained store is quiescent again");
+	assert_eq!(store.drain(&id, Commits::new(10)).len(), 1);
+	assert_eq!(store.pending_commits(), 0, "a fully drained store is quiescent again");
 }
 
 #[test]
-fn a_lagged_ephemeral_subscription_has_no_pending_batches() {
+fn a_lagged_ephemeral_subscription_has_no_pending_commits() {
 	let store = EphemeralSubscriptionStore::new(StoreCapacity::new(2));
 	let id = store.next_id();
 	store.register(id);
@@ -251,7 +251,7 @@ fn a_lagged_ephemeral_subscription_has_no_pending_batches() {
 	store.commit_staged(stage(id, &[3]));
 	assert!(store.overrun(&id).is_some(), "the subscription is lagged");
 
-	assert_eq!(store.pending_batches(), 0, "a lagged subscription surrendered its queue and takes no more");
+	assert_eq!(store.pending_commits(), 0, "a lagged subscription surrendered its queue and takes no more");
 }
 
 #[test]
@@ -363,8 +363,8 @@ fn a_failed_ephemeral_subscription_drops_its_queue_and_takes_no_more_batches() {
 	store.commit_staged(stage(id, &[2]));
 	store.commit_staged(stage(other, &[3]));
 
-	assert!(store.drain(&id, Batches::new(10)).is_empty(), "nothing may be delivered after a failure");
+	assert!(store.drain(&id, Commits::new(10)).is_empty(), "nothing may be delivered after a failure");
 	assert_eq!(store.failure(&id).map(|failure| failure.code).as_deref(), Some("FIRST"));
 	assert!(store.failure(&other).is_none(), "a failure belongs to one subscription");
-	assert_eq!(store.drain(&other, Batches::new(10)).len(), 1, "the other subscription keeps its rows");
+	assert_eq!(store.drain(&other, Commits::new(10)).len(), 1, "the other subscription keeps its rows");
 }

@@ -6,7 +6,7 @@ use std::{iter::Peekable, mem, num::NonZeroUsize, ops::Range, sync::Arc};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_value::{
 	error::ValueError,
-	value::{datetime::DateTime, diff_type::DiffType},
+	value::{change_op::ChangeOp, datetime::DateTime, diff_type::DiffType},
 };
 use serde::{Deserialize, Serialize};
 use smallvec::{IntoIter, SmallVec};
@@ -21,7 +21,9 @@ use crate::{
 
 pub type Diffs = SmallVec<[Diff; 4]>;
 
-pub type StagedBatch = (DiffType, Arc<RowLayout>, Vec<Row>);
+pub type StagedBatch = (ChangeOp, Arc<RowLayout>, Vec<Row>);
+
+pub type StagedCommit = Vec<StagedBatch>;
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ChangeOrigin {

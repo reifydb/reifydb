@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows};
+use reifydb_value::value::{
+	duration::Duration,
+	ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax},
+};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Throttle(Duration);
@@ -35,24 +38,10 @@ impl Linger {
 	}
 }
 
-#[derive(Debug, Clone)]
-pub struct HydrationConfig {
-	pub enabled: bool,
-	pub rows_max: Option<HydrationRows>,
-}
-
-impl Default for HydrationConfig {
-	fn default() -> Self {
-		Self {
-			enabled: true,
-			rows_max: None,
-		}
-	}
-}
-
 #[derive(Debug, Clone, Default)]
 pub struct EphemeralSubscriptionConfig {
-	pub hydration: HydrationConfig,
+	pub hydrate: Option<HydrateRows>,
+	pub rows_max: Option<RowsMax>,
 	pub throttle: Option<Throttle>,
 	pub linger: Option<Linger>,
 }

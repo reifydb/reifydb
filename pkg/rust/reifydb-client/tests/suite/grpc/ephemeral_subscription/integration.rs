@@ -11,7 +11,7 @@ use std::{
 
 use reifydb::runtime::context::clock::Clock;
 use reifydb_client::{ChangeKind, EphemeralSubscribeItem, EphemeralSubscriptionConfig, GrpcClient, Value, WireFormat};
-use reifydb_value::value::duration::Duration;
+use reifydb_value::value::{duration::Duration, ephemeral_subscription::rows_max::RowsMax};
 use tokio::{runtime::Runtime, time::sleep};
 
 use crate::{
@@ -518,12 +518,11 @@ fn test_no_callbacks_after_drop() {
 
 		sleep(Duration::from_milliseconds(100).unwrap().to_std()).await;
 
-		// The outcome is deliberately not asserted: hydration is on by default, so a fresh
-		// subscription may legitimately replay the earlier insert.
+		// Without hydrate a new subscription must not replay an earlier insert.
 		let mut sub2 = ctx.ephemeral_subscribe(&table, EphemeralSubscriptionConfig::default()).await?;
 
 		let change = recv_with_timeout(&mut sub2, 500).await;
-		let _ = change;
+		assert!(change.is_none(), "a fresh subscription must start empty");
 
 		drop(sub2);
 		Ok(())
@@ -571,7 +570,15 @@ fn test_edge_empty_result_sets() {
 fn test_edge_large_batch_of_changes() {
 	EphemeralSubscriptionTestHarness::run(|ctx| async move {
 		let table = ctx.create_table("sub_large", "id: int32, value: int32").await?;
-		let mut sub = ctx.ephemeral_subscribe(&table, EphemeralSubscriptionConfig::default()).await?;
+		let mut sub = ctx
+			.ephemeral_subscribe(
+				&table,
+				EphemeralSubscriptionConfig {
+					rows_max: Some(RowsMax::new(100)),
+					..Default::default()
+				},
+			)
+			.await?;
 
 		let rows: Vec<String> = (0..100).map(|i| format!("{{ id: {}, value: {} }}", i, i * 10)).collect();
 		ctx.insert(&table, &rows.join(", ")).await?;

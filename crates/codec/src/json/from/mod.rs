@@ -9,11 +9,11 @@ use reifydb_value::{
 	value::{
 		Value,
 		blob::Blob,
+		change_op::ChangeOp,
 		constraint::{precision::Precision, scale::Scale},
 		date::Date,
 		datetime::DateTime,
 		decimal::{Decimal, parse::parse_decimal},
-		diff_type::DiffType,
 		digest::Digest,
 		duration::Duration,
 		enum_variant::EnumVariant,
@@ -77,7 +77,7 @@ fn response_frame_to_frame(frame: ResponseFrame) -> Result<Frame, DecodeError> {
 
 	let op =
 		frame.op.map(|raw| {
-			DiffType::from_u8(raw)
+			ChangeOp::from_u8(raw)
 				.ok_or_else(|| DecodeError::InvalidData(format!("unknown frame op {raw}")))
 		})
 		.transpose()?;

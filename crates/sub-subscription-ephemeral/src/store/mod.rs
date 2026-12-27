@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub mod batches;
+pub mod commits;
 pub mod store_capacity;
 
 use std::{
@@ -12,13 +12,13 @@ use std::{
 	},
 };
 
-use batches::Batches;
+use commits::Commits;
 use dashmap::{DashMap, DashSet};
 use reifydb_model::interface::{
 	catalog::{
 		ephemeral_subscription::EphemeralSubscriptionStats, id::ephemeral_subscription::EphemeralSubscriptionId,
 	},
-	change::StagedBatch,
+	change::StagedCommit,
 };
 use reifydb_runtime::sync::{
 	mutex::{Mutex, MutexGuard},
@@ -30,7 +30,7 @@ use tokio::sync::Notify;
 use tracing::instrument;
 
 struct EphemeralSubscriptionBuffer {
-	queue: VecDeque<StagedBatch>,
+	queue: VecDeque<StagedCommit>,
 	capacity: usize,
 	overrun: Option<u16>,
 	failed: Option<Diagnostic>,
@@ -134,19 +134,19 @@ impl EphemeralSubscriptionStore {
 		self.inner.remove(id).is_some()
 	}
 
-	pub fn drain(&self, id: &EphemeralSubscriptionId, batches_max: Batches) -> Vec<StagedBatch> {
+	pub fn drain(&self, id: &EphemeralSubscriptionId, commits_max: Commits) -> Vec<StagedCommit> {
 		match self.inner.get_mut(id) {
 			Some(mut buf) => {
-				let count = batches_max.batches().min(buf.queue.len());
+				let count = commits_max.commits().min(buf.queue.len());
 				buf.queue.drain(..count).collect()
 			}
 			None => Vec::new(),
 		}
 	}
 
-	pub fn drain_into(&self, id: &EphemeralSubscriptionId, batches_max: Batches, out: &mut Vec<StagedBatch>) {
+	pub fn drain_into(&self, id: &EphemeralSubscriptionId, commits_max: Commits, out: &mut Vec<StagedCommit>) {
 		if let Some(mut buf) = self.inner.get_mut(id) {
-			let count = batches_max.batches().min(buf.queue.len());
+			let count = commits_max.commits().min(buf.queue.len());
 			out.extend(buf.queue.drain(..count));
 		}
 	}
@@ -171,7 +171,7 @@ impl EphemeralSubscriptionStore {
 		self.inner.get(id).map(|buf| buf.capacity).unwrap_or(0)
 	}
 
-	pub fn pending_batches(&self) -> usize {
+	pub fn pending_commits(&self) -> usize {
 		self.inner.iter().map(|entry| entry.queue.len()).sum()
 	}
 
@@ -193,7 +193,7 @@ impl EphemeralSubscriptionStore {
 	}
 
 	#[instrument(name = "ephemeral_subscription::commit_staged", level = "debug", skip(self, staged), fields(subs = staged.len()))]
-	pub fn commit_staged(&self, staged: HashMap<EphemeralSubscriptionId, Vec<StagedBatch>>) {
+	pub fn commit_staged(&self, staged: HashMap<EphemeralSubscriptionId, Vec<StagedCommit>>) {
 		if staged.is_empty() {
 			return;
 		}
@@ -202,26 +202,26 @@ impl EphemeralSubscriptionStore {
 	}
 
 	#[inline]
-	fn append_staged_under_coord(&self, staged: HashMap<EphemeralSubscriptionId, Vec<StagedBatch>>) {
+	fn append_staged_under_coord(&self, staged: HashMap<EphemeralSubscriptionId, Vec<StagedCommit>>) {
 		let _write = self.coord.write();
-		for (id, columns_vec) in staged {
+		for (id, commits) in staged {
 			let Some(mut buf) = self.inner.get_mut(&id) else {
 				continue;
 			};
 			if buf.failed.is_some() {
 				continue;
 			}
-			let staged_count = columns_vec.len();
+			let staged_count = commits.len();
 			if let Some(overran) = buf.overrun {
 				buf.overrun = Some(overran.saturating_add(saturating_u16(staged_count)));
 				continue;
 			}
-			for (idx, batch) in columns_vec.into_iter().enumerate() {
+			for (idx, commit) in commits.into_iter().enumerate() {
 				reifydb_assertions! {
 					let cap = buf.capacity;
 					assert!(
 						cap != 0,
-						"subscription {:?} ring buffer has zero capacity, so the lag branch can never run and push_back grows the queue without bound, leaking memory per committed batch",
+						"subscription {:?} ring buffer has zero capacity, so the lag branch can never run and push_back grows the queue without bound, leaking memory per commit",
 						id
 					);
 				}
@@ -231,7 +231,7 @@ impl EphemeralSubscriptionStore {
 					buf.overrun = Some(saturating_u16(discarded));
 					break;
 				}
-				buf.queue.push_back(batch);
+				buf.queue.push_back(commit);
 			}
 		}
 	}

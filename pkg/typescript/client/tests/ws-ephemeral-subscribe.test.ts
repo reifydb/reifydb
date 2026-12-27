@@ -67,7 +67,7 @@ describe('subscribe sends a list', () => {
     it('sends one Subscribe frame for a list of subscriptions', async () => {
         // One frame per item would let a partial failure split one call's all-or-nothing scope.
         await connect();
-        const a: EphemeralSubscribeItem = {...item('a'), params: {x: 1}, config: {hydration: {enabled: true, maxRows: 50}}};
+        const a: EphemeralSubscribeItem = {...item('a'), params: {x: 1}, config: {hydrate: 50, maxRows: 100}};
         const b = item('b');
 
         const result = client!.ephemeralSubscribe([a, b]);
@@ -76,9 +76,9 @@ describe('subscribe sends a list', () => {
         expect(requests).toHaveLength(1);
         expect(rqls(requests[0])).toEqual(['from test::a', 'from test::b']);
         expect(requests[0].payload.ephemeral_subscriptions[0].params).toEqual(encodeParams({x: 1}));
-        expect(requests[0].payload.ephemeral_subscriptions[0].options).toEqual({hydration: {enabled: true, max_rows: 50}});
+        expect(requests[0].payload.ephemeral_subscriptions[0].options).toEqual({hydrate: 50, max_rows: 100});
         expect(requests[0].payload.ephemeral_subscriptions[1].params).toBeUndefined();
-        expect(requests[0].payload.ephemeral_subscriptions[1].options).toEqual({hydration: {enabled: true}});
+        expect(requests[0].payload.ephemeral_subscriptions[1].options).toEqual({});
 
         sockets[0].ackEphemeralSubscribe(['s1', 's2']);
         await expect(result).resolves.toEqual(['s1', 's2']);

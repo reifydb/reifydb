@@ -3,8 +3,7 @@
 
 use reifydb::Params;
 use reifydb_model::interface::catalog::{
-	ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
-	id::ephemeral_subscription::EphemeralSubscriptionId,
+	ephemeral_subscription::EphemeralSubscribeOptions, id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsystem;
 use reifydb_testing::db::TestDb;
@@ -47,13 +46,7 @@ fn a_live_subscriber_that_falls_behind_is_terminated_not_truncated() {
 			IdentityId::root(),
 			"from app::t",
 			Params::None,
-			EphemeralSubscribeOptions {
-				hydration: HydrationConfig {
-					enabled: false,
-					rows_max: None,
-				},
-				..EphemeralSubscribeOptions::default()
-			},
+			EphemeralSubscribeOptions::default(),
 		)
 		.expect("subscribe as root");
 	let sub_id = extract_sub_id(outcome);

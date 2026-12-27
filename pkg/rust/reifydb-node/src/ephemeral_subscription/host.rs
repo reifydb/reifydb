@@ -9,10 +9,12 @@ use reifydb::{
 	sub_core::host::{EphemeralSubscribeContext, EphemeralSubscribeHost},
 	value::value::duration::Duration,
 };
-use reifydb_value::value::ephemeral_subscription::hydration_rows::HydrationRows;
+use reifydb_value::value::ephemeral_subscription::rows_max::RowsMax;
 
 /// Matches the server defaults so a subscription that is refused here would be refused there too.
-const HYDRATION_ROWS_MAX: HydrationRows = HydrationRows::new(10_000);
+const ROWS_MAX: RowsMax = RowsMax::new(1_024);
+
+const ROWS_DEFAULT: RowsMax = RowsMax::new(25);
 
 /// Runs subscribe statements straight against the engine.
 ///
@@ -32,7 +34,8 @@ impl NodeEphemeralSubscribeHost {
 				db.engine().clone(),
 				db.clock().clone(),
 				rng,
-				HYDRATION_ROWS_MAX,
+				ROWS_MAX,
+				ROWS_DEFAULT,
 				Duration::from_milliseconds(50).unwrap(),
 				Duration::zero(),
 			),

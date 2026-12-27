@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_engine::ephemeral_subscription::{HydrateError, HydrationBound};
+use reifydb_engine::ephemeral_subscription::HydrateError;
 use reifydb_sub_core::{errors::CreateEphemeralSubscriptionError, handler::EphemeralSubscribeError};
 use reifydb_sub_server::execute::ExecuteError;
-use reifydb_value::value::{ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId};
+use reifydb_value::value::identity::IdentityId;
 use serde_json::{Value as JsonValue, from_str};
 
 use super::{
@@ -29,20 +29,15 @@ fn an_explicitly_authenticated_identity_is_preserved() {
 }
 
 #[test]
-fn a_row_cap_failure_gives_a_close_reason_with_its_fix() {
+fn an_unsupported_source_gives_a_close_reason_with_its_fix() {
+	// Without the fix in the reason a client only sees its subscription end and cannot tell what to change.
 	let reason = hydration_close_reason(EphemeralSubscribeError::HydrationFailed {
 		index: 0,
-		error: HydrateError::RowCapExceeded {
-			cap: 200,
-			bound: HydrationBound::Absent,
-		},
-		rql: "from a::b".to_string(),
-		rows_max: HydrationRows::new(200),
+		error: HydrateError::UnsupportedSourceType,
 	});
 
-	assert_eq!(reason.code, "HYDRATION_TOO_LARGE");
-	assert!(reason.message.contains("TAKE"), "{}", reason.message);
-	assert!(reason.message.contains("from a::b"), "{}", reason.message);
+	assert_eq!(reason.code, "HYDRATION_UNSUPPORTED_SOURCE");
+	assert!(reason.message.contains("leave out the hydrate"), "{}", reason.message);
 }
 
 #[test]

@@ -35,7 +35,7 @@ pub use reifydb_model::{
 	error::CoreError,
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},
-		ephemeral_subscription::HydrationConfig,
+		ephemeral_subscription::EphemeralSubscriptionRows,
 	},
 };
 pub use reifydb_policy as policy;
@@ -154,6 +154,7 @@ pub use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
+		ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax},
 		identity::IdentityId,
 		iso::{IsoDate, IsoDateTime, IsoDuration, IsoTime},
 		ordered_f32::OrderedF32,

@@ -7,10 +7,10 @@ use reifydb::Params;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_model::interface::catalog::{
-	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
-use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::EphemeralSubscriptionSubsystem};
+use reifydb_sub_subscription_ephemeral::{store::commits::Commits, subsystem::EphemeralSubscriptionSubsystem};
 use reifydb_testing::{
 	db::TestDb,
 	flow::rows::{row_values, typed_columns},
@@ -19,7 +19,7 @@ use reifydb_testing::{
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		Value, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId,
+		Value, duration::Duration, ephemeral_subscription::hydrate_rows::HydrateRows, identity::IdentityId,
 		row_number::RowNumber, system_columns::SystemColumn, value_type::field::FieldType,
 	},
 };
@@ -49,13 +49,7 @@ fn a_live_ephemeral_subscription_carries_rownum_it_never_names() {
 	// Clients key subscription rows by #rownum, so the live feed must carry it although the query never names it.
 	let db = TestDb::builder().running_clock().memory();
 	table(&db);
-	let options = EphemeralSubscribeOptions {
-		hydration: HydrationConfig {
-			enabled: false,
-			rows_max: None,
-		},
-		..EphemeralSubscribeOptions::default()
-	};
+	let options = EphemeralSubscribeOptions::default();
 	let sub_id = ephemeral_subscribe(&db, "from app::t map { id }", options);
 
 	db.command("INSERT app::t [{id: 10, qty: 1}, {id: 20, qty: 2}]");
@@ -67,7 +61,7 @@ fn a_live_ephemeral_subscription_carries_rownum_it_never_names() {
 
 	let subsystem = db.subsystem::<EphemeralSubscriptionSubsystem>().expect("subscription subsystem present");
 	let mut seen: Vec<(i32, u64)> = Vec::new();
-	for (_, layout, rows) in subsystem.store().drain(&sub_id, Batches::new(usize::MAX)) {
+	for (_, layout, rows) in subsystem.store().drain(&sub_id, Commits::new(usize::MAX)).into_iter().flatten() {
 		let batch = collect_rows(&layout, &rows).unwrap();
 		assert_eq!(
 			row_numbers(&batch).unwrap().len(),
@@ -93,15 +87,20 @@ fn hydration_carries_rownum_it_never_names() {
 	table(&db);
 	db.command("INSERT app::t [{id: 10, qty: 1}, {id: 20, qty: 2}]");
 
-	let sub_id = ephemeral_subscribe(&db, "from app::t map { id }", EphemeralSubscribeOptions::default());
+	let options = EphemeralSubscribeOptions {
+		rows: EphemeralSubscriptionRows {
+			hydrate: Some(HydrateRows::new(1024)),
+			rows_max: None,
+		},
+		..EphemeralSubscribeOptions::default()
+	};
+	let sub_id = ephemeral_subscribe(&db, "from app::t map { id }", options);
 	let engine = db.engine().clone();
 	let (_, lease) = engine.acquire_current_snapshot_lease().expect("acquire lease");
 	let sub_service = engine.services().ioc.resolve::<EphemeralSubscriptionServiceRef>().expect("resolve service");
 	thread::sleep(Duration::from_milliseconds(50).unwrap().to_std());
 
-	let outcome = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(1024))
-		.expect("hydrate succeeds");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
 	let mut seen: Vec<u64> = Vec::new();
 	for (_, layout, rows) in &outcome.batches {

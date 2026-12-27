@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::interface::catalog::{
-	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_rql_syntax::print::map::SourceMap;
@@ -17,7 +17,7 @@ use crate::{errors::CreateEphemeralSubscriptionError, host::EphemeralSubscribeHo
 pub enum CreateEphemeralSubscriptionResult {
 	Local {
 		id: EphemeralSubscriptionId,
-		hydration: HydrationConfig,
+		rows: EphemeralSubscriptionRows,
 		throttle: Option<Duration>,
 		linger: Option<Duration>,
 	},
@@ -26,7 +26,7 @@ pub enum CreateEphemeralSubscriptionResult {
 		body: String,
 		map: SourceMap,
 		token: Option<String>,
-		hydration: HydrationConfig,
+		rows: EphemeralSubscriptionRows,
 		throttle: Option<Duration>,
 		linger: Option<Duration>,
 	},
@@ -51,7 +51,7 @@ pub async fn create_ephemeral_subscription<H: EphemeralSubscribeHost>(
 			id,
 		} => CreateEphemeralSubscriptionResult::Local {
 			id,
-			hydration: options.hydration,
+			rows: options.rows,
 			throttle: options.throttle,
 			linger: options.linger,
 		},
@@ -65,7 +65,7 @@ pub async fn create_ephemeral_subscription<H: EphemeralSubscribeHost>(
 			body,
 			map,
 			token,
-			hydration: options.hydration,
+			rows: options.rows,
 			throttle: options.throttle,
 			linger: options.linger,
 		},

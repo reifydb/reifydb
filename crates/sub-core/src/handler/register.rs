@@ -6,11 +6,7 @@ use std::{collections::HashMap, sync::Arc};
 use reifydb_engine::engine::StandardEngine;
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_subscription::delivery::DeliveryResult;
-use reifydb_value::{
-	error::ValueError,
-	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows},
-};
-use tracing::warn;
+use reifydb_value::{error::ValueError, value::duration::Duration};
 
 #[cfg(not(reifydb_single_threaded))]
 use crate::cleanup::cleanup_ephemeral_subscription;
@@ -27,30 +23,6 @@ use crate::{
 };
 
 #[inline]
-pub(crate) fn compute_effective_rows_max(
-	local_hydrations: &[LocalHydration],
-	server_cap: HydrationRows,
-) -> HashMap<EphemeralSubscriptionId, HydrationRows> {
-	let mut effective_rows_max: HashMap<EphemeralSubscriptionId, HydrationRows> = HashMap::new();
-	for (sub_id, _, hydration, _) in local_hydrations {
-		let rows_max = match hydration.rows_max {
-			Some(n) if n > server_cap => {
-				warn!(
-					"clamping hydration.max_rows from {} to server cap {}",
-					n.rows(),
-					server_cap.rows()
-				);
-				server_cap
-			}
-			Some(n) => n,
-			None => server_cap,
-		};
-		effective_rows_max.insert(*sub_id, rows_max);
-	}
-	effective_rows_max
-}
-
-#[inline]
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn register_local_ephemeral_subscriptions<S: WireSink>(
 	ctx: &EphemeralSubscribeContext,
@@ -60,19 +32,14 @@ pub(crate) fn register_local_ephemeral_subscriptions<S: WireSink>(
 	format: S::Format,
 	local_hydrations: &[LocalHydration],
 	ephemeral_subscription_lingers: &HashMap<EphemeralSubscriptionId, Duration>,
-	effective_rows_max: &HashMap<EphemeralSubscriptionId, HydrationRows>,
-	server_cap: HydrationRows,
 ) {
-	for (ephemeral_subscription_id, _, hydration, throttle) in local_hydrations {
-		let warming_cap = hydration.enabled.then(|| {
-			effective_rows_max.get(ephemeral_subscription_id).unwrap_or(&server_cap).rows() as usize
-		});
+	for (ephemeral_subscription_id, _, rows, throttle) in local_hydrations {
 		registry.ephemeral_subscribe(
 			*ephemeral_subscription_id,
 			connection_id,
 			sink.clone(),
 			format,
-			warming_cap,
+			rows.hydrate.is_some(),
 			ctx.clamp_throttle(*throttle),
 			ephemeral_subscription_lingers
 				.get(ephemeral_subscription_id)

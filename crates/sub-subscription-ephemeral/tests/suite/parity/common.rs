@@ -15,12 +15,14 @@ use reifydb_codec::row::{layout::RowLayout, view::Row as EncodedRow};
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_model::interface::{
 	catalog::{
-		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
+		ephemeral_subscription::{
+			EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows,
+		},
 		id::ephemeral_subscription::EphemeralSubscriptionId,
 	},
 	change::StagedBatch,
 };
-use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::EphemeralSubscriptionSubsystem};
+use reifydb_sub_subscription_ephemeral::{store::commits::Commits, subsystem::EphemeralSubscriptionSubsystem};
 use reifydb_testing::{
 	db::TestDb,
 	flow::rows::{row_values, typed_columns},
@@ -29,7 +31,7 @@ use reifydb_testing::{
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		Value, diff_type::DiffType, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows,
+		Value, change_op::ChangeOp, duration::Duration, ephemeral_subscription::hydrate_rows::HydrateRows,
 		identity::IdentityId, row_number::RowNumber, system_columns::SystemColumn,
 		value_type::field::FieldType,
 	},
@@ -90,7 +92,7 @@ pub fn insert_one_at_a_time(db: &TestDb, rows: &[Row]) {
 pub fn drain_sub(db: &TestDb, sub_id: EphemeralSubscriptionId) -> Vec<StagedBatch> {
 	let subsystem = db.subsystem::<EphemeralSubscriptionSubsystem>().expect("subscription subsystem present");
 	let store = subsystem.store();
-	store.drain(&sub_id, Batches::new(usize::MAX))
+	store.drain(&sub_id, Commits::new(usize::MAX)).into_iter().flatten().collect()
 }
 
 pub fn wait_for_consumer_caught_up(db: &TestDb) {
@@ -143,10 +145,10 @@ pub fn normalize(batches: Vec<StagedBatch>) -> Vec<(i32, i32, i64)> {
 				row_numbers(&cols).unwrap()[i]
 			};
 			match op {
-				DiffType::Insert | DiffType::Update => {
+				ChangeOp::Insert | ChangeOp::Update | ChangeOp::Enter => {
 					state.insert(rn, (id, qty, ts));
 				}
-				DiffType::Remove => {
+				ChangeOp::Remove | ChangeOp::Leave => {
 					state.remove(&rn);
 				}
 			}
@@ -181,6 +183,16 @@ pub fn normalize_aggregated(batches: Vec<StagedBatch>) -> Vec<Vec<(String, Strin
 	out
 }
 
+fn hydrating(rows: u64) -> EphemeralSubscribeOptions {
+	EphemeralSubscribeOptions {
+		rows: EphemeralSubscriptionRows {
+			hydrate: Some(HydrateRows::new(rows)),
+			rows_max: None,
+		},
+		..EphemeralSubscribeOptions::default()
+	}
+}
+
 pub fn run_path_snapshot(rql: &str, rows: &[Row]) -> Vec<StagedBatch> {
 	// Path A: bulk-insert in one commit, then subscribe, then hydrate.
 	let db = make_db();
@@ -188,7 +200,7 @@ pub fn run_path_snapshot(rql: &str, rows: &[Row]) -> Vec<StagedBatch> {
 
 	let outcome = db
 		.engine()
-		.ephemeral_subscribe_as(IdentityId::root(), rql, Params::None, EphemeralSubscribeOptions::default())
+		.ephemeral_subscribe_as(IdentityId::root(), rql, Params::None, hydrating(100_000))
 		.expect("subscribe as root");
 	let sub_id = extract_sub_id(outcome);
 
@@ -197,8 +209,7 @@ pub fn run_path_snapshot(rql: &str, rows: &[Row]) -> Vec<StagedBatch> {
 	let services = engine.services();
 	let sub_service = services.ioc.resolve::<EphemeralSubscriptionServiceRef>().expect("resolve service");
 
-	let outcome =
-		sub_service.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(100_000)).expect("hydrate");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate");
 
 	let mut all = outcome.batches;
 	all.extend(drain_after_consumer_caught_up(&db, sub_id));
@@ -217,7 +228,7 @@ pub fn run_path_hydrate_then_commands(rql: &str, hydrated: &[Row], commands: &[S
 
 	let outcome = db
 		.engine()
-		.ephemeral_subscribe_as(IdentityId::root(), rql, Params::None, EphemeralSubscribeOptions::default())
+		.ephemeral_subscribe_as(IdentityId::root(), rql, Params::None, hydrating(100_000))
 		.expect("subscribe as root");
 	let sub_id = extract_sub_id(outcome);
 
@@ -226,8 +237,7 @@ pub fn run_path_hydrate_then_commands(rql: &str, hydrated: &[Row], commands: &[S
 	let services = engine.services();
 	let sub_service = services.ioc.resolve::<EphemeralSubscriptionServiceRef>().expect("resolve service");
 
-	let outcome =
-		sub_service.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(100_000)).expect("hydrate");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate");
 
 	let mut all = outcome.batches;
 	all.extend(drain_after_consumer_caught_up(&db, sub_id));
@@ -240,17 +250,17 @@ pub fn run_path_hydrate_then_commands(rql: &str, hydrated: &[Row], commands: &[S
 	all
 }
 
-pub fn announced_removes(batches: &[StagedBatch]) -> Vec<i32> {
+pub fn announced_leaves(batches: &[StagedBatch]) -> Vec<i32> {
 	// Final state cannot tell an eviction cursor running forwards from one running backwards, only this order can.
-	announced_ids(batches, DiffType::Remove)
+	announced_ids(batches, ChangeOp::Leave)
 }
 
-pub fn announced_inserts(batches: &[StagedBatch]) -> Vec<i32> {
+pub fn announced_enters(batches: &[StagedBatch]) -> Vec<i32> {
 	// The order rows reach a subscriber is part of the contract, so it must be asserted, not inferred from state.
-	announced_ids(batches, DiffType::Insert)
+	announced_ids(batches, ChangeOp::Enter)
 }
 
-fn announced_ids(batches: &[StagedBatch], want_op: DiffType) -> Vec<i32> {
+fn announced_ids(batches: &[StagedBatch], want_op: ChangeOp) -> Vec<i32> {
 	let mut out: Vec<i32> = Vec::new();
 	for (op, layout, rows) in batches {
 		let cols = &collect_rows(&layout, &rows).unwrap();
@@ -274,18 +284,7 @@ pub fn run_path_incremental(rql: &str, rows: &[Row]) -> Vec<StagedBatch> {
 
 	let outcome = db
 		.engine()
-		.ephemeral_subscribe_as(
-			IdentityId::root(),
-			rql,
-			Params::None,
-			EphemeralSubscribeOptions {
-				hydration: HydrationConfig {
-					enabled: false,
-					rows_max: None,
-				},
-				..EphemeralSubscribeOptions::default()
-			},
-		)
+		.ephemeral_subscribe_as(IdentityId::root(), rql, Params::None, EphemeralSubscribeOptions::default())
 		.expect("subscribe as root");
 	let sub_id = extract_sub_id(outcome);
 

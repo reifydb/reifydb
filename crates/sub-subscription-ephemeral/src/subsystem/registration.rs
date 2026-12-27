@@ -12,11 +12,13 @@ use reifydb_model::{
 	flow::{dag::FlowDag, operator::OperatorDef},
 	operator_with::ApplyWith,
 };
+use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::delivery::{
 	DeliveryBuffer,
+	buffer::SubscriptionBuffer,
 	sink::{EnumNames, EphemeralSinkSubscriptionOperator},
 };
 
@@ -27,6 +29,7 @@ pub(crate) fn register_ephemeral_flow(
 	flow: FlowDag,
 	ctx: &EphemeralSubscriptionContext,
 	delivery: Arc<DeliveryBuffer>,
+	buffer: Arc<Mutex<SubscriptionBuffer>>,
 ) -> Result<(), ValueError> {
 	let flow_ctx = Arc::new(FlowContext {
 		identity: ctx.identity,
@@ -52,6 +55,7 @@ pub(crate) fn register_ephemeral_flow(
 					&ctx.named_system_columns,
 					names,
 					delivery.clone(),
+					buffer.clone(),
 				)
 				.with_input_layout(parent_layout.clone());
 				engine.insert_operator(

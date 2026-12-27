@@ -43,11 +43,12 @@ message QueueClaimRequest {
 }
 message QueueClaimResponse { bytes rbcf = 1; }
 
-message HydrationOptions { optional bool enabled = 1; optional uint64 max_rows = 2; }
 message EphemeralSubscribeOptions {
-  optional HydrationOptions hydration = 1;
+  reserved 1;
   optional TypedValue throttle = 2;
   optional TypedValue linger = 3;
+  optional uint64 hydrate = 4;
+  optional uint64 max_rows = 5;
 }
 message EphemeralSubscribeItem { string rql = 1; optional EphemeralSubscribeOptions options = 2; }
 message EphemeralSubscriptionSubscribeRequest { repeated EphemeralSubscribeItem ephemeral_subscriptions = 1; }

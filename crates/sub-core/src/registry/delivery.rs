@@ -3,16 +3,10 @@
 
 use std::{mem, sync::Arc};
 
-use reifydb_codec::{
-	frame::Frame,
-	row::{layout::RowLayout, view::Row},
-};
-use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
+use reifydb_codec::frame::Frame;
+use reifydb_model::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedCommit};
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
-use reifydb_value::{
-	error::Diagnostic,
-	value::{diff_type::DiffType, duration::Duration},
-};
+use reifydb_value::{error::Diagnostic, value::duration::Duration};
 use tokio::sync::Notify;
 use tracing::{instrument, warn};
 
@@ -25,25 +19,25 @@ impl<S: WireSink> EphemeralSubscriptionDelivery for EphemeralSubscriptionRegistr
 	fn try_deliver(
 		&self,
 		ephemeral_subscription_id: &EphemeralSubscriptionId,
-		op: DiffType,
-		layout: Arc<RowLayout>,
-		rows: Vec<Row>,
+		commit: StagedCommit,
 	) -> DeliveryResult {
 		let Some(mut state) = self.ephemeral_subscriptions.get_mut(ephemeral_subscription_id) else {
 			return DeliveryResult::Disconnected;
 		};
 		if let Some(buffer) = state.warming.as_mut() {
-			buffer.push((op, layout, rows));
+			buffer.push(commit);
 			return DeliveryResult::Delivered;
 		}
-		let frame = Frame::new(&layout, rows).unwrap_or_else(|error| {
-			panic!(
-				"subscription {} staged rows do not collect into a frame: {error}",
-				ephemeral_subscription_id.0
-			)
-		});
 		let now = self.clock.now().to_millis();
-		state.pending.push(frame.with_op(op), now);
+		for (op, layout, rows) in commit {
+			let frame = Frame::new(&layout, rows).unwrap_or_else(|error| {
+				panic!(
+					"subscription {} staged rows do not collect into a frame: {error}",
+					ephemeral_subscription_id.0
+				)
+			});
+			state.pending.push(frame.with_op(op), now);
+		}
 		DeliveryResult::Delivered
 	}
 

@@ -3,12 +3,14 @@
 
 use std::thread;
 
-use reifydb::{EphemeralSubscription, HydrationConfig, Params};
+use reifydb::{EphemeralSubscription, Params};
 use reifydb_codec::frame::Frame;
-use reifydb_model::interface::change::StagedBatch;
+use reifydb_model::interface::{catalog::ephemeral_subscription::EphemeralSubscriptionRows, change::StagedBatch};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_testing::db::TestDb;
-use reifydb_value::value::{diff_type::DiffType, duration::Duration};
+use reifydb_value::value::{
+	change_op::ChangeOp, duration::Duration, ephemeral_subscription::hydrate_rows::HydrateRows,
+};
 
 use crate::parity::common::{Row, insert_all_at_once, make_db, normalize};
 
@@ -55,7 +57,7 @@ fn drain_collect(sub: &EphemeralSubscription) -> Vec<StagedBatch> {
 	}
 	// The op rides the frame now, so it must be carried alongside the columns or normalize cannot tell a
 	// remove from an insert.
-	acc.into_iter().map(|f| (f.op.unwrap_or(DiffType::Insert), f.layout, f.rows)).collect()
+	acc.into_iter().map(|f| (f.op.unwrap_or(ChangeOp::Insert), f.layout, f.rows)).collect()
 }
 
 fn wait_caught_up(db: &TestDb) {
@@ -76,7 +78,14 @@ fn embedded_ephemeral_subscribe_with_hydration_delivers_existing_rows() {
 	insert_all_at_once(&db, &expected);
 
 	let sub = db
-		.ephemeral_subscribe_as_root(RQL, Params::None, HydrationConfig::default())
+		.ephemeral_subscribe_as_root(
+			RQL,
+			Params::None,
+			EphemeralSubscriptionRows {
+				hydrate: Some(HydrateRows::new(100_000)),
+				rows_max: None,
+			},
+		)
 		.expect("subscribe with hydration");
 
 	let got = normalize(drain_collect(&sub));
@@ -93,14 +102,7 @@ fn embedded_ephemeral_subscribe_without_hydration_skips_existing_rows() {
 	wait_caught_up(&db);
 
 	let sub = db
-		.ephemeral_subscribe_as_root(
-			RQL,
-			Params::None,
-			HydrationConfig {
-				enabled: false,
-				rows_max: None,
-			},
-		)
+		.ephemeral_subscribe_as_root(RQL, Params::None, EphemeralSubscriptionRows::default())
 		.expect("subscribe without hydration");
 
 	let forward = Row {

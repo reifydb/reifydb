@@ -2,14 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Batches(usize);
+pub struct Commits(usize);
 
-impl Batches {
-	pub const fn new(batches: usize) -> Self {
-		Self(batches)
+impl Commits {
+	pub const fn new(commits: usize) -> Self {
+		Self(commits)
 	}
 
-	pub const fn batches(self) -> usize {
+	pub const fn commits(self) -> usize {
 		self.0
 	}
 }

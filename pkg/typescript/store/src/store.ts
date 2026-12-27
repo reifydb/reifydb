@@ -56,7 +56,7 @@ export class Store {
     }
 
     ephemeralSubscribe<S extends ShapeNode, P extends object | null>(spec: ReadSpec<S, P>, params: NoInfer<P>): Release {
-        const key = entryKey(spec.rql, params, spec.shape);
+        const key = entryKey(spec.rql, params, spec.shape, spec.config);
         const sub = this.subscriptions.get(key) ?? this.open(key, spec.rql, params, spec.shape, spec.config);
         sub.refcount += 1;
         let released = false;
@@ -80,7 +80,7 @@ export class Store {
         spec: ReadSpec<S, P>,
         params: NoInfer<P>
     ): Promise<SpecData<ReadSpec<S, P>>> {
-        const key = entryKey(spec.rql, params, spec.shape);
+        const key = entryKey(spec.rql, params, spec.shape, spec.config);
         const tuple = Array.isArray(spec.shape);
         const shapes = (tuple ? spec.shape : [spec.shape]) as readonly ShapeNode[];
         if (this.state.getState().entries[key] === undefined) {
@@ -116,7 +116,7 @@ export class Store {
         spec: ReadSpec<S, P>,
         params: NoInfer<P>
     ): Entry<SpecData<ReadSpec<S, P>>> {
-        const entry = this.state.getState().entries[entryKey(spec.rql, params, spec.shape)]
+        const entry = this.state.getState().entries[entryKey(spec.rql, params, spec.shape, spec.config)]
             ?? (Array.isArray(spec.shape) ? tupleLoading(spec.shape.length) : LOADING);
         return entry as Entry<SpecData<ReadSpec<S, P>>>;
     }
@@ -155,6 +155,12 @@ export class Store {
             onInsert: merge,
             onUpdate: merge,
             onRemove: rows => {
+                if (!sub.closed) {
+                    this.update(key, entry => removeRows(entry, rows));
+                }
+            },
+            onEnter: merge,
+            onLeave: rows => {
                 if (!sub.closed) {
                     this.update(key, entry => removeRows(entry, rows));
                 }

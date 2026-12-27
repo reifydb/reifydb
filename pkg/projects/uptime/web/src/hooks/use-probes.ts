@@ -12,7 +12,7 @@ const probeShape = Shape.object({
 })
 
 export const probes = rql(probeShape)`from uptime::probes`.options({
-  config: { hydration: { enabled: true, maxRows: 1000 } },
+  config: { hydrate: 1000 },
 })
 
 type ProbeRow = InferShape<typeof probeShape>

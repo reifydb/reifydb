@@ -9,6 +9,8 @@ import { decodeTile } from './pixels'
 
 export const CHUNK_ROWS = 8
 
+const CHUNK_TILES = CHUNK_ROWS * TILES_PER_SIDE
+
 export const TILE_RQL = 'from canvas::tile filter { tile in $keys } map { tile, pixels, #commit_version }'
 
 type Row = Record<string, unknown>
@@ -46,8 +48,9 @@ export class TileStream {
       chunks.push({
         rql: TILE_RQL,
         params: { keys: chunkKeys(row) },
-        config: { hydration: { enabled: true } },
+        config: { hydrate: CHUNK_TILES },
         callbacks: {
+          onEnter: (rows: Row[]) => void this.receive(rows),
           onInsert: (rows: Row[]) => void this.receive(rows),
           onUpdate: (rows: Row[]) => void this.receive(rows),
           onClosed: this.onClosed,

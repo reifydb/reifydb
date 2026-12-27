@@ -5,7 +5,7 @@ use reifydb_value::{
 	util::hex::encode,
 	value::{
 		Value,
-		diff_type::DiffType,
+		change_op::ChangeOp,
 		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
@@ -86,7 +86,7 @@ pub fn convert_frames(frames: &[Frame]) -> Result<Vec<ResponseFrame>, Error> {
 		}
 
 		result.push(ResponseFrame {
-			op: frame.op.map(DiffType::as_u8),
+			op: frame.op.map(ChangeOp::as_u8),
 			columns,
 		});
 	}

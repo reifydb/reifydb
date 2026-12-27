@@ -6,7 +6,7 @@ pub(crate) mod scratch;
 mod varlen;
 
 use reifydb_value::value::{
-	diff_type::DiffType,
+	change_op::ChangeOp,
 	value_type::{ValueType, field::FieldType},
 };
 use scratch::Scratch;
@@ -86,7 +86,7 @@ fn encode_frame(frame: &Frame, buf: &mut Vec<u8>, options: &EncodeOptions) -> Re
 	encode_frame_columns(frame, buf, options)?;
 
 	let frame_size = (buf.len() - frame_start) as u32;
-	let op = frame.op.map_or(0, DiffType::as_u8);
+	let op = frame.op.map_or(0, ChangeOp::as_u8);
 	write_frame_header(buf, frame_start, row_count, column_count, op, frame_size);
 	Ok(())
 }

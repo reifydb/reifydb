@@ -4,6 +4,7 @@
 use std::{
 	collections::{BTreeMap, BTreeSet, VecDeque},
 	num::NonZeroU64,
+	ops::ControlFlow,
 };
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
@@ -46,22 +47,26 @@ pub fn backfill<S: Scan>(
 	scan: &mut S,
 	sources: &BTreeSet<ObjectId>,
 	batch_size: NonZeroU64,
-	consume: impl FnMut(&mut S, Change, &RowLayout) -> Result<(), ValueError>,
+	mut consume: impl FnMut(&mut S, Change, &RowLayout) -> Result<(), ValueError>,
 ) -> Result<(), ValueError> {
 	let sources = sources.iter().map(|&source| (source, ScanPartitions::All)).collect();
-	backfill_partitioned(scan, &sources, batch_size, consume)
+	backfill_partitioned(scan, &sources, batch_size, |scan, change, layout| {
+		consume(scan, change, layout).map(ControlFlow::Continue)
+	})
 }
 
 pub fn backfill_partitioned<S: Scan>(
 	scan: &mut S,
 	sources: &BTreeMap<ObjectId, ScanPartitions>,
 	batch_size: NonZeroU64,
-	mut consume: impl FnMut(&mut S, Change, &RowLayout) -> Result<(), ValueError>,
+	mut consume: impl FnMut(&mut S, Change, &RowLayout) -> Result<ControlFlow<()>, ValueError>,
 ) -> Result<(), ValueError> {
 	let mut sources = ScanSources::new(sources.iter().map(|(source, partitions)| (*source, partitions.clone())));
 	while let Some((changes, layout)) = sources.next_change(scan, batch_size)? {
 		for change in changes {
-			consume(scan, change, &layout)?;
+			if consume(scan, change, &layout)?.is_break() {
+				return Ok(());
+			}
 		}
 	}
 	Ok(())

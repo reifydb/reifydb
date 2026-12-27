@@ -10,7 +10,7 @@ use reifydb_client::{
 	EphemeralSubscribeItem, EphemeralSubscriptionConfig, GrpcClient, GrpcClientOptions, ReconnectOptions, Value,
 	WireFormat, reconnect_attempts::ReconnectAttempts,
 };
-use reifydb_value::value::duration::Duration;
+use reifydb_value::value::{duration::Duration, ephemeral_subscription::hydrate_rows::HydrateRows};
 use tokio::{
 	runtime::Runtime,
 	sync::mpsc,
@@ -77,7 +77,10 @@ fn reconnect_transparently_ephemeral_resubscribes_standalone() {
 		let mut sub = client
 			.ephemeral_subscribe(&[EphemeralSubscribeItem::new(
 				&format!("from test::{}", table),
-				EphemeralSubscriptionConfig::default(),
+				EphemeralSubscriptionConfig {
+					hydrate: Some(HydrateRows::new(100)),
+					..Default::default()
+				},
 			)])
 			.await
 			.unwrap()
@@ -127,8 +130,20 @@ fn reconnect_ephemeral_resubscribes_every_item_of_one_call() {
 		let query_b = format!("from test::{}", table_b);
 		let mut handles = client
 			.ephemeral_subscribe(&[
-				EphemeralSubscribeItem::new(&query_a, EphemeralSubscriptionConfig::default()),
-				EphemeralSubscribeItem::new(&query_b, EphemeralSubscriptionConfig::default()),
+				EphemeralSubscribeItem::new(
+					&query_a,
+					EphemeralSubscriptionConfig {
+						hydrate: Some(HydrateRows::new(100)),
+						..Default::default()
+					},
+				),
+				EphemeralSubscribeItem::new(
+					&query_b,
+					EphemeralSubscriptionConfig {
+						hydrate: Some(HydrateRows::new(100)),
+						..Default::default()
+					},
+				),
 			])
 			.await
 			.unwrap();

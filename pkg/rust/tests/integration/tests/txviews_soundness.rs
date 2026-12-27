@@ -11,14 +11,22 @@ use std::{
 };
 
 use reifydb::{
-	ConfigKey, DurableConsumeOptions, DurableConsumer, DurableMark, Frame, HydrationConfig, Params, SqliteConfig,
-	Value,
-	value::value::{diff_type::DiffType, duration::Duration, identity::IdentityId},
+	ConfigKey, DurableConsumeOptions, DurableConsumer, DurableMark, EphemeralSubscriptionRows, Frame, Params,
+	SqliteConfig, Value,
+	value::value::{
+		change_op::ChangeOp, duration::Duration, ephemeral_subscription::hydrate_rows::HydrateRows,
+		identity::IdentityId,
+	},
 };
 use reifydb_testing::{assert::rows, db::TestDb, prelude::*, tempdir::temp_dir};
 use reifydb_value::params;
 
 const TIMEOUT: Duration = Duration::from_seconds_const(30);
+
+const ROWS_ALL: EphemeralSubscriptionRows = EphemeralSubscriptionRows {
+	hydrate: Some(HydrateRows::new(100_000)),
+	rows_max: None,
+};
 
 const SOURCE: &str = "CREATE TABLE m::l { id: int32, k: Option(int32), v: int32 }";
 
@@ -403,25 +411,25 @@ impl Subscriber {
 				let body = render(&body);
 				let known = self.held.get(&number).cloned();
 				match (op, known) {
-					(DiffType::Insert, None) => {
+					(ChangeOp::Insert | ChangeOp::Enter, None) => {
 						self.held.insert(number, body);
 					}
-					(DiffType::Insert, Some(old)) => {
+					(ChangeOp::Insert | ChangeOp::Enter, Some(old)) => {
 						self.faults.push(format!(
 							"insert of row {number} `{body}` that is already held as `{old}`"
 						));
 						self.held.insert(number, body);
 					}
-					(DiffType::Update, Some(_)) => {
+					(ChangeOp::Update, Some(_)) => {
 						self.held.insert(number, body);
 					}
-					(DiffType::Update, None) => {
+					(ChangeOp::Update, None) => {
 						self.faults.push(format!(
 							"update of row {number} `{body}` that was never inserted"
 						));
 						self.held.insert(number, body);
 					}
-					(DiffType::Remove, Some(old)) => {
+					(ChangeOp::Remove | ChangeOp::Leave, Some(old)) => {
 						if old != body {
 							self.faults.push(format!(
 								"remove of row {number} carries `{body}`, held is `{old}`"
@@ -429,7 +437,7 @@ impl Subscriber {
 						}
 						self.held.remove(&number);
 					}
-					(DiffType::Remove, None) => {
+					(ChangeOp::Remove | ChangeOp::Leave, None) => {
 						self.faults.push(format!(
 							"remove of row {number} `{body}` that is not held"
 						));
@@ -477,10 +485,8 @@ fn feed_divergence(feed: &Feed, reader: Reader, seed: u64, batches: &[Vec<String
 	for statement in feed.ddl {
 		db.admin(statement);
 	}
-	let subscribe = || {
-		db.ephemeral_subscribe_as_root(feed.subscription, Params::None, HydrationConfig::default())
-			.expect("subscribe")
-	};
+	let subscribe =
+		|| db.ephemeral_subscribe_as_root(feed.subscription, Params::None, ROWS_ALL).expect("subscribe");
 	let mut subscriber = Subscriber::default();
 	let subscribe_at = match reader {
 		Reader::EveryBatch | Reader::EveryFourth => 0,
@@ -699,7 +705,7 @@ fn subscribers_that_join_while_a_writer_commits_each_hold_the_query_result() {
 				thread::sleep(StdDuration::from_millis(15));
 				let query = queries[round % queries.len()];
 				let subscription = db
-					.ephemeral_subscribe_as_root(query, Params::None, HydrationConfig::default())
+					.ephemeral_subscribe_as_root(query, Params::None, ROWS_ALL)
 					.expect("subscribe");
 				joined.push((query, !writer.is_finished(), subscription));
 			}
@@ -748,9 +754,7 @@ fn a_bulk_insert_reaches_a_transactional_view_like_an_rql_insert() {
 fn a_subscriber_that_never_drains_is_told_it_overran_and_gets_no_partial_stream() {
 	// Without the overrun mark a slow subscriber reads a stream with a silent hole in it.
 	let db = view_db();
-	let subscription = db
-		.ephemeral_subscribe_as_root("FROM m::l", Params::None, HydrationConfig::default())
-		.expect("subscribe");
+	let subscription = db.ephemeral_subscribe_as_root("FROM m::l", Params::None, ROWS_ALL).expect("subscribe");
 	for id in 0..1200 {
 		db.command(&format!("INSERT m::l [{{ id: {id}, k: 1, v: 1 }}]"));
 	}

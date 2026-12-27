@@ -56,7 +56,6 @@ fn an_ephemeral_subscribe_racing_an_overtaken_terminate_ends_live_or_terminated_
 				let mut query = engine.begin_query(IdentityId::system()).expect("begin query");
 				service.register_ephemeral_subscription(
 					FlowDag::builder(FlowId(SUBSCRIPTION.0)).build(),
-					false,
 					context(),
 					&mut Transaction::Query(&mut query),
 				)

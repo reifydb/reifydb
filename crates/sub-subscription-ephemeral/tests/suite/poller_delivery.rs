@@ -7,7 +7,7 @@ use reifydb::{
 	Clock, MockClock,
 	codec::wire::WireFormat as ClientWireFormat,
 	engine::ephemeral_subscription::EphemeralSubscriptionServiceRef,
-	model::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch},
+	model::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedCommit},
 	runtime::{context::rng::Rng, sync::mutex::Mutex},
 	sub_core::{
 		registry::EphemeralSubscriptionRegistry,
@@ -19,7 +19,7 @@ use reifydb::{
 		error::Diagnostic,
 		value::{
 			Value,
-			diff_type::DiffType,
+			change_op::ChangeOp,
 			duration::Duration,
 			uuid::Uuid7,
 			value_type::{ValueType, field::FieldType},
@@ -92,7 +92,7 @@ fn first_value(frame: &Frame) -> i64 {
 	}
 }
 
-fn stage(id: EphemeralSubscriptionId, values: &[i64]) -> HashMap<EphemeralSubscriptionId, Vec<StagedBatch>> {
+fn stage(id: EphemeralSubscriptionId, values: &[i64]) -> HashMap<EphemeralSubscriptionId, Vec<StagedCommit>> {
 	let mut staged = HashMap::new();
 	staged.insert(
 		id,
@@ -111,11 +111,11 @@ fn stage(id: EphemeralSubscriptionId, values: &[i64]) -> HashMap<EphemeralSubscr
 					},
 				)])
 				.unwrap();
-				(
-					DiffType::Insert,
+				vec![(
+					ChangeOp::Insert,
 					Arc::new(layout),
 					vec![Row::new(Default::default(), vec![Value::Int64(value)].into())],
-				)
+				)]
 			})
 			.collect(),
 	);
@@ -131,7 +131,7 @@ struct Fixture {
 	_db: TestDb,
 }
 
-fn fixture(warming_cap: Option<usize>) -> Fixture {
+fn fixture(warming: bool) -> Fixture {
 	let clock = Clock::Mock(MockClock::from_millis(1000));
 	let rng = Rng::seeded(42);
 
@@ -146,7 +146,7 @@ fn fixture(warming_cap: Option<usize>) -> Fixture {
 		Uuid7::generate(&clock, &rng),
 		sink.clone(),
 		(),
-		warming_cap,
+		warming,
 		Duration::zero(),
 		Duration::zero(),
 	);
@@ -174,19 +174,19 @@ fn a_staged_batch_reaches_the_sink_through_the_poller() {
 	// The poller is the only thing joining the store to a sink. Every other test in this crate
 	// observes delivery by reaching into the store directly, so without this one the entire
 	// store-to-sink leg can be dead while the suite stays green.
-	let f = fixture(None);
+	let f = fixture(false);
 
 	f.store.commit_staged(stage(f.id, &[7, 8]));
 	f.poller.poll_all(f.registry.as_ref());
 
 	assert_eq!(f.sink.values(), vec![7, 8], "the poller must carry staged batches all the way to the sink");
-	assert_eq!(f.store.pending_batches(), 0, "and must leave nothing behind in the store");
+	assert_eq!(f.store.pending_commits(), 0, "and must leave nothing behind in the store");
 }
 
 #[test]
 fn a_warming_ephemeral_subscription_holds_its_changes_until_it_is_promoted() {
 	// Pushing live changes ahead of the snapshot, or dropping them at promote, breaks the hydration hand-off.
-	let f = fixture(Some(8));
+	let f = fixture(true);
 
 	f.store.commit_staged(stage(f.id, &[1, 2]));
 	f.poller.poll_all(f.registry.as_ref());

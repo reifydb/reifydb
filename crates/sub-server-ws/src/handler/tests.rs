@@ -65,7 +65,7 @@ fn a_closing_connection_that_cannot_unregister_its_ephemeral_subscriptions_fails
 		connection_id,
 		WsWireSink::new(push_tx),
 		WireFormat::Frames,
-		None,
+		false,
 		Duration::zero(),
 		Duration::zero(),
 	);

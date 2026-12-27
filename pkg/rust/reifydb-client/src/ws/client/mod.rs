@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 use std::{
-	collections::HashMap,
+	collections::{HashMap, HashSet},
 	sync::{Arc, OnceLock, atomic::AtomicU64},
 };
 
@@ -70,6 +70,7 @@ pub(crate) struct Shared {
 	active_subs: Arc<Mutex<HashMap<u64, SubEntry>>>,
 	server_to_client_sub: Arc<Mutex<HashMap<String, u64>>>,
 	pending_sub_acks: Arc<Mutex<HashMap<String, Vec<u64>>>>,
+	resubscribing: Arc<Mutex<HashSet<String>>>,
 	durable_consumers: Arc<Mutex<HashMap<String, DurableEntry>>>,
 	pending_durable_consumes: Arc<Mutex<HashMap<String, DurableEntry>>>,
 	format: WireFormat,
@@ -138,6 +139,7 @@ impl WsClient {
 			active_subs: Arc::new(Mutex::new(HashMap::new())),
 			server_to_client_sub: Arc::new(Mutex::new(HashMap::new())),
 			pending_sub_acks: Arc::new(Mutex::new(HashMap::new())),
+			resubscribing: Arc::new(Mutex::new(HashSet::new())),
 			durable_consumers: Arc::new(Mutex::new(HashMap::new())),
 			pending_durable_consumes: Arc::new(Mutex::new(HashMap::new())),
 			format: options.format,

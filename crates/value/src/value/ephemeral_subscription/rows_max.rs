@@ -4,9 +4,9 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-pub struct HydrationRows(u64);
+pub struct RowsMax(u64);
 
-impl HydrationRows {
+impl RowsMax {
 	pub const fn new(rows: u64) -> Self {
 		Self(rows)
 	}

@@ -25,7 +25,8 @@ impl<'a> ServerEphemeralSubscribeHost<'a> {
 			state.engine_clone(),
 			state.clock().clone(),
 			state.rng().clone(),
-			state.ephemeral_subscribe_hydration_rows_max(),
+			state.ephemeral_subscribe_rows_max(),
+			state.ephemeral_subscribe_rows_default(),
 			state.ephemeral_subscribe_min_throttle(),
 			state.ephemeral_subscribe_min_linger(),
 		);

@@ -22,7 +22,7 @@ use reifydb_value::{
 	error::Diagnostic,
 	value::{
 		Value,
-		diff_type::DiffType,
+		change_op::ChangeOp,
 		uuid::Uuid7,
 		value_type::{ValueType, field::FieldType},
 	},
@@ -58,7 +58,7 @@ impl WireSink for OpenSink {
 }
 
 fn encoded_change() -> Vec<u8> {
-	let frames = vec![int64_frame("v", 99).with_op(DiffType::Insert)];
+	let frames = vec![int64_frame("v", 99).with_op(ChangeOp::Insert)];
 	encode_frames(&frames, &EncodeOptions::fast()).unwrap()
 }
 

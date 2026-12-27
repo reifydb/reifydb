@@ -125,7 +125,6 @@ pub struct RingBufferScan {
 	context: Arc<QueryContext>,
 	opened: bool,
 	system_columns: Vec<SystemColumn>,
-	newest_first: bool,
 	oldest_first: bool,
 	merge: Option<OldestFirstMerge>,
 }
@@ -175,7 +174,7 @@ impl RingBufferScan {
 	) -> Result<Self, ValueError> {
 		let system_columns = ring_system_columns(&ringbuffer);
 		let source = ring_source(&ringbuffer, partition);
-		Self::over(source, system_columns, false, context, rx)
+		Self::over(source, system_columns, context, rx)
 	}
 
 	pub fn for_view(
@@ -186,13 +185,12 @@ impl RingBufferScan {
 	) -> Result<Self, ValueError> {
 		let source = view_source(&view, partition)?;
 		let system_columns = source_system_columns(!view.def().partition_by().is_empty(), false, true);
-		Self::over(source, system_columns, true, context, rx)
+		Self::over(source, system_columns, context, rx)
 	}
 
 	fn over(
 		source: RingSource,
 		system_columns: Vec<SystemColumn>,
-		newest_first: bool,
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
 	) -> Result<Self, ValueError> {
@@ -217,14 +215,12 @@ impl RingBufferScan {
 			context,
 			opened: false,
 			system_columns,
-			newest_first,
 			oldest_first: false,
 			merge: None,
 		})
 	}
 
 	pub(crate) fn oldest_first(mut self) -> Self {
-		self.newest_first = false;
 		self.oldest_first = true;
 		self
 	}
@@ -255,7 +251,7 @@ impl RingBufferScan {
 		let listed = &self.partitions[index];
 		let after = head_cursor(listed);
 		let mut loaded = self.source.oldest(txn, listed.partition.clone(), after, usize::MAX)?;
-		if self.newest_first {
+		if !self.oldest_first {
 			loaded.reverse();
 		}
 		Ok(loaded)

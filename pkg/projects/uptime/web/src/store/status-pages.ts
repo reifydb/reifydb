@@ -10,7 +10,7 @@ export const statusPages = rql(
     title: Shape.utf8(),
     created_at: Shape.datetime(),
   }),
-)`from uptime::status_pages`.options({ config: { hydration: { enabled: true, maxRows: 1000 } } })
+)`from uptime::status_pages`.options({ config: { hydrate: 1000 } })
 
 export type StatusPageRow = InferShape<typeof statusPages.shape>
 
@@ -20,6 +20,6 @@ export const statusPageMonitors = rql(
     monitor_id: Shape.uuid7(),
     position: Shape.int16(),
   }),
-)`from uptime::status_page_monitors`.options({ config: { hydration: { enabled: true, maxRows: 10000 } } })
+)`from uptime::status_page_monitors`.options({ config: { hydrate: 1024 } })
 
 export type StatusPageMonitorRow = InferShape<typeof statusPageMonitors.shape>

@@ -13,7 +13,7 @@ fn quiescent_state() -> SettleState {
 		flow_caught_up: Some(CommitVersion(10)),
 		released: CommitVersion(10),
 		subscription: CommitVersion(10),
-		pending_batches: 3,
+		pending_commits: 3,
 	}
 }
 
@@ -23,7 +23,7 @@ fn quiescence_needs_all_four_signals() {
 	// caught-up commit log consumer says nothing about whether a deferred flow materialized its
 	// output, and an idle ready queue says nothing about work still parked on a timer. Drop
 	// any one clause and this fails.
-	let previous = Some(quiescent_state().pending_batches);
+	let previous = Some(quiescent_state().pending_commits);
 	assert!(quiescent_state().is_quiescent(previous), "the all-signals-satisfied state must be quiescent");
 
 	let mut actors = quiescent_state();
@@ -39,7 +39,7 @@ fn quiescence_needs_all_four_signals() {
 	assert!(!consumer.is_quiescent(previous), "a commit log consumer behind its producer still has work");
 
 	let mut staged = quiescent_state();
-	staged.pending_batches += 1;
+	staged.pending_commits += 1;
 	assert!(!staged.is_quiescent(previous), "a batch staged during the last pass means work was produced");
 
 	assert!(!quiescent_state().is_quiescent(None), "nothing can be concluded before the first pass");

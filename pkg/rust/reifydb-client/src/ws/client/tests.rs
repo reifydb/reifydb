@@ -10,7 +10,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{
 		Value,
-		diff_type::DiffType,
+		change_op::ChangeOp,
 		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
@@ -23,7 +23,7 @@ use crate::{
 };
 
 fn update_frame(id: i32) -> Frame {
-	int32_frame("id", id).with_op(DiffType::Update)
+	int32_frame("id", id).with_op(ChangeOp::Update)
 }
 
 fn rbcf(frames: &[Frame]) -> Vec<u8> {
@@ -93,7 +93,7 @@ fn malformed_body() -> JsonValue {
 }
 
 fn valid_body() -> JsonValue {
-	let frame = int32_frame("id", 7).with_op(DiffType::Update);
+	let frame = int32_frame("id", 7).with_op(ChangeOp::Update);
 	json!({ "frames": convert_frames(&[frame]).expect("the frame converts") })
 }
 

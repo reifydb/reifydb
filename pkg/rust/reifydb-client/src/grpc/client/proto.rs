@@ -11,7 +11,10 @@ use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	fragment::sources::WithSources,
 	params::Params,
-	value::{Value, ephemeral_subscription::hydration_rows::HydrationRows},
+	value::{
+		Value,
+		ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax},
+	},
 };
 use serde_json::from_str as serde_json_from_str;
 use tonic::{Code, Status};
@@ -20,8 +23,8 @@ use crate::{
 	ephemeral_subscription::EphemeralSubscriptionConfig,
 	error::ClientError,
 	grpc::generated::{
-		EphemeralSubscribeOptions as ProtoEphemeralSubscribeOptions, HydrationOptions as ProtoHydrationOptions,
-		NamedParams, OrdinalParams, Params as ProtoParams, TypedValue, params::Params as ProtoParamsOneof,
+		EphemeralSubscribeOptions as ProtoEphemeralSubscribeOptions, NamedParams, OrdinalParams,
+		Params as ProtoParams, TypedValue, params::Params as ProtoParamsOneof,
 	},
 };
 
@@ -63,10 +66,8 @@ pub(crate) fn ephemeral_subscription_options_to_proto(
 	config: &EphemeralSubscriptionConfig,
 ) -> Result<ProtoEphemeralSubscribeOptions, ValueError> {
 	Ok(ProtoEphemeralSubscribeOptions {
-		hydration: Some(ProtoHydrationOptions {
-			enabled: Some(config.hydration.enabled),
-			max_rows: config.hydration.rows_max.map(HydrationRows::rows),
-		}),
+		hydrate: config.hydrate.map(HydrateRows::rows),
+		max_rows: config.rows_max.map(RowsMax::rows),
 		throttle: config
 			.throttle
 			.map(|throttle| value_to_typed_value(Value::Duration(throttle.duration())))

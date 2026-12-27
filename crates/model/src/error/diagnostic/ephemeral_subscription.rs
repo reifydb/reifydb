@@ -34,33 +34,18 @@ pub fn ephemeral_subscription_operation_unsupported(operation: &str) -> Diagnost
 	}
 }
 
-pub fn hydration_row_cap_exceeded(cap: u64, advice: &str) -> Diagnostic {
-	Diagnostic {
-		code: "ESUBS_006".to_string(),
-		rql: None,
-		message: format!("ephemeral subscription hydration exceeds max_rows={}", cap),
-		fragment: Fragment::None,
-		label: Some("hydration row cap exceeded".to_string()),
-		help: Some(advice.to_string()),
-		column: None,
-		notes: vec![],
-		cause: None,
-		operator_chain: None,
-	}
-}
-
 pub fn ephemeral_subscription_lagged(id: u64, capacity: usize, overrun: u16) -> Diagnostic {
 	Diagnostic {
 		code: "ESUBS_005".to_string(),
 		rql: None,
 		message: format!(
-			"ephemeral subscription {} overran its {} batch capacity by {} batches and was closed",
+			"ephemeral subscription {} overran its {} commit capacity by {} commits and was closed",
 			id, capacity, overrun
 		),
 		fragment: Fragment::None,
 		label: Some("the subscriber did not consume changes fast enough".to_string()),
 		help: Some(format!(
-			"resubscribe to receive a fresh snapshot; the change stream cannot be resumed because the missed batches are gone, and a subscriber that overran by {} needs either a faster consumer or a capacity above {}",
+			"resubscribe with hydrate to receive existing rows again; the change stream cannot be resumed because the missed commits are gone, and a subscriber that overran by {} needs either a faster consumer or a capacity above {}",
 			overrun, capacity
 		)),
 		column: None,
@@ -70,14 +55,14 @@ pub fn ephemeral_subscription_lagged(id: u64, capacity: usize, overrun: u16) -> 
 	}
 }
 
-pub fn hydration_rows_max_zero() -> Diagnostic {
+pub fn rows_option_zero(option: &str) -> Diagnostic {
 	Diagnostic {
 		code: "ESUBS_007".to_string(),
 		rql: None,
-		message: "hydration.max_rows must be greater than zero (use enabled: false to disable)".to_string(),
+		message: format!("expected a positive number of rows for '{}', found `0`", option),
 		fragment: Fragment::None,
-		label: Some("expected a positive integer".to_string()),
-		help: Some("set hydration.max_rows above zero, or set hydration.enabled to false".to_string()),
+		label: Some("expected at least one row".to_string()),
+		help: Some(format!("set {} to 1 or more, or leave it out", option)),
 		column: None,
 		notes: vec![],
 		cause: None,

@@ -21,11 +21,13 @@ interface Seen {
   inserted: EphemeralSubscriptionRow<any>[]
   updated: EphemeralSubscriptionRow<any>[]
   removed: EphemeralSubscriptionRow<any>[]
+  entered: EphemeralSubscriptionRow<any>[]
+  left: EphemeralSubscriptionRow<any>[]
   errors: Error[]
 }
 
 function collector(): Seen {
-  return { inserted: [], updated: [], removed: [], errors: [] }
+  return { inserted: [], updated: [], removed: [], entered: [], left: [], errors: [] }
 }
 
 function callbacks(seen: Seen) {
@@ -33,6 +35,8 @@ function callbacks(seen: Seen) {
     onInsert: (rows: EphemeralSubscriptionRow<any>[]) => seen.inserted.push(...rows),
     onUpdate: (rows: EphemeralSubscriptionRow<any>[]) => seen.updated.push(...rows),
     onRemove: (rows: EphemeralSubscriptionRow<any>[]) => seen.removed.push(...rows),
+    onEnter: (rows: EphemeralSubscriptionRow<any>[]) => seen.entered.push(...rows),
+    onLeave: (rows: EphemeralSubscriptionRow<any>[]) => seen.left.push(...rows),
     onError: (error: Error) => seen.errors.push(error),
   }
 }
@@ -93,20 +97,23 @@ describe('subscriptions over the native bridge', () => {
   })
 
   it('delivers rows that predate the subscription', async () => {
-    // Uptime subscribes to views that already hold data. Without hydration the page would render
+    // Uptime subscribes to views that already hold data. Without hydrate the page would render
     // empty until the next write happened to arrive, which is not a state the app ever recovers
     // from on its own.
     await client.command('insert app::t [{ id: 1, val: 10 }, { id: 2, val: 20 }]', null, [])
 
     const seen = collector()
-    // No barrier here on purpose: hydration is part of what subscribe promises.
-    await client.ephemeralSubscribe([{ rql: 'from app::v map { id, val }', shape: rowShape, callbacks: callbacks(seen) }])
+    // No barrier here on purpose: hydrate is part of what subscribe promises.
+    await client.ephemeralSubscribe([
+      { rql: 'from app::v map { id, val }', shape: rowShape, callbacks: callbacks(seen), config: { hydrate: 10 } },
+    ])
 
-    expect(seen.inserted.map((row) => row.id).sort()).toEqual([1, 2])
+    expect(seen.entered.map((row) => row.id).sort()).toEqual([1, 2])
+    expect(seen.inserted).toEqual([])
   })
 
-  it('starts empty when hydration is switched off', async () => {
-    // The counterpart to the test above: it is what shows the rows there came from hydration and
+  it('starts empty without hydrate', async () => {
+    // The counterpart to the test above: it is what shows the rows there came from hydrate and
     // not from forward changes that happened to arrive late.
     await client.command('insert app::t [{ id: 1, val: 10 }]', null, [])
     await client.caughtUp()
@@ -118,7 +125,6 @@ describe('subscriptions over the native bridge', () => {
         rql: 'from app::v map { id, val }',
         shape: rowShape,
         callbacks: callbacks(seen),
-        config: { hydration: { enabled: false } },
       },
     ])
 
@@ -126,6 +132,7 @@ describe('subscriptions over the native bridge', () => {
     await client.caughtUp()
 
     expect(seen.inserted.map((row) => row.id)).toEqual([2])
+    expect(seen.entered).toEqual([])
     expect(seen.errors).toEqual([])
   })
 
@@ -135,7 +142,9 @@ describe('subscriptions over the native bridge', () => {
     await client.command('insert app::t [{ id: 1, val: 10 }]', null, [])
 
     const seen = collector()
-    await client.ephemeralSubscribe([{ rql: 'from app::v map { id, val }', shape: rowShape, callbacks: callbacks(seen) }])
+    await client.ephemeralSubscribe([
+      { rql: 'from app::v map { id, val }', shape: rowShape, callbacks: callbacks(seen), config: { hydrate: 10 } },
+    ])
 
     await client.command('update app::t { val: 99 } filter { id == 1 }', null, [])
     await client.caughtUp()
@@ -239,12 +248,14 @@ describe('subscriptions over the native bridge', () => {
     const first = collector()
     const second = collector()
     await client.ephemeralSubscribe([
-      { rql: 'from app::v map { id, val }', shape: rowShape, callbacks: callbacks(first) },
-      { rql: 'from app::w map { id, val }', shape: rowShape, callbacks: callbacks(second) },
+      { rql: 'from app::v map { id, val }', shape: rowShape, callbacks: callbacks(first), config: { hydrate: 10 } },
+      { rql: 'from app::w map { id, val }', shape: rowShape, callbacks: callbacks(second), config: { hydrate: 10 } },
     ])
 
-    expect(first.inserted).toEqual([expect.objectContaining({ id: 1, val: 10 })])
-    expect(second.inserted).toEqual([expect.objectContaining({ id: 2, val: 20 })])
+    expect(first.entered).toEqual([expect.objectContaining({ id: 1, val: 10 })])
+    expect(second.entered).toEqual([expect.objectContaining({ id: 2, val: 20 })])
+    expect(first.inserted).toEqual([])
+    expect(second.inserted).toEqual([])
   })
 
   it('stops delivering to every subscription once the batch is unsubscribed', async () => {

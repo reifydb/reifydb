@@ -18,7 +18,7 @@ use reifydb_sub_server_ws::ephemeral_subscription::registry::{EphemeralSubscript
 use reifydb_subscription::delivery::EphemeralSubscriptionDelivery;
 use reifydb_value::value::{
 	Value,
-	diff_type::DiffType,
+	change_op::ChangeOp,
 	uuid::Uuid7,
 	value_type::{ValueType, field::FieldType},
 };
@@ -26,7 +26,7 @@ use tokio::sync::mpsc::unbounded_channel;
 
 fn change(column: (RowLayout, Vec<Row>)) -> Vec<Frame> {
 	let frame = frame_from_rows(column);
-	vec![frame.with_op(DiffType::Insert)]
+	vec![frame.with_op(ChangeOp::Insert)]
 }
 
 fn int32() -> (RowLayout, Vec<Row>) {

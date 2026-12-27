@@ -11,7 +11,7 @@ use reifydb_value::{
 	fragment::sources::WithSources,
 	value::{
 		Value,
-		diff_type::DiffType,
+		change_op::ChangeOp,
 		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
@@ -28,7 +28,7 @@ use crate::{
 };
 
 fn update_frame(id: i32) -> Frame {
-	int32_frame("id", id).with_op(DiffType::Update)
+	int32_frame("id", id).with_op(ChangeOp::Update)
 }
 
 fn rbcf(frames: &[Frame]) -> Vec<u8> {

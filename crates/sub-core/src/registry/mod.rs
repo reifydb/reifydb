@@ -5,7 +5,7 @@ use std::{collections::HashSet, mem, sync::Arc};
 
 use dashmap::DashMap;
 use reifydb_codec::{frame::Frame, wire::RawChangePayload};
-use reifydb_model::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedBatch};
+use reifydb_model::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedCommit};
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
 use reifydb_value::{
 	error::Diagnostic,
@@ -17,6 +17,8 @@ use tracing::{debug, warn};
 use crate::wire_sink::{ChangeDelivery, WireSink};
 
 mod delivery;
+
+const WARMING_COMMITS_MAX: usize = 1_024;
 
 pub type ConnectionId = Uuid7;
 
@@ -110,30 +112,28 @@ impl FlushGate {
 }
 
 struct WarmingBuffer {
-	buffered: Vec<StagedBatch>,
-	cap: usize,
+	commits: Vec<StagedCommit>,
 	overflowed: bool,
 }
 
 impl WarmingBuffer {
-	fn new(cap: usize) -> Self {
+	fn new() -> Self {
 		Self {
-			buffered: Vec::new(),
-			cap,
+			commits: Vec::new(),
 			overflowed: false,
 		}
 	}
 
-	fn push(&mut self, batch: StagedBatch) {
+	fn push(&mut self, commit: StagedCommit) {
 		if self.overflowed {
 			return;
 		}
-		if self.buffered.len() >= self.cap {
+		if self.commits.len() >= WARMING_COMMITS_MAX {
 			self.overflowed = true;
-			self.buffered.clear();
+			self.commits.clear();
 			return;
 		}
-		self.buffered.push(batch);
+		self.commits.push(commit);
 	}
 }
 
@@ -190,7 +190,7 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 		connection_id: ConnectionId,
 		sink: S,
 		format: S::Format,
-		warming_cap: Option<usize>,
+		warming: bool,
 		throttle: Duration,
 		linger: Duration,
 	) {
@@ -202,13 +202,13 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 				connection_id,
 				format,
 				remote: false,
-				warming: warming_cap.map(WarmingBuffer::new),
+				warming: warming.then(WarmingBuffer::new),
 				pending: EphemeralSubscriptionPending::new(linger, throttle),
 			},
 		);
 		debug!(
-			"Registered subscription {} for connection {} (warming_cap={:?})",
-			ephemeral_subscription_id, connection_id, warming_cap
+			"Registered subscription {} for connection {} (warming={})",
+			ephemeral_subscription_id, connection_id, warming
 		);
 	}
 
@@ -266,8 +266,8 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 				return PromoteResult::Overflowed;
 			}
 			let now = self.clock.now().to_millis();
-			let count = warming.buffered.len();
-			for (op, layout, rows) in warming.buffered {
+			let count = warming.commits.len();
+			for (op, layout, rows) in warming.commits.into_iter().flatten() {
 				let frame = Frame::new(&layout, rows).unwrap_or_else(|error| {
 					panic!(
 						"subscription {} warmed rows do not collect into a frame: {error}",

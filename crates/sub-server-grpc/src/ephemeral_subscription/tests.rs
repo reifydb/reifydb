@@ -15,7 +15,7 @@ use reifydb_sub_core::registry::PromoteResult;
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
 use reifydb_value::value::{
 	Value,
-	diff_type::DiffType,
+	change_op::ChangeOp,
 	duration::Duration,
 	uuid::Uuid7,
 	value_type::{ValueType, field::FieldType},
@@ -27,11 +27,11 @@ use super::*;
 fn deliver(
 	registry: &impl EphemeralSubscriptionDelivery,
 	id: &EphemeralSubscriptionId,
-	op: DiffType,
+	op: ChangeOp,
 	columns: (RowLayout, Vec<Row>),
 ) -> DeliveryResult {
 	let (layout, rows) = columns;
-	registry.try_deliver(id, op, Arc::new(layout), rows)
+	registry.try_deliver(id, vec![(op, Arc::new(layout), rows)])
 }
 
 type Events = mpsc::UnboundedReceiver<Result<EphemeralSubscriptionEvent, Status>>;
@@ -77,18 +77,18 @@ async fn one_flush_coalesces_two_ephemeral_subscriptions_into_one_change_event()
 			connection_id,
 			sink.clone(),
 			WireFormat::Rbcf,
-			None,
+			false,
 			Duration::zero(),
 			Duration::zero(),
 		);
 	}
 
 	assert!(matches!(
-		deliver(&registry, &sub_a, DiffType::Insert, single_int_columns("v", 1)),
+		deliver(&registry, &sub_a, ChangeOp::Insert, single_int_columns("v", 1)),
 		DeliveryResult::Delivered
 	));
 	assert!(matches!(
-		deliver(&registry, &sub_b, DiffType::Insert, single_int_columns("v", 2)),
+		deliver(&registry, &sub_b, ChangeOp::Insert, single_int_columns("v", 2)),
 		DeliveryResult::Delivered
 	));
 
@@ -185,17 +185,17 @@ async fn test_warming_buffers_until_promote() {
 		connection_id,
 		sink,
 		WireFormat::Rbcf,
-		Some(16),
+		true,
 		Duration::zero(),
 		Duration::zero(),
 	);
 
 	assert!(matches!(
-		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1)),
+		deliver(&registry, &sub, ChangeOp::Insert, single_int_columns("v", 1)),
 		DeliveryResult::Delivered
 	));
 	assert!(matches!(
-		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 2)),
+		deliver(&registry, &sub, ChangeOp::Insert, single_int_columns("v", 2)),
 		DeliveryResult::Delivered
 	));
 	registry.flush();
@@ -218,7 +218,7 @@ async fn test_warming_buffers_until_promote() {
 	assert!(rx.try_recv().is_err());
 
 	assert!(matches!(
-		deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 3)),
+		deliver(&registry, &sub, ChangeOp::Insert, single_int_columns("v", 3)),
 		DeliveryResult::Delivered
 	));
 	registry.flush();
@@ -235,18 +235,44 @@ async fn test_warming_overflow_marks_ephemeral_subscription() {
 		connection_id,
 		sink,
 		WireFormat::Rbcf,
-		Some(2),
+		true,
 		Duration::zero(),
 		Duration::zero(),
 	);
 
-	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 1));
-	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 2));
-	deliver(&registry, &sub, DiffType::Insert, single_int_columns("v", 3));
+	for v in 0..1_025 {
+		deliver(&registry, &sub, ChangeOp::Insert, single_int_columns("v", v));
+	}
 
 	match registry.promote_to_live(sub) {
 		PromoteResult::Overflowed => {}
 		other => panic!("expected Overflowed, got {:?}", other),
+	}
+}
+
+#[tokio::test]
+async fn test_warming_at_the_limit_keeps_every_change() {
+	// A limit reached too early would end a healthy subscription while it still gets its start rows.
+	let (registry, connection_id, sink, _rx) = registry_with_sink();
+
+	let sub = EphemeralSubscriptionId(7002);
+	registry.ephemeral_subscribe(
+		sub,
+		connection_id,
+		sink,
+		WireFormat::Rbcf,
+		true,
+		Duration::zero(),
+		Duration::zero(),
+	);
+
+	for v in 0..1_024 {
+		deliver(&registry, &sub, ChangeOp::Insert, single_int_columns("v", v));
+	}
+
+	match registry.promote_to_live(sub) {
+		PromoteResult::Promoted(1_024) => {}
+		other => panic!("expected Promoted(1024), got {:?}", other),
 	}
 }
 

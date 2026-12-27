@@ -45,9 +45,7 @@ pub use dst::DstClient;
 #[cfg(any(feature = "ws", feature = "grpc"))]
 pub use durable_subscription::{DurableConsumeOptions, DurableRecord, DurableRecords};
 #[cfg(any(feature = "ws", feature = "grpc", all(feature = "dst", reifydb_single_threaded)))]
-pub use ephemeral_subscription::{
-	EphemeralSubscribeItem, EphemeralSubscriptionConfig, HydrationConfig, Linger, Throttle,
-};
+pub use ephemeral_subscription::{EphemeralSubscribeItem, EphemeralSubscriptionConfig, Linger, Throttle};
 #[cfg(any(feature = "http", feature = "ws", feature = "grpc"))]
 pub use error::ClientError;
 #[cfg(feature = "grpc")]
@@ -70,7 +68,7 @@ pub use reifydb_codec::frame::{
 use reifydb_codec::json::{to::value_to_json, wire_type::WireValueType};
 pub use reifydb_value as value;
 #[cfg(any(feature = "http", feature = "ws"))]
-use reifydb_value::value::ephemeral_subscription::hydration_rows::HydrationRows;
+use reifydb_value::value::ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax};
 #[cfg(any(feature = "http", feature = "ws", feature = "grpc"))]
 use reifydb_value::value::queue::claim_count::ClaimCount;
 #[cfg(any(feature = "http", feature = "ws"))]
@@ -204,10 +202,8 @@ pub fn params_to_wire(params: Params) -> Option<WireParams> {
 #[cfg(feature = "ws")]
 fn ephemeral_subscription_options_to_wire(config: &EphemeralSubscriptionConfig) -> WireEphemeralSubscribeOptions {
 	WireEphemeralSubscribeOptions {
-		hydration: WireHydrationOptions {
-			enabled: Some(config.hydration.enabled),
-			rows_max: config.hydration.rows_max,
-		},
+		hydrate: config.hydrate,
+		rows_max: config.rows_max,
 		throttle: config.throttle.map(|throttle| value_to_wire(Value::Duration(throttle.duration()))),
 		linger: config.linger.map(|linger| value_to_wire(Value::Duration(linger.duration()))),
 	}
@@ -280,18 +276,12 @@ pub struct QueryRequest {
 
 #[cfg(any(feature = "http", feature = "ws"))]
 #[derive(Debug, Serialize, Deserialize)]
-pub struct WireHydrationOptions {
+pub struct WireEphemeralSubscribeOptions {
 	#[serde(skip_serializing_if = "Option::is_none")]
-	pub enabled: Option<bool>,
+	pub hydrate: Option<HydrateRows>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	#[serde(rename = "max_rows")]
-	pub rows_max: Option<HydrationRows>,
-}
-
-#[cfg(any(feature = "http", feature = "ws"))]
-#[derive(Debug, Serialize, Deserialize)]
-pub struct WireEphemeralSubscribeOptions {
-	pub hydration: WireHydrationOptions,
+	pub rows_max: Option<RowsMax>,
 	#[serde(skip_serializing_if = "Option::is_none")]
 	pub throttle: Option<WireValue>,
 	#[serde(skip_serializing_if = "Option::is_none")]
@@ -470,6 +460,8 @@ pub enum ChangeKind {
 	Insert,
 	Update,
 	Remove,
+	Enter,
+	Leave,
 }
 
 #[derive(Debug, Clone)]

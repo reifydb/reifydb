@@ -46,7 +46,6 @@ export function useLive(client: CanvasClient, onError: (message: string) => void
         {
           rql: EDIT_RQL,
           params: {},
-          config: { hydration: { enabled: false } },
           callbacks: {
             onInsert: (rows: Record<string, unknown>[]) => {
               for (const row of rows) live.activity.put(text(row.name), bytes(row.pixels), numeric(row.painted))

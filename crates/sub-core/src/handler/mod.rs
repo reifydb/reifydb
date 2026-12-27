@@ -8,14 +8,14 @@ use reifydb_engine::{
 	ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError},
 };
 use reifydb_model::interface::catalog::{
-	ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscriptionRows},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,
 	reifydb_assertions,
-	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId},
+	value::{duration::Duration, identity::IdentityId},
 };
 use tokio::{sync::watch::Receiver as WatchReceiver, task::JoinHandle};
 use tracing::debug;
@@ -30,7 +30,7 @@ use crate::{
 	handler::{
 		hydrate::hydrate_locals,
 		register::{
-			compute_effective_rows_max, register_local_ephemeral_subscriptions, register_remotes_and_ack,
+			register_local_ephemeral_subscriptions, register_remotes_and_ack,
 			rollback_local_ephemeral_subscriptions, rollback_resolved,
 		},
 		remote::{ConnectedRemote, connect_remote_ephemeral_subscription, spawn_remote_proxies},
@@ -53,8 +53,6 @@ pub struct EphemeralSubscribeHydration {
 	identity: IdentityId,
 	ephemeral_subscription_ids: Vec<EphemeralSubscriptionId>,
 	local_hydrations: Vec<LocalHydration>,
-	effective_rows_max: HashMap<EphemeralSubscriptionId, HydrationRows>,
-	server_cap: HydrationRows,
 }
 
 #[derive(Debug)]
@@ -80,8 +78,6 @@ pub enum EphemeralSubscribeError<E> {
 	HydrationFailed {
 		index: usize,
 		error: HydrateError,
-		rql: String,
-		rows_max: HydrationRows,
 	},
 	HydrationServiceUnavailable(String),
 }
@@ -215,8 +211,6 @@ pub async fn register_ephemeral_subscribe<S: WireSink, H: EphemeralSubscribeHost
 	let ephemeral_subscription_ids: Vec<EphemeralSubscriptionId> =
 		resolved.iter().map(ResolvedEphemeralSubscription::ephemeral_subscription_id).collect();
 
-	let server_cap = ctx.hydration_rows_max();
-	let effective_rows_max = compute_effective_rows_max(&local_hydrations, server_cap);
 	register_local_ephemeral_subscriptions(
 		ctx,
 		connection_id,
@@ -225,8 +219,6 @@ pub async fn register_ephemeral_subscribe<S: WireSink, H: EphemeralSubscribeHost
 		format,
 		&local_hydrations,
 		&ephemeral_subscription_lingers,
-		&effective_rows_max,
-		server_cap,
 	);
 
 	let (ephemeral_subscriptions, remote_ephemeral_subscriptions) =
@@ -251,8 +243,6 @@ pub async fn register_ephemeral_subscribe<S: WireSink, H: EphemeralSubscribeHost
 			identity,
 			ephemeral_subscription_ids,
 			local_hydrations,
-			effective_rows_max,
-			server_cap,
 		},
 	)))
 }
@@ -272,13 +262,11 @@ pub async fn hydrate_ephemeral_subscribe<S: WireSink, E>(
 		format,
 		&hydration.ephemeral_subscription_ids,
 		&hydration.local_hydrations,
-		&hydration.effective_rows_max,
-		hydration.server_cap,
 	)
 	.await
 }
 
-type LocalHydration = (EphemeralSubscriptionId, String, HydrationConfig, Option<Duration>);
+type LocalHydration = (EphemeralSubscriptionId, String, EphemeralSubscriptionRows, Option<Duration>);
 type Resolved = (Vec<ResolvedEphemeralSubscription>, Vec<LocalHydration>, HashMap<EphemeralSubscriptionId, Duration>);
 type AckParts = (Vec<EphemeralSubscribedEntry>, Vec<(EphemeralSubscriptionId, ConnectedRemote)>);
 
@@ -294,17 +282,22 @@ async fn resolve_ephemeral_subscriptions<S: WireSink, H: EphemeralSubscribeHost>
 	let mut local_hydrations: Vec<LocalHydration> = Vec::new();
 	let mut ephemeral_subscription_lingers: HashMap<EphemeralSubscriptionId, Duration> = HashMap::new();
 
-	for (index, (query, params, options)) in queries.iter().enumerate() {
-		match create_ephemeral_subscription(host, identity, query, params.clone(), options.clone()).await {
+	for (index, (query, params, requested)) in queries.iter().enumerate() {
+		let options = EphemeralSubscribeOptions {
+			rows: ctx.resolve_rows(requested.rows),
+			throttle: requested.throttle,
+			linger: requested.linger,
+		};
+		match create_ephemeral_subscription(host, identity, query, params.clone(), options).await {
 			Ok(CreateEphemeralSubscriptionResult::Local {
 				id: ephemeral_subscription_id,
-				hydration,
+				rows,
 				throttle,
 				linger,
 			}) => {
 				ephemeral_subscription_lingers
 					.insert(ephemeral_subscription_id, ctx.clamp_linger(linger));
-				local_hydrations.push((ephemeral_subscription_id, query.clone(), hydration, throttle));
+				local_hydrations.push((ephemeral_subscription_id, query.clone(), rows, throttle));
 				resolved.push(ResolvedEphemeralSubscription::Local {
 					index,
 					ephemeral_subscription_id,
@@ -315,13 +308,13 @@ async fn resolve_ephemeral_subscriptions<S: WireSink, H: EphemeralSubscribeHost>
 				body,
 				map,
 				token: ns_token,
-				hydration,
+				rows,
 				throttle,
 				linger,
 			}) => {
 				let service = ctx.engine().ioc().resolve::<EphemeralSubscriptionServiceRef>()?;
 				let remote_sub = match connect_remote_ephemeral_subscription::<S, H::Error>(
-					index, address, body, map, query, ns_token, hydration, throttle, linger, format,
+					index, address, body, map, query, ns_token, rows, throttle, linger, format,
 				)
 				.await
 				{

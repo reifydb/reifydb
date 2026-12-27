@@ -11,7 +11,7 @@ import {ScriptedSocket} from './scripted-socket';
 const shape = Shape.object({id: Shape.int32(), name: Shape.utf8()});
 const items = rql(shape)`from test::items`;
 const other = rql(shape)`from test::others`;
-const tuned: EphemeralSubscriptionConfig = {hydration: {enabled: true, maxRows: 50}, throttle: DurationValue.fromMilliseconds(250), linger: DurationValue.fromMilliseconds(100)};
+const tuned: EphemeralSubscriptionConfig = {hydrate: 50, throttle: DurationValue.fromMilliseconds(250), linger: DurationValue.fromMilliseconds(100)};
 
 let sockets: ScriptedSocket[] = [];
 let client: WsClient | undefined;

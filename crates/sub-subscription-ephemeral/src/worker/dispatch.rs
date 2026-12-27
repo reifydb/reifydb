@@ -19,7 +19,7 @@ use reifydb_transaction::{error::TransactionError, multi::transaction::read::Mul
 use reifydb_value::error::ValueError;
 
 use super::{EphemeralSubscriptionFlowState, EphemeralSubscriptionWorkerActor, EphemeralSubscriptionWorkerState};
-use crate::transaction::EphemeralTransaction;
+use crate::{delivery::buffer::CommitRows, transaction::EphemeralTransaction};
 
 impl EphemeralSubscriptionWorkerActor {
 	pub(crate) fn process_dispatch(
@@ -158,6 +158,7 @@ impl EphemeralSubscriptionWorkerActor {
 			return Ok(());
 		}
 
+		flow_state.buffer.lock().begin_commit(CommitRows::of(change));
 		let keyed = mem::take(&mut flow_state.keyed_state);
 
 		let mut query = base_query.clone();

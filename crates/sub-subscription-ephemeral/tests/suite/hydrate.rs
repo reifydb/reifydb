@@ -11,15 +11,17 @@ use reifydb_codec::{
 	frame::Frame,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, HydrationBound};
+use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError};
 use reifydb_model::interface::{
 	catalog::{
-		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
+		ephemeral_subscription::{
+			EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows,
+		},
 		id::ephemeral_subscription::EphemeralSubscriptionId,
 	},
 	change::StagedBatch,
 };
-use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::EphemeralSubscriptionSubsystem};
+use reifydb_sub_subscription_ephemeral::{store::commits::Commits, subsystem::EphemeralSubscriptionSubsystem};
 use reifydb_testing::{
 	db::TestDb,
 	flow::rows::{row_values, typed_columns},
@@ -29,8 +31,8 @@ use reifydb_transaction::multi::lease::VersionLeaseGuard;
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		Value, datetime::DateTime, diff_type::DiffType, duration::Duration,
-		ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId, row_number::RowNumber,
+		Value, change_op::ChangeOp, datetime::DateTime, duration::Duration,
+		ephemeral_subscription::hydrate_rows::HydrateRows, identity::IdentityId, row_number::RowNumber,
 		system_columns::SystemColumn, value_type::field::FieldType,
 	},
 };
@@ -69,13 +71,24 @@ fn seed_id_qty(db: &TestDb, table: &str, rows: usize) {
 	db.command(&insert_stmt);
 }
 
+fn hydrating(rows: u64) -> EphemeralSubscribeOptions {
+	EphemeralSubscribeOptions {
+		rows: EphemeralSubscriptionRows {
+			hydrate: Some(HydrateRows::new(rows)),
+			rows_max: None,
+		},
+		..EphemeralSubscribeOptions::default()
+	}
+}
+
 fn create_and_setup(
 	db: &TestDb,
 	query: &str,
+	hydrate: u64,
 ) -> (EphemeralSubscriptionId, VersionLeaseGuard, EphemeralSubscriptionServiceRef) {
 	let outcome = db
 		.engine()
-		.ephemeral_subscribe_as(IdentityId::root(), query, Params::None, EphemeralSubscribeOptions::default())
+		.ephemeral_subscribe_as(IdentityId::root(), query, Params::None, hydrating(hydrate))
 		.expect("subscribe as root");
 	let sub_id = extract_sub_id(outcome);
 	let (lease, sub_service) = engine_lease_service(db);
@@ -92,11 +105,9 @@ fn hydrate_returns_existing_rows_at_pinned_version() {
 
 	db.command("INSERT app::orders [{id: 1, qty: 10}, {id: 2, qty: 20}, {id: 3, qty: 30}]");
 
-	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::orders");
+	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::orders", 1024);
 
-	let outcome = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(1024))
-		.expect("hydrate succeeds");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
 	let total_rows: usize = outcome.batches.iter().map(|(_, _, rows)| rows.len()).sum();
 	assert_eq!(total_rows, 3, "snapshot should contain 3 seeded rows");
@@ -121,11 +132,9 @@ fn hydrate_500_rows_stages_scan_frame_batches_not_one_per_row() {
 	insert_stmt.push(']');
 	db.command(&insert_stmt);
 
-	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::wide");
+	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::wide", ROWS_BATCHED as u64);
 
-	let outcome = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(ROWS_BATCHED as u64))
-		.expect("hydrate succeeds");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
 	let total_rows: usize = outcome.batches.iter().map(|(_, _, rows)| rows.len()).sum();
 	assert_eq!(total_rows, ROWS_BATCHED, "batching must not drop or duplicate snapshot rows");
@@ -149,11 +158,9 @@ fn hydrate_delivers_every_row_of_a_snapshot_larger_than_the_delivery_ring() {
 	db.admin("CREATE TABLE app::deep { id: int32, qty: int32 }");
 	seed_id_qty(&db, "app::deep", ROWS_RING);
 
-	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::deep | take 2000");
+	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::deep | take 2000", 5000);
 
-	let outcome = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(5000))
-		.expect("hydrate succeeds");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
 	let total_rows: usize = outcome.batches.iter().map(|(_, _, rows)| rows.len()).sum();
 	assert_eq!(total_rows, ROWS_RING, "snapshot must carry every row the query returned, not the ring's last 1024");
@@ -192,11 +199,9 @@ fn hydrate_take_selects_the_newest_by_time_not_by_row_number() {
 
 	seed_backdated(&db, "app::backfill", &[(1, 5_000), (2, 4_000), (3, 3_000), (4, 2_000), (5, 1_000)]);
 
-	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::backfill | take 2");
+	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::backfill | take 2", 50);
 
-	let outcome = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(50))
-		.expect("hydrate succeeds");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
 	let mut got = announced_ids(&outcome.batches);
 	got.sort();
@@ -212,11 +217,9 @@ fn hydrate_take_breaks_time_ties_by_row_number() {
 	db.admin("CREATE TABLE app::tied { id: int32, qty: int32 }");
 	seed_id_qty(&db, "app::tied", 20);
 
-	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::tied | take 3");
+	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::tied | take 3", 50);
 
-	let outcome = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(50))
-		.expect("hydrate succeeds");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
 	let mut got = announced_ids(&outcome.batches);
 	got.sort();
@@ -224,7 +227,7 @@ fn hydrate_take_breaks_time_ties_by_row_number() {
 }
 
 #[test]
-fn hydrate_snapshot_announces_inserts_only() {
+fn hydrate_snapshot_announces_enters_only() {
 	// A hydration starts from an empty subscriber, so any update or remove retracts a row the same snapshot just
 	// announced.
 	let db = TestDb::builder().running_clock().memory();
@@ -233,14 +236,12 @@ fn hydrate_snapshot_announces_inserts_only() {
 	db.admin("CREATE TABLE app::churn { id: int32, qty: int32 }");
 	seed_id_qty(&db, "app::churn", 50);
 
-	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::churn | take 5");
+	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::churn | take 5", 50);
 
-	let outcome = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(50))
-		.expect("hydrate succeeds");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
 	for (op, _, _) in &outcome.batches {
-		assert_eq!(*op, DiffType::Insert, "hydration snapshot must announce inserts only, saw op={:?}", op);
+		assert_eq!(*op, ChangeOp::Enter, "hydration snapshot must announce enters only, saw op={:?}", op);
 	}
 }
 
@@ -254,11 +255,9 @@ fn hydrate_never_announces_a_remove_for_a_row_it_did_not_announce() {
 	db.admin("CREATE TABLE app::phantom { id: int32, qty: int32 }");
 	seed_id_qty(&db, "app::phantom", 50);
 
-	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::phantom | take 5");
+	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::phantom | take 5", 50);
 
-	let outcome = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(50))
-		.expect("hydrate succeeds");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
 	let mut announced: HashSet<u64> = HashSet::new();
 	let mut seen = 0usize;
@@ -274,10 +273,10 @@ fn hydrate_never_announces_a_remove_for_a_row_it_did_not_announce() {
 			let row = row_number.value();
 			seen += 1;
 			match op {
-				DiffType::Insert => {
+				ChangeOp::Insert | ChangeOp::Enter => {
 					announced.insert(row);
 				}
-				DiffType::Update | DiffType::Remove => assert!(
+				ChangeOp::Update | ChangeOp::Remove | ChangeOp::Leave => assert!(
 					announced.contains(&row),
 					"an op targeting row {} arrived before any batch announced it",
 					row
@@ -290,7 +289,7 @@ fn hydrate_never_announces_a_remove_for_a_row_it_did_not_announce() {
 }
 
 #[test]
-fn hydrate_fails_when_row_cap_exceeded() {
+fn hydrate_takes_the_newest_rows_and_no_more() {
 	let db = TestDb::builder().running_clock().memory();
 
 	db.admin("CREATE NAMESPACE app");
@@ -306,23 +305,15 @@ fn hydrate_fails_when_row_cap_exceeded() {
 	insert_stmt.push(']');
 	db.command(&insert_stmt);
 
-	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::big");
+	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::big", 10);
 
-	let err = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(10))
-		.expect_err("expected RowCapExceeded");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
-	match err {
-		HydrateError::RowCapExceeded {
-			cap,
-			bound,
-		} => {
-			assert_eq!(cap, 10);
-			// The query carries no bound at all, so telling the user to add one is the right advice.
-			assert_eq!(bound, HydrationBound::Absent);
-		}
-		other => panic!("unexpected error: {:?}", other),
-	}
+	assert_eq!(
+		announced_ids(&outcome.batches),
+		(40..50).rev().collect::<Vec<_>>(),
+		"ten rows were asked for, so the ten newest must arrive newest first"
+	);
 }
 
 #[test]
@@ -342,10 +333,10 @@ fn hydrate_caps_the_rows_a_take_outputs_not_the_rows_it_reads() {
 	insert_stmt.push(']');
 	db.command(&insert_stmt);
 
-	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::big | take 5");
+	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::big | take 5", 10);
 
 	sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(10))
+		.hydrate(sub_id, IdentityId::root(), lease)
 		.expect("hydrate succeeds: take 5 outputs 5 rows, under a cap of 10");
 }
 
@@ -370,11 +361,12 @@ fn hydrate_applies_the_filter_before_the_take() {
 	insert_stmt.push(']');
 	db.command(&insert_stmt);
 
-	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::events | filter { kind == 'b' } | take 5");
+	let (sub_id, lease, sub_service) =
+		create_and_setup(&db, "from app::events | filter { kind == 'b' } | take 5", 5);
 
 	// Take must run after the filter, otherwise it keeps 5 'a' rows the filter drops and the snapshot is empty.
 	let outcome = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(5))
+		.hydrate(sub_id, IdentityId::root(), lease)
 		.expect("hydrate succeeds at cap=5 (matches TAKE 5)");
 
 	let total_rows: usize = outcome.batches.iter().map(|(_, _, rows)| rows.len()).sum();
@@ -401,10 +393,10 @@ fn hydrate_bounds_a_take_followed_by_a_filter_by_its_limit() {
 	db.admin("CREATE TABLE app::big { id: int32, qty: int32 }");
 	seed_id_qty(&db, "app::big", 50);
 
-	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::big | take 5 | filter { qty * 2 > 0 }");
+	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::big | take 5 | filter { qty * 2 > 0 }", 5);
 
 	sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(5))
+		.hydrate(sub_id, IdentityId::root(), lease)
 		.expect("hydrate succeeds: take 5 bounds the output even with a filter after it");
 }
 
@@ -417,10 +409,10 @@ fn hydrate_bounds_a_take_after_map_by_its_limit() {
 	db.admin("CREATE TABLE app::mapped { id: int32, qty: int32 }");
 	seed_id_qty(&db, "app::mapped", 50);
 
-	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::mapped | map { id, qty } | take 5");
+	let (sub_id, lease, sub_service) = create_and_setup(&db, "from app::mapped | map { id, qty } | take 5", 5);
 
 	sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(5))
+		.hydrate(sub_id, IdentityId::root(), lease)
 		.expect("hydrate succeeds: take 5 after map outputs 5 rows, so cap=5 holds");
 }
 
@@ -434,10 +426,10 @@ fn hydrate_bounds_a_take_after_extend_by_its_limit() {
 	seed_id_qty(&db, "app::extended", 50);
 
 	let (sub_id, lease, sub_service) =
-		create_and_setup(&db, "from app::extended | extend { qty_x2: qty * 2 } | take 5");
+		create_and_setup(&db, "from app::extended | extend { qty_x2: qty * 2 } | take 5", 5);
 
 	sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(5))
+		.hydrate(sub_id, IdentityId::root(), lease)
 		.expect("hydrate succeeds: take 5 after extend outputs 5 rows, so cap=5 holds");
 }
 
@@ -446,10 +438,11 @@ fn ephemeral_subscribe_with_params(
 	identity: IdentityId,
 	query: &str,
 	params: Params,
+	hydrate: u64,
 ) -> (EphemeralSubscriptionId, VersionLeaseGuard, EphemeralSubscriptionServiceRef) {
 	let outcome = db
 		.engine()
-		.ephemeral_subscribe_as(identity, query, params, EphemeralSubscribeOptions::default())
+		.ephemeral_subscribe_as(identity, query, params, hydrating(hydrate))
 		.expect("subscribe failed");
 	let sub_id = extract_sub_id(outcome);
 	let (lease, sub_service) = engine_lease_service(db);
@@ -503,10 +496,10 @@ fn drain_live(db: &TestDb, sub_id: EphemeralSubscriptionId) -> Vec<StagedBatch> 
 		db.progress().reader().wait_for_ephemeral_subscription(target, Duration::from_seconds(10).unwrap());
 	assert!(caught_up, "commit log consumer did not reach {:?}", target);
 	let subsystem = db.subsystem::<EphemeralSubscriptionSubsystem>().expect("subscription subsystem present");
-	subsystem.store().drain(&sub_id, Batches::new(usize::MAX))
+	subsystem.store().drain(&sub_id, Commits::new(usize::MAX)).into_iter().flatten().collect()
 }
 
-fn ids_with_op(batches: &[StagedBatch], want: DiffType) -> Vec<i32> {
+fn ids_with_op(batches: &[StagedBatch], want: ChangeOp) -> Vec<i32> {
 	let only: Vec<StagedBatch> = batches.iter().filter(|(op, _, _)| *op == want).cloned().collect();
 	announced_ids(&only)
 }
@@ -521,10 +514,11 @@ fn hydrate_bounds_a_param_filtered_take_by_its_limit_not_by_the_matching_rows() 
 		IdentityId::root(),
 		"from app::checks | filter { monitor == $monitor } | take 5",
 		monitor_param("a"),
+		5,
 	);
 
 	let outcome = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(5))
+		.hydrate(sub_id, IdentityId::root(), lease)
 		.expect("take 5 bounds the snapshot, so a cap of 5 must hold however many rows match");
 
 	assert_eq!(
@@ -572,10 +566,11 @@ fn hydrate_bounds_a_policy_scoped_param_filtered_take_by_its_limit() {
 		alice,
 		"from app::checks filter { monitor == $monitor } map { id, monitor } take 5",
 		monitor_param("a"),
+		5,
 	);
 
 	let outcome = sub_service
-		.hydrate(sub_id, alice, lease, HydrationRows::new(5))
+		.hydrate(sub_id, alice, lease)
 		.expect("take 5 bounds the snapshot, so a cap of 5 must hold however many rows alice owns");
 
 	assert_eq!(
@@ -604,9 +599,9 @@ fn hydrate_refuses_an_identity_other_than_the_subscriber() {
 	));
 
 	let (sub_id, lease, sub_service) =
-		ephemeral_subscribe_with_params(&db, alice, "from app::checks map { id }", Params::None);
+		ephemeral_subscribe_with_params(&db, alice, "from app::checks map { id }", Params::None, 50);
 
-	match sub_service.hydrate(sub_id, bob, lease, HydrationRows::new(50)) {
+	match sub_service.hydrate(sub_id, bob, lease) {
 		Err(HydrateError::EphemeralSubscriptionNotFound) => {}
 		Ok(outcome) => panic!(
 			"bob hydrated alice's subscription and received ids {:?}",
@@ -616,17 +611,15 @@ fn hydrate_refuses_an_identity_other_than_the_subscriber() {
 	}
 
 	let (lease, _) = engine_lease_service(&db);
-	let outcome = sub_service
-		.hydrate(sub_id, alice, lease, HydrationRows::new(50))
-		.expect("alice hydrates her own subscription");
+	let outcome = sub_service.hydrate(sub_id, alice, lease).expect("alice hydrates her own subscription");
 	let mut ids = announced_ids(&outcome.batches);
 	ids.sort_unstable();
 	assert_eq!(ids, vec![1, 3], "alice's snapshot must hold exactly her rows");
 }
 
 #[test]
-fn hydrate_still_refuses_a_param_filtered_take_larger_than_the_cap() {
-	// take 20 admits twenty matching rows, so a cap of 10 must refuse the snapshot rather than truncate it.
+fn hydrate_cuts_a_larger_take_to_its_newest_rows() {
+	// take 20 admits twenty matching rows, otherwise a larger take would lift the number of rows asked for.
 	let db = two_monitor_db();
 
 	let (sub_id, lease, sub_service) = ephemeral_subscribe_with_params(
@@ -634,31 +627,21 @@ fn hydrate_still_refuses_a_param_filtered_take_larger_than_the_cap() {
 		IdentityId::root(),
 		"from app::checks | filter { monitor == $monitor } | take 20",
 		monitor_param("a"),
+		10,
 	);
 
-	let err = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(10))
-		.expect_err("expected RowCapExceeded: take 20 exceeds a cap of 10");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
-	match err {
-		HydrateError::RowCapExceeded {
-			cap,
-			bound,
-		} => {
-			assert_eq!(cap, 10);
-			assert_eq!(
-				bound,
-				HydrationBound::Present,
-				"the flow has a take, so only raising the cap helps"
-			);
-		}
-		other => panic!("unexpected error: {:?}", other),
-	}
+	assert_eq!(
+		announced_ids(&outcome.batches),
+		vec![58, 56, 54, 52, 50, 48, 46, 44, 42, 40],
+		"the take admits twenty rows, hydrate must cut them to the ten newest"
+	);
 }
 
 #[test]
-fn hydrate_still_refuses_a_param_filter_with_no_take_over_the_cap() {
-	// A filter alone must never count as a bound: thirty matching rows with no take exceed a cap of 10.
+fn hydrate_counts_rows_after_the_filter() {
+	// Rows the filter drops must never count towards hydrate, otherwise the subscriber gets too few.
 	let db = two_monitor_db();
 
 	let (sub_id, lease, sub_service) = ephemeral_subscribe_with_params(
@@ -666,26 +649,16 @@ fn hydrate_still_refuses_a_param_filter_with_no_take_over_the_cap() {
 		IdentityId::root(),
 		"from app::checks | filter { monitor == $monitor }",
 		monitor_param("a"),
+		10,
 	);
 
-	let err = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(10))
-		.expect_err("expected RowCapExceeded: nothing bounds thirty matching rows");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
-	match err {
-		HydrateError::RowCapExceeded {
-			cap,
-			bound,
-		} => {
-			assert_eq!(cap, 10);
-			assert_eq!(
-				bound,
-				HydrationBound::Absent,
-				"the query has no take, so the advice must be to add one"
-			);
-		}
-		other => panic!("unexpected error: {:?}", other),
-	}
+	assert_eq!(
+		announced_ids(&outcome.batches),
+		vec![58, 56, 54, 52, 50, 48, 46, 44, 42, 40],
+		"ten matching rows must arrive, a count before the filter would give five"
+	);
 }
 
 #[test]
@@ -698,16 +671,17 @@ fn a_live_match_after_a_param_filtered_hydration_evicts_the_oldest_hydrated_row(
 		IdentityId::root(),
 		"from app::checks | filter { monitor == $monitor } | take 5",
 		monitor_param("a"),
+		5,
 	);
-	sub_service.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(5)).expect("hydrate succeeds");
+	sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 	drain_live(&db, sub_id);
 
 	db.command("INSERT app::checks [{id: 60, monitor: 'a'}]");
 	db.command("INSERT app::checks [{id: 61, monitor: 'b'}]");
 	let live = drain_live(&db, sub_id);
 
-	assert_eq!(ids_with_op(&live, DiffType::Insert), vec![60], "only the new monitor a row may enter the window");
-	assert_eq!(ids_with_op(&live, DiffType::Remove), vec![50], "the oldest hydrated row must be the one evicted");
+	assert_eq!(ids_with_op(&live, ChangeOp::Insert), vec![60], "only the new monitor a row may enter the window");
+	assert_eq!(ids_with_op(&live, ChangeOp::Leave), vec![50], "the oldest hydrated row must be the one evicted");
 }
 
 #[test]
@@ -717,7 +691,7 @@ fn hydrate_returns_ephemeral_subscription_not_found_for_unknown_id() {
 	let (lease, sub_service) = engine_lease_service(&db);
 
 	let err = sub_service
-		.hydrate(EphemeralSubscriptionId(99_999), IdentityId::root(), lease, HydrationRows::new(1024))
+		.hydrate(EphemeralSubscriptionId(99_999), IdentityId::root(), lease)
 		.expect_err("expected EphemeralSubscriptionNotFound");
 
 	match err {

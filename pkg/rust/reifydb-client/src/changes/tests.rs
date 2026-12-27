@@ -16,7 +16,7 @@ use reifydb_value::{
 
 use super::*;
 
-fn frame_with_op(op: DiffType, id: i32) -> Frame {
+fn frame_with_op(op: ChangeOp, id: i32) -> Frame {
 	int32_frame("id", id).with_op(op)
 }
 
@@ -26,9 +26,9 @@ fn derives_op_per_frame_and_keeps_every_user_column() {
 	// own kind rather than all inheriting the first frame's op, and the op must no longer
 	// occupy a column - a user table with a column named `_op` used to collide with it.
 	let changes = frames_to_changes(vec![
-		frame_with_op(DiffType::Insert, 10),
-		frame_with_op(DiffType::Update, 11),
-		frame_with_op(DiffType::Remove, 12),
+		frame_with_op(ChangeOp::Insert, 10),
+		frame_with_op(ChangeOp::Update, 11),
+		frame_with_op(ChangeOp::Remove, 12),
 	]);
 
 	assert_eq!(changes.len(), 3);
@@ -49,8 +49,7 @@ fn derives_op_per_frame_and_keeps_every_user_column() {
 
 #[test]
 fn frame_without_op_defaults_to_insert() {
-	// Hydration and any non-subscription frame arrive with no op set; treating them as
-	// inserts is what a subscriber needs to seed its initial state.
+	// A frame from outside a subscription carries no op; without a default it could not be read.
 	let changes = frames_to_changes(vec![int32_frame("id", 1)]);
 	assert_eq!(changes[0].kind, ChangeKind::Insert);
 }

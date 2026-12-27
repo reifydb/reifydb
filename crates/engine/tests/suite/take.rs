@@ -120,7 +120,7 @@ fn test_ringbuffer_update_take() {
 	assert_eq!(rows.len(), 2);
 	let mut returned_ids: Vec<i32> = rows.iter().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
 	returned_ids.sort();
-	assert_eq!(returned_ids, vec![1, 2]);
+	assert_eq!(returned_ids, vec![4, 5]);
 
 	let frames = t.query("FROM test::rb");
 	let rows: Vec<_> = frames[0].rows().collect();
@@ -150,14 +150,14 @@ fn test_ringbuffer_delete_take() {
 	assert_eq!(rows.len(), 2);
 	let mut deleted_ids: Vec<i32> = rows.iter().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
 	deleted_ids.sort();
-	assert_eq!(deleted_ids, vec![1, 2]);
+	assert_eq!(deleted_ids, vec![4, 5]);
 
 	let frames = t.query("FROM test::rb");
 	let rows: Vec<_> = frames[0].rows().collect();
 	assert_eq!(rows.len(), 3);
 	let mut remaining_ids: Vec<i32> = rows.iter().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
 	remaining_ids.sort();
-	assert_eq!(remaining_ids, vec![3, 4, 5]);
+	assert_eq!(remaining_ids, vec![1, 2, 3]);
 }
 
 #[test]
@@ -193,7 +193,7 @@ fn test_ringbuffer_update_take_with_returning() {
 	assert_eq!(rows.len(), 2);
 	let mut returned_ids: Vec<i32> = rows.iter().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
 	returned_ids.sort();
-	assert_eq!(returned_ids, vec![1, 2]);
+	assert_eq!(returned_ids, vec![4, 5]);
 
 	let frames = t.query("FROM test::rb");
 	let rows: Vec<_> = frames[0].rows().collect();

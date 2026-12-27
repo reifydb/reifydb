@@ -71,21 +71,16 @@ pub struct QueueClaimResponse {
     #[prost(bytes = "vec", tag = "1")]
     pub rbcf: ::prost::alloc::vec::Vec<u8>,
 }
-#[derive(Clone, Copy, PartialEq, Eq, Hash, ::prost::Message)]
-pub struct HydrationOptions {
-    #[prost(bool, optional, tag = "1")]
-    pub enabled: ::core::option::Option<bool>,
-    #[prost(uint64, optional, tag = "2")]
-    pub max_rows: ::core::option::Option<u64>,
-}
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct EphemeralSubscribeOptions {
-    #[prost(message, optional, tag = "1")]
-    pub hydration: ::core::option::Option<HydrationOptions>,
     #[prost(message, optional, tag = "2")]
     pub throttle: ::core::option::Option<TypedValue>,
     #[prost(message, optional, tag = "3")]
     pub linger: ::core::option::Option<TypedValue>,
+    #[prost(uint64, optional, tag = "4")]
+    pub hydrate: ::core::option::Option<u64>,
+    #[prost(uint64, optional, tag = "5")]
+    pub max_rows: ::core::option::Option<u64>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct EphemeralSubscribeItem {

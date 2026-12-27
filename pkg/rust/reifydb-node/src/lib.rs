@@ -20,7 +20,7 @@ use reifydb::{
 	core::actors::server::method_not_enabled_reason,
 	embedded,
 	model::interface::catalog::{
-		ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
+		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscriptionRows},
 		id::ephemeral_subscription::EphemeralSubscriptionId,
 	},
 };
@@ -29,8 +29,11 @@ use reifydb_sub_server::wire::{WireParams, WireValue};
 use reifydb_value::{
 	params::Params,
 	value::{
-		Value, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows,
-		system_columns::SystemColumn, uuid::Uuid7,
+		Value,
+		duration::Duration,
+		ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax},
+		system_columns::SystemColumn,
+		uuid::Uuid7,
 	},
 };
 use serde_json::{Value as JsonValue, json, to_string as json_to_string, to_value};
@@ -57,15 +60,10 @@ pub struct ParamValue {
 }
 
 #[napi(object)]
-pub struct HydrationInput {
-	pub enabled: Option<bool>,
+pub struct EphemeralSubscribeOptionsInput {
+	pub hydrate: Option<i64>,
 	#[napi(js_name = "maxRows")]
 	pub rows_max: Option<i64>,
-}
-
-#[napi(object)]
-pub struct EphemeralSubscribeOptionsInput {
-	pub hydration: Option<HydrationInput>,
 	pub throttle: Option<ParamValue>,
 	pub linger: Option<ParamValue>,
 }
@@ -165,27 +163,24 @@ fn parse_options(options: Option<EphemeralSubscribeOptionsInput>) -> Result<Ephe
 	let Some(options) = options else {
 		return Ok(EphemeralSubscribeOptions::default());
 	};
-	let hydration = match options.hydration {
-		None => HydrationConfig::default(),
-		Some(hydration) => HydrationConfig {
-			enabled: hydration.enabled.unwrap_or(HydrationConfig::default().enabled),
-			rows_max: hydration
-				.rows_max
-				.map(|rows_max| {
-					u64::try_from(rows_max).map(HydrationRows::new).map_err(|_| {
-						NapiError::from_reason(format!(
-							"option max_rows: must not be negative, got {rows_max}"
-						))
-					})
-				})
-				.transpose()?,
-		},
+	let rows = EphemeralSubscriptionRows {
+		hydrate: parse_rows("hydrate", options.hydrate)?.map(HydrateRows::new),
+		rows_max: parse_rows("max_rows", options.rows_max)?.map(RowsMax::new),
 	};
 	Ok(EphemeralSubscribeOptions {
-		hydration,
+		rows,
 		throttle: options.throttle.map(|value| parse_duration("throttle", value)).transpose()?,
 		linger: options.linger.map(|value| parse_duration("linger", value)).transpose()?,
 	})
+}
+
+fn parse_rows(option: &str, rows: Option<i64>) -> Result<Option<u64>, NapiError> {
+	rows.map(|rows| {
+		u64::try_from(rows).map_err(|_| {
+			NapiError::from_reason(format!("option {option}: must not be negative, got {rows}"))
+		})
+	})
+	.transpose()
 }
 
 fn parse_duration(option: &str, value: ParamValue) -> Result<Duration, NapiError> {

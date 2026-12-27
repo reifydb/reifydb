@@ -10,9 +10,11 @@ use reifydb_codec::frame::Frame;
 use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease};
 #[cfg(feature = "sub_flow")]
 use reifydb_model::{
-	error::diagnostic::{ephemeral_subscription::hydration_row_cap_exceeded, subsystem::feature_disabled},
+	error::diagnostic::subsystem::feature_disabled,
 	interface::catalog::{
-		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
+		ephemeral_subscription::{
+			EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows,
+		},
 		id::ephemeral_subscription::EphemeralSubscriptionId,
 	},
 	internal,
@@ -24,8 +26,6 @@ use reifydb_sub_subscription_ephemeral::{
 	store::EphemeralSubscriptionStore, subsystem::EphemeralSubscriptionSubsystem,
 };
 #[cfg(feature = "sub_flow")]
-use reifydb_value::value::ephemeral_subscription::hydration_rows::HydrationRows;
-#[cfg(feature = "sub_flow")]
 use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};
 
 use crate::database::Database;
@@ -34,34 +34,31 @@ use crate::ephemeral_subscribe::EphemeralSubscription;
 
 impl Database {
 	/// `query` is the subscription body only, e.g. `from ns::t | map { id, score }`.
-	/// `HydrationConfig::default()` delivers the current snapshot before forward changes.
+	/// `EphemeralSubscriptionRows::default()` delivers only changes and holds any number of rows.
 	#[cfg(feature = "sub_flow")]
 	pub fn ephemeral_subscribe_as_root(
 		&self,
 		query: &str,
 		params: impl Into<Params>,
-		hydration: HydrationConfig,
+		rows: EphemeralSubscriptionRows,
 	) -> Result<EphemeralSubscription, ValueError> {
-		self.ephemeral_subscribe_as(IdentityId::root(), query, params, hydration)
+		self.ephemeral_subscribe_as(IdentityId::root(), query, params, rows)
 	}
 
-	/// `query` is the subscription body only, e.g. `from ns::t | map { id, score }`. With hydration
-	/// enabled the snapshot at subscribe time is delivered before forward commit log changes, so a
-	/// subscription created over a non-empty source still observes the existing rows.
+	/// `query` is the subscription body only, e.g. `from ns::t | map { id, score }`. With `hydrate`
+	/// that many existing rows are delivered before forward commit log changes. `rows_max` limits the
+	/// rows held; without it `hydrate` is the limit.
 	#[cfg(feature = "sub_flow")]
 	pub fn ephemeral_subscribe_as(
 		&self,
 		identity: IdentityId,
 		query: &str,
 		params: impl Into<Params>,
-		hydration: HydrationConfig,
+		rows: EphemeralSubscriptionRows,
 	) -> Result<EphemeralSubscription, ValueError> {
 		let store = self.resolve_ephemeral_subscription_store()?;
 		let options = EphemeralSubscribeOptions {
-			hydration: HydrationConfig {
-				enabled: hydration.enabled,
-				rows_max: None,
-			},
+			rows,
 			..EphemeralSubscribeOptions::default()
 		};
 		let id = match self.engine.ephemeral_subscribe_as(identity, query, params.into(), options)? {
@@ -76,7 +73,7 @@ impl Database {
 				))));
 			}
 		};
-		let prelude = match self.build_hydration_prelude(id, identity, &hydration) {
+		let prelude = match self.build_hydration_prelude(id, identity, &rows) {
 			Ok(prelude) => prelude,
 			Err(e) => {
 				cleanup_ephemeral_subscription_sync(&self.engine, id)?;
@@ -101,9 +98,9 @@ impl Database {
 		&self,
 		id: EphemeralSubscriptionId,
 		identity: IdentityId,
-		hydration: &HydrationConfig,
+		rows: &EphemeralSubscriptionRows,
 	) -> Result<Vec<Frame>, ValueError> {
-		if !hydration.enabled {
+		if rows.hydrate.is_none() {
 			return Ok(Vec::new());
 		}
 		let service = self
@@ -112,8 +109,7 @@ impl Database {
 			.try_resolve::<EphemeralSubscriptionServiceRef>()
 			.ok_or_else(|| ValueError(Box::new(feature_disabled("sub_flow"))))?;
 		let (_, lease) = acquire_hand_off_lease(&self.engine, &[id])?;
-		let rows_max = hydration.rows_max.unwrap_or(HydrationRows::new(u64::MAX));
-		let outcome = service.hydrate(id, identity, lease, rows_max).map_err(hydrate_error_to_error)?;
+		let outcome = service.hydrate(id, identity, lease).map_err(hydrate_error_to_error)?;
 		outcome.batches
 			.into_iter()
 			.map(|(op, layout, rows)| Ok(Frame::new(&layout, rows)?.with_op(op)))
@@ -138,12 +134,8 @@ fn hydrate_error_to_error(e: HydrateError) -> ValueError {
 			ValueError(Box::new(internal!("subscription not found at hydration time")))
 		}
 		HydrateError::UnsupportedSourceType => ValueError(Box::new(internal!(
-			"hydration is not supported for this source type; subscribe with hydration disabled"
+			"hydration is not supported for this source type; subscribe without hydrate"
 		))),
-		HydrateError::RowCapExceeded {
-			cap,
-			bound,
-		} => ValueError(Box::new(hydration_row_cap_exceeded(cap, &bound.advice()))),
 		HydrateError::Internal(s) => ValueError(Box::new(internal!("subscription hydration failed: {}", s))),
 	}
 }

@@ -6,17 +6,19 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_model::interface::{
 	catalog::{
-		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
+		ephemeral_subscription::{
+			EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows,
+		},
 		id::ephemeral_subscription::EphemeralSubscriptionId,
 	},
 	change::StagedBatch,
 };
-use reifydb_sub_subscription_ephemeral::{store::batches::Batches, subsystem::EphemeralSubscriptionSubsystem};
+use reifydb_sub_subscription_ephemeral::{store::commits::Commits, subsystem::EphemeralSubscriptionSubsystem};
 use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		Value, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId,
+		Value, duration::Duration, ephemeral_subscription::hydrate_rows::HydrateRows, identity::IdentityId,
 		value_type::field::FieldType,
 	},
 };
@@ -33,10 +35,10 @@ fn extract_sub_id(outcome: EphemeralSubscribeOutcome) -> EphemeralSubscriptionId
 	}
 }
 
-fn ephemeral_subscribe(db: &TestDb, hydration_enabled: bool) -> EphemeralSubscribeOutcome {
+fn ephemeral_subscribe(db: &TestDb, hydrate: Option<u64>) -> EphemeralSubscribeOutcome {
 	let options = EphemeralSubscribeOptions {
-		hydration: HydrationConfig {
-			enabled: hydration_enabled,
+		rows: EphemeralSubscriptionRows {
+			hydrate: hydrate.map(HydrateRows::new),
 			rows_max: None,
 		},
 		..EphemeralSubscribeOptions::default()
@@ -56,7 +58,7 @@ fn make_db() -> TestDb {
 fn drain(db: &TestDb, sub_id: EphemeralSubscriptionId) -> Vec<i32> {
 	let subsystem = db.subsystem::<EphemeralSubscriptionSubsystem>().expect("subscription subsystem present");
 	let mut out = Vec::new();
-	for (_, layout, rows) in subsystem.store().drain(&sub_id, Batches::new(usize::MAX)) {
+	for (_, layout, rows) in subsystem.store().drain(&sub_id, Commits::new(usize::MAX)).into_iter().flatten() {
 		let batch = collect_rows(&layout, &rows).unwrap();
 		let id_col = column_values(&batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
@@ -104,7 +106,7 @@ fn an_ephemeral_subscription_without_hydration_delivers_only_rows_after_registra
 	let db = make_db();
 	db.command("INSERT app::t [{id: 1}]");
 
-	let sub_id = extract_sub_id(ephemeral_subscribe(&db, false));
+	let sub_id = extract_sub_id(ephemeral_subscribe(&db, None));
 
 	wait_for_consumer_caught_up(&db);
 
@@ -121,15 +123,13 @@ fn an_ephemeral_subscription_with_hydration_delivers_every_row_once_across_the_h
 	let db = make_db();
 	db.command("INSERT app::t [{id: 1}]");
 
-	let sub_id = extract_sub_id(ephemeral_subscribe(&db, true));
+	let sub_id = extract_sub_id(ephemeral_subscribe(&db, Some(1024)));
 
 	db.command("INSERT app::t [{id: 2}]");
 	let engine = db.engine().clone();
 	let (_, lease) = engine.acquire_current_snapshot_lease().expect("acquire lease");
 	let sub_service = engine.services().ioc.resolve::<EphemeralSubscriptionServiceRef>().expect("resolve service");
-	let outcome = sub_service
-		.hydrate(sub_id, IdentityId::root(), lease, HydrationRows::new(1024))
-		.expect("hydrate succeeds");
+	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
 	db.command("INSERT app::t [{id: 3}]");
 	wait_for_consumer_caught_up(&db);
@@ -148,7 +148,7 @@ fn the_gate_admits_changes_committed_after_registration_and_refuses_the_ones_bef
 	let db = make_db();
 	db.command("INSERT app::t [{id: 1}]");
 
-	let sub_id = extract_sub_id(ephemeral_subscribe(&db, false));
+	let sub_id = extract_sub_id(ephemeral_subscribe(&db, None));
 
 	db.command("INSERT app::t [{id: 2}]");
 	wait_for_consumer_caught_up(&db);

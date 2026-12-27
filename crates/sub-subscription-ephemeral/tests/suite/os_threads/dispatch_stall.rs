@@ -24,7 +24,7 @@ use reifydb::{
 };
 use reifydb_model::interface::catalog::{
 	config::ConfigKey,
-	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, HydrationConfig},
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
@@ -76,13 +76,7 @@ impl Function for LatchedPass {
 }
 
 fn ephemeral_subscribe(db: &TestDb, rql: &str) -> EphemeralSubscriptionId {
-	let options = EphemeralSubscribeOptions {
-		hydration: HydrationConfig {
-			enabled: false,
-			rows_max: None,
-		},
-		..EphemeralSubscribeOptions::default()
-	};
+	let options = EphemeralSubscribeOptions::default();
 	match db.engine()
 		.ephemeral_subscribe_as(IdentityId::root(), rql, Params::None, options)
 		.expect("subscribe as root")

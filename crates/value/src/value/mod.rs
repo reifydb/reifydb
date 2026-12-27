@@ -27,6 +27,7 @@ mod any_cell;
 pub mod as_string;
 pub mod blob;
 pub mod boolean;
+pub mod change_op;
 pub mod column_count;
 pub mod constraint;
 pub mod date;

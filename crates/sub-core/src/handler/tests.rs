@@ -16,7 +16,7 @@ use reifydb_runtime::{
 use reifydb_subscription::delivery::DeliveryResult;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
-	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, uuid::Uuid7},
+	value::{duration::Duration, uuid::Uuid7},
 };
 
 use super::EphemeralSubscribeError;
@@ -82,7 +82,7 @@ fn end_with(result: Result<(), ValueError>) -> Vec<Closed> {
 			connection,
 			sink.clone(),
 			(),
-			None,
+			false,
 			Duration::zero(),
 			Duration::zero(),
 		);
@@ -140,8 +140,6 @@ fn only_item_errors_name_an_index() {
 			EphemeralSubscribeError::HydrationFailed {
 				index: 6,
 				error: HydrateError::EphemeralSubscriptionNotFound,
-				rql: "from a".to_string(),
-				rows_max: HydrationRows::new(10),
 			},
 			Some(6),
 		),

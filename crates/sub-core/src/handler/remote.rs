@@ -5,13 +5,13 @@ use std::sync::Arc;
 
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_client::{
-	EphemeralSubscriptionConfig as ClientEphemeralSubscriptionConfig, HydrationConfig as ClientHydrationConfig,
-	Linger as ClientLinger, Throttle as ClientThrottle,
+	EphemeralSubscriptionConfig as ClientEphemeralSubscriptionConfig, Linger as ClientLinger,
+	Throttle as ClientThrottle,
 };
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_engine::remote::position::remap;
 use reifydb_model::interface::catalog::{
-	ephemeral_subscription::HydrationConfig, id::ephemeral_subscription::EphemeralSubscriptionId,
+	ephemeral_subscription::EphemeralSubscriptionRows, id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_rql_syntax::print::map::SourceMap;
 #[cfg(not(reifydb_single_threaded))]
@@ -67,7 +67,7 @@ pub(crate) async fn connect_remote_ephemeral_subscription<S: WireSink, E>(
 	_map: SourceMap,
 	_query: &str,
 	_ns_token: Option<String>,
-	_hydration: HydrationConfig,
+	_rows: EphemeralSubscriptionRows,
 	_throttle: Option<Duration>,
 	_linger: Option<Duration>,
 	_format: S::Format,
@@ -88,17 +88,15 @@ pub(crate) async fn connect_remote_ephemeral_subscription<S: WireSink, E>(
 	map: SourceMap,
 	query: &str,
 	ns_token: Option<String>,
-	hydration: HydrationConfig,
+	rows: EphemeralSubscriptionRows,
 	throttle: Option<Duration>,
 	linger: Option<Duration>,
 	format: S::Format,
 ) -> Result<ConnectedRemote, EphemeralSubscribeError<E>> {
 	let client_format = S::client_wire_format(format);
 	let config = ClientEphemeralSubscriptionConfig {
-		hydration: ClientHydrationConfig {
-			enabled: hydration.enabled,
-			rows_max: hydration.rows_max,
-		},
+		hydrate: rows.hydrate,
+		rows_max: rows.rows_max,
 		throttle: throttle.map(ClientThrottle::new),
 		linger: linger.map(ClientLinger::new),
 	};

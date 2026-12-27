@@ -208,14 +208,12 @@ fn ephemeral_subscribe_error_response(request_id: &str, err: EphemeralSubscribeE
 		EphemeralSubscribeError::HydrationBackpressure => Response::internal_error(
 			request_id,
 			"HYDRATION_BACKPRESSURE",
-			"Live diffs overflowed warming buffer during hydration; retry with smaller TAKE or lower hydration.max_rows",
+			"Live diffs overflowed warming buffer during hydration; retry with a smaller hydrate",
 		),
 		EphemeralSubscribeError::HydrationFailed {
 			error,
-			rql,
-			rows_max,
 			..
-		} => hydrate_error_to_response(request_id, error, &rql, rows_max.rows()),
+		} => hydrate_error_to_response(request_id, error),
 		EphemeralSubscribeError::HydrationServiceUnavailable(msg) => {
 			Response::internal_error(request_id, "EPHEMERAL_SUBSCRIPTION_SERVICE_UNAVAILABLE", msg)
 		}
@@ -226,8 +224,8 @@ fn ephemeral_subscribe_error_response(request_id: &str, err: EphemeralSubscribeE
 	}
 }
 
-fn hydrate_error_to_response(request_id: &str, err: HydrateError, rql: &str, cap: u64) -> Response {
-	Response::internal_error(request_id, err.wire_code(), err.wire_message(rql, cap))
+fn hydrate_error_to_response(request_id: &str, err: HydrateError) -> Response {
+	Response::internal_error(request_id, err.wire_code(), err.wire_message())
 }
 
 #[cfg(test)]

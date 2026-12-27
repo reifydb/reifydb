@@ -3,8 +3,8 @@
 
 use reifydb::{Database, EphemeralSubscription, WithSubsystem, embedded};
 use reifydb_codec::frame::Frame;
-use reifydb_model::interface::catalog::ephemeral_subscription::HydrationConfig;
-use reifydb_value::params::Params;
+use reifydb_model::interface::catalog::ephemeral_subscription::EphemeralSubscriptionRows;
+use reifydb_value::{params::Params, value::ephemeral_subscription::hydrate_rows::HydrateRows};
 
 const ROUNDS: i32 = 2000;
 
@@ -31,7 +31,14 @@ fn caught_up_stages_deferred_view_rows_of_a_prior_write() {
 	// reads nothing.
 	let db = with_deferred_view();
 	let sub = db
-		.ephemeral_subscribe_as_root("FROM app::v MAP { id, val }", Params::None, HydrationConfig::default())
+		.ephemeral_subscribe_as_root(
+			"FROM app::v MAP { id, val }",
+			Params::None,
+			EphemeralSubscriptionRows {
+				hydrate: Some(HydrateRows::new(100_000)),
+				rows_max: None,
+			},
+		)
 		.expect("subscribe");
 	db.caught_up().expect("caught up after subscribe");
 	sub.drain(usize::MAX);

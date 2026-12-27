@@ -8,9 +8,12 @@ use reifydb_codec::row::{
 	view::Row,
 };
 use reifydb_model::{
-	interface::catalog::{
-		ephemeral_subscription::{EphemeralSubscriptionInspector, EphemeralSubscriptionStats},
-		id::ephemeral_subscription::EphemeralSubscriptionId,
+	interface::{
+		catalog::{
+			ephemeral_subscription::{EphemeralSubscriptionInspector, EphemeralSubscriptionStats},
+			id::ephemeral_subscription::EphemeralSubscriptionId,
+		},
+		change::StagedBatch,
 	},
 	internal_error,
 };
@@ -23,7 +26,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::store::{EphemeralSubscriptionStore, batches::Batches};
+use crate::store::{EphemeralSubscriptionStore, commits::Commits};
 
 const OP_COLUMN: &str = "#op";
 
@@ -41,7 +44,8 @@ impl EphemeralSubscriptionInspector for EphemeralSubscriptionInspectorImpl {
 	}
 
 	fn inspect(&self, id: EphemeralSubscriptionId) -> Result<Option<(RowLayout, Vec<Row>)>, ValueError> {
-		let staged = self.store.drain(&id, Batches::new(usize::MAX));
+		let staged: Vec<StagedBatch> =
+			self.store.drain(&id, Commits::new(usize::MAX)).into_iter().flatten().collect();
 		let Some((_, first, _)) = staged.first() else {
 			if !self.store.contains(&id) {
 				return Ok(None);

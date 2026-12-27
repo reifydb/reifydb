@@ -55,7 +55,7 @@ use reifydb_value::{
 };
 
 use crate::{
-	backfill::{TransactionScan, run},
+	backfill::{ScanOrder, TransactionScan, run},
 	vm::executor::Executor,
 };
 
@@ -260,6 +260,7 @@ impl Db {
 			services: self.executor.services().clone(),
 			tx,
 			opened: None,
+			order: ScanOrder::OldestFirst,
 		}
 	}
 }

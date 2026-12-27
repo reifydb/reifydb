@@ -8,6 +8,7 @@ use std::{
 	thread,
 };
 
+use reifydb_model::interface::catalog::ephemeral_subscription::EphemeralSubscriptionRows;
 use reifydb_runtime::{
 	actor::{
 		context::Context,
@@ -19,10 +20,7 @@ use reifydb_runtime::{
 	sync::mutex::Mutex,
 };
 use reifydb_testing::engine::TestEngine;
-use reifydb_value::{
-	params::Params,
-	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows},
-};
+use reifydb_value::{params::Params, value::duration::Duration};
 
 use super::*;
 use crate::store::store_capacity::StoreCapacity;
@@ -105,6 +103,7 @@ fn shut_down_service(t: &TestEngine, system: &ActorSystem) -> EphemeralSubscript
 
 fn context() -> EphemeralSubscriptionContext {
 	EphemeralSubscriptionContext {
+		rows: EphemeralSubscriptionRows::default(),
 		id: SUBSCRIPTION,
 		identity: IdentityId::root(),
 		symbols: Default::default(),
@@ -150,9 +149,7 @@ fn hydrate_panics_naming_the_worker_when_the_reply_is_dropped() {
 	let version = t.inner().current_version().expect("current version");
 	let lease = t.inner().acquire_version_lease(version).expect("lease the current version");
 
-	let message = panic_message(|| {
-		fixture.service.hydrate(SUBSCRIPTION, IdentityId::root(), lease, HydrationRows::new(16))
-	});
+	let message = panic_message(|| fixture.service.hydrate(SUBSCRIPTION, IdentityId::root(), lease));
 
 	assert_names_op_worker_and_ephemeral_subscription(&message, "hydrate");
 }
@@ -163,6 +160,7 @@ fn register_panics_naming_the_worker_when_the_reply_is_dropped() {
 	let fixture = fixture(&t, t.inner().spawner());
 	let mut query = t.inner().begin_query(IdentityId::system()).expect("begin query");
 	let ctx = EphemeralSubscriptionContext {
+		rows: EphemeralSubscriptionRows::default(),
 		id: SUBSCRIPTION,
 		identity: IdentityId::root(),
 		symbols: Default::default(),
@@ -174,7 +172,6 @@ fn register_panics_naming_the_worker_when_the_reply_is_dropped() {
 	let message = panic_message(|| {
 		fixture.service.register_ephemeral_subscription(
 			FlowDag::builder(FlowId(SUBSCRIPTION.0)).build(),
-			false,
 			ctx,
 			&mut Transaction::Query(&mut query),
 		)
@@ -213,7 +210,6 @@ fn register_during_shutdown_fails_as_shutting_down_and_leaves_nothing_behind() {
 
 	let result = service.register_ephemeral_subscription(
 		FlowDag::builder(FlowId(SUBSCRIPTION.0)).build(),
-		false,
 		context(),
 		&mut Transaction::Query(&mut query),
 	);
@@ -245,7 +241,7 @@ fn hydrate_during_shutdown_fails_as_shutting_down() {
 	let version = t.inner().current_version().expect("current version");
 	let lease = t.inner().acquire_version_lease(version).expect("lease the current version");
 
-	match service.hydrate(SUBSCRIPTION, IdentityId::root(), lease, HydrationRows::new(16)) {
+	match service.hydrate(SUBSCRIPTION, IdentityId::root(), lease) {
 		Err(HydrateError::Engine(error)) if TransactionError::is_shutting_down(&error) => {}
 		other => panic!("hydrate during shutdown must fail as shutting down, got {:?}", other),
 	}

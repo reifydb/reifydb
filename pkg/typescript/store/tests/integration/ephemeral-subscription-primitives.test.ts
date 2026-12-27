@@ -191,14 +191,14 @@ describe.each(['frames', 'rbcf'] as const)('subscription primitive shapes (%s)',
             const name = `${ns}::${tableName(`large_${format}`)}`;
             await createTable(client, name, 'id: int32, value: utf8');
             const shape = Shape.object({id: Shape.int32(), value: Shape.utf8()});
-            const rql = `from ${name}`;
-            const release = store.ephemeralSubscribe(readSpec(shape, rql), null);
-            await waitForReady(store, rql, shape);
+            const spec = readSpec(shape, `from ${name}`).options({config: {maxRows: 100}});
+            const release = store.ephemeralSubscribe(spec, null);
+            await waitFor(store, () => store.getEntry(spec, null).status === 'ready');
 
             const rows = Array.from({length: 100}, (_, i) => `{ id: ${i}, value: 'v${i}' }`).join(', ');
             await client.command(`insert ${name} [${rows}]`, null, []);
-            await waitForRows(store, rql, shape, 100);
-            const decoded = rowsOf(store, rql, shape);
+            await waitFor(store, () => store.getEntry(spec, null).data.length === 100);
+            const decoded = store.getEntry(spec, null).data;
             expect(decoded).toHaveLength(100);
             expect(decoded.every(row => typeof row.id === 'number' && typeof row.value === 'string')).toBe(true);
             release();

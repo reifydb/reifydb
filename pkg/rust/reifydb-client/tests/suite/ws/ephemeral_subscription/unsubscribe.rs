@@ -215,8 +215,7 @@ async fn change_pushes_within(socket: &mut RawSocket, timeout_ms: i64) -> Vec<Ve
 }
 
 async fn raw_ephemeral_subscribe(socket: &mut RawSocket, queries: &[&str]) -> Value {
-	let ephemeral_subscriptions: Vec<Value> =
-		queries.iter().map(|rql| json!({"rql": rql, "options": {"hydration": {"enabled": false}}})).collect();
+	let ephemeral_subscriptions: Vec<Value> = queries.iter().map(|rql| json!({"rql": rql})).collect();
 	raw_request(socket, json!({"id": "sub", "type": "EphemeralSubscriptionSubscribe", "payload": {"ephemeral_subscriptions": ephemeral_subscriptions}}))
 		.await
 }

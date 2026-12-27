@@ -27,7 +27,7 @@ use reifydb_value::{
 	},
 	value::{
 		Value,
-		diff_type::DiffType,
+		change_op::ChangeOp,
 		system_columns::SystemColumn,
 		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
@@ -42,7 +42,7 @@ use crate::row::{
 pub struct Frame {
 	pub layout: Arc<RowLayout>,
 	pub rows: Vec<Row>,
-	pub op: Option<DiffType>,
+	pub op: Option<ChangeOp>,
 }
 
 impl Frame {
@@ -88,7 +88,7 @@ impl Frame {
 		})
 	}
 
-	pub fn with_op(mut self, op: DiffType) -> Self {
+	pub fn with_op(mut self, op: ChangeOp) -> Self {
 		self.op = Some(op);
 		self
 	}

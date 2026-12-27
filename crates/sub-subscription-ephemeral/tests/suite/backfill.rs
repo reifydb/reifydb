@@ -3,13 +3,12 @@
 
 use std::{collections::BTreeMap, sync::Arc, thread};
 
-use reifydb::{EphemeralSubscription, Frame, HydrationConfig, Params};
+use reifydb::{EphemeralSubscription, Frame, Params};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_engine::{
 	engine::StandardEngine,
 	ephemeral_subscription::{
-		EphemeralSubscriptionServiceRef, HandOffHooks, HydrateError, HydrateOutcome, HydrationBound,
-		InstalledHandOffHooks,
+		EphemeralSubscriptionServiceRef, HandOffHooks, HydrateError, HydrateOutcome, InstalledHandOffHooks,
 	},
 };
 use reifydb_flow::backfill::testing::{InstalledScanHooks, NoFaults, ScanHooks};
@@ -17,7 +16,9 @@ use reifydb_model::{
 	common::CommitVersion,
 	interface::{
 		catalog::{
-			ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
+			ephemeral_subscription::{
+				EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows,
+			},
 			id::ephemeral_subscription::EphemeralSubscriptionId,
 			object::ObjectId,
 		},
@@ -26,7 +27,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
 use reifydb_sub_subscription_ephemeral::{
-	store::{EphemeralSubscriptionStore, batches::Batches},
+	store::{EphemeralSubscriptionStore, commits::Commits},
 	subsystem::EphemeralSubscriptionSubsystem,
 };
 use reifydb_testing::{
@@ -38,13 +39,22 @@ use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transact
 use reifydb_value::{
 	error::ValueError,
 	value::{
-		Value, datetime::DateTime, diff_type::DiffType, duration::Duration,
-		ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId, row_number::RowNumber,
-		system_columns::SystemColumn, value_type::field::FieldType,
+		Value,
+		change_op::ChangeOp,
+		datetime::DateTime,
+		duration::Duration,
+		ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax},
+		identity::IdentityId,
+		row_number::RowNumber,
+		system_columns::SystemColumn,
+		value_type::field::FieldType,
 	},
 };
 
-const ROWS_MAX: HydrationRows = HydrationRows::new(100_000);
+const ROWS_ALL: EphemeralSubscriptionRows = EphemeralSubscriptionRows {
+	hydrate: Some(HydrateRows::new(100_000)),
+	rows_max: None,
+};
 
 const HISTORY: &[&str] = &[
 	"INSERT app::t [{id: 1, grp: 1, qty: 10}, {id: 2, grp: 2, qty: 60}, {id: 3, grp: 1, qty: 70}, {id: 4, grp: 2, qty: 20}, {id: 5, grp: 1, qty: 90}, {id: 6, grp: 3, qty: 40}]",
@@ -159,9 +169,22 @@ fn settle(db: &TestDb) {
 	);
 }
 
-fn ephemeral_subscribe(db: &TestDb, identity: IdentityId, rql: &str) -> EphemeralSubscriptionId {
+fn ephemeral_subscribe(
+	db: &TestDb,
+	identity: IdentityId,
+	rql: &str,
+	rows: EphemeralSubscriptionRows,
+) -> EphemeralSubscriptionId {
 	match db.engine()
-		.ephemeral_subscribe_as(identity, rql, Params::None, EphemeralSubscribeOptions::default())
+		.ephemeral_subscribe_as(
+			identity,
+			rql,
+			Params::None,
+			EphemeralSubscribeOptions {
+				rows,
+				..EphemeralSubscribeOptions::default()
+			},
+		)
 		.expect("subscribe")
 	{
 		EphemeralSubscribeOutcome::Local {
@@ -183,27 +206,26 @@ fn hydrate(
 	id: EphemeralSubscriptionId,
 	identity: IdentityId,
 	lease: VersionLeaseGuard,
-	rows_max: HydrationRows,
 ) -> Result<HydrateOutcome, HydrateError> {
 	let engine: StandardEngine = db.engine().clone();
 	let service = engine.services().ioc.resolve::<EphemeralSubscriptionServiceRef>().expect("subscription service");
-	service.hydrate(id, identity, lease, rows_max)
+	service.hydrate(id, identity, lease)
 }
 
 fn drain(db: &TestDb, id: EphemeralSubscriptionId) -> Vec<StagedBatch> {
 	settle(db);
 	let subsystem = db.subsystem::<EphemeralSubscriptionSubsystem>().expect("subscription subsystem present");
 	let store = subsystem.store();
-	let mut out = store.drain(&id, Batches::new(usize::MAX));
+	let mut out: Vec<StagedBatch> = store.drain(&id, Commits::new(usize::MAX)).into_iter().flatten().collect();
 	let mut quiet = 0;
 	while quiet < 3 {
 		thread::sleep(Duration::from_milliseconds(20).unwrap().to_std());
-		let more = store.drain(&id, Batches::new(usize::MAX));
+		let more = store.drain(&id, Commits::new(usize::MAX));
 		if more.is_empty() {
 			quiet += 1;
 		} else {
 			quiet = 0;
-			out.extend(more);
+			out.extend(more.into_iter().flatten());
 		}
 	}
 	out
@@ -235,7 +257,7 @@ fn sorted(rows: &[&str]) -> Vec<String> {
 	rows
 }
 
-fn announced(batches: &[StagedBatch]) -> Vec<(DiffType, i32)> {
+fn announced(batches: &[StagedBatch]) -> Vec<(ChangeOp, i32)> {
 	let mut out = Vec::new();
 	for (op, layout, rows) in batches {
 		let batch = &collect_rows(&layout, &rows).unwrap();
@@ -253,15 +275,11 @@ fn announced(batches: &[StagedBatch]) -> Vec<(DiffType, i32)> {
 	out
 }
 
-fn inserted_ids(batches: &[StagedBatch]) -> Vec<i32> {
+fn entered_ids(batches: &[StagedBatch]) -> Vec<i32> {
 	let mut ids: Vec<i32> = announced(batches)
 		.into_iter()
 		.map(|(op, id)| {
-			assert_eq!(
-				op,
-				DiffType::Insert,
-				"a snapshot may only announce inserts, got {op:?} for id {id}"
-			);
+			assert_eq!(op, ChangeOp::Enter, "a snapshot may only announce enters, got {op:?} for id {id}");
 			id
 		})
 		.collect();
@@ -291,21 +309,21 @@ impl Rows {
 			for (number, row) in numbers.iter().zip(render(batch)) {
 				let key = number.value();
 				match op {
-					DiffType::Insert => {
+					ChangeOp::Insert | ChangeOp::Enter => {
 						if let Some(old) = self.held.insert(key, row.clone()) {
 							self.faults.push(format!(
 								"{channel}: insert of row {key} ({row}) while it is held as ({old})"
 							));
 						}
 					}
-					DiffType::Update => {
+					ChangeOp::Update => {
 						if self.held.insert(key, row.clone()).is_none() {
 							self.faults.push(format!(
 								"{channel}: update of row {key} ({row}) that was never announced"
 							));
 						}
 					}
-					DiffType::Remove => {
+					ChangeOp::Remove | ChangeOp::Leave => {
 						if self.held.remove(&key).is_none() {
 							self.faults.push(format!(
 								"{channel}: remove of row {key} ({row}) that was never announced"
@@ -347,9 +365,9 @@ struct Watcher {
 
 impl Watcher {
 	fn open(db: &TestDb, identity: IdentityId, rql: &str) -> Self {
-		let id = ephemeral_subscribe(db, identity, rql);
+		let id = ephemeral_subscribe(db, identity, rql, ROWS_ALL);
 		let (version, lease) = lease(db);
-		let outcome = hydrate(db, id, identity, lease, ROWS_MAX).expect("the backfill must succeed");
+		let outcome = hydrate(db, id, identity, lease).expect("the backfill must succeed");
 		Self::hydrated(id, version, outcome)
 	}
 
@@ -724,7 +742,7 @@ fn collect_embedded(sub: &EphemeralSubscription) -> Vec<StagedBatch> {
 			quiet = 0;
 			out.extend(frames
 				.into_iter()
-				.map(|frame| (frame.op.unwrap_or(DiffType::Insert), frame.layout, frame.rows)));
+				.map(|frame| (frame.op.unwrap_or(ChangeOp::Insert), frame.layout, frame.rows)));
 		}
 		thread::sleep(Duration::from_milliseconds(20).unwrap().to_std());
 	}
@@ -736,8 +754,7 @@ fn a_late_embedded_ephemeral_subscription_equals_an_early_one() {
 	// The embedded handle leases and backfills by itself; its prelude must hand off to live with no gap or double.
 	let db = make_db();
 	let rql = "from app::t | filter { qty > 50 }";
-	let early =
-		db.ephemeral_subscribe_as_root(rql, Params::None, HydrationConfig::default()).expect("early subscribe");
+	let early = db.ephemeral_subscribe_as_root(rql, Params::None, ROWS_ALL).expect("early subscribe");
 	let mut early_rows = Rows::default();
 	early_rows.apply("early", &collect_embedded(&early));
 	for rql in HISTORY {
@@ -745,8 +762,7 @@ fn a_late_embedded_ephemeral_subscription_equals_an_early_one() {
 	}
 	settle(&db);
 	early_rows.apply("early", &collect_embedded(&early));
-	let late =
-		db.ephemeral_subscribe_as_root(rql, Params::None, HydrationConfig::default()).expect("late subscribe");
+	let late = db.ephemeral_subscribe_as_root(rql, Params::None, ROWS_ALL).expect("late subscribe");
 	let mut late_rows = Rows::default();
 	late_rows.apply("late", &collect_embedded(&late));
 	assert_eq!(early_rows.values(), sorted(FILTER_AFTER_HISTORY), "the early handle holds the wrong rows");
@@ -869,14 +885,14 @@ fn writes_before_the_first_chunk_arrive_live_exactly_once() {
 			"DELETE app::t FILTER { id == 5 }",
 		],
 	);
-	assert_eq!(inserted_ids(&watcher.snapshot), (1..=10).collect::<Vec<_>>(), "the snapshot must be the rows at V");
+	assert_eq!(entered_ids(&watcher.snapshot), (1..=10).collect::<Vec<_>>(), "the snapshot must be the rows at V");
 	assert!(
 		render_all(&watcher.snapshot).contains(&"id=3, grp=0, qty=30".to_string()),
 		"the snapshot must hold the value at V, not the later update"
 	);
 	assert_eq!(
 		announced(&watcher.live),
-		vec![(DiffType::Insert, 11), (DiffType::Update, 3), (DiffType::Remove, 5)],
+		vec![(ChangeOp::Insert, 11), (ChangeOp::Update, 3), (ChangeOp::Remove, 5)],
 		"each write after V must arrive live exactly once, in commit order"
 	);
 	watcher.assert_clean("after the hand-off");
@@ -903,7 +919,7 @@ fn writes_between_chunks_arrive_live_exactly_once() {
 		hook.pulls(table_object(&db, "t")) >= 3,
 		"ten rows at batch size 4 need at least three pulls, so the writes did not land between chunks"
 	);
-	assert_eq!(inserted_ids(&watcher.snapshot), (1..=10).collect::<Vec<_>>(), "the snapshot must be the rows at V");
+	assert_eq!(entered_ids(&watcher.snapshot), (1..=10).collect::<Vec<_>>(), "the snapshot must be the rows at V");
 	let snapshot = render_all(&watcher.snapshot);
 	for at_v in ["id=1, grp=1, qty=10", "id=10, grp=1, qty=100"] {
 		assert!(snapshot.contains(&at_v.to_string()), "the snapshot must hold {at_v}, the value at V");
@@ -911,11 +927,11 @@ fn writes_between_chunks_arrive_live_exactly_once() {
 	assert_eq!(
 		announced(&watcher.live),
 		vec![
-			(DiffType::Insert, 11),
-			(DiffType::Update, 1),
-			(DiffType::Update, 10),
-			(DiffType::Remove, 2),
-			(DiffType::Remove, 9)
+			(ChangeOp::Insert, 11),
+			(ChangeOp::Update, 1),
+			(ChangeOp::Update, 10),
+			(ChangeOp::Remove, 2),
+			(ChangeOp::Remove, 9)
 		],
 		"each write after V must arrive live exactly once, in commit order"
 	);
@@ -939,11 +955,7 @@ fn writes_between_chunks_cross_a_filter_exactly_once() {
 			"DELETE app::t FILTER { id == 10 }",
 		],
 	);
-	assert_eq!(
-		inserted_ids(&watcher.snapshot),
-		vec![6, 7, 8, 9, 10],
-		"the snapshot must be the matching rows at V"
-	);
+	assert_eq!(entered_ids(&watcher.snapshot), vec![6, 7, 8, 9, 10], "the snapshot must be the matching rows at V");
 	watcher.assert_clean("after the hand-off");
 	assert_eq!(
 		watcher.rows.values(),
@@ -969,7 +981,7 @@ fn writes_before_the_first_chunk_move_a_take_window_exactly_once() {
 		Point::Open,
 		&["DELETE app::t FILTER { id == 9 }", "INSERT app::t [{id: 11, grp: 2, qty: 110}]"],
 	);
-	assert_eq!(inserted_ids(&watcher.snapshot), vec![8, 9, 10], "the snapshot window must be the newest rows at V");
+	assert_eq!(entered_ids(&watcher.snapshot), vec![8, 9, 10], "the snapshot window must be the newest rows at V");
 	watcher.assert_clean("after the hand-off");
 	assert_eq!(
 		watcher.rows.values(),
@@ -989,7 +1001,7 @@ fn writes_between_chunks_move_a_take_window_only_after_the_whole_snapshot() {
 		&["DELETE app::t FILTER { id == 9 }", "INSERT app::t [{id: 11, grp: 2, qty: 110}]"],
 	);
 	assert!(hook.pulls(table_object(&db, "t")) >= 3, "the writes must land between chunks of the backfill");
-	assert_eq!(inserted_ids(&watcher.snapshot), vec![8, 9, 10], "the snapshot window must be the newest rows at V");
+	assert_eq!(entered_ids(&watcher.snapshot), vec![8, 9, 10], "the snapshot window must be the newest rows at V");
 	watcher.assert_clean("after the hand-off");
 	assert_eq!(
 		watcher.rows.values(),
@@ -1006,7 +1018,7 @@ fn render_all(batches: &[StagedBatch]) -> Vec<String> {
 fn a_write_after_register_and_at_or_below_v_arrives_once_from_the_snapshot() {
 	// The subscriber sees these writes live before V is leased, so keeping their live change announces them twice.
 	let db = ten_rows();
-	let id = ephemeral_subscribe(&db, IdentityId::root(), "from app::t");
+	let id = ephemeral_subscribe(&db, IdentityId::root(), "from app::t", ROWS_ALL);
 	let registered = current(&db);
 	for rql in WINDOW_WRITES {
 		write(&db, rql);
@@ -1015,11 +1027,11 @@ fn a_write_after_register_and_at_or_below_v_arrives_once_from_the_snapshot() {
 	let written = current(&db);
 	let (version, lease) = lease(&db);
 	assert!(registered < written && written <= version, "the writes must commit in (register, V]");
-	let outcome = hydrate(&db, id, IdentityId::root(), lease, ROWS_MAX).expect("the backfill must succeed");
+	let outcome = hydrate(&db, id, IdentityId::root(), lease).expect("the backfill must succeed");
 	let mut watcher = Watcher::hydrated(id, version, outcome);
 	watcher.catch_up(&db);
 	assert_eq!(
-		inserted_ids(&watcher.snapshot),
+		entered_ids(&watcher.snapshot),
 		vec![1, 2, 3, 4, 6, 7, 8, 9, 10, 11],
 		"the snapshot must hold every write at or below V"
 	);
@@ -1034,7 +1046,7 @@ fn a_write_after_register_and_at_or_below_v_arrives_once_from_the_snapshot() {
 	watcher.catch_up(&db);
 	assert_eq!(
 		announced(&watcher.live),
-		vec![(DiffType::Update, 11)],
+		vec![(ChangeOp::Update, 11)],
 		"a write after the hand-off must still arrive live, once"
 	);
 	watcher.assert_clean("after a later write");
@@ -1045,19 +1057,15 @@ fn a_write_after_register_and_at_or_below_v_arrives_once_from_the_snapshot() {
 fn a_write_after_register_and_at_or_below_v_moves_a_take_window_once() {
 	// Take state fed the live remove before the snapshot would re-admit the deleted row or evict a survivor.
 	let db = ten_rows();
-	let id = ephemeral_subscribe(&db, IdentityId::root(), "from app::t | take 3");
+	let id = ephemeral_subscribe(&db, IdentityId::root(), "from app::t | take 3", ROWS_ALL);
 	write(&db, "DELETE app::t FILTER { id == 9 }");
 	write(&db, "INSERT app::t [{id: 11, grp: 2, qty: 110}]");
 	settle(&db);
 	let (version, lease) = lease(&db);
-	let outcome = hydrate(&db, id, IdentityId::root(), lease, ROWS_MAX).expect("the backfill must succeed");
+	let outcome = hydrate(&db, id, IdentityId::root(), lease).expect("the backfill must succeed");
 	let mut watcher = Watcher::hydrated(id, version, outcome);
 	watcher.catch_up(&db);
-	assert_eq!(
-		inserted_ids(&watcher.snapshot),
-		vec![8, 10, 11],
-		"the snapshot window must be the newest rows at V"
-	);
+	assert_eq!(entered_ids(&watcher.snapshot), vec![8, 10, 11], "the snapshot window must be the newest rows at V");
 	assert_eq!(announced(&watcher.live), Vec::new(), "every live change at or below V must be dropped");
 	watcher.assert_clean("after the hand-off");
 }
@@ -1066,24 +1074,24 @@ fn a_write_after_register_and_at_or_below_v_moves_a_take_window_once() {
 fn a_write_after_the_lease_and_before_the_backfill_arrives_once_live() {
 	// The snapshot at V cannot see these writes, so dropping their live change loses them for good.
 	let db = ten_rows();
-	let id = ephemeral_subscribe(&db, IdentityId::root(), "from app::t");
+	let id = ephemeral_subscribe(&db, IdentityId::root(), "from app::t", ROWS_ALL);
 	let (version, lease) = lease(&db);
 	for rql in WINDOW_WRITES {
 		write(&db, rql);
 	}
 	settle(&db);
 	assert!(current(&db) > version, "the writes must commit after V");
-	let outcome = hydrate(&db, id, IdentityId::root(), lease, ROWS_MAX).expect("the backfill must succeed");
+	let outcome = hydrate(&db, id, IdentityId::root(), lease).expect("the backfill must succeed");
 	let mut watcher = Watcher::hydrated(id, version, outcome);
 	watcher.catch_up(&db);
-	assert_eq!(inserted_ids(&watcher.snapshot), (1..=10).collect::<Vec<_>>(), "the snapshot must be the rows at V");
+	assert_eq!(entered_ids(&watcher.snapshot), (1..=10).collect::<Vec<_>>(), "the snapshot must be the rows at V");
 	assert!(
 		render_all(&watcher.snapshot).contains(&"id=3, grp=0, qty=30".to_string()),
 		"the snapshot must hold the value at V, not the later update"
 	);
 	assert_eq!(
 		announced(&watcher.live),
-		vec![(DiffType::Insert, 11), (DiffType::Update, 3), (DiffType::Remove, 5)],
+		vec![(ChangeOp::Insert, 11), (ChangeOp::Update, 3), (ChangeOp::Remove, 5)],
 		"each write after V must arrive live exactly once, in commit order"
 	);
 	watcher.assert_clean("after the hand-off");
@@ -1094,15 +1102,15 @@ fn a_write_after_the_lease_and_before_the_backfill_arrives_once_live() {
 fn a_write_after_the_lease_and_before_the_backfill_moves_a_take_window_once() {
 	// Take state fed these live changes before the snapshot keeps the deleted row 9 in the window.
 	let db = ten_rows();
-	let id = ephemeral_subscribe(&db, IdentityId::root(), "from app::t | take 3");
+	let id = ephemeral_subscribe(&db, IdentityId::root(), "from app::t | take 3", ROWS_ALL);
 	let (version, lease) = lease(&db);
 	write(&db, "DELETE app::t FILTER { id == 9 }");
 	write(&db, "INSERT app::t [{id: 11, grp: 2, qty: 110}]");
 	settle(&db);
-	let outcome = hydrate(&db, id, IdentityId::root(), lease, ROWS_MAX).expect("the backfill must succeed");
+	let outcome = hydrate(&db, id, IdentityId::root(), lease).expect("the backfill must succeed");
 	let mut watcher = Watcher::hydrated(id, version, outcome);
 	watcher.catch_up(&db);
-	assert_eq!(inserted_ids(&watcher.snapshot), vec![8, 9, 10], "the snapshot window must be the newest rows at V");
+	assert_eq!(entered_ids(&watcher.snapshot), vec![8, 9, 10], "the snapshot window must be the newest rows at V");
 	watcher.assert_clean("after the hand-off");
 	assert_eq!(
 		watcher.rows.values(),
@@ -1160,9 +1168,7 @@ fn a_write_inside_the_embedded_hand_off_window_arrives_once_from_the_prelude() {
 		window: Mutex::new(None),
 	});
 	db.engine().ioc().register_service(InstalledHandOffHooks(hook.clone()));
-	let sub = db
-		.ephemeral_subscribe_as_root("from app::t", Params::None, HydrationConfig::default())
-		.expect("subscribe");
+	let sub = db.ephemeral_subscribe_as_root("from app::t", Params::None, ROWS_ALL).expect("subscribe");
 	db.engine().ioc().register_service(InstalledHandOffHooks(Arc::new(NoHandOff)));
 	assert_eq!(
 		hook.seen.lock().clone(),
@@ -1174,7 +1180,7 @@ fn a_write_inside_the_embedded_hand_off_window_arrives_once_from_the_prelude() {
 	settle(&db);
 	let prelude = collect_embedded(&sub);
 	assert_eq!(
-		inserted_ids(&prelude),
+		entered_ids(&prelude),
 		vec![1, 2, 3, 4, 6, 7, 8, 9, 10, 11],
 		"the prelude must hold each window write once from the snapshot, and no live change for them"
 	);
@@ -1191,7 +1197,7 @@ fn a_write_inside_the_embedded_hand_off_window_arrives_once_from_the_prelude() {
 	let live = collect_embedded(&sub);
 	assert_eq!(
 		announced(&live),
-		vec![(DiffType::Update, 11)],
+		vec![(ChangeOp::Update, 11)],
 		"no window write may arrive live late, and a write after the hand-off must arrive live once"
 	);
 	rows.apply("live", &live);
@@ -1241,8 +1247,8 @@ fn a_policy_scoped_subscriber_backfills_only_the_rows_the_policy_allows() {
 	early.catch_up(&db);
 	let mut late = Watcher::open(&db, alice, rql);
 	let mut root = Watcher::open(&db, IdentityId::root(), rql);
-	assert_eq!(inserted_ids(&late.snapshot), vec![1, 2], "alice's backfill must hold exactly her rows at V");
-	assert_eq!(inserted_ids(&root.snapshot), vec![1, 2, 3, 4, 6], "root bypasses the policy and sees every row");
+	assert_eq!(entered_ids(&late.snapshot), vec![1, 2], "alice's backfill must hold exactly her rows at V");
+	assert_eq!(entered_ids(&root.snapshot), vec![1, 2, 3, 4, 6], "root bypasses the policy and sees every row");
 	let alice_rows = || query_rows(&db.query_as(alice, rql, Params::None).expect("query as alice"));
 	assert_eq!(late.rows.held, early.rows.held, "alice's late backfill must equal her live-built rows");
 	assert_eq!(late.rows.values(), alice_rows(), "alice's backfill must equal her own fresh query");
@@ -1275,37 +1281,38 @@ fn insert_ids(table: &str, ids: impl Iterator<Item = i32>) -> String {
 fn a_backfill_of_exactly_rows_max_delivers_every_row() {
 	// A cap check that counts one chunk too many or uses >= refuses a snapshot that fits.
 	let db = ten_rows();
-	let id = ephemeral_subscribe(&db, IdentityId::root(), "from app::t");
+	let id = ephemeral_subscribe(
+		&db,
+		IdentityId::root(),
+		"from app::t",
+		EphemeralSubscriptionRows {
+			hydrate: Some(HydrateRows::new(10)),
+			rows_max: None,
+		},
+	);
 	let (version, lease) = lease(&db);
-	let outcome =
-		hydrate(&db, id, IdentityId::root(), lease, HydrationRows::new(10)).expect("ten rows fit a cap of ten");
+	let outcome = hydrate(&db, id, IdentityId::root(), lease).expect("the backfill must succeed");
 	let watcher = Watcher::hydrated(id, version, outcome);
-	assert_eq!(inserted_ids(&watcher.snapshot), (1..=10).collect::<Vec<_>>(), "every row at V must be delivered");
+	assert_eq!(entered_ids(&watcher.snapshot), (1..=10).collect::<Vec<_>>(), "every row at V must be delivered");
 }
 
 #[test]
-fn a_backfill_one_row_over_rows_max_fails_with_row_cap_exceeded() {
+fn a_backfill_one_row_over_hydrate_leaves_out_the_oldest() {
 	// Nine is not a multiple of the batch size, so a cap checked only per full chunk lets the tenth row through.
 	let db = ten_rows();
-	let id = ephemeral_subscribe(&db, IdentityId::root(), "from app::t");
+	let id = ephemeral_subscribe(
+		&db,
+		IdentityId::root(),
+		"from app::t",
+		EphemeralSubscriptionRows {
+			hydrate: Some(HydrateRows::new(9)),
+			rows_max: None,
+		},
+	);
 	let (_, lease) = lease(&db);
-	match hydrate(&db, id, IdentityId::root(), lease, HydrationRows::new(9)) {
-		Err(HydrateError::RowCapExceeded {
-			cap,
-			bound,
-		}) => {
-			assert_eq!(cap, 9, "the error must name the cap the subscriber asked for");
-			assert_eq!(
-				bound,
-				HydrationBound::Absent,
-				"a plain from has no bound, so the advice must be to add one"
-			);
-		}
-		Err(other) => panic!("expected RowCapExceeded, got {other:?}"),
-		Ok(outcome) => {
-			panic!("ten rows passed a cap of nine and delivered {:?}", inserted_ids(&outcome.batches))
-		}
-	}
+	let outcome = hydrate(&db, id, IdentityId::root(), lease).expect("the backfill must succeed");
+	let ids: Vec<i32> = announced(&outcome.batches).into_iter().map(|(_, id)| id).collect();
+	assert_eq!(ids, (2..=10).rev().collect::<Vec<_>>(), "only the oldest row must be left out, newest first");
 }
 
 #[test]
@@ -1315,18 +1322,26 @@ fn the_row_cap_counts_the_rows_at_v_only() {
 	write(&db, &insert_ids("app::t", 1..=14));
 	write(&db, "DELETE app::t FILTER { id > 10 }");
 	let hook = install(&db, Point::Open, &[&insert_ids("app::t", 21..=23)]);
-	let id = ephemeral_subscribe(&db, IdentityId::root(), "from app::t");
+	let id = ephemeral_subscribe(
+		&db,
+		IdentityId::root(),
+		"from app::t",
+		EphemeralSubscriptionRows {
+			hydrate: Some(HydrateRows::new(10)),
+			rows_max: Some(RowsMax::new(100)),
+		},
+	);
 	let (version, lease) = lease(&db);
-	let outcome = hydrate(&db, id, IdentityId::root(), lease, HydrationRows::new(10));
+	let outcome = hydrate(&db, id, IdentityId::root(), lease);
 	uninstall(&db);
 	let outcome = outcome.expect("ten rows at V fit a cap of ten");
 	assert!(hook.landed() > version, "the hook must write after V");
 	let mut watcher = Watcher::hydrated(id, version, outcome);
 	watcher.catch_up(&db);
-	assert_eq!(inserted_ids(&watcher.snapshot), (1..=10).collect::<Vec<_>>(), "the snapshot must be the rows at V");
+	assert_eq!(entered_ids(&watcher.snapshot), (1..=10).collect::<Vec<_>>(), "the snapshot must be the rows at V");
 	assert_eq!(
 		announced(&watcher.live),
-		vec![(DiffType::Insert, 21), (DiffType::Insert, 22), (DiffType::Insert, 23)],
+		vec![(ChangeOp::Insert, 21), (ChangeOp::Insert, 22), (ChangeOp::Insert, 23)],
 		"the writes after V must arrive live, outside the cap"
 	);
 	watcher.assert_clean("after the hand-off");
@@ -1344,7 +1359,7 @@ fn a_source_larger_than_the_batch_size_is_backfilled_completely_and_exactly_once
 	let watcher = Watcher::open(&db, IdentityId::root(), "from app::t");
 	uninstall(&db);
 	let want: Vec<i32> = (1..=23).filter(|id| ![4, 5, 17].contains(id)).collect();
-	assert_eq!(inserted_ids(&watcher.snapshot), want, "every row at V must be delivered exactly once");
+	assert_eq!(entered_ids(&watcher.snapshot), want, "every row at V must be delivered exactly once");
 	watcher.assert_clean("after the backfill");
 	assert!(
 		hook.pulls(table_object(&db, "t")) >= 5,

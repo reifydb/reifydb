@@ -18,7 +18,7 @@ export function useEphemeralSubscription<S extends ShapeNode, P extends object |
 ): Entry<SpecData<ReadSpec<S, P>>> {
     const store = useStore();
     const {enabled = true} = options;
-    const key = entryKey(spec.rql, params, spec.shape);
+    const key = entryKey(spec.rql, params, spec.shape, spec.config);
     useEffect(() => {
         if (!enabled) {
             return;

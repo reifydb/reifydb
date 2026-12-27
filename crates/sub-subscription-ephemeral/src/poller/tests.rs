@@ -21,8 +21,7 @@ use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	value::{
 		Value,
-		diff_type::DiffType,
-		ephemeral_subscription::hydration_rows::HydrationRows,
+		change_op::ChangeOp,
 		identity::IdentityId,
 		value_type::{ValueType, field::FieldType},
 	},
@@ -56,17 +55,13 @@ impl RecordingDelivery {
 }
 
 impl EphemeralSubscriptionDelivery for RecordingDelivery {
-	fn try_deliver(
-		&self,
-		subscription: &EphemeralSubscriptionId,
-		_op: DiffType,
-		layout: Arc<RowLayout>,
-		rows: Vec<Row>,
-	) -> DeliveryResult {
+	fn try_deliver(&self, subscription: &EphemeralSubscriptionId, commit: StagedCommit) -> DeliveryResult {
 		if self.disconnected.load(Ordering::SeqCst) {
 			return DeliveryResult::Disconnected;
 		}
-		self.delivered.lock().push((*subscription, first_value(&layout, &rows)));
+		self.delivered
+			.lock()
+			.extend(commit.iter().map(|(_, layout, rows)| (*subscription, first_value(layout, rows))));
 		DeliveryResult::Delivered
 	}
 
@@ -97,7 +92,6 @@ impl EphemeralSubscriptionService for RecordingService {
 	fn register_ephemeral_subscription(
 		&self,
 		_flow_dag: FlowDag,
-		_hydration_enabled: bool,
 		_ctx: EphemeralSubscriptionContext,
 		_txn: &mut Transaction<'_>,
 	) -> Result<(), ValueError> {
@@ -121,7 +115,6 @@ impl EphemeralSubscriptionService for RecordingService {
 		_sub_id: EphemeralSubscriptionId,
 		_identity: IdentityId,
 		_lease: VersionLeaseGuard,
-		_rows_max: HydrationRows,
 	) -> Result<HydrateOutcome, HydrateError> {
 		unreachable!("the poller never loads rows")
 	}
@@ -139,7 +132,7 @@ fn first_value(layout: &RowLayout, rows: &[Row]) -> u8 {
 	}
 }
 
-fn stage(id: EphemeralSubscriptionId, values: &[u8]) -> HashMap<EphemeralSubscriptionId, Vec<StagedBatch>> {
+fn stage(id: EphemeralSubscriptionId, values: &[u8]) -> HashMap<EphemeralSubscriptionId, Vec<StagedCommit>> {
 	let mut staged = HashMap::new();
 	staged.insert(
 		id,
@@ -147,7 +140,7 @@ fn stage(id: EphemeralSubscriptionId, values: &[u8]) -> HashMap<EphemeralSubscri
 			.copied()
 			.map(|value| {
 				let (layout, rows) = columns(value);
-				(DiffType::Insert, layout, rows)
+				vec![(ChangeOp::Insert, layout, rows)]
 			})
 			.collect(),
 	);
@@ -186,7 +179,7 @@ fn poll_all_delivers_every_staged_batch_in_order() {
 	poller.poll_all(&delivery);
 
 	assert_eq!(delivery.values(), vec![1, 2, 3], "every staged batch must be delivered, in order");
-	assert_eq!(store.pending_batches(), 0, "a delivered batch must leave the queue");
+	assert_eq!(store.pending_commits(), 0, "a delivered batch must leave the queue");
 }
 
 #[test]
@@ -198,7 +191,7 @@ fn poll_all_skips_a_hydrating_ephemeral_subscription_until_hydration_ends() {
 	store.commit_staged(stage(id, &[1]));
 	poller.poll_all(&delivery);
 	assert!(delivery.values().is_empty(), "a hydrating subscription must not be delivered to");
-	assert_eq!(store.pending_batches(), 1, "its batch must be held, not dropped");
+	assert_eq!(store.pending_commits(), 1, "its batch must be held, not dropped");
 
 	drop(guard);
 	poller.poll_all(&delivery);
@@ -259,7 +252,7 @@ fn poll_all_delivers_no_more_than_the_batch_size_per_cycle() {
 
 	poller.poll_all(&delivery);
 	assert_eq!(delivery.values(), vec![1, 2], "one cycle delivers at most the batch size");
-	assert_eq!(store.pending_batches(), 3, "the remainder must stay queued");
+	assert_eq!(store.pending_commits(), 3, "the remainder must stay queued");
 
 	poller.poll_all(&delivery);
 	assert_eq!(delivery.values(), vec![1, 2, 3, 4], "the next cycle continues where it left off");

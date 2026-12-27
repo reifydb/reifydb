@@ -7,7 +7,7 @@ use reifydb_client::{
 	EphemeralSubscribeItem, EphemeralSubscriptionConfig, GrpcClient, GrpcClientOptions, GrpcEphemeralSubscription,
 	ReconnectOptions, WireFormat, reconnect_attempts::ReconnectAttempts,
 };
-use reifydb_value::value::duration::Duration;
+use reifydb_value::value::{duration::Duration, ephemeral_subscription::hydrate_rows::HydrateRows};
 use tokio::{runtime::Runtime, time::timeout};
 
 use super::{create_test_table, recv_with_timeout, unique_table_name};
@@ -43,7 +43,10 @@ where
 		let sub = client
 			.ephemeral_subscribe(&[EphemeralSubscribeItem::new(
 				&format!("from test::{}", table),
-				EphemeralSubscriptionConfig::default(),
+				EphemeralSubscriptionConfig {
+					hydrate: Some(HydrateRows::new(100)),
+					..Default::default()
+				},
 			)])
 			.await
 			.unwrap()

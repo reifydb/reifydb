@@ -158,7 +158,7 @@ export interface EphemeralSubscriptionClosedMessage {
     };
 }
 
-export type EphemeralSubscriptionOperation = 'INSERT' | 'UPDATE' | 'REMOVE';
+export type EphemeralSubscriptionOperation = 'INSERT' | 'UPDATE' | 'REMOVE' | 'ENTER' | 'LEAVE';
 
 /**
  * Every subscription row carries the server's identity for the underlying row under `#rownum`.
@@ -171,35 +171,26 @@ export interface EphemeralSubscriptionCallbacks<T = any> {
     onInsert?: (rows: EphemeralSubscriptionRow<T>[]) => void;
     onUpdate?: (rows: EphemeralSubscriptionRow<T>[]) => void;
     onRemove?: (rows: EphemeralSubscriptionRow<T>[]) => void;
+    onEnter?: (rows: EphemeralSubscriptionRow<T>[]) => void;
+    onLeave?: (rows: EphemeralSubscriptionRow<T>[]) => void;
     // A change that cannot be decoded is reported here; without it the rows would be dropped silently.
     onError?: (error: Error) => void;
     onEphemeralResubscribe?: (ephemeralSubscriptionId: string) => void;
     onClosed?: (reason?: Diagnostic) => void;
 }
 
-export interface HydrationConfig {
-    enabled: boolean;
-    maxRows?: number;
-}
-
 export interface EphemeralSubscriptionConfig {
-    hydration?: HydrationConfig;
+    hydrate?: number;
+    maxRows?: number;
     throttle?: DurationValue;
     linger?: DurationValue;
 }
 
 export interface EphemeralSubscribeOptions {
-    hydration: { enabled?: boolean; maxRows?: number };
+    hydrate?: number;
+    maxRows?: number;
     throttle?: { type: WireType; value: string };
     linger?: { type: WireType; value: string };
-}
-
-export function defaultHydrationConfig(): HydrationConfig {
-    return { enabled: true };
-}
-
-export function defaultEphemeralSubscriptionConfig(): EphemeralSubscriptionConfig {
-    return { hydration: defaultHydrationConfig() };
 }
 
 function durationOption(knob: string, value: DurationValue): { type: WireType; value: string } {
@@ -212,8 +203,26 @@ function durationOption(knob: string, value: DurationValue): { type: WireType; v
     return (encodeParams([value]) as { type: WireType; value: string }[])[0];
 }
 
+function rowOption(name: string, value: number): number {
+    if (!Number.isSafeInteger(value) || value < 1) {
+        throw new Error(`${name} must be a whole number of at least 1, got ${value}`);
+    }
+    return value;
+}
+
+function rowOptions(config?: EphemeralSubscriptionConfig): Pick<EphemeralSubscribeOptions, 'hydrate' | 'maxRows'> {
+    const options: Pick<EphemeralSubscribeOptions, 'hydrate' | 'maxRows'> = {};
+    if (config?.hydrate !== undefined) {
+        options.hydrate = rowOption('hydrate', config.hydrate);
+    }
+    if (config?.maxRows !== undefined) {
+        options.maxRows = rowOption('maxRows', config.maxRows);
+    }
+    return options;
+}
+
 export function encodeEphemeralSubscribeOptions(config?: EphemeralSubscriptionConfig): EphemeralSubscribeOptions {
-    const options: EphemeralSubscribeOptions = { hydration: config?.hydration ?? defaultHydrationConfig() };
+    const options: EphemeralSubscribeOptions = rowOptions(config);
     if (config?.throttle !== undefined) {
         options.throttle = durationOption('throttle', config.throttle);
     }

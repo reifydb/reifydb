@@ -63,7 +63,7 @@ describe('subscription cycle', () => {
     });
 
     it('a close with a reason turns the entry to error carrying that reason', async () => {
-        // A fixed text here hides the fix the server sent, which is why a row cap failure could not be diagnosed.
+        // A fixed text here hides the fix the server sent, so a failed start could not be diagnosed.
         const {client, store} = setup();
         store.ephemeralSubscribe(items, null);
         await flush();
@@ -71,10 +71,10 @@ describe('subscription cycle', () => {
         await flush();
 
         client.subscribes[0].subscriptions[0].callbacks.onClosed?.({
-            code: 'HYDRATION_TOO_LARGE',
-            message: 'Hydration exceeds the cap; add `TAKE N`',
-            label: 'too many rows',
-            help: 'add a take',
+            code: 'HYDRATION_FAILED',
+            message: 'NUMBER_007: division by zero',
+            label: 'start rows failed',
+            help: 'filter out the zero',
             notes: [],
         });
 
@@ -82,9 +82,9 @@ describe('subscription cycle', () => {
         expect(entry.status).toBe('error');
         expect(entry.error).toBeInstanceOf(ReifyError);
         const error = entry.error as ReifyError;
-        expect(error.code).toBe('HYDRATION_TOO_LARGE');
-        expect(error.help).toBe('add a take');
-        expect(error.message).toContain('Hydration exceeds the cap; add `TAKE N`');
+        expect(error.code).toBe('HYDRATION_FAILED');
+        expect(error.help).toBe('filter out the zero');
+        expect(error.message).toContain('NUMBER_007: division by zero');
     });
 
     it('an error reported after release does not resurrect the closed entry', async () => {

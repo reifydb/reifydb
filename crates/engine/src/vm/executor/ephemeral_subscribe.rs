@@ -7,7 +7,9 @@ use reifydb_flow::compiler::compile_subscription_flow_ephemeral;
 use reifydb_model::{
 	error::diagnostic::ephemeral_subscription,
 	interface::catalog::{
-		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
+		ephemeral_subscription::{
+			EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows,
+		},
 		flow::FlowId,
 		policy::SessionOp,
 	},
@@ -19,7 +21,10 @@ use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault, q
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows},
+	value::{
+		duration::Duration,
+		ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax},
+	},
 };
 use tracing::instrument;
 
@@ -38,9 +43,7 @@ impl Executor {
 		params: Params,
 		options: EphemeralSubscribeOptions,
 	) -> Result<EphemeralSubscribeOutcome, ValueError> {
-		if options.hydration.rows_max == Some(HydrationRows::new(0)) {
-			return Err(ValueError(Box::new(ephemeral_subscription::hydration_rows_max_zero())));
-		}
+		refuse_zero_rows(&options.rows)?;
 		if let Some(throttle) = options.throttle.filter(Duration::is_negative) {
 			return Err(ValueError(Box::new(ephemeral_subscription::negative_throttle(throttle))));
 		}
@@ -102,10 +105,20 @@ impl Executor {
 			params,
 			named_system_columns,
 			partitions,
+			rows: options.rows,
 		};
-		sub_service.register_ephemeral_subscription(flow_dag, options.hydration.enabled, ctx, &mut tx)?;
+		sub_service.register_ephemeral_subscription(flow_dag, ctx, &mut tx)?;
 		Ok(EphemeralSubscribeOutcome::Local {
 			id,
 		})
 	}
+}
+
+fn refuse_zero_rows(rows: &EphemeralSubscriptionRows) -> Result<(), ValueError> {
+	let option = match (rows.hydrate.map(HydrateRows::rows), rows.rows_max.map(RowsMax::rows)) {
+		(Some(0), _) => "hydrate",
+		(_, Some(0)) => "max_rows",
+		_ => return Ok(()),
+	};
+	Err(ValueError(Box::new(ephemeral_subscription::rows_option_zero(option))))
 }

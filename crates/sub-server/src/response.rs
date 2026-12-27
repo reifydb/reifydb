@@ -8,7 +8,7 @@ use reifydb_codec::{
 };
 use reifydb_value::{
 	reifydb_assertions,
-	value::{Value, diff_type::DiffType, system_columns::SystemColumn, value_type::ValueType},
+	value::{Value, change_op::ChangeOp, system_columns::SystemColumn, value_type::ValueType},
 };
 use serde_json::{self, Map, Value as JsonValue, to_string as json_to_string};
 
@@ -35,7 +35,7 @@ fn change_envelope(frame: &Frame) -> Result<JsonValue, String> {
 
 	let mut envelope = Map::new();
 	if let Some(op) = frame.op {
-		envelope.insert("op".to_string(), JsonValue::from(DiffType::as_u8(op)));
+		envelope.insert("op".to_string(), JsonValue::from(ChangeOp::as_u8(op)));
 	}
 	envelope.insert("types".to_string(), frame_types(frame)?);
 	envelope.insert("rows".to_string(), JsonValue::Array(rows));

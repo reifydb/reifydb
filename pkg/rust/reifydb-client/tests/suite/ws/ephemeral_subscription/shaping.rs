@@ -4,8 +4,8 @@
 use std::error::Error;
 
 use reifydb::runtime::context::clock::MockClock;
-use reifydb_client::{ChangeKind, ChangePayload, EphemeralSubscriptionConfig, HydrationConfig, Linger, Throttle};
-use reifydb_value::value::duration::Duration;
+use reifydb_client::{ChangeKind, ChangePayload, EphemeralSubscriptionConfig, Linger, Throttle};
+use reifydb_value::value::{duration::Duration, ephemeral_subscription::hydrate_rows::HydrateRows};
 
 use super::{EphemeralSubscriptionTestHarness, TestContext};
 
@@ -15,10 +15,8 @@ fn ms(m: u64) -> Duration {
 
 fn config(hydration: bool, throttle: Option<u64>, linger: Option<u64>) -> EphemeralSubscriptionConfig {
 	EphemeralSubscriptionConfig {
-		hydration: HydrationConfig {
-			enabled: hydration,
-			rows_max: None,
-		},
+		hydrate: hydration.then_some(HydrateRows::new(1_024)),
+		rows_max: None,
 		throttle: throttle.map(|m| Throttle::new(ms(m))),
 		linger: linger.map(|m| Linger::new(ms(m))),
 	}

@@ -265,13 +265,14 @@ fn assert_ring_equals_model(db: &TestDb, model: &RingModel, partitioned: bool, s
 	for (p, ring) in model {
 		if !partitioned {
 			let order: Vec<String> = table(db, "from t::r", &["id"]).concat();
-			let want: Vec<String> = ring.iter().map(|(id, _)| id.to_string()).collect();
-			assert_eq!(order, want, "{step}: oldest row first");
+			let want: Vec<String> = ring.iter().rev().map(|(id, _)| id.to_string()).collect();
+			assert_eq!(order, want, "{step}: newest row first");
 			continue;
 		}
 		let order = table(db, &format!("from t::r filter {{ p == '{p}' }}"), &["id", "v"]);
-		let want: Vec<Vec<String>> = ring.iter().map(|(id, v)| vec![id.to_string(), v.to_string()]).collect();
-		assert_eq!(order, want, "{step}: partition {p}, oldest row first");
+		let want: Vec<Vec<String>> =
+			ring.iter().rev().map(|(id, v)| vec![id.to_string(), v.to_string()]).collect();
+		assert_eq!(order, want, "{step}: partition {p}, newest row first");
 	}
 }
 
@@ -409,11 +410,11 @@ fn concurrent_writers_leave_a_ring_buffer_with_exactly_its_capacity_of_the_newes
 	for writer in 0..4u64 {
 		let own: Vec<u64> = found.iter().copied().filter(|id| id / 1000 == writer).collect();
 		assert!(
-			own.windows(2).all(|pair| pair[0] < pair[1]),
+			own.windows(2).all(|pair| pair[0] > pair[1]),
 			"writer {writer} rows are out of order: {found:?}"
 		);
-		if let Some(first) = own.first() {
-			let want: Vec<u64> = (*first..writer * 1000 + 60).collect();
+		if let Some(oldest) = own.last() {
+			let want: Vec<u64> = (*oldest..writer * 1000 + 60).rev().collect();
 			assert_eq!(own, want, "writer {writer} lost a row newer than one the ring still holds");
 		}
 	}

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use crate::parity::common::{
-	Row, announced_inserts, announced_removes, normalize, random_rows, run_path_hydrate_then_commands,
+	Row, announced_enters, announced_leaves, normalize, random_rows, run_path_hydrate_then_commands,
 	run_path_hydrate_then_live, run_path_incremental, run_path_snapshot,
 };
 
@@ -96,7 +96,7 @@ fn take_after_hydration_evicts_oldest_first_not_newest_first() {
 	let batches = run_path_hydrate_then_live(rql, &seq_rows(1..=6), &seq_rows(7..=9));
 
 	assert_eq!(
-		announced_removes(&batches),
+		announced_leaves(&batches),
 		vec![2, 3, 4],
 		"every eviction after hydration must announce the oldest surviving row, never the newest"
 	);
@@ -113,7 +113,7 @@ fn hydration_delivers_the_snapshot_newest_first() {
 	let batches = run_path_hydrate_then_live("from app::t | take 5", &seq_rows(1..=6), &[]);
 
 	assert_eq!(
-		announced_inserts(&batches),
+		announced_enters(&batches),
 		vec![6, 5, 4, 3, 2],
 		"a hydrated snapshot must reach the subscriber newest first"
 	);
@@ -141,7 +141,7 @@ fn an_update_refreshes_a_rows_place_in_the_window() {
 	let batches = run_path_hydrate_then_commands("from app::t | take 5", &seq_rows(1..=6), &commands);
 
 	assert_eq!(
-		announced_removes(&batches),
+		announced_leaves(&batches),
 		vec![3],
 		"the touched row became the newest, so the oldest untouched row must be the one evicted"
 	);

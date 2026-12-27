@@ -149,9 +149,11 @@ describe('useEphemeralSubscription against a live server', () => {
         const name = await table('shapes', 'id: int32, big: int64');
         const primitive = Shape.object({id: Shape.int32(), big: Shape.int64()});
         const wrapped = Shape.object({id: Shape.int32(), big: Shape.int64Value()});
+        const plainSpec = readSpec(primitive, `from ${name}`).options({config: {hydrate: 10}});
+        const valueSpec = readSpec(wrapped, `from ${name}`).options({config: {hydrate: 10}});
         function View() {
-            const plain = useEphemeralSubscription(readSpec(primitive, `from ${name}`), null);
-            const value = useEphemeralSubscription(readSpec(wrapped, `from ${name}`), null);
+            const plain = useEphemeralSubscription(plainSpec, null);
+            const value = useEphemeralSubscription(valueSpec, null);
             return (
                 <div>
                     <span data-testid="plain">{plain.data.map(r => typeof r.big).join(',')}</span>

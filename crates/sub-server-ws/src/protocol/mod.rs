@@ -3,14 +3,17 @@
 
 use std::collections::HashMap;
 
-use reifydb_model::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig};
+use reifydb_model::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscriptionRows};
 use reifydb_sub_server::{
 	format::WireFormat,
 	wire::{WireParams, WireValue},
 };
 use reifydb_value::{
 	params::Params,
-	value::{ephemeral_subscription::hydration_rows::HydrationRows, queue::claim_count::ClaimCount},
+	value::{
+		ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax},
+		queue::claim_count::ClaimCount,
+	},
 };
 use serde::{Deserialize, Serialize};
 
@@ -144,16 +147,11 @@ pub struct QueryRequest {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
-pub struct WireHydrationOptions {
-	pub enabled: Option<bool>,
+pub struct WireEphemeralSubscribeOptions {
+	pub hydrate: Option<HydrateRows>,
 
 	#[serde(rename = "max_rows")]
-	pub rows_max: Option<HydrationRows>,
-}
-
-#[derive(Debug, Serialize, Deserialize)]
-pub struct WireEphemeralSubscribeOptions {
-	pub hydration: Option<WireHydrationOptions>,
+	pub rows_max: Option<RowsMax>,
 
 	pub throttle: Option<WireValue>,
 
@@ -163,10 +161,10 @@ pub struct WireEphemeralSubscribeOptions {
 impl WireEphemeralSubscribeOptions {
 	pub fn into_options(self) -> Result<EphemeralSubscribeOptions, String> {
 		Ok(EphemeralSubscribeOptions {
-			hydration: self.hydration.map_or_else(HydrationConfig::default, |hydration| HydrationConfig {
-				enabled: hydration.enabled.unwrap_or(HydrationConfig::default().enabled),
-				rows_max: hydration.rows_max,
-			}),
+			rows: EphemeralSubscriptionRows {
+				hydrate: self.hydrate,
+				rows_max: self.rows_max,
+			},
 			throttle: self.throttle.map(|throttle| throttle.into_duration("throttle")).transpose()?,
 			linger: self.linger.map(|linger| linger.into_duration("linger")).transpose()?,
 		})

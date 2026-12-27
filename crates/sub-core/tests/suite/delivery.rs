@@ -25,7 +25,7 @@ use reifydb_value::{
 	error::Diagnostic,
 	value::{
 		Value,
-		diff_type::DiffType,
+		change_op::ChangeOp,
 		duration::Duration,
 		uuid::Uuid7,
 		value_type::{ValueType, field::FieldType},
@@ -151,7 +151,7 @@ fn frame(value: i64) -> Frame {
 		rows,
 		op: None,
 	}
-	.with_op(DiffType::Insert)
+	.with_op(ChangeOp::Insert)
 }
 
 fn millis(ms: i64) -> Duration {
@@ -187,7 +187,7 @@ impl Fixture {
 			connection,
 			sink.clone(),
 			(),
-			None,
+			false,
 			Duration::zero(),
 			millis(linger),
 		);
@@ -196,7 +196,7 @@ impl Fixture {
 	fn deliver(&self, id: u64, value: i64) {
 		let (layout, rows) = staged(value);
 		assert!(matches!(
-			self.registry.try_deliver(&EphemeralSubscriptionId(id), DiffType::Insert, layout, rows),
+			self.registry.try_deliver(&EphemeralSubscriptionId(id), vec![(ChangeOp::Insert, layout, rows)]),
 			DeliveryResult::Delivered
 		));
 	}
@@ -271,7 +271,7 @@ fn promoting_queues_the_warming_changes_and_wakes_the_poller() {
 		f.connection(),
 		sink.clone(),
 		(),
-		Some(10),
+		true,
 		Duration::zero(),
 		Duration::zero(),
 	);
@@ -319,7 +319,7 @@ fn a_lagged_ephemeral_subscription_is_closed_and_forgotten() {
 	assert!(!f.registry.active_ephemeral_subscriptions().contains(&EphemeralSubscriptionId(1)));
 	let (layout, rows) = staged(1);
 	assert!(matches!(
-		f.registry.try_deliver(&EphemeralSubscriptionId(1), DiffType::Insert, layout, rows),
+		f.registry.try_deliver(&EphemeralSubscriptionId(1), vec![(ChangeOp::Insert, layout, rows)]),
 		DeliveryResult::Disconnected
 	));
 }

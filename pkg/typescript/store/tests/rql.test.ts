@@ -18,11 +18,11 @@ describe('rql', () => {
     it('options returns a new spec with the config replaced and leaves the original unchanged', () => {
         // Specs are module constants shared by every caller, so a mutating options would retune them all.
         const base = rql(monitor)`from uptime::monitors`;
-        const first = base.options({config: {hydration: {enabled: true, maxRows: 10}}});
+        const first = base.options({config: {hydrate: 10}});
         const second = first.options({config: {linger: DurationValue.parse('5s')}});
 
         expect(base.config).toBeUndefined();
-        expect(first.config).toEqual({hydration: {enabled: true, maxRows: 10}});
+        expect(first.config).toEqual({hydrate: 10});
         expect(second.config).toEqual({linger: DurationValue.parse('5s')});
         expect(second).not.toBe(first);
         expect([second.kind, second.rql, second.shape]).toEqual(['read', 'from uptime::monitors', monitor]);

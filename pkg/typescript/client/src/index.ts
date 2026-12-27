@@ -70,7 +70,6 @@ export type {
     EphemeralSubscriptionCallbacks,
     EphemeralSubscriptionOperation,
     EphemeralSubscriptionRow,
-    HydrationConfig,
     EphemeralSubscriptionConfig,
     EphemeralSubscribeOptions,
     EphemeralSubscribeItem,
@@ -85,7 +84,5 @@ export type {
 export {BinaryKind, decodeChangeListEnvelope, decodeEnvelope, dispatchChange, reportEphemeralSubscriptionError} from './ephemeral-subscription-decode';
 export type {BinaryEnvelope, ChangeListEnvelope, EphemeralSubscriptionTarget} from './ephemeral-subscription-decode';
 export {
-    defaultHydrationConfig,
-    defaultEphemeralSubscriptionConfig,
     encodeEphemeralSubscribeOptions,
 } from './types';

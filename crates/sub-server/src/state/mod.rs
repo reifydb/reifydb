@@ -9,7 +9,7 @@ use reifydb_runtime::{
 	context::{clock::Clock, rng::Rng},
 };
 use reifydb_value::value::{
-	duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, server::connections::Connections,
+	duration::Duration, ephemeral_subscription::rows_max::RowsMax, server::connections::Connections,
 };
 use tracing::instrument;
 
@@ -28,7 +28,9 @@ pub struct StateConfig {
 
 	pub admin_enabled: bool,
 
-	pub ephemeral_subscribe_hydration_rows_max: HydrationRows,
+	pub ephemeral_subscribe_rows_max: RowsMax,
+
+	pub ephemeral_subscribe_rows_default: RowsMax,
 
 	pub ephemeral_subscribe_min_throttle: Duration,
 
@@ -52,7 +54,8 @@ impl Default for StateConfig {
 			request_timeout: Duration::from_seconds(60).unwrap(),
 			connections_max: Connections::new(10_000),
 			admin_enabled: false,
-			ephemeral_subscribe_hydration_rows_max: HydrationRows::new(10_000),
+			ephemeral_subscribe_rows_max: RowsMax::new(1_024),
+			ephemeral_subscribe_rows_default: RowsMax::new(25),
 			ephemeral_subscribe_min_throttle: Duration::from_milliseconds(50).unwrap(),
 			ephemeral_subscribe_min_linger: Duration::zero(),
 			claim_wait_max: Duration::from_seconds(60).unwrap(),
@@ -89,8 +92,13 @@ impl StateConfig {
 		self
 	}
 
-	pub fn ephemeral_subscribe_hydration_rows_max(mut self, n: HydrationRows) -> Self {
-		self.ephemeral_subscribe_hydration_rows_max = n;
+	pub fn ephemeral_subscribe_rows_max(mut self, max: RowsMax) -> Self {
+		self.ephemeral_subscribe_rows_max = max;
+		self
+	}
+
+	pub fn ephemeral_subscribe_rows_default(mut self, rows: RowsMax) -> Self {
+		self.ephemeral_subscribe_rows_default = rows;
 		self
 	}
 
@@ -225,8 +233,13 @@ impl AppState {
 	}
 
 	#[inline]
-	pub fn ephemeral_subscribe_hydration_rows_max(&self) -> HydrationRows {
-		self.config.ephemeral_subscribe_hydration_rows_max
+	pub fn ephemeral_subscribe_rows_max(&self) -> RowsMax {
+		self.config.ephemeral_subscribe_rows_max
+	}
+
+	#[inline]
+	pub fn ephemeral_subscribe_rows_default(&self) -> RowsMax {
+		self.config.ephemeral_subscribe_rows_default
 	}
 
 	#[inline]

@@ -12,7 +12,7 @@ use std::{
 
 use reifydb::runtime::context::clock::Clock;
 use reifydb_client::{EphemeralSubscribeItem, EphemeralSubscriptionConfig, WireFormat, WsClient};
-use reifydb_value::value::duration::Duration;
+use reifydb_value::value::{duration::Duration, ephemeral_subscription::rows_max::RowsMax};
 use tokio::{runtime::Runtime, time::sleep};
 
 use crate::{
@@ -624,7 +624,15 @@ fn test_edge_empty_result_sets() {
 fn test_edge_large_batch_of_changes() {
 	EphemeralSubscriptionTestHarness::run(|mut ctx| async move {
 		let table = ctx.create_table("sub_large", "id: int32, value: int32").await?;
-		let sub_id = ctx.ephemeral_subscribe(&table, EphemeralSubscriptionConfig::default()).await?;
+		let sub_id = ctx
+			.ephemeral_subscribe(
+				&table,
+				EphemeralSubscriptionConfig {
+					rows_max: Some(RowsMax::new(100)),
+					..Default::default()
+				},
+			)
+			.await?;
 
 		let rows: Vec<String> = (0..100).map(|i| format!("{{ id: {}, value: {} }}", i, i * 10)).collect();
 		ctx.insert(&table, &rows.join(", ")).await?;

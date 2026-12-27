@@ -21,7 +21,7 @@ export interface Db {
   authenticate(method: string, credentials: Record<string, string>): Promise<string>
 
   /**
-   * `query` is the bare query and `options` carries hydration, throttle and linger, the same as a
+   * `query` is the bare query and `options` carries hydrate, maxRows, throttle and linger, the same as a
    * client puts on a socket. Changes are not pushed: they come back from {@link Db.tick}.
    */
   ephemeralSubscribeAs(identity: string, subscriptions: EphemeralSubscriptionInput[]): Promise<string[]>

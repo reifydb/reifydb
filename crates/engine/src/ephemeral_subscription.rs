@@ -7,8 +7,11 @@ use reifydb_model::{
 	common::CommitVersion,
 	flow::dag::FlowDag,
 	interface::{
-		catalog::{id::ephemeral_subscription::EphemeralSubscriptionId, object::ObjectId},
-		change::StagedBatch,
+		catalog::{
+			ephemeral_subscription::EphemeralSubscriptionRows,
+			id::ephemeral_subscription::EphemeralSubscriptionId, object::ObjectId,
+		},
+		change::StagedCommit,
 	},
 };
 use reifydb_rql_evaluate::stack::SymbolTable;
@@ -16,10 +19,7 @@ use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transact
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{
-		duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId,
-		partition::ScanPartitions, system_columns::SystemColumn,
-	},
+	value::{duration::Duration, identity::IdentityId, partition::ScanPartitions, system_columns::SystemColumn},
 };
 
 use crate::engine::StandardEngine;
@@ -32,31 +32,13 @@ pub struct EphemeralSubscriptionContext {
 	pub params: Params,
 	pub named_system_columns: Vec<SystemColumn>,
 	pub partitions: BTreeMap<ObjectId, ScanPartitions>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum HydrationBound {
-	Present,
-	Absent,
-}
-
-impl HydrationBound {
-	pub fn advice(&self) -> String {
-		match self {
-			HydrationBound::Absent => "add `TAKE N` upstream, raise the hydration.max_rows subscribe option, or set the hydration.enabled subscribe option to false".to_string(),
-			HydrationBound::Present => "the query's `TAKE` still returns more rows than the cap, so raise the hydration.max_rows subscribe option or set the hydration.enabled subscribe option to false".to_string(),
-		}
-	}
+	pub rows: EphemeralSubscriptionRows,
 }
 
 #[derive(Debug)]
 pub enum HydrateError {
 	EphemeralSubscriptionNotFound,
 	UnsupportedSourceType,
-	RowCapExceeded {
-		cap: u64,
-		bound: HydrationBound,
-	},
 	Engine(ValueError),
 	Internal(String),
 }
@@ -76,9 +58,6 @@ impl HydrateError {
 		match self {
 			HydrateError::EphemeralSubscriptionNotFound => "HYDRATION_FAILED",
 			HydrateError::UnsupportedSourceType => "HYDRATION_UNSUPPORTED_SOURCE",
-			HydrateError::RowCapExceeded {
-				..
-			} => "HYDRATION_TOO_LARGE",
 			HydrateError::Engine(_) => {
 				if self.is_version_evicted() {
 					"HYDRATION_VERSION_EVICTED"
@@ -90,19 +69,10 @@ impl HydrateError {
 		}
 	}
 
-	pub fn wire_message(&self, rql: &str, cap: u64) -> String {
+	pub fn wire_message(&self) -> String {
 		match self {
 			HydrateError::EphemeralSubscriptionNotFound => "Ephemeral subscription not found at hydration time".to_string(),
-			HydrateError::UnsupportedSourceType => "hydration is not supported for SourceInlineData; set the hydration.enabled subscribe option to false to subscribe without it".to_string(),
-			HydrateError::RowCapExceeded {
-				bound,
-				..
-			} => format!(
-				"Hydration exceeds subscribe.max_hydration_rows={}; {}. Query: {}",
-				cap,
-				bound.advice(),
-				rql
-			),
+			HydrateError::UnsupportedSourceType => "hydration is not supported for SourceInlineData; leave out the hydrate subscribe option to subscribe without it".to_string(),
 			HydrateError::Engine(e) => {
 				if self.is_version_evicted() {
 					e.0.message.clone()
@@ -118,7 +88,7 @@ impl HydrateError {
 #[derive(Debug)]
 pub struct HydrateOutcome {
 	pub version: CommitVersion,
-	pub batches: Vec<StagedBatch>,
+	pub batches: StagedCommit,
 	pub total: Duration,
 }
 
@@ -128,7 +98,6 @@ pub trait EphemeralSubscriptionService: Send + Sync {
 	fn register_ephemeral_subscription(
 		&self,
 		flow_dag: FlowDag,
-		hydration_enabled: bool,
 		ctx: EphemeralSubscriptionContext,
 		txn: &mut Transaction<'_>,
 	) -> Result<(), ValueError>;
@@ -140,7 +109,6 @@ pub trait EphemeralSubscriptionService: Send + Sync {
 		sub_id: EphemeralSubscriptionId,
 		identity: IdentityId,
 		lease: VersionLeaseGuard,
-		rows_max: HydrationRows,
 	) -> Result<HydrateOutcome, HydrateError>;
 }
 

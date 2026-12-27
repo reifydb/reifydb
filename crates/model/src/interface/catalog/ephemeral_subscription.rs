@@ -7,7 +7,10 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_rql_syntax::print::map::SourceMap;
 use reifydb_value::{
 	error::ValueError,
-	value::{duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows},
+	value::{
+		duration::Duration,
+		ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax},
+	},
 };
 
 use crate::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
@@ -31,24 +34,29 @@ pub struct EphemeralSubscriptionStats {
 
 pub type EphemeralSubscriptionInspectorRef = Arc<dyn EphemeralSubscriptionInspector>;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HydrationConfig {
-	pub enabled: bool,
-	pub rows_max: Option<HydrationRows>,
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct EphemeralSubscriptionRows {
+	pub hydrate: Option<HydrateRows>,
+	pub rows_max: Option<RowsMax>,
 }
 
-impl Default for HydrationConfig {
-	fn default() -> Self {
-		Self {
-			enabled: true,
-			rows_max: None,
-		}
+impl EphemeralSubscriptionRows {
+	pub fn held_max(&self) -> Option<RowsMax> {
+		self.rows_max.or(self.hydrate.map(|hydrate| RowsMax::new(hydrate.rows())))
+	}
+
+	pub fn start_rows(&self) -> Option<HydrateRows> {
+		let hydrate = self.hydrate?;
+		Some(match self.rows_max {
+			Some(rows_max) => HydrateRows::new(hydrate.rows().min(rows_max.rows())),
+			None => hydrate,
+		})
 	}
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct EphemeralSubscribeOptions {
-	pub hydration: HydrationConfig,
+	pub rows: EphemeralSubscriptionRows,
 	pub throttle: Option<Duration>,
 	pub linger: Option<Duration>,
 }

@@ -20,7 +20,7 @@ use reifydb_sub_server_ws::{
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
 use reifydb_value::value::{
 	Value,
-	diff_type::DiffType,
+	change_op::ChangeOp,
 	duration::Duration,
 	uuid::Uuid7,
 	value_type::{ValueType, field::FieldType},
@@ -31,11 +31,11 @@ use tokio::sync::mpsc::unbounded_channel;
 fn deliver(
 	registry: &impl EphemeralSubscriptionDelivery,
 	id: &EphemeralSubscriptionId,
-	op: DiffType,
+	op: ChangeOp,
 	columns: (RowLayout, Vec<Row>),
 ) -> DeliveryResult {
 	let (layout, rows) = columns;
-	registry.try_deliver(id, op, Arc::new(layout), rows)
+	registry.try_deliver(id, vec![(op, Arc::new(layout), rows)])
 }
 
 fn int64_row(name: &str, value: i64) -> (RowLayout, Vec<Row>) {
@@ -66,11 +66,11 @@ fn a_lagged_ephemeral_subscription_is_closed_with_its_diagnostic_and_no_pending_
 		Uuid7::generate(&clock, &Rng::seeded(1)),
 		WsWireSink::new(push_tx),
 		WireFormat::Json,
-		None,
+		false,
 		Duration::zero(),
 		Duration::zero(),
 	);
-	deliver(&registry, &id, DiffType::Insert, int64_row("v", 1));
+	deliver(&registry, &id, ChangeOp::Insert, int64_row("v", 1));
 	let diagnostic = ephemeral_subscription_lagged(7, 1024, 3);
 
 	registry.terminate(&id, diagnostic.clone());

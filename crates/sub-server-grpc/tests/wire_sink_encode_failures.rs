@@ -20,7 +20,7 @@ use reifydb_sub_server_grpc::{
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
 use reifydb_value::value::{
 	Value,
-	diff_type::DiffType,
+	change_op::ChangeOp,
 	digest::Digest,
 	duration::Duration,
 	uuid::Uuid7,
@@ -31,11 +31,11 @@ use tokio::sync::mpsc::unbounded_channel;
 fn deliver(
 	registry: &impl EphemeralSubscriptionDelivery,
 	id: &EphemeralSubscriptionId,
-	op: DiffType,
+	op: ChangeOp,
 	columns: (RowLayout, Vec<Row>),
 ) -> DeliveryResult {
 	let (layout, rows) = columns;
-	registry.try_deliver(id, op, Arc::new(layout), rows)
+	registry.try_deliver(id, vec![(op, Arc::new(layout), rows)])
 }
 
 fn unencodable_digest() -> (RowLayout, Vec<Row>) {
@@ -52,7 +52,7 @@ fn a_change_that_fails_to_rbcf_encode_reaches_the_subscriber_as_a_close_not_an_e
 	// instead.
 	let columns = unencodable_digest();
 	assert!(
-		encode_frames(&[frame_from_rows(columns.clone()).with_op(DiffType::Insert)], &EncodeOptions::fast())
+		encode_frames(&[frame_from_rows(columns.clone()).with_op(ChangeOp::Insert)], &EncodeOptions::fast())
 			.is_err(),
 		"the change must be unencodable for this test to mean anything"
 	);
@@ -63,7 +63,7 @@ fn a_change_that_fails_to_rbcf_encode_reaches_the_subscriber_as_a_close_not_an_e
 			WireFormat::Rbcf,
 			vec![(
 				EphemeralSubscriptionId(1),
-				vec![frame_from_rows(columns.clone()).with_op(DiffType::Insert)]
+				vec![frame_from_rows(columns.clone()).with_op(ChangeOp::Insert)]
 			)]
 		),
 		ChangeDelivery::Delivered {
@@ -80,11 +80,11 @@ fn a_change_that_fails_to_rbcf_encode_reaches_the_subscriber_as_a_close_not_an_e
 		Uuid7::generate(&clock, &Rng::seeded(1)),
 		sink,
 		WireFormat::Rbcf,
-		None,
+		false,
 		Duration::zero(),
 		Duration::zero(),
 	);
-	deliver(&registry, &EphemeralSubscriptionId(1), DiffType::Insert, columns);
+	deliver(&registry, &EphemeralSubscriptionId(1), ChangeOp::Insert, columns);
 	registry.flush();
 
 	let pushed = rx.try_recv();

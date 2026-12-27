@@ -113,7 +113,7 @@ describe('Minimap.takeDirty', () => {
   })
 
   it('notifies once per burst, and again after the dirty rect was taken', () => {
-    // Notifying per tile would schedule thousands of frames during hydration.
+    // Notifying per tile would schedule thousands of frames during hydrate.
     const minimap = new Minimap()
     let calls = 0
     minimap.subscribe(() => calls++)

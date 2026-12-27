@@ -4,10 +4,14 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::value::decode_caller_value;
-use reifydb_model::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig};
+use reifydb_model::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscriptionRows};
 use reifydb_value::{
 	params::Params,
-	value::{Value, duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows},
+	value::{
+		Value,
+		duration::Duration,
+		ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax},
+	},
 };
 
 use crate::{
@@ -45,10 +49,10 @@ pub fn proto_ephemeral_subscribe_options(
 		return Ok(EphemeralSubscribeOptions::default());
 	};
 	Ok(EphemeralSubscribeOptions {
-		hydration: proto.hydration.map_or_else(HydrationConfig::default, |hydration| HydrationConfig {
-			enabled: hydration.enabled.unwrap_or(HydrationConfig::default().enabled),
-			rows_max: hydration.max_rows.map(HydrationRows::new),
-		}),
+		rows: EphemeralSubscriptionRows {
+			hydrate: proto.hydrate.map(HydrateRows::new),
+			rows_max: proto.max_rows.map(RowsMax::new),
+		},
 		throttle: proto.throttle.map(|throttle| typed_value_to_duration("throttle", throttle)).transpose()?,
 		linger: proto.linger.map(|linger| typed_value_to_duration("linger", linger)).transpose()?,
 	})

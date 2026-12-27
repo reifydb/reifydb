@@ -5,7 +5,7 @@ use std::{future::Future, sync::Arc};
 
 use reifydb_codec::{frame::Frame, wire::WireFormat as ClientWireFormat};
 use reifydb_model::interface::catalog::{
-	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_sub_core::{
@@ -20,7 +20,9 @@ use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,
 	value::{
-		duration::Duration, ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId,
+		duration::Duration,
+		ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax},
+		identity::IdentityId,
 		uuid::Uuid7,
 	},
 };
@@ -82,7 +84,8 @@ impl TestHost {
 				engine.clone(),
 				engine.clock().clone(),
 				engine.rng().clone(),
-				HydrationRows::new(100),
+				RowsMax::new(100),
+				RowsMax::new(25),
 				Duration::zero(),
 				Duration::zero(),
 			),
@@ -136,7 +139,7 @@ fn an_ephemeral_unsubscribe_that_cannot_unregister_its_subscriptions_fails() {
 			open: true,
 		},
 		(),
-		None,
+		false,
 		Duration::zero(),
 		Duration::zero(),
 	);
@@ -188,8 +191,14 @@ fn a_failed_hydration_fails_when_it_cannot_unregister_the_ephemeral_subscription
 	let registry = Arc::new(EphemeralSubscriptionRegistry::new(engine.inner().clock().clone()));
 	let connection_id = Uuid7::generate(engine.inner().clock(), engine.inner().rng());
 	let (_shutdown_tx, shutdown) = watch::channel(false);
-	let options = EphemeralSubscribeOptions::default();
-	assert!(options.hydration.enabled, "precondition: the subscription must hydrate to reach the abort");
+	let options = EphemeralSubscribeOptions {
+		rows: EphemeralSubscriptionRows {
+			hydrate: Some(HydrateRows::new(100)),
+			rows_max: None,
+		},
+		..EphemeralSubscribeOptions::default()
+	};
+	assert!(options.rows.hydrate.is_some(), "precondition: the subscription must hydrate to reach the abort");
 
 	let outcome = block_on(handle_ephemeral_subscribe(
 		&host,

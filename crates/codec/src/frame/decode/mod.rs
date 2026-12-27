@@ -14,7 +14,7 @@ use reifydb_value::{
 	reifydb_assertions,
 	value::{
 		Value,
-		diff_type::DiffType,
+		change_op::ChangeOp,
 		enum_variant::EnumVariant,
 		to_value::ToValue,
 		value_type::{ValueType, field::FieldType},
@@ -81,7 +81,7 @@ pub fn decode_frames(data: &[u8]) -> Result<Vec<Frame>, DecodeError> {
 struct FrameHeader {
 	row_count: usize,
 	column_count: usize,
-	op: Option<DiffType>,
+	op: Option<ChangeOp>,
 }
 
 fn decode_frame(data: &[u8], start: usize) -> Result<(Frame, usize), DecodeError> {
@@ -151,7 +151,7 @@ fn read_frame_header(data: &[u8], start: usize) -> Result<(FrameHeader, usize), 
 	pos += 1;
 	let op = match data[pos] {
 		0 => None,
-		raw => Some(DiffType::from_u8(raw)
+		raw => Some(ChangeOp::from_u8(raw)
 			.ok_or_else(|| DecodeError::InvalidData(format!("unknown frame op {raw}")))?),
 	};
 	pos += 1;

@@ -27,7 +27,6 @@ describe('activity from the live edit stream', () => {
       {
         rql: EDIT_RQL,
         params: {},
-        config: { hydration: { enabled: false } },
         callbacks: {
           onInsert: (rows: Record<string, unknown>[]) => {
             for (const row of rows) activity.put(text(row.name), bytes(row.pixels), numeric(row.painted))

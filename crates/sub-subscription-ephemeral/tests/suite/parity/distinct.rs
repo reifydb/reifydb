@@ -2,12 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::Params;
-use reifydb_model::interface::{
-	catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
-	change::StagedBatch,
-};
+use reifydb_model::interface::{catalog::ephemeral_subscription::EphemeralSubscribeOptions, change::StagedBatch};
 use reifydb_testing::{db::TestDb, prelude::*};
-use reifydb_value::value::{Value, diff_type::DiffType, identity::IdentityId};
+use reifydb_value::value::{Value, change_op::ChangeOp, identity::IdentityId};
 
 use crate::parity::common::{
 	Row, collect_rows, column_values, drain_after_consumer_caught_up, extract_sub_id, make_db, normalize,
@@ -50,7 +47,7 @@ fn distinct_emits_most_recent_row_per_key() {
 	);
 }
 
-fn ops_and_qty(batches: Vec<StagedBatch>) -> Vec<(DiffType, i32)> {
+fn ops_and_qty(batches: Vec<StagedBatch>) -> Vec<(ChangeOp, i32)> {
 	// normalize collapses the op sequence into a final state, so an insert and an update read alike there.
 	let mut out = Vec::new();
 	for (op, layout, rows) in batches {
@@ -77,13 +74,7 @@ fn ephemeral_subscribe(
 				IdentityId::root(),
 				rql,
 				Params::None,
-				EphemeralSubscribeOptions {
-					hydration: HydrationConfig {
-						enabled: false,
-						rows_max: None,
-					},
-					..EphemeralSubscribeOptions::default()
-				},
+				EphemeralSubscribeOptions::default(),
 			)
 			.expect("subscribe as root"),
 	)
@@ -103,7 +94,7 @@ fn distinct_state_outlives_the_transaction_that_produced_it() {
 
 	assert_eq!(
 		ops_and_qty(drain_after_consumer_caught_up(&db, sub_id)),
-		vec![(DiffType::Insert, 948), (DiffType::Update, 351), (DiffType::Update, 948)],
+		vec![(ChangeOp::Insert, 948), (ChangeOp::Update, 351), (ChangeOp::Update, 948)],
 		"operator state must carry across the three commits"
 	);
 }

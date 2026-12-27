@@ -22,10 +22,7 @@ use reifydb_transaction::{
 	multi::{lease::VersionLeaseGuard, transaction::MultiTransaction},
 	transaction::Transaction,
 };
-use reifydb_value::{
-	error::ValueError,
-	value::{ephemeral_subscription::hydration_rows::HydrationRows, identity::IdentityId},
-};
+use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{
 	store::EphemeralSubscriptionStore,
@@ -120,7 +117,6 @@ impl EphemeralSubscriptionServiceImpl {
 	fn register_with_worker(
 		&self,
 		flow_dag: FlowDag,
-		hydration_enabled: bool,
 		ctx: EphemeralSubscriptionContext,
 		held: MutexGuard<'_, ()>,
 	) -> Result<(), ValueError> {
@@ -140,7 +136,6 @@ impl EphemeralSubscriptionServiceImpl {
 				flow_id,
 				flow_dag,
 				ctx,
-				hydration_enabled,
 				reply,
 			})
 			.is_err()
@@ -165,7 +160,6 @@ impl EphemeralSubscriptionService for EphemeralSubscriptionServiceImpl {
 	fn register_ephemeral_subscription(
 		&self,
 		flow_dag: FlowDag,
-		hydration_enabled: bool,
 		ctx: EphemeralSubscriptionContext,
 		_txn: &mut Transaction<'_>,
 	) -> Result<(), ValueError> {
@@ -175,7 +169,7 @@ impl EphemeralSubscriptionService for EphemeralSubscriptionServiceImpl {
 		self.state.store.register(id);
 		self.state.subscribed.register(id, source_objects(&flow_dag));
 
-		self.register_with_worker(flow_dag, hydration_enabled, ctx, held).inspect_err(|_| {
+		self.register_with_worker(flow_dag, ctx, held).inspect_err(|_| {
 			self.state.store.unregister(&id);
 			self.state.position_tracker.remove(&id);
 			self.state.subscribed.unregister(&id);
@@ -219,7 +213,6 @@ impl EphemeralSubscriptionService for EphemeralSubscriptionServiceImpl {
 		sub_id: EphemeralSubscriptionId,
 		identity: IdentityId,
 		lease: VersionLeaseGuard,
-		rows_max: HydrationRows,
 	) -> Result<HydrateOutcome, HydrateError> {
 		let flow_id = self.resolve_flow_id(sub_id)?;
 
@@ -234,7 +227,6 @@ impl EphemeralSubscriptionService for EphemeralSubscriptionServiceImpl {
 				flow_id,
 				identity,
 				lease,
-				rows_max,
 				reply,
 			})
 			.is_err()

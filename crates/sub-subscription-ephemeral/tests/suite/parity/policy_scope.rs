@@ -9,10 +9,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb::Params;
 use reifydb_codec::frame::Frame;
-use reifydb_model::interface::{
-	catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig},
-	change::StagedBatch,
-};
+use reifydb_model::interface::{catalog::ephemeral_subscription::EphemeralSubscribeOptions, change::StagedBatch};
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{
 	error::ValueError,
@@ -78,18 +75,7 @@ fn from_policy_scopes_live_diffs_per_subscriber() {
 
 	let outcome = db
 		.engine()
-		.ephemeral_subscribe_as(
-			alice,
-			"from app::docs",
-			Params::None,
-			EphemeralSubscribeOptions {
-				hydration: HydrationConfig {
-					enabled: false,
-					rows_max: None,
-				},
-				..EphemeralSubscribeOptions::default()
-			},
-		)
+		.ephemeral_subscribe_as(alice, "from app::docs", Params::None, EphemeralSubscribeOptions::default())
 		.expect("subscribe as alice failed");
 	let sub_id = extract_sub_id(outcome);
 
@@ -114,13 +100,7 @@ fn root_ephemeral_subscription_bypasses_policies() {
 			IdentityId::root(),
 			"from app::docs",
 			Params::None,
-			EphemeralSubscribeOptions {
-				hydration: HydrationConfig {
-					enabled: false,
-					rows_max: None,
-				},
-				..EphemeralSubscribeOptions::default()
-			},
+			EphemeralSubscribeOptions::default(),
 		)
 		.expect("subscribe as root failed");
 	let sub_id = extract_sub_id(outcome);
@@ -142,18 +122,7 @@ fn non_matching_subscriber_receives_no_diffs() {
 
 	let outcome = db
 		.engine()
-		.ephemeral_subscribe_as(
-			bob,
-			"from app::docs",
-			Params::None,
-			EphemeralSubscribeOptions {
-				hydration: HydrationConfig {
-					enabled: false,
-					rows_max: None,
-				},
-				..EphemeralSubscribeOptions::default()
-			},
-		)
+		.ephemeral_subscribe_as(bob, "from app::docs", Params::None, EphemeralSubscribeOptions::default())
 		.expect("subscribe as bob failed");
 	let sub_id = extract_sub_id(outcome);
 
@@ -177,13 +146,7 @@ fn ephemeral_subscription_params_resolve_in_flow_filters() {
 			IdentityId::root(),
 			"from app::docs filter { content == $wanted }",
 			Params::Named(Arc::new(named)),
-			EphemeralSubscribeOptions {
-				hydration: HydrationConfig {
-					enabled: false,
-					rows_max: None,
-				},
-				..EphemeralSubscribeOptions::default()
-			},
+			EphemeralSubscribeOptions::default(),
 		)
 		.expect("subscribe with params failed");
 	let sub_id = extract_sub_id(outcome);
