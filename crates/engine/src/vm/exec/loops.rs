@@ -3,12 +3,19 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::row::layout::RowLayout;
-use reifydb_model::internal_error;
+use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_model::{internal_error, value::cast::cast_value};
 use reifydb_rql_evaluate::{stack::Variable, tree::row::overlay_row};
-use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
+use reifydb_value::{
+	error::ValueError,
+	fragment::Fragment,
+	value::{
+		Value,
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	},
+};
 
-use crate::vm::{instruction::result::result_rows, vm::Vm};
+use crate::vm::vm::Vm;
 
 impl Vm {
 	pub(crate) fn exec_for_init(&mut self, variable_name: &Fragment) -> Result<(), ValueError> {
@@ -31,20 +38,7 @@ impl Vm {
 					unwrapped = inner;
 				}
 				match unwrapped {
-					Value::List(items, _) => {
-						let rows = items.iter().map(|item| vec![item.clone()]).collect();
-						match result_rows(&["value"], rows)? {
-							Variable::Rows {
-								layout,
-								rows,
-							} => (layout, rows),
-							_ => {
-								return Err(internal_error!(
-									"ForInit list rows are not rows"
-								));
-							}
-						}
-					}
+					Value::List(items, element) => list_rows(items, element.spec())?,
 					_ => (
 						Arc::new(RowLayout::overlay([("value".to_string(), field_type)])?),
 						Arc::new(vec![overlay_row([value])]),
@@ -109,5 +103,32 @@ impl Vm {
 
 		self.symbols.advance_iterator(&iter_key);
 		Ok(false)
+	}
+}
+
+fn list_rows(items: &[Value], element: TypeSpec) -> Result<(Arc<RowLayout>, Arc<Vec<Row>>), ValueError> {
+	let rows = items
+		.iter()
+		.map(|item| Ok(overlay_row([list_item(item.clone(), &element.value_type)?])))
+		.collect::<Result<Vec<_>, ValueError>>()?;
+	let field_type = FieldType {
+		optional: element.optional,
+		..FieldType::from(element.value_type)
+	};
+	let layout = RowLayout::overlay([("value".to_string(), field_type)])?;
+	Ok((Arc::new(layout), Arc::new(rows)))
+}
+
+fn list_item(item: Value, element: &ValueType) -> Result<Value, ValueError> {
+	match (item, element) {
+		(
+			Value::None {
+				..
+			},
+			_,
+		) => Ok(Value::none_of(*element)),
+		(item @ Value::Any(_), ValueType::Any) => Ok(item),
+		(item, ValueType::Any) => Ok(Value::Any(Box::new(item))),
+		(item, _) => cast_value(item.adopt(element)?, element),
 	}
 }
