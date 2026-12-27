@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_codec::value::decode_value;
+use reifydb_codec::value::decode_caller_value;
 use reifydb_model::interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, HydrationConfig};
 use reifydb_value::{
 	params::Params,
@@ -35,7 +35,7 @@ pub fn proto_params_to_params(proto: generated::Params) -> Result<Params, SubSer
 }
 
 fn typed_value_to_value(tv: TypedValue) -> Result<Value, SubServerGrpcError> {
-	Ok(decode_value(&tv.encoded)?)
+	Ok(decode_caller_value(&tv.encoded)?)
 }
 
 pub fn proto_ephemeral_subscribe_options(
@@ -55,7 +55,7 @@ pub fn proto_ephemeral_subscribe_options(
 }
 
 fn typed_value_to_duration(option: &str, tv: TypedValue) -> Result<Duration, String> {
-	match decode_value(&tv.encoded).map_err(|e| format!("option {option}: {e}"))? {
+	match decode_caller_value(&tv.encoded).map_err(|e| format!("option {option}: {e}"))? {
 		Value::Duration(duration) => Ok(duration),
 		other => Err(format!("option {option}: expected Duration, got {}", other.get_type())),
 	}

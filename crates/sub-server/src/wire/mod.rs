@@ -45,7 +45,7 @@ pub fn resolve_type(r#type: &JsonValue, value: &JsonValue) -> Result<TypeSpec, S
 		return Ok(TypeSpec::bare(ValueType::decimal(precision, scale)));
 	}
 
-	wire_type::from_json(r#type)
+	wire_type::from_caller_json(r#type)
 }
 
 impl<'de> Deserialize<'de> for WireValue {

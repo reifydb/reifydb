@@ -3,7 +3,7 @@
 
 use reifydb_value::{
 	error::{TypeError, ValueError},
-	value::value_type::ValueType,
+	value::value_type::{ValueType, name_length::TypeNameLength},
 };
 use thiserror::Error;
 
@@ -78,6 +78,11 @@ pub enum DecodeError {
 	#[error("maximum nesting depth exceeded at byte {offset}")]
 	MaxDepthExceeded {
 		offset: usize,
+	},
+
+	#[error("the name inside a type is longer than {} bytes", max.bytes())]
+	TypeNameTooLong {
+		max: TypeNameLength,
 	},
 }
 

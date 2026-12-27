@@ -14,7 +14,10 @@ mod conversion;
 mod diagnostic_impl;
 mod kind_impl;
 
-use crate::{fragment::Fragment, value::value_type::ValueType};
+use crate::{
+	fragment::Fragment,
+	value::value_type::{ValueType, name_length::TypeNameLength},
+};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct OperatorChainEntry {
@@ -391,6 +394,12 @@ pub enum TypeError {
 	#[error("the text would be larger than {max} bytes")]
 	TextTooLarge {
 		max: usize,
+		fragment: Fragment,
+	},
+
+	#[error("the name inside a type is longer than {} bytes", max.bytes())]
+	TypeNameTooLong {
+		max: TypeNameLength,
 		fragment: Fragment,
 	},
 

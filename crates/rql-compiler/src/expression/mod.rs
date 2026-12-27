@@ -55,7 +55,7 @@ use reifydb_value::{
 	err,
 	error::{ValueError, diagnostic::query::duplicate_field},
 	fragment::Fragment,
-	value::row_number::ROW_NUMBER_COLUMN_NAME,
+	value::{row_number::ROW_NUMBER_COLUMN_NAME, value_type::name_length::TypeNameLength},
 };
 
 pub struct ExpressionCompiler {}
@@ -320,6 +320,7 @@ impl ExpressionCompiler {
 				let mut seen = HashSet::with_capacity(inline.keyed_values.len());
 				for kv in inline.keyed_values {
 					let name = kv.key.token.to_owned();
+					TypeNameLength::check(name.text(), &name)?;
 					if !seen.insert(name.clone()) {
 						let text = name.text().to_string();
 						return err!(duplicate_field(name, &text));

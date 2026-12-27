@@ -135,7 +135,14 @@ fn encode_len_prefixed(w: &mut Writer, bytes: &[u8]) {
 }
 
 pub fn decode_value(bytes: &[u8]) -> Result<Value, DecodeError> {
-	let mut r = Reader::new(bytes);
+	decode_whole_value(Reader::new(bytes))
+}
+
+pub fn decode_caller_value(bytes: &[u8]) -> Result<Value, DecodeError> {
+	decode_whole_value(Reader::from_caller(bytes))
+}
+
+fn decode_whole_value(mut r: Reader) -> Result<Value, DecodeError> {
 	let value = decode_value_from(&mut r)?;
 	if !r.is_empty() {
 		return Err(DecodeError::TrailingBytes(r.remaining()));
@@ -249,6 +256,7 @@ fn decode_value_body(r: &mut Reader) -> Result<Value, DecodeError> {
 		}
 		ValueKind::Enum => {
 			let r#enum = decode_len_prefixed_str(r)?.to_string();
+			r.check_type_name(&r#enum)?;
 			Ok(Value::enum_variant(EnumVariant::new(r#enum, decode_len_prefixed_str(r)?)))
 		}
 		ValueKind::Digest => Digest::decode(decode_len_prefixed_bytes(r)?)

@@ -20,7 +20,7 @@ use crate::error::{
 		},
 		encoding::{
 			column_read, depth_max_exceeded, dictionary_capacity_exceeded, serde_deserialize,
-			serde_keycode, serde_serialize,
+			serde_keycode, serde_serialize, type_name_too_long,
 		},
 		kind::{ast, function, procedure, runtime},
 		number::{
@@ -125,6 +125,10 @@ impl IntoDiagnostic for TypeError {
 				max,
 				fragment,
 			} => text_too_large(max, fragment),
+			TypeError::TypeNameTooLong {
+				max,
+				fragment,
+			} => type_name_too_long(max, fragment),
 			TypeError::MaxDepthExceeded => depth_max_exceeded(),
 			TypeError::ArrayConversion {
 				message,

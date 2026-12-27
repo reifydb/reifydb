@@ -7,7 +7,7 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::value::{
 	Value,
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, name_length::TypeNameLength, type_spec::TypeSpec},
 };
 
 pub struct JsonObject {
@@ -60,6 +60,7 @@ impl<'a> Routine<FunctionContext<'a>> for JsonObject {
 		let mut fields = Vec::with_capacity(args.len() / 2);
 		for pair in args.chunks_exact(2) {
 			if let Value::Utf8(key) = &pair[0] {
+				TypeNameLength::check(key, &ctx.fragment)?;
 				fields.push((key.clone(), pair[1].clone()));
 			}
 		}

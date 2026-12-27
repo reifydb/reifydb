@@ -7,6 +7,7 @@ pub mod field;
 pub mod get;
 pub mod input_types;
 pub mod interned;
+pub mod name_length;
 pub mod promote;
 pub mod scalar;
 pub mod super_type;

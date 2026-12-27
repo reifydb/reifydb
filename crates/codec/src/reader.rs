@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_value::value::value_type::name_length::TypeNameLength;
+
 use crate::{error::DecodeError, nesting_depth::NestingDepth};
 
 pub struct Reader<'a> {
 	bytes: &'a [u8],
 	pos: usize,
 	depth: u16,
+	type_name_max: Option<TypeNameLength>,
 }
 
 impl<'a> Reader<'a> {
@@ -15,6 +18,23 @@ impl<'a> Reader<'a> {
 			bytes,
 			pos: 0,
 			depth: 0,
+			type_name_max: None,
+		}
+	}
+
+	pub fn from_caller(bytes: &'a [u8]) -> Self {
+		Self {
+			type_name_max: Some(TypeNameLength::MAX),
+			..Self::new(bytes)
+		}
+	}
+
+	pub fn check_type_name(&self, name: &str) -> Result<(), DecodeError> {
+		match self.type_name_max {
+			Some(max) if TypeNameLength::of(name) > max => Err(DecodeError::TypeNameTooLong {
+				max,
+			}),
+			_ => Ok(()),
 		}
 	}
 

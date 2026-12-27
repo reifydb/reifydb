@@ -5,7 +5,7 @@ use std::str::FromStr;
 
 use crate::value::{
 	constraint::{precision::Precision, scale::Scale},
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	value_type::{ValueType, field::FieldType, name_length::TypeNameLength, type_spec::TypeSpec},
 };
 
 impl FromStr for FieldType {
@@ -90,7 +90,7 @@ fn parse_composite(name: &str, args: &[&str]) -> Result<ValueType, ()> {
 				.map_err(|_| ())?;
 			Ok(ValueType::decimal(precision, scale))
 		}
-		("ENUM", [name]) => Ok(ValueType::enum_named(*name)),
+		("ENUM", [name]) => Ok(ValueType::enum_named(parse_name(name)?)),
 		("TUPLE", types) => {
 			types.iter().map(|ty| parse_item(ty)).collect::<Result<_, _>>().map(ValueType::tuple)
 		}
@@ -98,7 +98,7 @@ fn parse_composite(name: &str, args: &[&str]) -> Result<ValueType, ()> {
 			.iter()
 			.map(|field| {
 				let (name, ty) = field.split_once(':').ok_or(())?;
-				Ok((name.trim().to_string(), parse_item(ty.trim())?))
+				Ok((parse_name(name.trim())?, parse_item(ty.trim())?))
 			})
 			.collect::<Result<_, _>>()
 			.map(ValueType::record),
@@ -106,6 +106,13 @@ fn parse_composite(name: &str, args: &[&str]) -> Result<ValueType, ()> {
 			Ok(ValueType::digest(ValueType::from_str(inner)?, parse_accuracy(accuracy)?))
 		}
 		_ => Err(()),
+	}
+}
+
+fn parse_name(name: &str) -> Result<String, ()> {
+	match TypeNameLength::of(name) <= TypeNameLength::MAX {
+		true => Ok(name.to_string()),
+		false => Err(()),
 	}
 }
 

@@ -140,6 +140,7 @@ pub fn decode_type_children(r: &mut Reader, tag: TypeTag) -> Result<ValueType, D
 						))
 					})?
 					.to_string();
+				r.check_type_name(&name)?;
 				fields.push((name, decode_type_spec(r)?));
 			}
 			ValueType::record(fields)
@@ -166,6 +167,7 @@ pub fn decode_type_children(r: &mut Reader, tag: TypeTag) -> Result<ValueType, D
 			let name = from_utf8(r.take(name_len)?)
 				.map_err(|e| DecodeError::InvalidData(format!("invalid UTF-8 in enum name: {e}")))?
 				.to_string();
+			r.check_type_name(&name)?;
 			ValueType::enum_named(name)
 		}
 		_ => tag.to_type()?,

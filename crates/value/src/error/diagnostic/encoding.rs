@@ -4,7 +4,10 @@
 use crate::{
 	error::{ColumnReadReason, Diagnostic},
 	fragment::Fragment,
-	value::{dictionary::capacity::DictionaryCapacity, value_type::ValueType},
+	value::{
+		dictionary::capacity::DictionaryCapacity,
+		value_type::{ValueType, name_length::TypeNameLength},
+	},
 };
 
 pub(crate) fn serde_deserialize(message: String) -> Diagnostic {
@@ -61,6 +64,21 @@ pub(crate) fn depth_max_exceeded() -> Diagnostic {
 		fragment: Fragment::None,
 		label: None,
 		help: Some("Reduce the nesting depth of the value".to_string()),
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn type_name_too_long(max: TypeNameLength, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CONV_008".to_string(),
+		rql: None,
+		message: format!("the name inside a type is longer than {} bytes", max.bytes()),
+		column: None,
+		fragment,
+		label: Some("name is too long".to_string()),
+		help: Some("use a shorter name, or keep the long text in a value".to_string()),
 		notes: vec![],
 		cause: None,
 		operator_chain: None,
