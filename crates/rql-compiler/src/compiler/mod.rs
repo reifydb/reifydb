@@ -68,6 +68,8 @@ use crate::{
 	},
 };
 
+pub const OUTPUT_COLUMN: &str = "value";
+
 pub fn constrain_policy<F>(f: F) -> F
 where
 	F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,

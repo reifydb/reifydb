@@ -230,6 +230,9 @@ fn run_single(
 						exec_error = Some(e);
 						break;
 					}
+					if vm.take_returned().is_some() {
+						break;
+					}
 				}
 
 				vm.ip = saved_ip;

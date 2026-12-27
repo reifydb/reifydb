@@ -14,6 +14,7 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_model::value::cast::cast_scalar;
+use reifydb_rql_compiler::compiler::OUTPUT_COLUMN;
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	stack::{ClosureValue, Variable, strip_dollar_prefix},
@@ -166,10 +167,9 @@ fn coerced_scalar(cast: &ReturnCast<'_>, value: Value, field_type: &FieldType) -
 pub(crate) fn collect_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>, stack_depth: usize) -> Variable {
 	let emitted = vm.emitted_scalar.take();
 	vm.call_result_column = None;
-	let control_flow = mem::replace(&mut vm.control_flow, ControlFlow::Normal);
-	match control_flow {
-		ControlFlow::Return(returned) => returned_variable(returned),
-		_ => unreturned_variable(vm, func_result, emitted, stack_depth),
+	match vm.take_returned() {
+		Some(returned) => returned,
+		None => unreturned_variable(vm, func_result, emitted, stack_depth),
 	}
 }
 
@@ -324,6 +324,27 @@ impl Vm {
 
 	pub(crate) fn exec_return_void(&mut self) {
 		self.control_flow = ControlFlow::Return(None);
+	}
+
+	pub(crate) fn take_returned(&mut self) -> Option<Variable> {
+		match mem::replace(&mut self.control_flow, ControlFlow::Normal) {
+			ControlFlow::Return(returned) => Some(returned_variable(returned)),
+			_ => None,
+		}
+	}
+
+	pub(crate) fn emit_returned(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+	) -> Result<Option<Vec<Frame>>, ValueError> {
+		let Some(returned) = self.take_returned() else {
+			return Ok(None);
+		};
+		let mut answer = Vec::new();
+		self.stack.push(returned);
+		self.exec_emit(services, tx, &mut answer, OUTPUT_COLUMN)?;
+		Ok(Some(answer))
 	}
 
 	pub(crate) fn exec_define_closure(&mut self, closure_def: &CompiledClosure) {

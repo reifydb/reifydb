@@ -27,6 +27,7 @@ use crate::{
 			result::result_rows,
 		},
 		services::Services,
+		stack::ControlFlow,
 		vm::{
 			Vm,
 			frame::{CallFrame, CallKind, Resume},
@@ -123,6 +124,7 @@ impl Vm {
 	}
 
 	pub(crate) fn advance_assert(&mut self) -> Result<Resume, ValueError> {
+		let is_returned = !self.control_flow.is_normal();
 		let Some(CallFrame {
 			body,
 			kind: CallKind::Assert(assert),
@@ -131,7 +133,7 @@ impl Vm {
 		else {
 			return Err(internal_error!("VM assert frame missing"));
 		};
-		if let Some(next) = assert.units.get(assert.unit + 1) {
+		if !is_returned && let Some(next) = assert.units.get(assert.unit + 1) {
 			assert.unit += 1;
 			*body = Arc::clone(&next.instructions);
 			self.emitted_scalar = None;
@@ -142,6 +144,7 @@ impl Vm {
 			return Err(internal_error!("VM assert frame missing"));
 		};
 		if assert.node.expect_error {
+			self.control_flow = ControlFlow::Normal;
 			return Err(fail_on_success(&assert.node));
 		}
 		Ok(self.resume_caller())

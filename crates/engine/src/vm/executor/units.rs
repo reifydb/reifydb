@@ -183,13 +183,18 @@ impl UnitCursor {
 					None => return Ok(Outcome::Done),
 				},
 			};
-			match active.drive(services, tx, &mut self.result) {
+			let returned = match active.drive(services, tx, &mut self.result) {
 				Ok(Outcome::Paused(wait)) => {
 					self.active = Some(active);
 					return Ok(Outcome::Paused(wait));
 				}
-				Ok(Outcome::Done) => self.record(active, Ok(()))?,
-				Err(error) => self.record(active, Err(error))?,
+				Ok(Outcome::Done) => active.vm.emit_returned(services, tx),
+				Err(error) => Err(error),
+			};
+			if let Some(answer) = self.record(active, returned)? {
+				self.saw_output = !self.output.frames.is_empty();
+				self.result = answer;
+				return Ok(Outcome::Done);
 			}
 		}
 	}
@@ -238,7 +243,11 @@ impl UnitCursor {
 		}))
 	}
 
-	fn record(&mut self, mut active: ActiveUnit, run_result: Result<(), ValueError>) -> Result<(), ValueError> {
+	fn record(
+		&mut self,
+		mut active: ActiveUnit,
+		run_result: Result<Option<Vec<Frame>>, ValueError>,
+	) -> Result<Option<Vec<Frame>>, ValueError> {
 		self.failed_in_scan = active.vm.failed_in_scan;
 		self.symbols = Some(active.vm.symbols);
 		let compiled = active.unit.compiled();
@@ -249,7 +258,7 @@ impl UnitCursor {
 			error
 		});
 		let rows_affected = match &run_result {
-			Ok(()) => extract_rows_affected(&self.result)?,
+			Ok(_) => extract_rows_affected(&self.result)?,
 			Err(_) => 0,
 		};
 		self.metrics.push(StatementMetrics {
@@ -259,14 +268,14 @@ impl UnitCursor {
 			execute_duration: Duration::from_std(active.busy),
 			rows_affected,
 		});
-		run_result?;
+		let returned = run_result?;
 		if compiled.is_output {
 			self.saw_output = true;
 			self.output.append(&mut self.result, &compiled.named_system_columns);
 			self.output.held.append(&mut active.vm.emitted);
 		}
 		self.last = Some(active.unit);
-		Ok(())
+		Ok(returned)
 	}
 
 	pub(crate) fn finish(mut self) -> ExecutionResult {

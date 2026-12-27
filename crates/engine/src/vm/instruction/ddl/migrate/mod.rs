@@ -134,6 +134,7 @@ impl Vm {
 		};
 		let txn = require_admin_txn(tx, admin_required(action))?;
 		loop {
+			let returned = self.take_returned().is_some();
 			let Some(CallFrame {
 				body,
 				kind: CallKind::Migration(migration),
@@ -143,7 +144,7 @@ impl Vm {
 				return Err(internal_error!("VM migration frame missing"));
 			};
 			if let Some(running) = &mut migration.running {
-				if let Some(unit) = running.next_unit(services, txn)? {
+				if !returned && let Some(unit) = running.next_unit(services, txn)? {
 					*body = unit;
 					self.ip = 0;
 					return Ok(Resume::Running);

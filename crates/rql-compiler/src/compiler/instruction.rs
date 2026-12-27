@@ -11,9 +11,10 @@ use reifydb_rql_plan::{
 };
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
-use crate::{compiler::InstructionCompiler, plan::physical::PhysicalPlan};
-
-const OUTPUT_COLUMN: &str = "value";
+use crate::{
+	compiler::{InstructionCompiler, OUTPUT_COLUMN},
+	plan::physical::PhysicalPlan,
+};
 
 pub(crate) fn compile_instructions(plan: PhysicalPlan, routines: &Routines) -> Result<Arc<[Instruction]>, ValueError> {
 	let mut compiler = InstructionCompiler::new(routines.clone());
