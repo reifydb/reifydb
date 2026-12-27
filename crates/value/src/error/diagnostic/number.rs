@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use crate::{
-	error::{Diagnostic, NumberOutOfRangeDescriptor, util::value_range},
+	error::{Diagnostic, number_descriptor::NumberOutOfRangeDescriptor, util::value_range},
 	fragment::Fragment,
 	value::value_type::ValueType,
 };

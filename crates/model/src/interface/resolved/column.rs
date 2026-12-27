@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_value::{
-	error::NumberOutOfRangeDescriptor,
+	error::number_descriptor::NumberOutOfRangeDescriptor,
 	fragment::Fragment,
 	value::{constraint::TypeConstraint, value_type::ValueType},
 };

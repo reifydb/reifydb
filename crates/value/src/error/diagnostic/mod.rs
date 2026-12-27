@@ -20,8 +20,7 @@ use crate::error::{
 		},
 		encoding::{
 			column_read, depth_max_exceeded, dictionary_capacity_exceeded, serde_deserialize,
-			serde_keycode, serde_serialize, type_name_too_long,
-			type_too_large,
+			serde_keycode, serde_serialize, type_name_too_long, type_too_large,
 		},
 		kind::{ast, function, procedure, runtime},
 		number::{

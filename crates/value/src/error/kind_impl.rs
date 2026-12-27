@@ -6,7 +6,7 @@ use std::{
 	fmt::{Display, Formatter},
 };
 
-use crate::error::{BinaryOp, ColumnReadReason, LogicalOp, NumberOutOfRangeDescriptor, OperandCategory, UnaryOp};
+use crate::error::{BinaryOp, ColumnReadReason, LogicalOp, OperandCategory, UnaryOp};
 
 impl Display for UnaryOp {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
@@ -69,21 +69,6 @@ impl Display for ColumnReadReason {
 		match self {
 			ColumnReadReason::WrongType => f.write_str("wrong type"),
 			ColumnReadReason::DoesNotFit => f.write_str("does not fit"),
-		}
-	}
-}
-
-impl NumberOutOfRangeDescriptor {
-	pub fn location_string(&self) -> String {
-		match (self.namespace.as_deref(), self.table.as_deref(), self.column.as_deref()) {
-			(Some(s), Some(t), Some(c)) => format!("{}::{}.{}", s, t, c),
-			(Some(s), Some(t), None) => format!("{}::{}", s, t),
-			(None, Some(t), Some(c)) => format!("{}.{}", t, c),
-			(Some(s), None, Some(c)) => format!("{}::{}", s, c),
-			(Some(s), None, None) => s.to_string(),
-			(None, Some(t), None) => t.to_string(),
-			(None, None, Some(c)) => c.to_string(),
-			(None, None, None) => "unknown location".to_string(),
 		}
 	}
 }

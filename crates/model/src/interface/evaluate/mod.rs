@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::{error::NumberOutOfRangeDescriptor, value::value_type::type_spec::TypeSpec};
+use reifydb_value::{error::number_descriptor::NumberOutOfRangeDescriptor, value::value_type::type_spec::TypeSpec};
 
 use crate::interface::{
 	catalog::{column::Column, property::ColumnPropertyKind},

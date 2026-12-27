@@ -7,6 +7,7 @@ use crate::value::{constraint::arg_count::ArgCount, dictionary::capacity::Dictio
 
 pub mod diagnostic;
 pub mod r#macro;
+pub mod number_descriptor;
 pub mod render;
 pub mod util;
 
@@ -15,6 +16,7 @@ mod diagnostic_impl;
 mod kind_impl;
 
 use crate::{
+	error::number_descriptor::NumberOutOfRangeDescriptor,
 	fragment::Fragment,
 	value::value_type::{ValueType, name_length::TypeNameLength, size::TypeSize},
 };
@@ -490,14 +492,6 @@ pub enum TypeError {
 		message: String,
 		fragment: Fragment,
 	},
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct NumberOutOfRangeDescriptor {
-	pub namespace: Option<String>,
-	pub table: Option<String>,
-	pub column: Option<String>,
-	pub column_type: Option<ValueType>,
 }
 
 #[derive(Debug, PartialEq)]
