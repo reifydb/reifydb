@@ -34,6 +34,8 @@ use crate::{
 	},
 };
 
+pub const TYPE_DEPTH_MAX: u16 = 128;
+
 #[derive(Clone, Copy, Debug, Hash, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ValueType {
 	Bool,

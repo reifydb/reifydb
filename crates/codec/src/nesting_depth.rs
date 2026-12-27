@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::{error::TypeError, value::Value};
+use reifydb_value::{
+	error::TypeError,
+	value::{Value, value_type::TYPE_DEPTH_MAX},
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct NestingDepth(u16);
 
 impl NestingDepth {
-	pub const MAX: Self = Self(128);
+	pub const MAX: Self = Self(TYPE_DEPTH_MAX);
 
 	pub const fn depth(self) -> u16 {
 		self.0
