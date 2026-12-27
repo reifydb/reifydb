@@ -99,10 +99,7 @@ pub(crate) fn runtime(kind: RuntimeErrorKind, message: String) -> Diagnostic {
 			}
 			RuntimeErrorKind::VariableIsDataframe { name } => (
 				"RUNTIME_002",
-				Some(format!(
-					"Extract a scalar value from the dataframe using '${} | only()', '${} | first()', or '${} | first_or_none()'",
-					name, name, name
-				)),
+				Some(format!("Take a column of the first row with '${}.column'", name)),
 			),
 			RuntimeErrorKind::VariableIsImmutable { .. } => (
 				"RUNTIME_003",
@@ -157,13 +154,12 @@ pub(crate) fn runtime(kind: RuntimeErrorKind, message: String) -> Diagnostic {
 			vec!["Only mutable variables can be reassigned".to_string()]
 		}
 		RuntimeErrorKind::VariableIsDataframe {
-			..
+			name,
 		} => {
 			vec![
-				"Dataframes must be explicitly converted to scalar values before use in expressions"
+				"A query result must be turned into one value before it is used in an expression"
 					.to_string(),
-				"Use only() for exactly 1 row × 1 column dataframes".to_string(),
-				"Use first() to take the first value from the first column".to_string(),
+				format!("'${}.column' is none if the result has no rows", name),
 			]
 		}
 		RuntimeErrorKind::AppendColumnMismatch {

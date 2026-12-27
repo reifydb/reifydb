@@ -109,9 +109,9 @@ fn a_none_variable_lowers_like_a_literal_none_and_not_as_any() {
 fn env_a_frame_and_a_closure_variable_fail_with_the_same_error_as_the_old_path() {
 	// A frame or closure must fail, otherwise the filter would read its first row as a value.
 	let mut recorded = Recorded::inline(&[
-		"RUNTIME_002 \"\" Variable 'env' contains a dataframe and cannot be used directly in scalar expressions [\"Dataframes must be explicitly converted to scalar values before use in expressions\", \"Use only() for exactly 1 row × 1 column dataframes\", \"Use first() to take the first value from the first column\"]",
-		"RUNTIME_002 \"\" Variable 'f' contains a dataframe and cannot be used directly in scalar expressions [\"Dataframes must be explicitly converted to scalar values before use in expressions\", \"Use only() for exactly 1 row × 1 column dataframes\", \"Use first() to take the first value from the first column\"]",
-		"RUNTIME_002 \"\" Variable 'c' contains a dataframe and cannot be used directly in scalar expressions [\"Dataframes must be explicitly converted to scalar values before use in expressions\", \"Use only() for exactly 1 row × 1 column dataframes\", \"Use first() to take the first value from the first column\"]",
+		"RUNTIME_002 \"\" Variable 'env' contains a dataframe and cannot be used directly in scalar expressions [\"A query result must be turned into one value before it is used in an expression\", \"'$env.column' is none if the result has no rows\"]",
+		"RUNTIME_002 \"\" Variable 'f' contains a dataframe and cannot be used directly in scalar expressions [\"A query result must be turned into one value before it is used in an expression\", \"'$f.column' is none if the result has no rows\"]",
+		"RUNTIME_002 \"\" Variable 'c' contains a dataframe and cannot be used directly in scalar expressions [\"A query result must be turned into one value before it is used in an expression\", \"'$c.column' is none if the result has no rows\"]",
 	]);
 	let env = Env::with_symbols(symbols(vec![
 		(
@@ -260,7 +260,7 @@ fn a_field_on_an_empty_record_or_a_none_at_row_zero_matches_the_old_path() {
 fn a_field_on_a_for_iterator_or_an_undefined_variable_fails_as_the_old_path() {
 	// Each variable kind must keep its own error, otherwise a defined loop variable reads as missing.
 	let mut recorded = Recorded::inline(&[
-		"RUNTIME_002 \"\" Variable 'i' contains a dataframe and cannot be used directly in scalar expressions [\"Dataframes must be explicitly converted to scalar values before use in expressions\", \"Use only() for exactly 1 row × 1 column dataframes\", \"Use first() to take the first value from the first column\"]",
+		"RUNTIME_002 \"\" Variable 'i' contains a dataframe and cannot be used directly in scalar expressions [\"A query result must be turned into one value before it is used in an expression\", \"'$i.column' is none if the result has no rows\"]",
 		"RUNTIME_001 \"$u\" Variable 'u' is not defined []",
 	]);
 	let Variable::Rows {
