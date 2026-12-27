@@ -36,7 +36,7 @@ fn find_column_readers(
 	find_flow_dependents(catalog, txn, &readers, &flows, |operator| reads_table(operator, table.id))
 }
 
-pub(super) fn refuse_if_column_in_use(
+pub(crate) fn refuse_if_column_in_use(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	table: &Table,
@@ -62,7 +62,7 @@ pub(super) fn refuse_if_column_in_use(
 	refuse_if_in_use(target, dependents)
 }
 
-pub(super) fn find_column<'a>(table: &'a Table, name: &str) -> Option<&'a Column> {
+pub(crate) fn find_column<'a>(table: &'a Table, name: &str) -> Option<&'a Column> {
 	table.columns.iter().find(|existing| existing.name == name)
 }
 
@@ -96,7 +96,7 @@ fn list_column_relationships(
 	})
 }
 
-pub(super) fn refuse_if_column_is_read(
+pub(crate) fn refuse_if_column_is_read(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	table: &Table,

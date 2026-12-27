@@ -26,7 +26,7 @@ use crate::{transaction::operation::table::load_stored_shape, vm::services::Serv
 
 const RESHAPE_PAGE: usize = 1024;
 
-pub(super) fn reshape_rows(
+pub(crate) fn reshape_rows(
 	services: &Services,
 	txn: &mut AdminTransaction,
 	pre: &Table,
