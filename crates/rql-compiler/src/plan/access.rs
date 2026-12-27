@@ -189,7 +189,7 @@ pub(crate) fn narrow_series(
 		&& let Some(partition_keys) = scan_partition_keys(condition, &def.columns, &def.partition_by)?
 	{
 		if def.tag.is_none() {
-			(access.starts, access.ends) = extract_series_bounds(condition, def.key.column());
+			(access.starts, access.ends) = extract_series_bounds(condition, &def.key);
 		}
 		access.partition_keys = Some(partition_keys);
 		access.remaining = vec![condition.clone()];
@@ -208,7 +208,7 @@ pub(crate) fn narrow_series(
 	let ranged = !reads_all_partitions
 		&& (def.tag.is_none() || pushable.as_ref().is_some_and(|predicate| predicate.variant_tag.is_some()));
 	if ranged {
-		let (starts, ends) = extract_series_bounds(condition, def.key.column());
+		let (starts, ends) = extract_series_bounds(condition, &def.key);
 		let variable = |bound: &SeriesBound| matches!(bound, SeriesBound::Variable(_));
 		access.starts = starts.into_iter().filter(variable).collect();
 		access.ends = ends.into_iter().filter(variable).collect();

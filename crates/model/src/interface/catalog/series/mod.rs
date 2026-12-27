@@ -39,6 +39,22 @@ pub enum TimestampPrecision {
 	Second = 3,
 }
 
+impl TimestampPrecision {
+	fn nanos(self) -> i64 {
+		match self {
+			TimestampPrecision::Second => 1_000_000_000,
+			TimestampPrecision::Millisecond => 1_000_000,
+			TimestampPrecision::Microsecond => 1_000,
+			TimestampPrecision::Nanosecond => 1,
+		}
+	}
+
+	fn first_key(self, nanos: i128) -> u64 {
+		let unit = self.nanos() as i128;
+		(nanos + unit - 1).div_euclid(unit).max(0) as u64
+	}
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum SeriesKey {
 	DateTime {
@@ -60,6 +76,52 @@ impl SeriesKey {
 			SeriesKey::Integer {
 				column,
 			} => column,
+		}
+	}
+
+	pub fn accepts(&self, value: &Value) -> bool {
+		match self {
+			SeriesKey::DateTime {
+				..
+			} => matches!(value, Value::DateTime(_)),
+			SeriesKey::Integer {
+				..
+			} => matches!(
+				value,
+				Value::Int8(_)
+					| Value::Int16(_) | Value::Int32(_) | Value::Int64(_)
+					| Value::Int128(_) | Value::Uint8(_)
+					| Value::Uint16(_) | Value::Uint32(_)
+					| Value::Uint64(_) | Value::Uint128(_)
+			),
+		}
+	}
+
+	pub fn first_key_from(&self, value: Value) -> Option<u64> {
+		match (self, value) {
+			(
+				SeriesKey::DateTime {
+					precision,
+					..
+				},
+				Value::DateTime(at),
+			) => Some(precision.first_key(at.to_nanos() as i128)),
+			(_, value) if self.accepts(&value) => self.key_to_u64(value),
+			_ => None,
+		}
+	}
+
+	pub fn first_key_after(&self, value: Value) -> Option<u64> {
+		match (self, value) {
+			(
+				SeriesKey::DateTime {
+					precision,
+					..
+				},
+				Value::DateTime(at),
+			) => Some(precision.first_key(at.to_nanos() as i128 + 1)),
+			(_, value) if self.accepts(&value) => self.key_to_u64(value)?.checked_add(1),
+			_ => None,
 		}
 	}
 
@@ -86,13 +148,7 @@ impl SeriesKey {
 			SeriesKey::DateTime {
 				precision,
 				..
-			} => u64::try_from(match precision {
-				TimestampPrecision::Second => nanos.div_euclid(1_000_000_000),
-				TimestampPrecision::Millisecond => nanos.div_euclid(1_000_000),
-				TimestampPrecision::Microsecond => nanos.div_euclid(1_000),
-				TimestampPrecision::Nanosecond => nanos,
-			})
-			.ok(),
+			} => u64::try_from(nanos.div_euclid(precision.nanos())).ok(),
 			_ => u64::try_from(nanos).ok(),
 		}
 	}
@@ -114,12 +170,7 @@ impl SeriesKey {
 					SeriesKey::DateTime {
 						precision,
 						..
-					} => match precision {
-						TimestampPrecision::Second => v as i128 * 1_000_000_000,
-						TimestampPrecision::Millisecond => v as i128 * 1_000_000,
-						TimestampPrecision::Microsecond => v as i128 * 1_000,
-						TimestampPrecision::Nanosecond => v as i128,
-					},
+					} => v as i128 * precision.nanos() as i128,
 					_ => v as i128,
 				};
 				Value::DateTime(DateTime::from_nanos(

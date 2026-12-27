@@ -166,25 +166,8 @@ fn resolve_series_bound(bound: &SeriesBound, key: &SeriesKey, symbols: &SymbolTa
 		SeriesBound::Constant(value) => return Some(*value),
 		SeriesBound::Variable(variable) => variable,
 	};
-	let (value, _) = symbols.get(variable.name())?.as_scalar()?;
-	let value = value.clone();
-	let fits_key = match key {
-		SeriesKey::DateTime {
-			..
-		} => matches!(value, Value::DateTime(_)),
-		SeriesKey::Integer {
-			..
-		} => matches!(
-			value,
-			Value::Int8(_)
-				| Value::Int16(_) | Value::Int32(_)
-				| Value::Int64(_) | Value::Int128(_)
-				| Value::Uint8(_) | Value::Uint16(_)
-				| Value::Uint32(_) | Value::Uint64(_)
-				| Value::Uint128(_)
-		),
-	};
-	if !fits_key {
+	let value: Value = symbols.get(variable.name())?.as_scalar()?.0.clone();
+	if !key.accepts(&value) {
 		return None;
 	}
 	key.key_to_u64(value)

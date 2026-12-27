@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::interface::catalog::series::Series;
+use reifydb_model::interface::catalog::series::{Series, SeriesKey};
 use reifydb_rql_expression::{
 	Expression,
 	constant::ConstantExpression,
 	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
 use reifydb_rql_plan::nodes::SeriesBound;
+use reifydb_value::value::Value;
 
 use crate::plan::logical::whole_number;
 
@@ -33,7 +34,7 @@ pub fn extract_series_predicate(condition: &Expression, series: &Series) -> Opti
 	let mut result = SeriesPredicate::default();
 
 	for expr in conjuncts {
-		if !try_extract_one(expr, &mut result, series.key.column(), series.tag.is_some()) {
+		if !try_extract_one(expr, &mut result, &series.key, series.tag.is_some()) {
 			result.remaining.push(expr.clone());
 		}
 	}
@@ -45,7 +46,7 @@ pub fn extract_series_predicate(condition: &Expression, series: &Series) -> Opti
 	}
 }
 
-pub fn extract_series_bounds(condition: &Expression, key_column_name: &str) -> (Vec<SeriesBound>, Vec<SeriesBound>) {
+pub fn extract_series_bounds(condition: &Expression, key: &SeriesKey) -> (Vec<SeriesBound>, Vec<SeriesBound>) {
 	let mut conjuncts = Vec::new();
 	flatten_and(condition, &mut conjuncts);
 
@@ -53,23 +54,15 @@ pub fn extract_series_bounds(condition: &Expression, key_column_name: &str) -> (
 	let mut ends = Vec::new();
 	for expr in conjuncts {
 		match expr {
-			Expression::GreaterThan(e) => {
-				push_bound(&e.left, &e.right, key_column_name, &mut starts, &mut ends)
-			}
-			Expression::GreaterThanEqual(e) => {
-				push_bound(&e.left, &e.right, key_column_name, &mut starts, &mut ends)
-			}
-			Expression::LessThan(e) => {
-				push_bound(&e.left, &e.right, key_column_name, &mut ends, &mut starts)
-			}
-			Expression::LessThanEqual(e) => {
-				push_bound(&e.left, &e.right, key_column_name, &mut ends, &mut starts)
-			}
-			Expression::Between(between) if is_key_column(&between.value, key_column_name) => {
-				if let Some(lower) = series_bound(&between.lower) {
+			Expression::GreaterThan(e) => push_bound(&e.left, &e.right, key, &mut starts, &mut ends),
+			Expression::GreaterThanEqual(e) => push_bound(&e.left, &e.right, key, &mut starts, &mut ends),
+			Expression::LessThan(e) => push_bound(&e.left, &e.right, key, &mut ends, &mut starts),
+			Expression::LessThanEqual(e) => push_bound(&e.left, &e.right, key, &mut ends, &mut starts),
+			Expression::Between(between) if is_key_column(&between.value, key.column()) => {
+				if let Some(lower) = series_bound(&between.lower, key) {
 					starts.push(lower);
 				}
-				if let Some(upper) = series_bound(&between.upper) {
+				if let Some(upper) = series_bound(&between.upper, key) {
 					ends.push(upper);
 				}
 			}
@@ -82,22 +75,22 @@ pub fn extract_series_bounds(condition: &Expression, key_column_name: &str) -> (
 fn push_bound(
 	left: &Expression,
 	right: &Expression,
-	key_column_name: &str,
+	key: &SeriesKey,
 	key_on_left: &mut Vec<SeriesBound>,
 	key_on_right: &mut Vec<SeriesBound>,
 ) {
-	if is_key_column(left, key_column_name)
-		&& let Some(bound) = series_bound(right)
+	if is_key_column(left, key.column())
+		&& let Some(bound) = series_bound(right, key)
 	{
 		key_on_left.push(bound);
-	} else if is_key_column(right, key_column_name)
-		&& let Some(bound) = series_bound(left)
+	} else if is_key_column(right, key.column())
+		&& let Some(bound) = series_bound(left, key)
 	{
 		key_on_right.push(bound);
 	}
 }
 
-fn series_bound(expr: &Expression) -> Option<SeriesBound> {
+fn series_bound(expr: &Expression, key: &SeriesKey) -> Option<SeriesBound> {
 	match expr {
 		Expression::Variable(variable) => Some(SeriesBound::Variable(variable.clone())),
 		Expression::Parameter(
@@ -110,7 +103,10 @@ fn series_bound(expr: &Expression) -> Option<SeriesBound> {
 		) => Some(SeriesBound::Variable(VariableExpression {
 			fragment: fragment.clone(),
 		})),
-		_ => extract_constant_u64(expr).map(SeriesBound::Constant),
+		_ => constant_value(expr)
+			.filter(|value| key.accepts(value))
+			.and_then(|value| key.key_to_u64(value))
+			.map(SeriesBound::Constant),
 	}
 }
 
@@ -124,16 +120,18 @@ pub(crate) fn flatten_and<'a>(expr: &'a Expression, out: &mut Vec<&'a Expression
 	}
 }
 
-fn try_extract_one(expr: &Expression, result: &mut SeriesPredicate, key_column_name: &str, has_tag: bool) -> bool {
+fn try_extract_one(expr: &Expression, result: &mut SeriesPredicate, key: &SeriesKey, has_tag: bool) -> bool {
 	match expr {
 		Expression::GreaterThanEqual(gte) => {
-			if let Some(val) = try_key_const(&gte.left, &gte.right, key_column_name) {
-				result.key_start = Some(merge_max(result.key_start, val));
+			if let Some(start) =
+				key_operand(&gte.left, &gte.right, key).and_then(|value| key.first_key_from(value))
+			{
+				result.key_start = Some(merge_max(result.key_start, start));
 				return true;
 			}
 
-			if let Some(val) = try_key_const(&gte.right, &gte.left, key_column_name)
-				&& let Some(end) = val.checked_add(1)
+			if let Some(end) =
+				key_operand(&gte.right, &gte.left, key).and_then(|value| key.first_key_after(value))
 			{
 				result.key_end = Some(merge_min(result.key_end, end));
 				return true;
@@ -142,43 +140,49 @@ fn try_extract_one(expr: &Expression, result: &mut SeriesPredicate, key_column_n
 		}
 
 		Expression::GreaterThan(gt) => {
-			if let Some(val) = try_key_const(&gt.left, &gt.right, key_column_name)
-				&& let Some(start) = val.checked_add(1)
+			if let Some(start) =
+				key_operand(&gt.left, &gt.right, key).and_then(|value| key.first_key_after(value))
 			{
 				result.key_start = Some(merge_max(result.key_start, start));
 				return true;
 			}
 
-			if let Some(val) = try_key_const(&gt.right, &gt.left, key_column_name) {
-				result.key_end = Some(merge_min(result.key_end, val));
+			if let Some(end) =
+				key_operand(&gt.right, &gt.left, key).and_then(|value| key.first_key_from(value))
+			{
+				result.key_end = Some(merge_min(result.key_end, end));
 				return true;
 			}
 			false
 		}
 
 		Expression::LessThanEqual(lte) => {
-			if let Some(val) = try_key_const(&lte.left, &lte.right, key_column_name)
-				&& let Some(end) = val.checked_add(1)
+			if let Some(end) =
+				key_operand(&lte.left, &lte.right, key).and_then(|value| key.first_key_after(value))
 			{
 				result.key_end = Some(merge_min(result.key_end, end));
 				return true;
 			}
 
-			if let Some(val) = try_key_const(&lte.right, &lte.left, key_column_name) {
-				result.key_start = Some(merge_max(result.key_start, val));
+			if let Some(start) =
+				key_operand(&lte.right, &lte.left, key).and_then(|value| key.first_key_from(value))
+			{
+				result.key_start = Some(merge_max(result.key_start, start));
 				return true;
 			}
 			false
 		}
 
 		Expression::LessThan(lt) => {
-			if let Some(val) = try_key_const(&lt.left, &lt.right, key_column_name) {
-				result.key_end = Some(merge_min(result.key_end, val));
+			if let Some(end) =
+				key_operand(&lt.left, &lt.right, key).and_then(|value| key.first_key_from(value))
+			{
+				result.key_end = Some(merge_min(result.key_end, end));
 				return true;
 			}
 
-			if let Some(val) = try_key_const(&lt.right, &lt.left, key_column_name)
-				&& let Some(start) = val.checked_add(1)
+			if let Some(start) =
+				key_operand(&lt.right, &lt.left, key).and_then(|value| key.first_key_after(value))
 			{
 				result.key_start = Some(merge_max(result.key_start, start));
 				return true;
@@ -187,12 +191,13 @@ fn try_extract_one(expr: &Expression, result: &mut SeriesPredicate, key_column_n
 		}
 
 		Expression::Between(between) => {
-			if is_key_column(&between.value, key_column_name)
-				&& let (Some(lower), Some(upper)) =
-					(extract_constant_u64(&between.lower), extract_constant_u64(&between.upper))
-				&& let Some(end) = upper.checked_add(1)
+			if is_key_column(&between.value, key.column())
+				&& let Some(start) =
+					constant_value(&between.lower).and_then(|value| key.first_key_from(value))
+				&& let Some(end) =
+					constant_value(&between.upper).and_then(|value| key.first_key_after(value))
 			{
-				result.key_start = Some(merge_max(result.key_start, lower));
+				result.key_start = Some(merge_max(result.key_start, start));
 				result.key_end = Some(merge_min(result.key_end, end));
 				return true;
 			}
@@ -214,11 +219,11 @@ fn try_extract_one(expr: &Expression, result: &mut SeriesPredicate, key_column_n
 	}
 }
 
-fn try_key_const(maybe_col: &Expression, maybe_val: &Expression, key_column_name: &str) -> Option<u64> {
-	if !is_key_column(maybe_col, key_column_name) {
+fn key_operand(maybe_col: &Expression, maybe_val: &Expression, key: &SeriesKey) -> Option<Value> {
+	if !is_key_column(maybe_col, key.column()) {
 		return None;
 	}
-	extract_constant_u64(maybe_val)
+	constant_value(maybe_val)
 }
 
 fn try_tag_eq(maybe_col: &Expression, maybe_val: &Expression) -> Option<u8> {
@@ -244,11 +249,9 @@ fn is_tag_column(expr: &Expression) -> bool {
 	}
 }
 
-fn extract_constant_u64(expr: &Expression) -> Option<u64> {
+fn constant_value(expr: &Expression) -> Option<Value> {
 	match expr {
-		Expression::Constant(ConstantExpression::Number {
-			fragment,
-		}) => whole_number(fragment),
+		Expression::Constant(constant) => constant.to_value().ok(),
 		_ => None,
 	}
 }
