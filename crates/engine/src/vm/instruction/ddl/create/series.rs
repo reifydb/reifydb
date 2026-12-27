@@ -14,6 +14,7 @@ use reifydb_rql_plan::nodes::create::CreateSeriesNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
+use super::sumtype::expand_sumtype_columns;
 use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_series(
@@ -21,12 +22,13 @@ pub(crate) fn create_series(
 	txn: &mut AdminTransaction,
 	plan: CreateSeriesNode,
 ) -> Result<Variable, ValueError> {
+	let columns = expand_sumtype_columns(services, txn, plan.columns)?;
 	let result = services.catalog.create_series(
 		txn,
 		SeriesToCreate {
 			name: plan.series.clone(),
 			namespace: plan.namespace.def().id(),
-			columns: plan.columns,
+			columns,
 			tag: plan.tag,
 			key: plan.key,
 			partition_by: plan.partition_by.clone(),

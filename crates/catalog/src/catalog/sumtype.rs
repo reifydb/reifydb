@@ -228,6 +228,12 @@ impl Catalog {
 		CatalogStore::get_sumtype(txn, id)
 	}
 
+	pub fn enum_name(&self, txn: &mut Transaction<'_>, id: SumTypeId) -> Result<String, ValueError> {
+		let sumtype = self.get_sumtype(txn, id)?;
+		let namespace = self.get_namespace(txn, sumtype.namespace)?;
+		Ok(format!("{}::{}", namespace.name(), sumtype.name))
+	}
+
 	#[instrument(name = "catalog::sumtype::create", level = "info", skip(self, txn, to_create))]
 	pub fn create_sumtype(
 		&self,

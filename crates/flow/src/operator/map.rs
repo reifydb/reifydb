@@ -150,20 +150,11 @@ pub fn layout_column(
 		other => other,
 	};
 	let label = display_label(expression);
-	let column_named = |parent: &RowLayout, name: &str| {
-		parent.columns().iter().find(|column| column.name == name).map(|column| column.field_type.clone())
-	};
-	let (parent_field, resolved) = match (parent, source) {
+	let (parent_field, by_enum_name) = match (parent, source) {
 		(Some(parent), Expression::Column(column)) => {
 			let name = column.0.name.text();
-			match column_named(parent, name) {
-				Some(field_type) => (Some(field_type), false),
-				None => (
-					column_named(parent, &format!("{name}_tag"))
-						.filter(|field_type| field_type.sumtype.is_some()),
-					true,
-				),
-			}
+			let found = parent.resolve(name).map(|index| parent.columns()[index].field_type.clone());
+			(found, parent.enum_position(name).is_some())
 		}
 		_ => (None, false),
 	};
@@ -174,7 +165,7 @@ pub fn layout_column(
 	};
 	Ok(match field_type {
 		Some(field_type) => {
-			let name = match resolved && field_type.sumtype.is_some() && !label.text().ends_with("_tag") {
+			let name = match by_enum_name && !label.text().ends_with("_tag") {
 				true => format!("{}_tag", label.text()),
 				false => label.text().to_string(),
 			};

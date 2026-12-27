@@ -19,10 +19,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_type::ValueType};
 use tracing::instrument;
 
-use crate::vm::volcano::{
-	query::{Next, QueryContext, QueryNode, charge_query_memory_bytes, pull},
-	sort::sumtype_tag_position,
-};
+use crate::vm::volcano::query::{Next, QueryContext, QueryNode, charge_query_memory_bytes, pull};
 
 fn bind_keys(layout: &RowLayout, columns: &[ResolvedColumn]) -> Result<BoundKeys, ValueError> {
 	if columns.is_empty() {
@@ -63,8 +60,7 @@ fn add_named_column(keys: &mut BoundKeys, layout: &RowLayout, column: &ResolvedC
 
 fn resolve_column<'a>(layout: &'a RowLayout, column: &ResolvedColumn) -> Result<&'a LayoutColumn, ValueError> {
 	let index = layout
-		.position(column.name())
-		.or_else(|| sumtype_tag_position(layout, column.name()))
+		.resolve(column.name())
 		.ok_or_else(|| error!(query::column_not_found(column.identifier().clone())))?;
 	Ok(&layout.columns()[index])
 }

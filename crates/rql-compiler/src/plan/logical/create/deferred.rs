@@ -18,19 +18,16 @@ use reifydb_value::{
 	value::{constraint::TypeConstraint, value_type::ValueType},
 };
 
-use crate::{
-	convert_data_type_with_constraints,
-	plan::logical::{
-		Compiler, LogicalPlan,
-		create::{
-			catalog_partition_by, check_view_partition,
-			column::ColumnOwner,
-			node::CreateDeferredViewNode,
-			queue::{compile_dispatch, compile_done, compile_retry},
-		},
-		reserved::reject_reserved_column_name,
-		syntax,
+use crate::plan::logical::{
+	Compiler, LogicalPlan,
+	create::{
+		catalog_partition_by, check_view_partition,
+		column::ColumnOwner,
+		node::CreateDeferredViewNode,
+		queue::{compile_dispatch, compile_done, compile_retry},
 	},
+	reserved::reject_reserved_column_name,
+	syntax,
 };
 
 pub(crate) fn queue_view_columns(columns: &[ViewColumnToCreate]) -> Vec<QueueColumnToCreate> {
@@ -169,7 +166,7 @@ impl Compiler {
 		let mut columns: Vec<ViewColumnToCreate> = vec![];
 		for col in ast_columns.into_iter() {
 			reject_reserved_column_name(&col.name.to_owned())?;
-			let constraint = convert_data_type_with_constraints(&col.ty)?;
+			let constraint = self.column_constraint(tx, &col.ty)?;
 
 			let name = col.name.to_owned();
 			let ty_fragment = col.ty.name_fragment().to_owned();

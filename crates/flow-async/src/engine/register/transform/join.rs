@@ -32,7 +32,12 @@ use reifydb_rql_expression::{
 	reference::ColumnExpression,
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_type::ValueType};
+use reifydb_value::{
+	error,
+	error::ValueError,
+	fragment::Fragment,
+	value::{sumtype::SumTypeId, value_type::ValueType},
+};
 
 use crate::{
 	engine::FlowEngineInner,
@@ -110,7 +115,9 @@ impl FlowEngineInner {
 		} else {
 			(left, right)
 		};
-		ensure_join_key_types(&left_exprs, &right_exprs, &left_decoded, &right_decoded)?;
+		ensure_join_key_types(&left_exprs, &right_exprs, &left_decoded, &right_decoded, natural, |id| {
+			self.catalog.enum_name(&mut txn.reborrow(), id)
+		})?;
 		let (left_kept, right_kept) = kept_dictionary_columns(
 			&left_user_layout,
 			&right_user_layout,
@@ -329,8 +336,20 @@ fn ensure_join_key_types(
 	right: &[Expression],
 	left_layout: &RowLayout,
 	right_layout: &RowLayout,
+	natural: bool,
+	mut enum_name: impl FnMut(SumTypeId) -> Result<String, ValueError>,
 ) -> Result<(), ValueError> {
 	for (left_key, right_key) in left.iter().zip(right) {
+		if let (Some(left_enum), Some(right_enum)) =
+			(key_enum(left_key, left_layout, natural), key_enum(right_key, right_layout, natural))
+			&& left_enum != right_enum
+		{
+			return Err(error!(join_key_type_mismatch(
+				left_key.full_fragment_owned(),
+				ValueType::enum_named(enum_name(left_enum)?),
+				ValueType::enum_named(enum_name(right_enum)?)
+			)));
+		}
 		let (Some(left_type), Some(right_type)) =
 			(key_type(left_key, left_layout), key_type(right_key, right_layout))
 		else {
@@ -347,13 +366,25 @@ fn ensure_join_key_types(
 	Ok(())
 }
 
-fn key_type(key: &Expression, layout: &RowLayout) -> Option<ValueType> {
-	let name = match key {
-		Expression::Column(ColumnExpression(column)) => column.name.text(),
-		Expression::AccessSource(access) => access.column.name.text(),
-		_ => return None,
+fn key_name(key: &Expression) -> Option<&str> {
+	match key {
+		Expression::Column(ColumnExpression(column)) => Some(column.name.text()),
+		Expression::AccessSource(access) => Some(access.column.name.text()),
+		_ => None,
+	}
+}
+
+fn key_enum(key: &Expression, layout: &RowLayout, natural: bool) -> Option<SumTypeId> {
+	let name = key_name(key)?;
+	let index = match natural {
+		true => layout.position(name),
+		false => layout.enum_position(name),
 	};
-	let field_type = &layout.columns().iter().find(|column| column.name == name)?.field_type;
+	layout.columns()[index?].field_type.sumtype
+}
+
+fn key_type(key: &Expression, layout: &RowLayout) -> Option<ValueType> {
+	let field_type = &layout.columns()[layout.resolve(key_name(key)?)?].field_type;
 	match (&field_type.value_type, field_type.optional) {
 		(ValueType::Any, true) => None,
 		(value_type, _) => Some(value_type.clone()),

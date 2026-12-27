@@ -36,7 +36,9 @@ use super::{
 	count_windowed_nodes, extract_view_sort,
 	flow::{check_flow_dag, prepare_flow_plan},
 	group_plan::{MemberCut, cut_member, first_differing_member, merges_into_one_node},
-	split_at_windowed_node, view_storage,
+	split_at_windowed_node,
+	sumtype::expand_sumtype_columns,
+	view_storage,
 };
 use crate::vm::{instruction::result::result_rows, services::Services};
 
@@ -83,6 +85,7 @@ pub(crate) fn create_deferred_windowed_view_group(
 		None
 	};
 
+	let columns = expand_sumtype_columns(services, txn, plan.columns)?;
 	let mut member_plans: Vec<(QueryPlan, View)> = Vec::with_capacity(plan.members.len());
 	let mut prefixes: Vec<QueryPlan> = Vec::with_capacity(plan.members.len());
 	for member in plan.members {
@@ -117,13 +120,13 @@ pub(crate) fn create_deferred_windowed_view_group(
 		};
 		prefixes.push(member_prefix);
 
-		let sort = extract_view_sort(&as_clause, &plan.columns);
+		let sort = extract_view_sort(&as_clause, &columns);
 		let view = services.catalog.create_deferred_view(
 			txn,
 			ViewToCreate {
 				name: member.view.clone(),
 				namespace: member_ns.id(),
-				columns: plan.columns.clone(),
+				columns: columns.clone(),
 				storage: view_storage(&plan.storage_kind),
 				sort,
 			},

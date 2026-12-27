@@ -13,7 +13,7 @@ use reifydb_flow::{
 		filter::FilterOperator,
 		first_input,
 		map::MapOperator,
-		sink::table::TableSink,
+		sink::{enums::check_enum_columns, table::TableSink},
 		sort::SortOperator,
 		source::{SourceOperator, expand_enum_groups},
 	},
@@ -135,6 +135,11 @@ pub fn build<T: Lookup>(
 				let parent_layout = parent_layout(&nodes, first_input(inputs)?)?;
 				let view = txn.view(view)?;
 				let object = format!("{}::{}", txn.namespace(view.namespace())?.name(), view.name());
+				check_enum_columns(&object, view.columns(), parent_layout.as_ref(), |id| {
+					let sumtype = txn.sumtype(id)?;
+					let namespace = txn.namespace(sumtype.namespace)?;
+					Ok(format!("{}::{}", namespace.name(), sumtype.name))
+				})?;
 				let shape = txn.view_shape(&view)?;
 				Node::Sink(
 					TableSink::new(*operator_id, view, object, shape, runtime_context.clone())

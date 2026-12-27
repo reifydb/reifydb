@@ -95,7 +95,7 @@ impl OrderKeys {
 
 fn bind_key(keys: &mut Vec<OrderKey>, key: &SortKey, layout: &RowLayout) -> Result<(), ValueError> {
 	let name = key.column.text();
-	let Some(index) = resolve_layout_column(layout, name) else {
+	let Some(index) = layout.resolve(name) else {
 		return_error!(query::column_not_found(key.column.clone()));
 	};
 	let columns = layout.columns();
@@ -115,15 +115,6 @@ fn build_key(key: &SortKey, column: &LayoutColumn) -> Result<OrderKey, ValueErro
 		direction: key.direction.clone(),
 		sumtype: column.field_type.sumtype,
 	})
-}
-
-pub(crate) fn resolve_layout_column(layout: &RowLayout, name: &str) -> Option<usize> {
-	layout.position(name).or_else(|| sumtype_tag_position(layout, name))
-}
-
-pub(crate) fn sumtype_tag_position(layout: &RowLayout, name: &str) -> Option<usize> {
-	let tag = format!("{name}_tag");
-	layout.columns().iter().position(|column| column.name == tag && column.field_type.sumtype.is_some())
 }
 
 fn split_bound(bound: Result<OrderKeys, ValueError>) -> (Option<OrderKeys>, Option<ValueError>) {

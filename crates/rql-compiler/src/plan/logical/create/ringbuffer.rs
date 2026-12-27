@@ -6,22 +6,19 @@ use reifydb_catalog::{
 	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_model::interface::catalog::ringbuffer::EvictionVisibility;
-use reifydb_rql_syntax::ast::ast::{column::AstType, create_object::AstCreateRingBuffer};
+use reifydb_rql_syntax::ast::ast::create_object::AstCreateRingBuffer;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	convert_data_type_with_constraints,
-	plan::logical::{
-		Compiler, LogicalPlan,
-		create::{
-			catalog_partition_by, column::ColumnOwner, node::CreateRingBufferNode,
-			reject_unsupported_partition_columns,
-		},
-		reserved::reject_reserved_column_name,
-		syntax,
-		time_domain::{TimeDeclaration, resolve_declared_source_time},
+use crate::plan::logical::{
+	Compiler, LogicalPlan,
+	create::{
+		catalog_partition_by, column::ColumnOwner, node::CreateRingBufferNode,
+		reject_unsupported_partition_columns,
 	},
+	reserved::reject_reserved_column_name,
+	syntax,
+	time_domain::{TimeDeclaration, resolve_declared_source_time},
 };
 
 impl Compiler {
@@ -36,20 +33,7 @@ impl Compiler {
 
 		for col in ast.columns.into_iter() {
 			reject_reserved_column_name(&col.name.to_owned())?;
-			let constraint = match &col.ty {
-				AstType::Qualified {
-					namespace,
-					name,
-				} => self.resolve_sumtype_constraint(tx, namespace, name, false)?,
-				AstType::Optional(inner) => match inner.as_ref() {
-					AstType::Qualified {
-						namespace,
-						name,
-					} => self.resolve_sumtype_constraint(tx, namespace, name, true)?,
-					_ => convert_data_type_with_constraints(&col.ty)?,
-				},
-				_ => convert_data_type_with_constraints(&col.ty)?,
-			};
+			let constraint = self.column_constraint(tx, &col.ty)?;
 
 			let name = col.name.to_owned();
 			let ty_fragment = col.ty.name_fragment().to_owned();

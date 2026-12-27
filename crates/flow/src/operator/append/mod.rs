@@ -65,6 +65,20 @@ fn check_lanes(first: &RowLayout, second: &RowLayout) -> Result<(), ValueError> 
 	Ok(())
 }
 
+fn without_differing_enums(first: RowLayout, second: Option<&RowLayout>) -> RowLayout {
+	let Some(second) = second else {
+		return first;
+	};
+	let columns = first.columns().iter().cloned().map(|mut column| {
+		let other = second.position(&column.name).map(|index| &second.columns()[index].field_type);
+		if other.is_some_and(|other| other.sumtype != column.field_type.sumtype) {
+			column.field_type.sumtype = None;
+		}
+		column
+	});
+	RowLayout::new(columns.collect())
+}
+
 fn lane_type(field: &FieldType) -> Option<(ValueType, Option<DictionaryId>)> {
 	match &field.value_type {
 		ValueType::Any => None,
@@ -120,10 +134,12 @@ impl AppendOperator {
 			check_lanes(first, second)?;
 		}
 		let input_layouts = parent_layouts.clone();
-		let second_system = parent_layouts[1].as_ref().map(RowLayout::system_columns).unwrap_or_default();
+		let second = parent_layouts[1].clone();
+		let second_system = second.as_ref().map(RowLayout::system_columns).unwrap_or_default();
 		let parent_layout = parent_layouts
 			.swap_remove(0)
 			.map(|first| {
+				let first = without_differing_enums(first, second.as_ref());
 				let missing: Vec<SystemColumn> = second_system
 					.into_iter()
 					.filter(|column| !first.system_columns().contains(column))

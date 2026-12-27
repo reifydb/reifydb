@@ -13,10 +13,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		constraint::{Constraint, TypeConstraint},
-		value_type::{
-			ValueType,
-			field::{FieldType, is_sumtype_tag_type},
-		},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 
@@ -113,12 +110,7 @@ fn enum_field(
 	row: Option<&Row>,
 	field_name: &str,
 ) -> Result<Option<Value>, ValueError> {
-	let tag_name = format!("{field_name}_tag");
-	let Some(column) = layout
-		.columns()
-		.iter()
-		.find(|column| column.name == tag_name && is_sumtype_tag_type(&column.field_type))
-	else {
+	let Some(column) = layout.enum_column(field_name) else {
 		return Ok(None);
 	};
 	let Some(id) = column.field_type.sumtype else {

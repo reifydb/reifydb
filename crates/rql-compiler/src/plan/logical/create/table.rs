@@ -36,20 +36,7 @@ impl Compiler {
 
 		for col in ast.columns.into_iter() {
 			reject_reserved_column_name(&col.name.to_owned())?;
-			let constraint = match &col.ty {
-				AstType::Qualified {
-					namespace,
-					name,
-				} => self.resolve_sumtype_constraint(tx, namespace, name, false)?,
-				AstType::Optional(inner) => match inner.as_ref() {
-					AstType::Qualified {
-						namespace,
-						name,
-					} => self.resolve_sumtype_constraint(tx, namespace, name, true)?,
-					_ => convert_data_type_with_constraints(&col.ty)?,
-				},
-				_ => convert_data_type_with_constraints(&col.ty)?,
-			};
+			let constraint = self.column_constraint(tx, &col.ty)?;
 
 			let name = col.name.to_owned();
 			let ty_fragment = col.ty.name_fragment().to_owned();
@@ -112,7 +99,25 @@ impl Compiler {
 		}))
 	}
 
-	pub(crate) fn resolve_sumtype_constraint(
+	pub(crate) fn column_constraint(
+		&self,
+		tx: &mut Transaction<'_>,
+		ty: &AstType,
+	) -> Result<TypeConstraint, ValueError> {
+		let (named, optional) = match ty {
+			AstType::Optional(inner) => (inner.as_ref(), true),
+			ty => (ty, false),
+		};
+		match named {
+			AstType::Qualified {
+				namespace,
+				name,
+			} => self.resolve_sumtype_constraint(tx, namespace, name, optional),
+			_ => convert_data_type_with_constraints(ty),
+		}
+	}
+
+	fn resolve_sumtype_constraint(
 		&self,
 		tx: &mut Transaction<'_>,
 		namespace: &Fragment,

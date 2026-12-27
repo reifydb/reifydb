@@ -25,6 +25,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 use super::{
 	extract_view_sort,
 	flow::{check_flow_dag, prepare_flow_plan},
+	sumtype::expand_sumtype_columns,
 };
 use crate::vm::{instruction::result::result_rows, services::Services};
 
@@ -67,13 +68,13 @@ pub(crate) fn create_durable_subscription(
 		..NameAllowed::default()
 	};
 
+	let columns = expand_sumtype_columns(services, txn, plan.columns)?;
 	let queue = services.catalog.create_queue_allowing(
 		txn,
 		QueueToCreate {
 			name: name.clone(),
 			namespace: NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE,
-			columns: plan
-				.columns
+			columns: columns
 				.iter()
 				.map(|column| QueueColumnToCreate {
 					name: column.name.clone(),
@@ -94,13 +95,13 @@ pub(crate) fn create_durable_subscription(
 		allowed,
 	)?;
 
-	let sort = extract_view_sort(&plan.as_clause, &plan.columns);
+	let sort = extract_view_sort(&plan.as_clause, &columns);
 	let view = services.catalog.create_deferred_view_allowing(
 		txn,
 		ViewToCreate {
 			name: name.clone(),
 			namespace: NamespaceId::SYSTEM_SUBSCRIPTION_QUEUE,
-			columns: plan.columns,
+			columns,
 			storage: ViewStorage::Queue {
 				queue: queue.id,
 				partition_by: plan.partition_by,

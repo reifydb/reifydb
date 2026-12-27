@@ -120,13 +120,18 @@ impl Aggregation {
 		let columns = self
 			.slot_inputs
 			.iter()
-			.map(|input| match input {
-				SlotInput::Column(name) => layout
-					.columns()
-					.iter()
-					.find(|found| &found.name == name)
-					.map(|found| found.slot),
-				_ => None,
+			.zip(self.slot_kinds.iter().flatten())
+			.map(|(input, kind)| {
+				let SlotInput::Column(name) = input else {
+					return None;
+				};
+				let index = match kind {
+					SlotKind::Count {
+						..
+					} => layout.resolve(name),
+					_ => layout.position(name),
+				};
+				index.map(|index| layout.columns()[index].slot)
 			})
 			.collect();
 		Ok(BoundInput {

@@ -2,7 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::{
-	catalog::{ringbuffer::RingBufferColumnToCreate, sumtype::SumTypeToCreate, table::TableColumnToCreate},
+	catalog::{
+		ringbuffer::RingBufferColumnToCreate, series::SeriesColumnToCreate, sumtype::SumTypeToCreate,
+		table::TableColumnToCreate, view::ViewColumnToCreate,
+	},
 	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_model::interface::catalog::sumtype::{Field, SumTypeKind, Variant};
@@ -72,6 +75,53 @@ impl SumTypeExpandable for RingBufferColumnToCreate {
 			constraint,
 			properties: vec![],
 			auto_increment: false,
+			dictionary_id: None,
+		}
+	}
+}
+
+impl SumTypeExpandable for SeriesColumnToCreate {
+	fn name(&self) -> &Fragment {
+		&self.name
+	}
+
+	fn fragment(&self) -> &Fragment {
+		&self.fragment
+	}
+
+	fn constraint(&self) -> &TypeConstraint {
+		&self.constraint
+	}
+
+	fn expanded(name: String, fragment: Fragment, constraint: TypeConstraint) -> Self {
+		Self {
+			name: Fragment::internal(name),
+			fragment,
+			constraint,
+			properties: vec![],
+			dictionary_id: None,
+		}
+	}
+}
+
+impl SumTypeExpandable for ViewColumnToCreate {
+	fn name(&self) -> &Fragment {
+		&self.name
+	}
+
+	fn fragment(&self) -> &Fragment {
+		&self.fragment
+	}
+
+	fn constraint(&self) -> &TypeConstraint {
+		&self.constraint
+	}
+
+	fn expanded(name: String, fragment: Fragment, constraint: TypeConstraint) -> Self {
+		Self {
+			name: Fragment::internal(name),
+			fragment,
+			constraint,
 			dictionary_id: None,
 		}
 	}

@@ -70,8 +70,7 @@ fn field_scalar(context: &QueryContext, access: &FieldAccessExpression) -> Resul
 	let Some((layout, rows)) = context.symbols.get(variable.name()).and_then(Variable::as_rows) else {
 		return Ok(None);
 	};
-	let tag = format!("{}_tag", access.field.text());
-	let Some((column, row)) = layout.columns().iter().find(|column| column.name == tag).zip(rows.first()) else {
+	let Some((column, row)) = layout.enum_column(access.field.text()).zip(rows.first()) else {
 		return Ok(None);
 	};
 	let Some(id) = column.field_type.sumtype else {

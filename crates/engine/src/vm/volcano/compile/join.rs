@@ -4,23 +4,30 @@
 use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
+use reifydb_codec::row::layout::LayoutColumn;
 use reifydb_flow::{
 	pick::BoundPick,
 	time_domain::{JoinTime, view_time_domain},
 };
-use reifydb_model::{common::TimeDomain, interface::resolved::object::ResolvedObject, internal_err, row::JoinPick};
+use reifydb_model::{
+	common::TimeDomain, error::diagnostic::operation::join_key_type_mismatch,
+	interface::resolved::object::ResolvedObject, internal_err, row::JoinPick,
+};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{
 	nodes::{JoinInnerNode, JoinLeftNode, JoinNaturalNode},
 	query::QueryPlan,
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment};
+use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_type::ValueType};
 
 use super::{Mode, compile_in, extract_source_name_from_query};
 use crate::vm::volcano::{
 	join::{
-		hash::{self, HashJoinNode, equi::EquiJoinAnalysis},
+		hash::{
+			self, HashJoinNode,
+			equi::{EquiJoinAnalysis, list_key_pairs},
+		},
 		natural::NaturalJoinNode,
 		nested_loop::NestedLoopJoinNode,
 	},
@@ -55,6 +62,7 @@ pub(crate) fn compile_inner_join(
 		pick: node.with.pick,
 	};
 	let inputs = compile_inputs(plans, rx, &context, mode)?;
+	refuse_different_enums(&inputs, &node.on, rx, &context)?;
 	let analysis = hash::equi::extract_equi_keys(&node.on);
 	match analysis.equi_keys.is_empty() {
 		true => build_nested_inner(inputs, node.on, context),
@@ -75,6 +83,7 @@ pub(crate) fn compile_left_join(
 		pick: node.with.pick,
 	};
 	let inputs = compile_inputs(plans, rx, &context, mode)?;
+	refuse_different_enums(&inputs, &node.on, rx, &context)?;
 	let analysis = hash::equi::extract_equi_keys(&node.on);
 	match analysis.equi_keys.is_empty() {
 		true => build_nested_left(inputs, node.on, context),
@@ -96,6 +105,7 @@ pub(crate) fn compile_natural_join(
 		pick: node.with.pick,
 	};
 	let inputs = compile_inputs(plans, rx, &context, mode)?;
+	refuse_different_shared_enums(&inputs, &node.fragment, rx, &context)?;
 	let join = NaturalJoinNode::new(
 		inputs.left,
 		inputs.right,
@@ -109,6 +119,60 @@ pub(crate) fn compile_natural_join(
 	)?;
 	let join = Box::new(join);
 	Ok(join)
+}
+
+fn refuse_different_enums(
+	inputs: &JoinInputs,
+	on: &[Expression],
+	rx: &mut Transaction<'_>,
+	context: &QueryContext,
+) -> Result<(), ValueError> {
+	let mut pairs = Vec::new();
+	for expression in on {
+		list_key_pairs(expression, &mut pairs);
+	}
+	for (left, right) in pairs {
+		let left_enum = inputs.left.layout().shown_enum_column(left.0.name.text());
+		let right_enum = inputs.right.layout().shown_enum_column(right.column.name.text());
+		if let (Some(left_enum), Some(right_enum)) = (left_enum, right_enum) {
+			ensure_same_enum(left_enum, right_enum, &left.0.name, rx, context)?;
+		}
+	}
+	Ok(())
+}
+
+fn refuse_different_shared_enums(
+	inputs: &JoinInputs,
+	fragment: &Fragment,
+	rx: &mut Transaction<'_>,
+	context: &QueryContext,
+) -> Result<(), ValueError> {
+	let right = inputs.right.layout();
+	for left in inputs.left.layout().user_columns() {
+		if let Some(index) = right.position(&left.name) {
+			ensure_same_enum(left, &right.columns()[index], fragment, rx, context)?;
+		}
+	}
+	Ok(())
+}
+
+fn ensure_same_enum(
+	left: &LayoutColumn,
+	right: &LayoutColumn,
+	fragment: &Fragment,
+	rx: &mut Transaction<'_>,
+	context: &QueryContext,
+) -> Result<(), ValueError> {
+	let (Some(left), Some(right)) = (left.field_type.sumtype, right.field_type.sumtype) else {
+		return Ok(());
+	};
+	if left == right {
+		return Ok(());
+	}
+	let catalog = &context.services.catalog;
+	let left = ValueType::enum_named(catalog.enum_name(rx, left)?);
+	let right = ValueType::enum_named(catalog.enum_name(rx, right)?);
+	Err(error!(join_key_type_mismatch(fragment.clone(), left, right)))
 }
 
 fn compile_inputs(

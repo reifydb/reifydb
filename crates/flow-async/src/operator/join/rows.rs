@@ -221,13 +221,6 @@ pub(crate) fn access_column_name(expression: &Expression) -> Option<&str> {
 	}
 }
 
-pub(crate) fn resolve_column<'a>(layout: &'a RowLayout, name: &str) -> Option<&'a LayoutColumn> {
-	layout.columns().iter().find(|column| column.name == name).or_else(|| {
-		let tag = format!("{name}_tag");
-		layout.columns().iter().find(|column| column.name == tag && column.field_type.sumtype.is_some())
-	})
-}
-
 pub(crate) fn kept_rows(first_admitted: DateTime, rows: &SideRows) -> Vec<usize> {
 	let times = rows.times();
 	(0..rows.num_rows())

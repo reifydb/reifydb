@@ -9,7 +9,7 @@ use reifydb_model::{
 		operator::flow_operator_row_without_time,
 		sink::{
 			flow_sink_dictionary_entry_not_found, flow_sink_dictionary_not_found,
-			flow_sink_missing_series_key, flow_sink_missing_system_column,
+			flow_sink_enum_column_mismatch, flow_sink_missing_series_key, flow_sink_missing_system_column,
 			flow_sink_missing_system_column_in_batch, flow_sink_not_a_source_family,
 		},
 	},
@@ -132,6 +132,14 @@ pub enum FlowSinkError {
 		family: String,
 	},
 
+	#[error("view '{view}' declares column '{column}' as {declared}, but its query gives {}", given.1)]
+	EnumColumnMismatch {
+		view: String,
+		column: String,
+		declared: String,
+		given: (String, String),
+	},
+
 	#[error("row at index {row_idx} of view '{view}' has no series key in column '{column}'")]
 	MissingSeriesKey {
 		view: String,
@@ -161,6 +169,12 @@ impl IntoDiagnostic for FlowSinkError {
 			FlowSinkError::NotASourceFamily {
 				family,
 			} => flow_sink_not_a_source_family(&family),
+			FlowSinkError::EnumColumnMismatch {
+				view,
+				column,
+				declared,
+				given,
+			} => flow_sink_enum_column_mismatch(&view, &column, &declared, (&given.0, &given.1)),
 			FlowSinkError::MissingSeriesKey {
 				view,
 				column,

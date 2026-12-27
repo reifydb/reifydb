@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::{
+	aggregate::{AggregateContext, enum_is_not_a_number, first_enum_as_number},
 	context::FlowContext,
 	error::FlowGraphError,
 	operator::{
@@ -21,7 +22,7 @@ use reifydb_model::{
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{config::ExtensionParams, error::ValueError};
+use reifydb_value::{config::ExtensionParams, error::ValueError, fragment::Fragment};
 
 use crate::{
 	engine::{FlowEngineInner, register::config::evaluate_operator_params},
@@ -361,6 +362,7 @@ impl FlowEngineInner {
 		let group_by = expand_enum_groups(parent_layout.as_ref(), group_by, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
+		self.refuse_enum_as_number(txn, parent_layout.as_ref(), &aggregations, AggregateContext::Windowed)?;
 		let operator = match with.windows {
 			Windows::Members(members) => WindowOperator::merged(MemberWindowConfig {
 				parent_layout,
@@ -414,6 +416,7 @@ impl FlowEngineInner {
 		let by = expand_enum_groups(parent_layout.as_ref(), by, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
+		self.refuse_enum_as_number(txn, parent_layout.as_ref(), &map, AggregateContext::Grouped)?;
 		let operator = AggregateOperator::new(
 			parent_layout,
 			operator_id,
@@ -425,5 +428,24 @@ impl FlowEngineInner {
 		.with_input_layout(input_layout);
 		self.operators.insert((flow_id, operator_id), Box::new(operator));
 		Ok(())
+	}
+
+	fn refuse_enum_as_number(
+		&self,
+		txn: &mut Transaction<'_>,
+		layout: Option<&RowLayout>,
+		aggregations: &[Expression],
+		context: AggregateContext,
+	) -> Result<(), ValueError> {
+		let Some(layout) = layout else {
+			return Ok(());
+		};
+		match first_enum_as_number(&self.routines, aggregations, context, layout) {
+			Some((function, id)) => {
+				let enum_name = self.catalog.enum_name(&mut txn.reborrow(), id)?;
+				Err(enum_is_not_a_number(Fragment::internal(function), enum_name))
+			}
+			None => Ok(()),
+		}
 	}
 }

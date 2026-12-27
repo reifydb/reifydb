@@ -7,6 +7,8 @@ use reifydb_rql_expression::{
 };
 use reifydb_value::fragment::Fragment;
 
+type KeySides<'a> = (&'a ColumnExpression, &'a AccessObjectExpression);
+
 pub(crate) struct EquiKeyPair {
 	pub left_col_name: String,
 	pub right_col_name: String,
@@ -89,7 +91,21 @@ fn try_extract_equi_pair(expr: &Expression) -> Option<EquiKeyPair> {
 	Some(pair)
 }
 
-fn column_sides(expression: &Expression) -> Option<(&ColumnExpression, &AccessObjectExpression)> {
+pub(crate) fn list_key_pairs<'a>(expression: &'a Expression, pairs: &mut Vec<KeySides<'a>>) {
+	match expression {
+		Expression::And(and) => {
+			list_key_pairs(&and.left, pairs);
+			list_key_pairs(&and.right, pairs);
+		}
+		Expression::Or(or) => {
+			list_key_pairs(&or.left, pairs);
+			list_key_pairs(&or.right, pairs);
+		}
+		other => pairs.extend(column_sides(other)),
+	}
+}
+
+fn column_sides(expression: &Expression) -> Option<KeySides<'_>> {
 	let Expression::Equal(equal) = expression else {
 		return None;
 	};

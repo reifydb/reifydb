@@ -6,7 +6,8 @@ use std::{
 	iter::once,
 };
 
-use reifydb_routine_abi::registry::Routines;
+use reifydb_codec::row::layout::RowLayout;
+use reifydb_routine_abi::{error::RoutineError, registry::Routines};
 use reifydb_rql_expression::{
 	Expression,
 	compound::{PrefixExpression, PrefixOperator},
@@ -15,10 +16,15 @@ use reifydb_rql_expression::{
 	reference::{CallExpression, ColumnExpression, IdentExpression},
 };
 use reifydb_value::{
+	error::ValueError,
 	fragment::Fragment,
-	value::digest::{
-		DigestError,
-		literal::{parse_accuracy, parse_percentile},
+	value::{
+		digest::{
+			DigestError,
+			literal::{parse_accuracy, parse_percentile},
+		},
+		sumtype::SumTypeId,
+		value_type::{ValueType, input_types::InputTypes, type_spec::TypeSpec},
 	},
 };
 
@@ -202,6 +208,46 @@ pub fn classify_slot(routines: &Routines, expr: &Expression, context: AggregateC
 		_ => return None,
 	};
 	Some((kind, arg))
+}
+
+pub fn first_enum_as_number(
+	routines: &Routines,
+	aggregations: &[Expression],
+	context: AggregateContext,
+	layout: &RowLayout,
+) -> Option<(&'static str, SumTypeId)> {
+	let mut slots = Vec::new();
+	let mut digests = DigestSlots::default();
+	for aggregation in aggregations {
+		let rewritten =
+			rewrite_aggregates(routines, &mut aggregation.clone(), &mut slots, &mut digests, context);
+		if rewritten.is_err() {
+			break;
+		}
+	}
+	slots.iter().find_map(|(kind, arg)| {
+		let function = match kind {
+			SlotKind::Sum => "math::sum",
+			SlotKind::Avg => "math::avg",
+			SlotKind::Min => "math::min",
+			SlotKind::Max => "math::max",
+			_ => return None,
+		};
+		let SlotArg::Column(name) = arg else {
+			return None;
+		};
+		Some((function, layout.enum_column(name)?.field_type.sumtype?))
+	})
+}
+
+pub fn enum_is_not_a_number(function: Fragment, enum_name: String) -> ValueError {
+	RoutineError::FunctionInvalidArgumentType {
+		function,
+		argument_index: 0,
+		expected: InputTypes::numeric().expected_at(0).to_vec(),
+		actual: TypeSpec::bare(ValueType::enum_named(enum_name)),
+	}
+	.into()
 }
 
 #[derive(Debug)]

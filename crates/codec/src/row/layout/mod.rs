@@ -7,7 +7,11 @@ use std::slice::Iter;
 use reifydb_value::value::value_type::ValueType;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, system_columns::SystemColumn, value_type::field::FieldType},
+	value::{
+		Value,
+		system_columns::SystemColumn,
+		value_type::field::{FieldType, enum_position, is_sumtype_tag_type},
+	},
 };
 use smallvec::SmallVec;
 
@@ -69,6 +73,30 @@ impl RowLayout {
 
 	pub fn position(&self, name: &str) -> Option<usize> {
 		self.columns.iter().position(|column| column.name == name)
+	}
+
+	pub fn resolve(&self, name: &str) -> Option<usize> {
+		self.position(name).or_else(|| self.enum_position(name))
+	}
+
+	pub fn enum_position(&self, name: &str) -> Option<usize> {
+		if self.position(name).is_some() {
+			return None;
+		}
+		let columns = self.columns.iter().map(|column| (column.name.as_str(), &column.field_type));
+		enum_position(columns, |found| found == name)
+	}
+
+	pub fn enum_column(&self, name: &str) -> Option<&LayoutColumn> {
+		self.enum_position(name).map(|index| &self.columns[index])
+	}
+
+	pub fn shown_enum_column(&self, name: &str) -> Option<&LayoutColumn> {
+		match self.position(name) {
+			Some(index) => Some(&self.columns[index])
+				.filter(|column| is_sumtype_tag_type(&column.field_type) && !name.ends_with("_tag")),
+			None => self.enum_column(name),
+		}
 	}
 
 	pub fn user_columns(&self) -> UserColumns<'_> {

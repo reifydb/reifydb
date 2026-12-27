@@ -10,7 +10,7 @@ use reifydb_rql_plan::nodes::create::{CompiledViewStorageKind, CreateTransaction
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error, error::ValueError, return_error, value::Value};
 
-use super::{extract_view_sort, flow::create_transactional_view_flow};
+use super::{extract_view_sort, flow::create_transactional_view_flow, sumtype::expand_sumtype_columns};
 use crate::{
 	flow_sync::{backfill_transactional_view, sync_transactional_views},
 	vm::{instruction::result::result_rows, services::Services},
@@ -63,7 +63,8 @@ pub(crate) fn create_transactional_view(
 		} => return Err(error!(flow_transactional_not_supported("queue storage"))),
 	};
 
-	let sort = extract_view_sort(&plan.as_clause, &plan.columns);
+	let columns = expand_sumtype_columns(services, txn, plan.columns)?;
+	let sort = extract_view_sort(&plan.as_clause, &columns);
 
 	sync_transactional_views(services, Transaction::Admin(txn))?;
 
@@ -72,7 +73,7 @@ pub(crate) fn create_transactional_view(
 		ViewToCreate {
 			name: plan.view.clone(),
 			namespace: plan.namespace.id(),
-			columns: plan.columns,
+			columns,
 			storage,
 			sort,
 		},

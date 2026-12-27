@@ -54,3 +54,15 @@ pub fn flow_sink_missing_series_key(view: &str, column: &str, row_idx: usize) ->
 		 would collapse every row of the view onto the same key.",
 	)
 }
+
+pub fn flow_sink_enum_column_mismatch(view: &str, column: &str, declared: &str, given: (&str, &str)) -> Diagnostic {
+	let (given_column, given_type) = given;
+	flow_diagnostic(
+		"FLOW_106",
+		format!(
+			"view {} declares column `{}` as {}, but its query gives {}",
+			view, column, declared, given_type
+		),
+		&format!("Declare the column as `{}: {}`, or change what the query gives.", given_column, given_type),
+	)
+}

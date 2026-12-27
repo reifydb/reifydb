@@ -33,7 +33,7 @@ use crate::operator::{
 		column::JoinedRowsBuilder,
 		operator::{JOIN_MAPPING_TAG, JoinOperator, UNMATCHED_RIGHT},
 		published::PublishedLedger,
-		rows::{KeyRead, SideRows, access_column_name, decode_side, key_hashes, resolve_column},
+		rows::{KeyRead, SideRows, access_column_name, decode_side, key_hashes},
 		state::JoinSide,
 	},
 };
@@ -60,7 +60,8 @@ impl JoinOperator {
 				Ok(match access_column_name(expression) {
 					Some(name) => KeyRead::Column(
 						name.to_string(),
-						resolve_column(layout, name)
+						layout.resolve(name)
+							.map(|index| &layout.columns()[index])
 							.map(|column| (column.slot, column.field_type.clone())),
 					),
 					None => KeyRead::Expr(RowExpr::bind(expression, layout, &session)?),

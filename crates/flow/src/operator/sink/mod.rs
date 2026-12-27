@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod encode;
+pub mod enums;
 pub mod partition;
 pub mod table;
 

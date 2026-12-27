@@ -18,7 +18,7 @@ use reifydb_value::{
 use crate::{
 	operator::{
 		host::HostContext,
-		join::rows::{KeyRead, SideRows, access_column_name, resolve_column},
+		join::rows::{KeyRead, SideRows, access_column_name},
 		lookup::{
 			operator::{ChangeReads, LookupOperator, Resolved, key_partition},
 			partition::{PartitionLookup, RowKey},
@@ -46,7 +46,8 @@ impl LookupOperator {
 				Ok(match access_column_name(expression) {
 					Some(name) => KeyRead::Column(
 						name.to_string(),
-						resolve_column(layout, name)
+						layout.resolve(name)
+							.map(|index| &layout.columns()[index])
 							.map(|column| (column.slot, column.field_type.clone())),
 					),
 					None => KeyRead::Expr(RowExpr::bind(expression, layout, &session)?),

@@ -17,18 +17,15 @@ use reifydb_value::{
 	value::value_type::{ValueType, type_spec::TypeSpec},
 };
 
-use crate::{
-	convert_data_type_with_constraints,
-	plan::logical::{
-		Compiler, LogicalPlan,
-		create::{
-			catalog_partition_by, column::ColumnOwner, node::CreateSeriesNode,
-			reject_unsupported_partition_columns,
-		},
-		reserved::reject_reserved_column_name,
-		syntax,
-		time_domain::{TimeDeclaration, resolve_declared_source_time},
+use crate::plan::logical::{
+	Compiler, LogicalPlan,
+	create::{
+		catalog_partition_by, column::ColumnOwner, node::CreateSeriesNode, partition_key_type,
+		reject_unsupported_partition_columns,
 	},
+	reserved::reject_reserved_column_name,
+	syntax,
+	time_domain::{TimeDeclaration, resolve_declared_source_time},
 };
 
 impl Compiler {
@@ -43,7 +40,7 @@ impl Compiler {
 
 		for col in ast.columns.into_iter() {
 			reject_reserved_column_name(&col.name.to_owned())?;
-			let constraint = convert_data_type_with_constraints(&col.ty)?;
+			let constraint = self.column_constraint(tx, &col.ty)?;
 
 			let name = col.name.to_owned();
 			let ty_fragment = col.ty.name_fragment().to_owned();
@@ -84,7 +81,7 @@ impl Compiler {
 			}
 		};
 
-		let key_type = key_col.constraint.get_type();
+		let key_type = partition_key_type(&key_col.constraint);
 		if key_col.constraint.is_optional() {
 			return Err(TypeError::Ast {
 				kind: AstErrorKind::UnexpectedToken {

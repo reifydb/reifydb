@@ -10,10 +10,7 @@ use reifydb_rql_evaluate::stack::{Variable, field_label, strip_dollar_prefix};
 use reifydb_value::{
 	error::{RuntimeErrorKind, TypeError, ValueError},
 	fragment::Fragment,
-	value::{
-		Value,
-		value_type::{ValueType, field::is_sumtype_tag_type},
-	},
+	value::{Value, value_type::ValueType},
 };
 
 use crate::vm::vm::Vm;
@@ -175,12 +172,7 @@ impl Vm {
 		row: Option<&Row>,
 		field_name: &str,
 	) -> Result<Option<Value>, ValueError> {
-		let tag_name = format!("{field_name}_tag");
-		let Some(column) = layout
-			.columns()
-			.iter()
-			.find(|column| column.name == tag_name && is_sumtype_tag_type(&column.field_type))
-		else {
+		let Some(column) = layout.enum_column(field_name) else {
 			return Ok(None);
 		};
 		let Some(id) = column.field_type.sumtype else {

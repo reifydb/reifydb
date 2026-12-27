@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{layout::RowLayout, view::RowSlot};
-use reifydb_flow::aggregate::synthetic_aggregate_column_name;
+use reifydb_codec::row::{
+	layout::{LayoutColumn, RowLayout},
+	view::RowSlot,
+};
+use reifydb_flow::aggregate::{enum_is_not_a_number, synthetic_aggregate_column_name};
 use reifydb_model::{
 	error::{
 		CoreError,
@@ -13,6 +16,7 @@ use reifydb_model::{
 use reifydb_routine_abi::{Accumulator, context::FunctionContext, error::RoutineError};
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_rql_expression::Expression;
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error,
 	error::ValueError,
@@ -23,7 +27,6 @@ use reifydb_value::{
 use crate::vm::volcano::{
 	aggregate::{AggregateSlot, Projection, SlotInput},
 	query::{QueryContext, eval_context_from_query},
-	sort::sumtype_tag_position,
 };
 
 pub(crate) enum SlotRead {
@@ -67,11 +70,12 @@ pub(crate) fn bind_aggregate(
 	parsed: ParsedAggregate,
 	layout: &RowLayout,
 	context: &QueryContext,
+	rx: &mut Transaction<'_>,
 ) -> Result<BoundAggregate, ValueError> {
 	let mut binder = Binder::new(layout, context);
 	let keys = binder.bind_keys(&parsed.keys, &parsed.projections);
 	let inputs = binder.bind_inputs(&parsed.inputs);
-	let (slots, slot_layout) = binder.bind_slots(parsed.slots, &inputs)?;
+	let (slots, slot_layout) = binder.bind_slots(parsed.slots, &inputs, rx)?;
 	let (outputs, layout) = binder.bind_outputs(parsed.projections, &parsed.keys, &slot_layout)?;
 	let inputs = drop_unbound(inputs);
 	let bound = BoundAggregate {
@@ -148,11 +152,12 @@ impl<'a> Binder<'a> {
 		&mut self,
 		slots: Vec<AggregateSlot>,
 		inputs: &[Option<RowExpr>],
+		rx: &mut Transaction<'_>,
 	) -> Result<(Vec<BoundSlot>, RowLayout), ValueError> {
 		let mut bound_slots = Vec::with_capacity(slots.len());
 		let mut columns = Vec::with_capacity(slots.len());
 		for (index, slot) in slots.into_iter().enumerate() {
-			let bound = self.unbound.keep(slot.bind(self.layout, inputs, self.context));
+			let bound = self.unbound.keep(slot.bind(self.layout, inputs, self.context, rx));
 			let output = match &bound {
 				Some(bound) => bound.output.clone(),
 				None => FieldType::from(ValueType::Any),
@@ -219,11 +224,10 @@ impl GroupColumns<'_> {
 			.iter()
 			.position(|key| key == column)
 			.ok_or_else(|| internal_error!("group column {} is not a key", column))?;
-		let field_type =
-			match self.layout.position(column).or_else(|| sumtype_tag_position(self.layout, column)) {
-				Some(position) => self.layout.columns()[position].field_type.clone(),
-				None => FieldType::from(ValueType::Any),
-			};
+		let field_type = match self.layout.resolve(column) {
+			Some(position) => self.layout.columns()[position].field_type.clone(),
+			None => FieldType::from(ValueType::Any),
+		};
 		Ok((index, field_type))
 	}
 }
@@ -233,8 +237,7 @@ fn bind_group_keys(
 	projections: &[Projection],
 	layout: &RowLayout,
 ) -> Result<Vec<GroupKey>, ValueError> {
-	let found: Vec<Option<usize>> =
-		keys.iter().map(|key| layout.position(key).or_else(|| sumtype_tag_position(layout, key))).collect();
+	let found: Vec<Option<usize>> = keys.iter().map(|key| layout.resolve(key)).collect();
 	let aliases = projections.iter().filter_map(|projection| match projection {
 		Projection::Group {
 			alias,
@@ -273,21 +276,41 @@ fn bind_group_keys(
 }
 
 impl AggregateSlot {
+	fn input_column<'l>(
+		&self,
+		layout: &'l RowLayout,
+		column: (&str, &Fragment),
+		context: &QueryContext,
+		rx: &mut Transaction<'_>,
+	) -> Result<&'l LayoutColumn, ValueError> {
+		let (name, fragment) = column;
+		let function = self.function.info().name.as_str();
+		let shown = layout.shown_enum_column(name).and_then(|column| column.field_type.sumtype);
+		if let ("math::sum" | "math::avg" | "math::min" | "math::max", Some(id)) = (function, shown) {
+			let enum_name = context.services.catalog.enum_name(rx, id)?;
+			return Err(enum_is_not_a_number(self.name.clone(), enum_name));
+		}
+		let index = match function {
+			"math::count" => layout.resolve(name),
+			_ => layout.position(name),
+		};
+		let index = index.ok_or_else(|| error!(query::column_not_found(fragment.clone())))?;
+		Ok(&layout.columns()[index])
+	}
+
 	fn bind(
 		self,
 		layout: &RowLayout,
 		inputs: &[Option<RowExpr>],
 		context: &QueryContext,
+		rx: &mut Transaction<'_>,
 	) -> Result<BoundSlot, ValueError> {
 		let (read, input) = match &self.input {
 			SlotInput::Column {
 				name,
 				fragment,
 			} => {
-				let index = layout
-					.position(name)
-					.ok_or_else(|| error!(query::column_not_found(fragment.clone())))?;
-				let column = &layout.columns()[index];
+				let column = self.input_column(layout, (name, fragment), context, rx)?;
 				(SlotRead::Slot(column.slot), column.field_type.clone())
 			}
 			SlotInput::Expression(index) => {

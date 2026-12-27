@@ -203,7 +203,7 @@ impl AggregateNode {
 			slots,
 			inputs,
 		};
-		let bound = bind_aggregate(parsed, input.layout(), &context)?;
+		let bound = bind_aggregate(parsed, input.layout(), &context, rx)?;
 		Ok(Self {
 			input,
 			keys: bound.keys,

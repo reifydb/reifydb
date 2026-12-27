@@ -365,12 +365,7 @@ pub fn expand_enum_groups(
 			}
 		};
 		let name = column.0.name.text().to_string();
-		let column_named = |name: &str| parent.columns().iter().find(|column| column.name == name);
-		let id = match (column_named(&name), column_named(&format!("{name}_tag"))) {
-			(None, Some(tag)) => tag.field_type.sumtype,
-			_ => None,
-		};
-		let Some(id) = id else {
+		let Some(id) = parent.enum_column(&name).and_then(|column| column.field_type.sumtype) else {
 			expanded.push(expression);
 			continue;
 		};

@@ -8,14 +8,22 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::{
 	key::encoded::EncodedKey,
-	row::{layout::RowLayout, view::Row},
+	row::{
+		layout::{LayoutColumn, RowLayout},
+		view::Row,
+	},
 };
 use reifydb_flow::{pick::BoundPick, time_domain::JoinTime};
 use reifydb_model::{error::diagnostic::query::column_not_found, internal_error};
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_rql_expression::Expression;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error, error::ValueError, fragment::Fragment};
+use reifydb_value::{
+	error,
+	error::ValueError,
+	fragment::Fragment,
+	value::value_type::field::{FieldType, enum_position},
+};
 use tracing::instrument;
 
 use super::common::{
@@ -62,6 +70,7 @@ impl<'a> KeySide<'a> {
 			.map(|(name, fragment)| {
 				user.iter()
 					.position(|column| &column.name == name)
+					.or_else(|| enum_position(user_fields(&user), |column| column == name))
 					.ok_or_else(|| error!(column_not_found(fragment.clone())))
 			})
 			.collect::<Result<_, ValueError>>()?;
@@ -85,6 +94,10 @@ impl<'a> KeySide<'a> {
 	fn build_key(&self) -> JoinKey {
 		JoinKey::new(self.layout, &self.indices)
 	}
+}
+
+fn user_fields<'a>(user: &'a [&LayoutColumn]) -> impl Iterator<Item = (&'a str, &'a FieldType)> {
+	user.iter().map(|column| (column.name.as_str(), &column.field_type))
 }
 
 fn bind_keys(left: &RowLayout, right: &RowLayout, equi_keys: &[EquiKeyPair]) -> Result<(JoinKey, JoinKey), ValueError> {

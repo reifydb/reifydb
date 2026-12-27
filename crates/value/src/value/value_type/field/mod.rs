@@ -89,5 +89,14 @@ pub fn is_sumtype_tag_type(field_type: &FieldType) -> bool {
 	field_type.sumtype.is_some() && field_type.value_type == ValueType::Uint8
 }
 
+pub fn enum_position<'a>(
+	mut columns: impl Iterator<Item = (&'a str, &'a FieldType)>,
+	is_wanted: impl Fn(&str) -> bool,
+) -> Option<usize> {
+	columns.position(|(name, field_type)| {
+		is_sumtype_tag_type(field_type) && name.strip_suffix("_tag").is_some_and(&is_wanted)
+	})
+}
+
 #[cfg(test)]
 mod tests;

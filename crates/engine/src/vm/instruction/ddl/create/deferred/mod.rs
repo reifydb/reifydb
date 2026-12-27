@@ -17,7 +17,7 @@ use reifydb_rql_plan::nodes::create::{CompiledViewStorageKind, CreateDeferredVie
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, return_error, value::Value};
 
-use super::{extract_view_sort, flow::create_deferred_view_flow, view_storage};
+use super::{extract_view_sort, flow::create_deferred_view_flow, sumtype::expand_sumtype_columns, view_storage};
 use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn create_deferred_view(
@@ -34,6 +34,8 @@ pub(crate) fn create_deferred_view(
 		return_error!(view_already_exists(plan.view.clone(), plan.namespace.name(), view.name(),));
 	}
 
+	let columns = expand_sumtype_columns(services, txn, plan.columns)?;
+
 	let storage = match &plan.storage_kind {
 		CompiledViewStorageKind::Queue {
 			partition_by,
@@ -46,8 +48,7 @@ pub(crate) fn create_deferred_view(
 				QueueToCreate {
 					name: plan.view.clone(),
 					namespace: plan.namespace.id(),
-					columns: plan
-						.columns
+					columns: columns
 						.iter()
 						.map(|column| QueueColumnToCreate {
 							name: column.name.clone(),
@@ -74,14 +75,14 @@ pub(crate) fn create_deferred_view(
 		other => view_storage(other),
 	};
 
-	let sort = extract_view_sort(&plan.as_clause, &plan.columns);
+	let sort = extract_view_sort(&plan.as_clause, &columns);
 
 	let result = services.catalog.create_deferred_view(
 		txn,
 		ViewToCreate {
 			name: plan.view.clone(),
 			namespace: plan.namespace.id(),
-			columns: plan.columns,
+			columns,
 			storage,
 			sort,
 		},

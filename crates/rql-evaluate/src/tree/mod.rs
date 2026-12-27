@@ -34,7 +34,7 @@ use reifydb_value::{
 		identity::IdentityId,
 		value_type::{
 			ValueType,
-			field::{FieldType, is_sumtype_tag_type},
+			field::{FieldType, enum_position, is_sumtype_tag_type},
 			type_spec::TypeSpec,
 		},
 	},
@@ -86,8 +86,21 @@ impl<'a> Layout<'a> {
 		(name.to_string(), field_type.clone())
 	}
 
+	fn enum_position(&self, is_wanted: impl Fn(&str) -> bool) -> Option<usize> {
+		match self {
+			Layout::Row(columns) => enum_position(
+				columns.iter().map(|column| (column.name.as_str(), &column.field_type)),
+				is_wanted,
+			),
+			Layout::Operands(columns) => enum_position(
+				columns.iter().map(|(name, field_type, _)| (name.as_str(), field_type)),
+				is_wanted,
+			),
+		}
+	}
+
 	pub fn resolve(&self, name: &str) -> Option<usize> {
-		self.index_of(name).or_else(|| self.sumtype_tag_index(name))
+		self.position(|column| column == name).or_else(|| self.enum_position(|column| column == name))
 	}
 
 	pub(crate) fn is_sumtype_tag(&self, index: usize) -> bool {
@@ -105,20 +118,13 @@ impl<'a> Layout<'a> {
 		let column = expr.column.name.text();
 		let qualified_name = format!("{}.{}", source.text(), column);
 		let qualified = matches!(&expr.column.object, ColumnObject::Qualified { .. });
-		self.position(|name| {
+		let is_wanted = |name: &str| {
 			!name.starts_with('#')
 				&& (name == qualified_name || (qualified && name == column && !name.contains('.')))
+		};
+		self.position(is_wanted).or_else(|| self.enum_position(is_wanted)).ok_or_else(|| {
+			error!(column_not_found(Fragment::derived(qualified_name.as_str(), &expr.column.name)))
 		})
-		.ok_or_else(|| error!(column_not_found(Fragment::derived(qualified_name.as_str(), &expr.column.name))))
-	}
-
-	fn index_of(&self, name: &str) -> Option<usize> {
-		self.position(|column| column == name)
-	}
-
-	fn sumtype_tag_index(&self, name: &str) -> Option<usize> {
-		let tag = format!("{name}_tag");
-		self.position(|column| column == tag).filter(|index| self.is_sumtype_tag(*index))
 	}
 }
 
