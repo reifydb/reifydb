@@ -154,15 +154,15 @@ fn a_restart_resumes_from_the_last_advance_not_from_an_earlier_one() {
 }
 
 #[test]
-fn an_empty_source_hydrates_to_zero_not_to_now() {
-	// A source that has never produced a row hydrates to zero, never to the clock. Hydrating to
+fn an_empty_source_hydrates_to_unseen_not_to_now() {
+	// A source that has never produced a row hydrates to unseen, never to the clock. Hydrating to
 	// now would compute cutoffs over the whole backlog on restart and seal state before the
 	// first row is processed.
 	let engine = TestEngine::new();
 	let mut txn = deferred(&engine, MockClock::from_millis(500_000));
 
-	assert_eq!(SourceWatermarks::source_watermark(SOURCE_A, &mut txn).unwrap(), at_millis(0));
-	assert_eq!(SourceWatermarks::flow_watermark(&[(SOURCE_A, TimeDomain::Event)], &mut txn).unwrap(), at_millis(0));
+	assert_eq!(SourceWatermarks::source_watermark(SOURCE_A, &mut txn).unwrap(), UNSEEN);
+	assert_eq!(SourceWatermarks::flow_watermark(&[(SOURCE_A, TimeDomain::Event)], &mut txn).unwrap(), UNSEEN);
 }
 
 #[test]

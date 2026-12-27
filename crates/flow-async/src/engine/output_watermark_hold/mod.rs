@@ -21,7 +21,10 @@ use reifydb_value::{
 use crate::{
 	engine::{FlowEngineInner, output_watermark_hold::owed::OwedTimers},
 	operator::BoxedHostOperator,
-	transaction::{FlowTransaction, source_watermark::SourceWatermarks},
+	transaction::{
+		FlowTransaction,
+		source_watermark::{SourceWatermarks, UNSEEN},
+	},
 };
 
 mod owed;
@@ -76,7 +79,7 @@ impl FlowEngineInner {
 			let Some(output_watermark) = output_watermarks.get(&operator_id) else {
 				continue;
 			};
-			if output_watermark.to_millis() == 0 {
+			if *output_watermark <= UNSEEN {
 				continue;
 			}
 			held.push(OutputWatermarkHold {

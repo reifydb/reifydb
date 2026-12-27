@@ -16,6 +16,8 @@ use crate::transaction::{
 	state::{StateExtension, decode_payload, encode_payload},
 };
 
+pub const UNSEEN: DateTime = DateTime::MIN;
+
 const IMPLAUSIBLE_JUMP_MS: i64 = 3_600_000;
 
 pub fn source_watermark_key() -> GroupStateKey {
@@ -31,7 +33,7 @@ impl SourceWatermarks {
 		if coordinate <= previous {
 			return Ok(());
 		}
-		if previous > 0 && coordinate > previous.saturating_add(IMPLAUSIBLE_JUMP_MS) {
+		if previous > UNSEEN.to_millis() && coordinate > previous.saturating_add(IMPLAUSIBLE_JUMP_MS) {
 			warn!(
 				source = source.0,
 				from_ms = previous,
@@ -83,13 +85,15 @@ impl SourceWatermarks {
 		let merged = match (processing, event) {
 			(Some(processing), Some(event)) => processing.min(event),
 			(Some(only), None) | (None, Some(only)) => only,
-			(None, None) => 0,
+			(None, None) => UNSEEN.to_millis(),
 		};
-		if merged == 0 && per_source.iter().any(|(_, _, value)| *value > 0) {
+		if merged <= UNSEEN.to_millis() && per_source.iter().any(|(_, _, value)| *value > UNSEEN.to_millis()) {
 			let pinning: Vec<u64> = per_source
 				.iter()
 				.filter(|(_, domain, value)| {
-					*value == 0 && (*domain == TimeDomain::Event || processing == Some(0))
+					*value <= UNSEEN.to_millis()
+						&& (*domain == TimeDomain::Event
+							|| processing == Some(UNSEEN.to_millis()))
 				})
 				.map(|(source, _, _)| source.0)
 				.collect();
@@ -114,7 +118,7 @@ fn raw(source: OperatorId, txn: &mut impl FlowTransaction) -> Result<i64, ValueE
 	txn.state_classify(source, &key, stored.is_some());
 	let value = match stored {
 		Some(row) => decode_payload::<i64>(&row)?,
-		None => 0,
+		None => UNSEEN.to_millis(),
 	};
 	txn.source_watermark_cache().insert(source, value);
 	Ok(value)
