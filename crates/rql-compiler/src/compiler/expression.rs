@@ -3,8 +3,12 @@
 
 use std::str::FromStr;
 
-use reifydb_rql_expression::{Expression, compound::PrefixOperator, reference::ParameterExpression};
-use reifydb_rql_plan::instruction::Instruction;
+use reifydb_rql_expression::{
+	AliasExpression, Expression,
+	compound::PrefixOperator,
+	reference::{IdentExpression, ParameterExpression},
+};
+use reifydb_rql_plan::{instruction::Instruction, nodes::ScalarNode};
 use reifydb_rql_syntax::diagnostic::AstError;
 use reifydb_value::{
 	error::ValueError,
@@ -15,7 +19,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::compiler::{InstructionCompiler, instruction::constant_value};
+use crate::compiler::{InstructionCompiler, OUTPUT_COLUMN, instruction::constant_value};
 
 impl InstructionCompiler {
 	pub(crate) fn compile_expression(&mut self, expr: &Expression) -> Result<(), ValueError> {
@@ -157,20 +161,15 @@ impl InstructionCompiler {
 				self.emit(Instruction::Between);
 			}
 			Expression::In(i) => {
-				self.compile_expression(&i.value)?;
-
 				let items = match i.list.as_ref() {
 					Expression::Tuple(t) => t.expressions.as_slice(),
 					Expression::List(l) => l.expressions.items(),
 					_ => {
-						self.compile_expression(&i.list)?;
-						self.emit(Instruction::InList {
-							count: 1,
-							negated: i.negated,
-						});
+						self.compile_like_a_query(expr);
 						return Ok(());
 					}
 				};
+				self.compile_expression(&i.value)?;
 				let count = u16::try_from(items.len())
 					.map_err(|_| too_many(u16::MAX.into(), "items", &i.fragment))?;
 				for item in items {
@@ -290,9 +289,22 @@ impl InstructionCompiler {
 			}
 			Expression::IsVariant(_) => unreachable!("a variant test is made only by the enum rewrite"),
 			Expression::AccessSource(_) => return Err(unsupported("a column of a source", expr)),
-			Expression::Contains(_) => return Err(unsupported("contains", expr)),
+			Expression::Contains(_) => self.compile_like_a_query(expr),
 		}
 		Ok(())
+	}
+
+	fn compile_like_a_query(&mut self, expr: &Expression) {
+		expr.visit(|read| match read {
+			Expression::Variable(variable) => self.query_reads.push(variable.fragment.clone()),
+			Expression::Column(column) => self.query_reads.push(column.0.name.clone()),
+			_ => {}
+		});
+		self.emit(Instruction::EvalScalar(ScalarNode::Expression(AliasExpression {
+			alias: IdentExpression(Fragment::internal(OUTPUT_COLUMN)),
+			expression: Box::new(expr.clone()),
+			fragment: expr.full_fragment_owned(),
+		})));
 	}
 }
 

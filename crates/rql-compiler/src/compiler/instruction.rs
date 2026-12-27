@@ -23,7 +23,11 @@ pub(crate) fn compile_instructions(plan: PhysicalPlan, routines: &Routines) -> R
 	Ok(compiler.instructions.into())
 }
 
-pub(crate) fn scan_free_variables(body: &[Instruction], params: &[nodes::FunctionParameter]) -> Vec<Fragment> {
+pub(crate) fn scan_free_variables(
+	body: &[Instruction],
+	query_reads: &[Fragment],
+	params: &[nodes::FunctionParameter],
+) -> Vec<Fragment> {
 	let param_names: HashSet<&str> = params
 		.iter()
 		.map(|p| {
@@ -46,53 +50,28 @@ pub(crate) fn scan_free_variables(body: &[Instruction], params: &[nodes::Functio
 
 	let mut free_vars = Vec::new();
 	let mut seen = HashSet::new();
+	let mut read = |name: &Fragment| {
+		let stripped = name.text().strip_prefix('$').unwrap_or(name.text());
+		if !param_names.contains(stripped)
+			&& !local_vars.contains(stripped)
+			&& seen.insert(stripped.to_string())
+		{
+			free_vars.push(name.clone());
+		}
+	};
 
 	for instr in body {
 		match instr {
-			Instruction::LoadVar(name) => {
-				let stripped = if name.text().starts_with('$') {
-					&name.text()[1..]
-				} else {
-					name.text()
-				};
-				if !param_names.contains(stripped)
-					&& !local_vars.contains(stripped) && seen.insert(stripped.to_string())
-				{
-					free_vars.push(name.clone());
-				}
-			}
+			Instruction::LoadVar(name) => read(name),
 			Instruction::FieldAccess {
 				object,
 				..
-			} => {
-				let stripped = if object.text().starts_with('$') {
-					&object.text()[1..]
-				} else {
-					object.text()
-				};
-				if !param_names.contains(stripped)
-					&& !local_vars.contains(stripped) && seen.insert(stripped.to_string())
-				{
-					free_vars.push(object.clone());
-				}
-			}
-			Instruction::DefineClosure(closure_def) => {
-				for cap in &closure_def.captures {
-					let stripped = if cap.text().starts_with('$') {
-						&cap.text()[1..]
-					} else {
-						cap.text()
-					};
-					if !param_names.contains(stripped)
-						&& !local_vars.contains(stripped) && seen.insert(stripped.to_string())
-					{
-						free_vars.push(cap.clone());
-					}
-				}
-			}
+			} => read(object),
+			Instruction::DefineClosure(closure_def) => closure_def.captures.iter().for_each(&mut read),
 			_ => {}
 		}
 	}
+	query_reads.iter().for_each(read);
 	free_vars
 }
 
@@ -136,6 +115,7 @@ impl InstructionCompiler {
 		Self {
 			routines,
 			instructions: Vec::new(),
+			query_reads: Vec::new(),
 			loop_stack: Vec::new(),
 			scope_depth: 0,
 		}

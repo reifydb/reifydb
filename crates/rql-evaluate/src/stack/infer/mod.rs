@@ -15,7 +15,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
 	},
 };
 
@@ -349,26 +349,24 @@ impl<'c, 'a> Infer<'c, 'a> {
 		let mut variables = Vec::new();
 		for scope in &state.scopes {
 			for (name, typed) in scope {
-				let variable =
-					match typed {
-						Typed::Column(field) => {
-							let field_type = field.field_type.clone();
-							Variable::typed_scalar(
-								Value::none_of(field_type.value_type.clone()),
-								field_type,
-							)
-						}
-						Typed::Frame(schema) => Variable::rows(
+				let variable = match typed {
+					Typed::Column(field) => {
+						let field_type = field.field_type.clone();
+						Variable::typed_scalar(sample_of(&field_type.value_type), field_type)
+					}
+					Typed::Frame(schema) => {
+						Variable::rows(
 							Arc::new(RowLayout::overlay(schema.iter().map(|field| {
 								(field.name.clone(), field.field_type.clone())
 							}))?),
 							Arc::new(Vec::new()),
-						),
-						Typed::Closure {
-							..
-						}
-						| Typed::Iterator(_) => continue,
-					};
+						)
+					}
+					Typed::Closure {
+						..
+					}
+					| Typed::Iterator(_) => continue,
+				};
 				variables.retain(|(key, _): &(String, Variable)| key != name);
 				variables.push((name.clone(), variable));
 			}
@@ -389,6 +387,16 @@ impl<'c, 'a> Infer<'c, 'a> {
 			untyped: tree.is_untyped(),
 			pending: false,
 		})
+	}
+}
+
+fn sample_of(value_type: &ValueType) -> Value {
+	match value_type {
+		ValueType::List(element) => {
+			let element = element.spec();
+			Value::list(vec![Value::none_of(element.value_type.clone())], element.clone())
+		}
+		other => Value::none_of(other.clone()),
 	}
 }
 
