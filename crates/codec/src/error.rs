@@ -89,6 +89,9 @@ pub enum DecodeError {
 	TypeTooLarge {
 		max: TypeSize,
 	},
+
+	#[error("a list, record or tuple holds a value that does not fit its declared type")]
+	ValueDoesNotFitType,
 }
 
 impl From<EncodeError> for ValueError {

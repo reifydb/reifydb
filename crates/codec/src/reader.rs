@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::value_type::{name_length::TypeNameLength, size::TypeSize};
+use reifydb_value::value::{
+	Value,
+	value_type::{name_length::TypeNameLength, size::TypeSize},
+};
 
 use crate::{error::DecodeError, nesting_depth::NestingDepth};
 
@@ -11,6 +14,7 @@ pub struct Reader<'a> {
 	depth: u16,
 	type_name_max: Option<TypeNameLength>,
 	type_size_max: Option<TypeSize>,
+	values_fit_type: bool,
 }
 
 impl<'a> Reader<'a> {
@@ -21,6 +25,7 @@ impl<'a> Reader<'a> {
 			depth: 0,
 			type_name_max: None,
 			type_size_max: None,
+			values_fit_type: false,
 		}
 	}
 
@@ -28,6 +33,7 @@ impl<'a> Reader<'a> {
 		Self {
 			type_name_max: Some(TypeNameLength::MAX),
 			type_size_max: Some(TypeSize::MAX),
+			values_fit_type: true,
 			..Self::new(bytes)
 		}
 	}
@@ -47,6 +53,13 @@ impl<'a> Reader<'a> {
 				max,
 			}),
 			_ => Ok(()),
+		}
+	}
+
+	pub fn check_fit(&self, value: Value) -> Result<Value, DecodeError> {
+		match self.values_fit_type && !value.fits_own_type() {
+			true => Err(DecodeError::ValueDoesNotFitType),
+			false => Ok(value),
 		}
 	}
 

@@ -129,3 +129,74 @@ impl Value {
 		}
 	}
 }
+
+impl Value {
+	pub fn fits_own_type(&self) -> bool {
+		match self {
+			Value::List(items, element) => {
+				let element = element.spec();
+				items.iter().all(|item| item.is_typed_as(&element)) || are_widened_to(items, &element)
+			}
+			Value::Record(fields, specs) => {
+				let specs = specs.fields();
+				fields.len() == specs.len()
+					&& fields.iter().zip(specs).all(|((name, value), (declared_name, spec))| {
+						name == declared_name && value.is_typed_as(spec)
+					})
+			}
+			Value::Tuple(items, specs) => {
+				let specs = specs.elements();
+				items.len() == specs.len()
+					&& items.iter().zip(specs).all(|(item, spec)| item.is_typed_as(spec))
+			}
+			_ => true,
+		}
+	}
+
+	fn is_typed_as(&self, spec: &TypeSpec) -> bool {
+		match (self, spec.value_type) {
+			(
+				Value::None {
+					inner,
+				},
+				declared,
+			) => {
+				spec.optional
+					&& (declared == ValueType::Any || self.is_untyped_none() || *inner == declared)
+			}
+			(_, ValueType::Any) => true,
+			(Value::Type(_), _) => false,
+			(
+				Value::Decimal(_),
+				ValueType::Decimal {
+					..
+				},
+			) => true,
+			(value, declared) => value.get_type() == declared,
+		}
+	}
+
+	fn is_untyped_none(&self) -> bool {
+		matches!(
+			self,
+			Value::None {
+				inner: ValueType::Any,
+			}
+		)
+	}
+}
+
+fn are_widened_to(items: &[Value], element: &TypeSpec) -> bool {
+	if items.iter().any(|item| matches!(item, Value::Type(_)) || (item.is_none() && !element.optional)) {
+		return false;
+	}
+	let types = || items.iter().filter(|item| !item.is_untyped_none()).map(Value::get_type);
+	let has_decimal = types().any(|item| matches!(item, ValueType::Decimal { .. }));
+	types().all(|item| item.is_number())
+		&& match element.value_type {
+			ValueType::Decimal {
+				..
+			} => has_decimal,
+			declared => !has_decimal && ValueType::list_element_of(types()) == declared,
+		}
+}

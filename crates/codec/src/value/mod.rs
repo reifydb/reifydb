@@ -238,11 +238,13 @@ fn decode_value_body(r: &mut Reader) -> Result<Value, DecodeError> {
 		ValueKind::Type => Ok(Value::Type(decode_value_type(r)?)),
 		ValueKind::List => {
 			let element = decode_composite_type(r, kind)?;
-			Ok(Value::List(decode_value_sequence(r)?, element))
+			let items = decode_value_sequence(r)?;
+			r.check_fit(Value::List(items, element))
 		}
 		ValueKind::Tuple => {
 			let elements = decode_composite_type(r, kind)?;
-			Ok(Value::Tuple(decode_value_sequence(r)?, elements))
+			let items = decode_value_sequence(r)?;
+			r.check_fit(Value::Tuple(items, elements))
 		}
 		ValueKind::Record => {
 			let types = decode_composite_type(r, kind)?;
@@ -252,7 +254,7 @@ fn decode_value_body(r: &mut Reader) -> Result<Value, DecodeError> {
 				let key = decode_len_prefixed_str(r)?.to_string();
 				fields.push((key, decode_value_from(r)?));
 			}
-			Ok(Value::Record(fields, types))
+			r.check_fit(Value::Record(fields, types))
 		}
 		ValueKind::Enum => {
 			let r#enum = decode_len_prefixed_str(r)?.to_string();
