@@ -94,11 +94,22 @@ impl Parser {
 			}));
 		}
 
-		if self.current()?.is_identifier() && !self.is_function_call_pattern() {
+		if self.is_lone_keyword() || (self.current()?.is_identifier() && !self.is_function_call_pattern()) {
 			return self.parse_qualified_name_argument();
 		}
 
 		self.parse_node(Precedence::None)
+	}
+
+	fn is_lone_keyword(&self) -> bool {
+		matches!(
+			&self.tokens.as_slice()[self.token_index..],
+			[word, next, ..] if word.is_keyword_as_ident() && matches!(
+				next.kind,
+				TokenKind::Separator(Separator::Comma)
+					| TokenKind::Operator(Operator::CloseParen | Operator::CloseBracket)
+			)
+		)
 	}
 
 	fn parse_qualified_name_argument(&mut self) -> Result<Ast, ValueError> {
