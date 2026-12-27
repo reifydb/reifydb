@@ -27,6 +27,7 @@ mod host {
 	use crate::{
 		execute::ExecuteError,
 		interceptor::{RequestContext, ResponseContext},
+		rql_length::RqlLength,
 		state::AppState,
 	};
 
@@ -35,6 +36,7 @@ mod host {
 		state: &AppState,
 		mut ctx: RequestContext,
 	) -> Result<(Vec<Frame>, ExecutionMetrics), ExecuteError> {
+		RqlLength::of([ctx.rql.as_str()]).check()?;
 		run_pre_execute(state, &mut ctx).await?;
 		let start = state.clock().instant();
 		let response = send_server_message(state, &ctx).await?;

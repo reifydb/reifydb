@@ -17,6 +17,7 @@ use reifydb_sub_server::{
 	binding::dispatch_binding,
 	claim::{WireClaimRequest, native::dispatch_claim},
 	dispatch::dispatch,
+	rql_length::RqlLength,
 };
 use reifydb_value::{
 	params::Params,
@@ -111,6 +112,9 @@ impl ReifyDb for ReifyDbService {
 				Ok((subscription.rql, Params::None, options))
 			})
 			.collect::<Result<_, SubServerGrpcError>>()?;
+		RqlLength::of(queries.iter().map(|(rql, _, _)| rql.as_str()))
+			.check()
+			.map_err(SubServerGrpcError::from)?;
 		let host = self.state.ephemeral_subscribe_host(metadata);
 		match shared_ephemeral_subscribe(
 			&host,

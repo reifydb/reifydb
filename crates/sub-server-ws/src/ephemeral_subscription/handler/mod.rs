@@ -14,6 +14,7 @@ use reifydb_sub_core::{
 use reifydb_sub_server::{
 	execute::ExecuteError,
 	interceptor::{Protocol, RequestMetadata},
+	rql_length::RqlLength,
 };
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
@@ -23,7 +24,7 @@ use tokio::spawn;
 
 use crate::{
 	ephemeral_subscription::registry::{PushMessage, WsWireSink},
-	handler::{ConnectionContext, build_error, execute_error},
+	handler::{ConnectionContext, build_error, error_to_response, execute_error},
 	protocol::{
 		EphemeralSubscribeDecodeError, EphemeralSubscriptionSubscribeRequest,
 		EphemeralSubscriptionUnsubscribeRequest,
@@ -49,6 +50,10 @@ pub(crate) async fn handle_ephemeral_subscribe(
 		Ok(queries) => queries,
 		Err(e) => return Ok(Some(decode_error_to_response(request_id, e))),
 	};
+
+	if let Err(error) = RqlLength::of(queries.iter().map(|(rql, _, _)| rql.as_str())).check() {
+		return Ok(Some(error_to_response(request_id, error)));
+	}
 
 	let host = conn.state.ephemeral_subscribe_host(metadata);
 	match register_ephemeral_subscribe(
