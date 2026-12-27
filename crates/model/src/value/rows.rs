@@ -72,7 +72,7 @@ pub fn typed_column(
 	mismatch: impl Fn(usize, &ValueType, &ValueType) -> ValueError,
 ) -> Result<(FieldType, Vec<Value>), ValueError> {
 	let first = declared
-		.or_else(|| values.iter().find(|value| !is_none(value)).map(|value| TypeSpec::bare(value.get_type())))
+		.or_else(|| values.iter().find(|value| !is_none(value)).map(|value| TypeSpec::bare(found_type(value))))
 		.or_else(|| {
 			values.iter().find_map(|value| match value {
 				Value::None {
@@ -157,6 +157,13 @@ pub fn typed_column(
 		..FieldType::from(column)
 	};
 	Ok((field_type, values))
+}
+
+fn found_type(value: &Value) -> ValueType {
+	match value {
+		Value::Type(_) => ValueType::Any,
+		value => value.get_type(),
+	}
 }
 
 fn is_none(value: &Value) -> bool {

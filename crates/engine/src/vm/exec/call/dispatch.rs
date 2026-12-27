@@ -16,10 +16,7 @@ impl Vm {
 	pub(crate) fn pop_scalar_args(&mut self, arity: usize) -> Result<Vec<Value>, ValueError> {
 		let mut args = Vec::with_capacity(arity);
 		for _ in 0..arity {
-			args.push(match self.pop_value()? {
-				Value::Type(ty) => Value::Any(Box::new(Value::Type(ty))),
-				other => other,
-			});
+			args.push(self.pop_value()?);
 		}
 		args.reverse();
 		reifydb_assertions! {

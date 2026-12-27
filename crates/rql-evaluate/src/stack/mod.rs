@@ -35,10 +35,14 @@ use crate::{
 	error::EvaluateError,
 	expression::context::EvalContext,
 	memory::{Held, HeldMemory},
-	stack::infer::Infer,
+	stack::{
+		infer::Infer,
+		own::{own_typed, type_as_any},
+	},
 };
 
 mod infer;
+pub(crate) mod own;
 
 pub fn field_label(name: &str, field_type: &FieldType) -> String {
 	match is_sumtype_tag_type(field_type) {
@@ -161,7 +165,7 @@ pub enum Variable {
 
 impl Variable {
 	pub fn scalar(value: Value) -> Self {
-		let field_type = own_type(&value);
+		let (value, field_type) = own_typed(value);
 		Variable::Scalar {
 			value,
 			field_type,
@@ -170,7 +174,7 @@ impl Variable {
 
 	pub fn typed_scalar(value: Value, field_type: FieldType) -> Self {
 		Variable::Scalar {
-			value,
+			value: type_as_any(value),
 			field_type,
 		}
 	}
@@ -223,13 +227,6 @@ impl Variable {
 
 pub fn rows_heap_size(rows: &[Row]) -> usize {
 	rows.iter().map(Row::charge_size).sum()
-}
-
-pub(crate) fn own_type(value: &Value) -> FieldType {
-	FieldType {
-		optional: value.is_none(),
-		..FieldType::from(value.get_type())
-	}
 }
 
 #[derive(Debug, Clone)]

@@ -125,6 +125,7 @@ impl ArgumentCast<'_> {
 		match (value, target) {
 			(Value::Any(inner), ValueType::List(_)) => self.coerce(*inner, target),
 			(Value::List(items, _), ValueType::List(item)) => coerced_list(self, items, *item),
+			(value @ Value::Type(_), target) => self.cast(Value::Any(Box::new(value)), target),
 			(value, target) => self.cast(value, target),
 		}
 	}

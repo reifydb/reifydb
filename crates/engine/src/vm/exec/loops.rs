@@ -107,6 +107,13 @@ impl Vm {
 }
 
 fn list_rows(items: &[Value], element: TypeSpec) -> Result<(Arc<RowLayout>, Arc<Vec<Row>>), ValueError> {
+	let element = match items.iter().any(|item| matches!(item, Value::Type(_))) {
+		true => TypeSpec {
+			value_type: ValueType::Any,
+			..element
+		},
+		false => element,
+	};
 	let rows = items
 		.iter()
 		.map(|item| Ok(overlay_row([list_item(item.clone(), &element.value_type)?])))

@@ -24,7 +24,10 @@ impl Value {
 
 	fn literal_spec(&self) -> TypeSpec {
 		TypeSpec {
-			value_type: self.get_type(),
+			value_type: match self {
+				Value::Type(_) => ValueType::Any,
+				value => value.get_type(),
+			},
 			optional: self.is_none(),
 		}
 	}
@@ -32,7 +35,7 @@ impl Value {
 	pub fn list_literal_element(items: &[Value]) -> TypeSpec {
 		let typed = items.iter().filter(|item| !(item.is_none() && item.get_type() == ValueType::Any));
 		TypeSpec {
-			value_type: ValueType::list_element_of(typed.map(Value::get_type)),
+			value_type: ValueType::list_element_of(typed.map(|item| item.literal_spec().value_type)),
 			optional: items.iter().any(Value::is_none),
 		}
 	}
