@@ -17,7 +17,7 @@ use reifydb_rql_syntax::{
 	print::printer::print_mapped_lifted,
 	token::{
 		masked::{ChunkLex, Run, RunKind, entry_tokens},
-		tokenize,
+		token::{TokenKind, Tokens},
 	},
 };
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -25,6 +25,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 use crate::compiler::visit::{Folding, PlanVisitor};
 
 pub(crate) struct Collapse<'a> {
+	pub tokens: &'a Tokens<TokenKind>,
 	pub chunk: &'a ChunkLex,
 	pub used: Vec<bool>,
 	pub has_lifted: bool,
@@ -69,15 +70,13 @@ impl Collapse<'_> {
 
 	fn run_at(&self, field: &Fragment) -> Option<usize> {
 		let Fragment::Statement {
-			source,
 			range,
 			..
 		} = field
 		else {
 			return None;
 		};
-		let tokens = tokenize(Arc::clone(source)).expect("a text that was compiled must still tokenize");
-		let part = tokens.as_slice().get(self.chunk.tokens.clone())?;
+		let part = self.tokens.as_slice().get(self.chunk.tokens.clone())?;
 		self.chunk.runs.iter().position(|run| {
 			let first = run.first_token as usize;
 			run.kind == RunKind::Rows

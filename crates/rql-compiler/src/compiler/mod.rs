@@ -22,6 +22,7 @@ use std::{
 		Arc,
 		atomic::{AtomicU64, Ordering},
 	},
+	vec::IntoIter,
 };
 
 use compile_capacity::CompileCapacity;
@@ -90,9 +91,8 @@ pub enum CompilationResult {
 }
 
 pub struct IncrementalCompilation {
-	query: String,
-	total_statements: usize,
-	current: usize,
+	tokens: Tokens<TokenKind>,
+	statements: IntoIter<AstStatement>,
 }
 
 #[derive(Debug, Clone)]
@@ -211,7 +211,7 @@ impl Compiler {
 				Some(parsed) => statements = parsed,
 				None => {
 					let plain = parse_tokens(lex.tokens.clone())?;
-					return self.compile_text(tx, query, &lex.tokens, plain, &policy);
+					return self.compile_text(tx, &lex.tokens, plain, &policy);
 				}
 			}
 		}
@@ -258,10 +258,8 @@ impl Compiler {
 			}
 			_ => None,
 		};
-		let Some(collapsed) = collapse(units, chunk) else {
-			let plain = by_chunk(lex, parse_tokens(lex.tokens.clone())?)
-				.expect("a text that was split by its literals must split without them")
-				.swap_remove(index);
+		let Some(collapsed) = collapse(units, &lex.tokens, chunk) else {
+			let plain = parse_tokens(lex.tokens.part(chunk.tokens.clone()))?;
 			return self.compile_statements(tx, &lex.tokens, plain, &no_values(), policy);
 		};
 		let cached = CachedPlan {
@@ -335,7 +333,6 @@ impl Compiler {
 	fn compile_text<F>(
 		&self,
 		tx: &mut Transaction<'_>,
-		query: &str,
 		tokens: &Tokens<TokenKind>,
 		statements: Vec<AstStatement>,
 		policy: &F,
@@ -343,12 +340,10 @@ impl Compiler {
 	where
 		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
 	{
-		let total_statements = statements.len();
-		if total_statements > 1 && statements.iter().any(|statement| statement.contains_ddl()) {
+		if statements.len() > 1 && statements.iter().any(|statement| statement.contains_ddl()) {
 			return Ok(CompilationResult::Incremental(IncrementalCompilation {
-				query: query.to_string(),
-				total_statements,
-				current: 0,
+				tokens: tokens.clone(),
+				statements: statements.into_iter(),
 			}));
 		}
 		let units = self.compile_statements(tx, tokens, statements, &no_values(), policy)?;
@@ -380,7 +375,7 @@ impl Compiler {
 		let tokens = tokenize(Arc::from(body))?;
 		let statements = parse_tokens(tokens.clone())?;
 		let has_ddl = statements.iter().any(|statement| statement.contains_ddl());
-		let result = self.compile_text(tx, body, &tokens, statements, &policy)?;
+		let result = self.compile_text(tx, &tokens, statements, &policy)?;
 		if let CompilationResult::Ready(units) = &result
 			&& !has_ddl && self.may_store(tx)
 		{
@@ -425,21 +420,14 @@ impl Compiler {
 	where
 		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
 	{
-		if state.current >= state.total_statements {
-			return Ok(None);
+		for statement in state.statements.by_ref() {
+			if let Some(compiled) =
+				self.compile_statement(tx, &state.tokens, statement, &no_values(), policy)?
+			{
+				return Ok(Some(compiled));
+			}
 		}
-
-		let lex = lex_masked(Arc::from(state.query.as_str()))?;
-		let tokens = lex.tokens.clone();
-		let statements = parse_tokens(lex.tokens)?;
-		let idx = state.current;
-		state.current += 1;
-
-		let statement = statements.into_iter().nth(idx).unwrap();
-		match self.compile_statement(tx, &tokens, statement, &no_values(), policy)? {
-			Some(compiled) => Ok(Some(compiled)),
-			None => self.compile_next(tx, state, policy),
-		}
+		Ok(None)
 	}
 
 	pub fn remote_target(&self, tx: &mut Transaction<'_>, query: &str) -> Result<Option<Namespace>, ValueError> {

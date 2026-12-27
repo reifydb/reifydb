@@ -13,7 +13,7 @@ impl Parser {
 	pub(crate) fn parse_list(&mut self) -> Result<AstList, ValueError> {
 		let token = self.consume_operator(Operator::OpenBracket)?;
 
-		let mut nodes = Vec::with_capacity(4);
+		let mut nodes = Vec::with_capacity(1);
 		loop {
 			self.skip_new_line()?;
 

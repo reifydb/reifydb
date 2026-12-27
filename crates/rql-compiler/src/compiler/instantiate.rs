@@ -226,8 +226,13 @@ pub(crate) fn template_values(chunk: &ChunkLex) -> Arc<[Fragment]> {
 	(0..chunk.template_literals()).map(|index| chunk.value(index, 0).clone()).collect()
 }
 
-pub(crate) fn collapse(units: Vec<Compiled>, chunk: &ChunkLex) -> Option<Vec<CachedCompiled>> {
+pub(crate) fn collapse(
+	units: Vec<Compiled>,
+	tokens: &Tokens<TokenKind>,
+	chunk: &ChunkLex,
+) -> Option<Vec<CachedCompiled>> {
 	let mut collapse = Collapse {
+		tokens,
 		chunk,
 		used: vec![false; chunk.runs.len()],
 		has_lifted: false,

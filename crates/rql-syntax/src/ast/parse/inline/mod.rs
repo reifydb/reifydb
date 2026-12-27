@@ -25,7 +25,7 @@ impl Parser {
 	pub(crate) fn parse_inline(&mut self) -> Result<AstInline, ValueError> {
 		let token = self.consume_operator(Operator::OpenCurly)?;
 
-		let mut keyed_values = Vec::with_capacity(4);
+		let mut keyed_values = Vec::with_capacity(1);
 		loop {
 			self.skip_new_line()?;
 

@@ -20,7 +20,7 @@ impl Parser {
 	}
 
 	pub(crate) fn parse_tuple_call(&mut self, operator: Token<TokenKind>) -> Result<AstTuple, ValueError> {
-		let mut nodes = Vec::with_capacity(4);
+		let mut nodes = Vec::with_capacity(1);
 		loop {
 			self.skip_new_line()?;
 

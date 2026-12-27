@@ -22,12 +22,15 @@ use reifydb_value::{fragment::Fragment, value::system_columns::SystemColumn};
 use token::{Token, TokenKind, Tokens};
 use variable::scan_variable;
 
-use crate::token::{
-	identifier::{scan_digit_starting_identifier, scan_identifier, scan_quoted_identifier},
-	keyword::scan_keyword,
-	literal::scan_literal,
-	operator::scan_operator,
-	separator::scan_separator,
+use crate::{
+	ast::parse::statement_count::StatementCount,
+	token::{
+		identifier::{scan_digit_starting_identifier, scan_identifier, scan_quoted_identifier},
+		keyword::scan_keyword,
+		literal::scan_literal,
+		operator::scan_operator,
+		separator::{Separator, scan_separator},
+	},
 };
 
 fn scan_system_column(cursor: &mut Cursor<'_>, input: &str) -> Option<Token<TokenKind>> {
@@ -64,6 +67,7 @@ pub fn tokenize(source: Arc<str>) -> Result<Tokens<TokenKind>, ValueError> {
 
 	let estimated_tokens = (input.len() / 6).clamp(8, 2048);
 	let mut tokens = Vec::with_capacity(estimated_tokens);
+	let mut statements = StatementCount::default();
 
 	while !cursor.is_eof() {
 		cursor.skip_whitespace();
@@ -139,7 +143,12 @@ pub fn tokenize(source: Arc<str>) -> Result<Tokens<TokenKind>, ValueError> {
 		};
 
 		match token {
-			Some(tok) => tokens.push(tok),
+			Some(token) => {
+				if token.is_separator(Separator::Semicolon) {
+					statements.add_one(|| token.span.fragment(&source))?;
+				}
+				tokens.push(token)
+			}
 			None => {
 				if cursor.peek() == Some('@') {
 					cursor.consume();

@@ -20,7 +20,8 @@ use crate::{
 			},
 			token::{
 				depth_max_exceeded, expected_identifier, take_negative_value, tokenize_error,
-				unexpected_eof, unexpected_token, unsupported_ast_node, unsupported_token,
+				too_many_statements, unexpected_eof, unexpected_token, unsupported_ast_node,
+				unsupported_token,
 			},
 			types::{
 				digest_accuracy_missing, digest_accuracy_not_a_number, digest_accuracy_not_whole_ppm,
@@ -64,6 +65,9 @@ impl IntoDiagnostic for AstError {
 			AstError::MaxDepthExceeded {
 				fragment,
 			} => depth_max_exceeded(fragment),
+			AstError::TooManyStatements {
+				fragment,
+			} => too_many_statements(fragment),
 			AstError::DigestInputTypeUnsupported {
 				inner,
 				fragment,

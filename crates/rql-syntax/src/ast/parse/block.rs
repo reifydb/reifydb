@@ -60,7 +60,8 @@ impl Parser {
 	}
 
 	pub(crate) fn parse_block_statement(&mut self) -> Result<AstStatement, ValueError> {
-		let mut nodes = Vec::with_capacity(4);
+		self.count_statement()?;
+		let mut nodes = Vec::with_capacity(1);
 		let mut has_pipes = false;
 
 		loop {

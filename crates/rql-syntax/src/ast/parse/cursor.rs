@@ -150,37 +150,34 @@ impl Parser {
 	}
 
 	pub(crate) fn has_pipe_ahead(&self) -> bool {
-		let mut pos = self.token_index;
-		let mut depth = 0;
-
-		while pos < self.tokens.as_slice().len() {
-			let token = &self.tokens.as_slice()[pos];
-			match token.kind {
-				TokenKind::Operator(Operator::Pipe) if depth == 0 => return true,
-				TokenKind::Separator(Separator::Semicolon) if depth == 0 => return false,
-				TokenKind::Operator(Operator::OpenCurly)
-				| TokenKind::Operator(Operator::OpenBracket)
-				| TokenKind::Operator(Operator::OpenParen) => {
-					depth += 1;
-				}
-				TokenKind::Operator(Operator::CloseCurly)
-				| TokenKind::Operator(Operator::CloseBracket)
-				| TokenKind::Operator(Operator::CloseParen) => {
-					if depth == 0 {
-						return false;
-					}
-					depth -= 1;
-				}
-				_ => {}
-			}
-			pos += 1;
-		}
-
-		false
+		let pipes = self.pipes_ahead.get_or_init(|| pipes_ahead(self.tokens.as_slice()));
+		pipes.get(self.token_index).copied().unwrap_or(false)
 	}
 
 	pub(crate) fn skip_new_line(&mut self) -> Result<(), ValueError> {
 		self.consume_while(TokenKind::Separator(Separator::NewLine))?;
 		Ok(())
 	}
+}
+
+fn pipes_ahead(tokens: &[Token<TokenKind>]) -> Vec<bool> {
+	let mut ahead = vec![false; tokens.len()];
+	let mut outer = Vec::new();
+	let mut found = false;
+	for (index, token) in tokens.iter().enumerate().rev() {
+		match token.kind {
+			TokenKind::Operator(Operator::Pipe) => found = true,
+			TokenKind::Separator(Separator::Semicolon) => found = false,
+			TokenKind::Operator(Operator::OpenCurly | Operator::OpenBracket | Operator::OpenParen) => {
+				found = outer.pop().unwrap_or(false);
+			}
+			TokenKind::Operator(Operator::CloseCurly | Operator::CloseBracket | Operator::CloseParen) => {
+				outer.push(found);
+				found = false;
+			}
+			_ => {}
+		}
+		ahead[index] = found;
+	}
+	ahead
 }

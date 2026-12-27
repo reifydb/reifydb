@@ -271,7 +271,7 @@ pub(crate) enum Kind {
 	},
 	Construct {
 		shape: Construct,
-		items: Vec<Node>,
+		items: Vec<Item>,
 		built: ValueType,
 	},
 	Projection(Vec<Node>),
@@ -284,6 +284,11 @@ pub(crate) enum Kind {
 		tag: u8,
 	},
 	Call(Call),
+}
+
+pub(crate) enum Item {
+	Value(Value),
+	Node(Box<Node>),
 }
 
 pub(crate) enum Construct {

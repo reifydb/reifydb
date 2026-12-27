@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{ops::Range, sync::Arc};
 
 use reifydb_value::fragment::{Fragment, StatementColumn, StatementLine};
 
@@ -17,6 +17,17 @@ pub struct Span {
 	pub column: u32,
 }
 
+impl Span {
+	pub fn fragment(&self, source: &Arc<str>) -> Fragment {
+		Fragment::Statement {
+			source: Arc::clone(source),
+			range: self.start..self.end,
+			line: StatementLine(self.line),
+			column: StatementColumn(self.column),
+		}
+	}
+}
+
 #[derive(Debug, Clone, Copy)]
 pub struct Token<K> {
 	pub kind: K,
@@ -26,14 +37,14 @@ pub struct Token<K> {
 #[derive(Debug, Clone)]
 pub struct Tokens<K> {
 	source: Arc<str>,
-	tokens: Vec<Token<K>>,
+	tokens: Arc<Vec<Token<K>>>,
 }
 
 impl<K> Tokens<K> {
 	pub fn new(source: Arc<str>, tokens: Vec<Token<K>>) -> Self {
 		Self {
 			source,
-			tokens,
+			tokens: Arc::new(tokens),
 		}
 	}
 
@@ -45,17 +56,19 @@ impl<K> Tokens<K> {
 		&self.tokens
 	}
 
+	pub fn part(&self, range: Range<usize>) -> Self
+	where
+		K: Clone,
+	{
+		Self::new(Arc::clone(&self.source), self.tokens[range].to_vec())
+	}
+
 	pub fn text(&self, token: &Token<K>) -> &str {
 		&self.source[token.span.start as usize..token.span.end as usize]
 	}
 
 	pub fn fragment(&self, token: &Token<K>) -> Fragment {
-		Fragment::Statement {
-			source: Arc::clone(&self.source),
-			range: token.span.start..token.span.end,
-			line: StatementLine(token.span.line),
-			column: StatementColumn(token.span.column),
-		}
+		token.span.fragment(&self.source)
 	}
 }
 

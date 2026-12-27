@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{ops::Range, sync::Arc};
+use std::{cell::OnceCell, collections::HashMap, ops::Range, sync::Arc};
 
 use reifydb_value::{
 	error::ValueError,
@@ -179,9 +179,10 @@ fn runs_of(tokens: &Tokens<TokenKind>, part: &[Token<TokenKind>]) -> Vec<Run> {
 	let mut runs = Vec::new();
 	let mut lifted = 0u32;
 	let mut at = 0;
+	let closers = OnceCell::new();
 	while at < part.len() {
 		if part[at].is_operator(Operator::OpenBracket)
-			&& let Some(run) = run_at(tokens, part, at + 1, lifted)
+			&& let Some(run) = run_at(tokens, part, at + 1, lifted, &closers)
 		{
 			at += 1 + run_tokens(entry_tokens(part, &run), run.entries);
 			lifted += run.lifted_per_entry;
@@ -196,10 +197,19 @@ fn runs_of(tokens: &Tokens<TokenKind>, part: &[Token<TokenKind>]) -> Vec<Run> {
 	runs
 }
 
-fn run_at(tokens: &Tokens<TokenKind>, part: &[Token<TokenKind>], first: usize, lifted: u32) -> Option<Run> {
+fn run_at(
+	tokens: &Tokens<TokenKind>,
+	part: &[Token<TokenKind>],
+	first: usize,
+	lifted: u32,
+	closers: &OnceCell<HashMap<usize, usize>>,
+) -> Option<Run> {
 	let (kind, entry) = match part.get(first)?.kind {
 		TokenKind::Literal(_) => (RunKind::Items, 1),
-		TokenKind::Operator(Operator::OpenCurly) => (RunKind::Rows, closing_curly(part, first)? + 1 - first),
+		TokenKind::Operator(Operator::OpenCurly) => {
+			let close = *closers.get_or_init(|| row_closers(part)).get(&first)?;
+			(RunKind::Rows, close + 1 - first)
+		}
 		_ => return None,
 	};
 	let row = &part[first..first + entry];
@@ -240,6 +250,29 @@ fn same_shape(tokens: &Tokens<TokenKind>, left: &[Token<TokenKind>], right: &[To
 				&& outer_text(tokens, token) == outer_text(tokens, right)
 		}
 	})
+}
+
+fn row_closers(part: &[Token<TokenKind>]) -> HashMap<usize, usize> {
+	let mut closers = HashMap::new();
+	let mut open = Vec::new();
+	for (index, token) in part.iter().enumerate() {
+		match token.kind {
+			TokenKind::Operator(Operator::OpenParen | Operator::OpenBracket | Operator::OpenCurly) => {
+				open.push(index)
+			}
+			TokenKind::Operator(Operator::CloseParen | Operator::CloseBracket | Operator::CloseCurly) => {
+				if let Some(start) = open.pop()
+					&& start > 0 && part[start].is_operator(Operator::OpenCurly)
+					&& part[start - 1].is_operator(Operator::OpenBracket)
+					&& token.is_operator(Operator::CloseCurly)
+				{
+					closers.insert(start, index);
+				}
+			}
+			_ => {}
+		}
+	}
+	closers
 }
 
 fn closing_curly(part: &[Token<TokenKind>], open: usize) -> Option<usize> {

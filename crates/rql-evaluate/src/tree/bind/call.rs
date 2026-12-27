@@ -64,15 +64,18 @@ impl Binder<'_, '_> {
 			let built = shape.built(&[]);
 			return Ok(constant_of(name, shape.value(vec![], built))?);
 		}
-		let mut nodes = Vec::with_capacity(items.len());
+		let mut types = Vec::with_capacity(items.len());
+		let mut built_items = Vec::with_capacity(items.len());
 		for item in items {
-			nodes.push(self.node(item)?);
+			let node = self.node(item)?;
+			types.push(ItemType::of(&node));
+			built_items.push(node.into_item());
 		}
-		let built = shape.built(&nodes);
+		let built = shape.built(&types);
 		Ok(Node::new(
 			Kind::Construct {
 				shape,
-				items: nodes,
+				items: built_items,
 				built,
 			},
 			(name.to_string(), FieldType::from(built)),
@@ -235,28 +238,36 @@ fn enum_as_text(node: Node) -> Result<Node, ValueError> {
 	)
 }
 
-fn node_spec(node: &Node) -> TypeSpec {
-	TypeSpec {
-		value_type: node.field.1.value_type,
-		optional: node.is_nullable(),
+struct ItemType {
+	spec: TypeSpec,
+	untyped: bool,
+}
+
+impl ItemType {
+	fn of(node: &Node) -> Self {
+		Self {
+			spec: TypeSpec {
+				value_type: node.field.1.value_type,
+				optional: node.is_nullable(),
+			},
+			untyped: node.is_untyped(),
+		}
 	}
 }
 
 impl Construct {
-	fn built(&self, items: &[Node]) -> ValueType {
+	fn built(&self, items: &[ItemType]) -> ValueType {
 		match self {
 			Construct::List => ValueType::list(TypeSpec {
 				value_type: ValueType::list_element_of(
-					items.iter()
-						.filter(|item| !item.is_untyped())
-						.map(|item| item.field.1.value_type),
+					items.iter().filter(|item| !item.untyped).map(|item| item.spec.value_type),
 				),
-				optional: items.iter().any(|item| item.is_nullable() || item.is_untyped()),
+				optional: items.iter().any(|item| item.spec.optional || item.untyped),
 			}),
-			Construct::Tuple => ValueType::tuple(items.iter().map(node_spec).collect()),
-			Construct::Record(names) => {
-				ValueType::record(names.iter().cloned().zip(items.iter().map(node_spec)).collect())
-			}
+			Construct::Tuple => ValueType::tuple(items.iter().map(|item| item.spec).collect()),
+			Construct::Record(names) => ValueType::record(
+				names.iter().cloned().zip(items.iter().map(|item| item.spec)).collect(),
+			),
 		}
 	}
 

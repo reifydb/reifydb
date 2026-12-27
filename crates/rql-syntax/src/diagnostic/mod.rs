@@ -88,6 +88,11 @@ pub enum AstError {
 		fragment: Fragment,
 	},
 
+	#[error("too many statements")]
+	TooManyStatements {
+		fragment: Fragment,
+	},
+
 	#[error("digest not supported for {inner}")]
 	DigestInputTypeUnsupported {
 		inner: TypeSpec,

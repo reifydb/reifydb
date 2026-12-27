@@ -53,13 +53,14 @@ pub mod primary;
 pub mod sink;
 pub mod sort;
 pub mod source;
+pub mod statement_count;
 pub mod sub_query;
 pub mod take;
 pub mod tuple;
 pub mod update;
 pub mod window;
 
-use std::{collections::HashSet, mem, sync::Arc};
+use std::{cell::OnceCell, collections::HashSet, mem, sync::Arc};
 
 use parse_depth::ParseDepth;
 use reifydb_value::{
@@ -67,6 +68,7 @@ use reifydb_value::{
 	fragment::{Fragment, StatementColumn, StatementLine},
 	return_error,
 };
+use statement_count::StatementCount;
 
 use crate::{
 	ast::ast::{
@@ -145,6 +147,8 @@ pub(crate) struct Parser {
 	token_index: usize,
 	depth: usize,
 	tree_depth: usize,
+	statements: StatementCount,
+	pipes_ahead: OnceCell<Vec<bool>>,
 	numbers: Vec<Option<u32>>,
 	condition_start: Option<usize>,
 }
@@ -156,6 +160,8 @@ impl Parser {
 			token_index: 0,
 			depth: 0,
 			tree_depth: 0,
+			statements: StatementCount::default(),
+			pipes_ahead: OnceCell::new(),
 			numbers: Vec::new(),
 			condition_start: None,
 		}
@@ -188,7 +194,16 @@ impl Parser {
 		Ok(result)
 	}
 
+	pub(crate) fn count_statement(&mut self) -> Result<(), ValueError> {
+		let Some(start) = self.tokens.as_slice().get(self.token_index) else {
+			return Ok(());
+		};
+		self.statements.add_one(|| self.tokens.fragment(start))?;
+		Ok(())
+	}
+
 	pub(crate) fn parse_statement(&mut self) -> Result<AstStatement, ValueError> {
+		self.count_statement()?;
 		let start = self.current().ok();
 
 		let is_output = if !self.is_eof() && self.current()?.is_keyword(Keyword::Output) {
@@ -198,7 +213,7 @@ impl Parser {
 			false
 		};
 
-		let mut nodes = Vec::with_capacity(8);
+		let mut nodes = Vec::with_capacity(1);
 		let mut has_pipes = false;
 		loop {
 			if self.is_eof() || self.consume_if(TokenKind::Separator(Separator::Semicolon))?.is_some() {
@@ -254,9 +269,10 @@ impl Parser {
 	}
 
 	pub(crate) fn parse_statement_content(&mut self) -> Result<AstStatement, ValueError> {
+		self.count_statement()?;
 		let start = self.current().ok();
 
-		let mut nodes = Vec::with_capacity(8);
+		let mut nodes = Vec::with_capacity(1);
 		let mut has_pipes = false;
 		loop {
 			if self.is_eof() {

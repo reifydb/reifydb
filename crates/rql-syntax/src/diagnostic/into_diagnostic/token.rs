@@ -3,6 +3,8 @@
 
 use reifydb_value::{error::Diagnostic, fragment::Fragment};
 
+use crate::ast::parse::statement_count::StatementCount;
+
 pub(crate) fn tokenize_error(message: String) -> Diagnostic {
 	Diagnostic {
 		code: "AST_001".to_string(),
@@ -94,6 +96,21 @@ pub(crate) fn unsupported_ast_node(node_type: String, fragment: Fragment) -> Dia
 		fragment,
 		label: Some("not supported in this context".to_string()),
 		help: Some("This syntax is not yet supported or may be invalid in this context".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn too_many_statements(fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "AST_028".to_string(),
+		rql: None,
+		message: format!("an RQL text may have at most {} statements", StatementCount::MAX.statements()),
+		fragment,
+		label: Some("one statement too many".to_string()),
+		help: Some("Split the text into several requests".to_string()),
 		column: None,
 		notes: vec![],
 		cause: None,

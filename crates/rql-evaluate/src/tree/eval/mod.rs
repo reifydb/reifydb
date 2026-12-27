@@ -4,6 +4,8 @@
 pub(crate) mod arith;
 mod compare;
 
+use std::mem;
+
 use reifydb_codec::{nesting_depth::NestingDepth, row::view::Row};
 use reifydb_model::{
 	internal_error,
@@ -28,7 +30,7 @@ use crate::{
 	},
 	memory::HeldMemory,
 	tree::{
-		Call, Compare, Kind, Logic, Members, Node, Tree,
+		Call, Compare, Item, Kind, Logic, Members, Node, Tree,
 		cell::{Shape, conforms, refit},
 		eval::{
 			arith::{compare_whole, prefix_value},
@@ -117,7 +119,11 @@ fn field_not_found(field: &str) -> ValueError {
 
 impl Node {
 	pub(crate) fn eval(&self, row: &Row, run: &Run<'_>) -> Result<Value, ValueError> {
-		Ok(match (&self.shape, self.compute(row, run)?) {
+		self.compute(row, run).map(|value| self.answer(value))
+	}
+
+	fn answer(&self, value: Value) -> Value {
+		match (&self.shape, value) {
 			(
 				_,
 				Value::None {
@@ -127,7 +133,17 @@ impl Node {
 			(Shape::Any(_), Value::Any(value)) => Value::Any(value),
 			(Shape::Any(_), value) => Value::Any(Box::new(value)),
 			(_, value) => value,
-		})
+		}
+	}
+
+	pub(crate) fn into_item(mut self) -> Item {
+		match mem::replace(&mut self.kind, Kind::Projection(Vec::new())) {
+			Kind::Constant(value) => Item::Value(self.answer(value)),
+			kind => {
+				self.kind = kind;
+				Item::Node(Box::new(self))
+			}
+		}
 	}
 
 	fn bool_none(&self) -> Value {
@@ -396,7 +412,10 @@ impl Node {
 				items,
 				built,
 			} => {
-				let evaluated = items.iter().map(|item| item.eval(row, run));
+				let evaluated = items.iter().map(|item| match item {
+					Item::Value(value) => Ok(value.clone()),
+					Item::Node(node) => node.eval(row, run),
+				});
 				let values = run.memory.collect(items.len(), evaluated)?;
 				NestingDepth::check(&values)?;
 				Ok(shape.value(values, *built))
