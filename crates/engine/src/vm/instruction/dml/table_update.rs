@@ -330,7 +330,7 @@ fn run_table_update(
 
 	let pk_def = primary_key::get_primary_key(&exec.services.catalog, txn, target.table)?;
 	let mut encoder: Option<PrimaryKeyEncoder> = None;
-	let mut rotation = KeyRotation::default();
+	let mut rotation = pk_def.as_ref().map(|pk_def| KeyRotation::new(target, pk_def));
 	let mut prepared_rows: Vec<EncodedTableRowBuilder> = Vec::with_capacity(cast.len());
 	let mut partitions_out: Vec<Partition> = Vec::with_capacity(cast.len());
 	let mut pre_by_row: HashMap<RowNumber, EncodedBytes> = HashMap::new();
@@ -349,7 +349,7 @@ fn run_table_update(
 		}
 
 		let old_row = &old_rows[row_idx];
-		if let Some(pk_def) = &pk_def {
+		if let (Some(pk_def), Some(rotation)) = (&pk_def, &mut rotation) {
 			let encoder = match &mut encoder {
 				Some(encoder) => encoder,
 				None => encoder.insert(PrimaryKeyEncoder::new(pk_def, target.table)?),
@@ -362,7 +362,7 @@ fn run_table_update(
 				loaded = load_stored_shape(&exec.services.catalog, txn, target.table, shape_id)?;
 				&loaded
 			};
-			rotation.rotate(txn, target, shape, pre_shape, pk_def, encoder, old_row, &row, row_number)?;
+			rotation.rotate(encoder, (pre_shape, old_row), (shape, &row), row_number)?;
 		}
 
 		if has_returning {
@@ -374,6 +374,10 @@ fn run_table_update(
 		if let Some(p) = partition {
 			partitions_out.push(p);
 		}
+	}
+
+	if let Some(rotation) = &mut rotation {
+		rotation.check(txn)?;
 	}
 
 	if let Some(compiled) = &compiled {
@@ -395,7 +399,9 @@ fn run_table_update(
 		}
 	}
 
-	rotation.write(txn)?;
+	if let Some(rotation) = rotation {
+		rotation.write(txn)?;
+	}
 	let key_columns = encoder.as_ref().map(PrimaryKeyEncoder::key_columns).unwrap_or_default();
 	let stored = txn.update_table(
 		target.namespace.name(),
