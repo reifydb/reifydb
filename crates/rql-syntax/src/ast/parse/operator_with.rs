@@ -114,7 +114,11 @@ impl Parser {
 		if qualified {
 			return Ok(AstOperatorWithKey::Column(self.parse_column_identifier()?));
 		}
-		Ok(AstOperatorWithKey::Word(self.consume_identifier().map(|t| self.tokens.fragment(&t))?))
+		let word = match self.current()?.is_system_column() {
+			true => self.advance()?,
+			false => self.consume_identifier()?,
+		};
+		Ok(AstOperatorWithKey::Word(self.tokens.fragment(&word)))
 	}
 
 	pub(crate) fn parse_operator_with_value(&mut self) -> Result<AstOperatorWithValue, ValueError> {

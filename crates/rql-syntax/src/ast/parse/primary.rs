@@ -9,8 +9,7 @@ use crate::{
 			Ast,
 			create_object::AstRunTests,
 			expression::{
-				AstEnvironment, AstIdentity, AstRequire, AstRownum, AstSystemColumn, AstVariable,
-				AstWildcard,
+				AstEnvironment, AstIdentity, AstRequire, AstSystemColumn, AstVariable, AstWildcard,
 			},
 			query::{AstFrom, AstJoinType},
 		},
@@ -234,12 +233,6 @@ impl Parser {
 					}
 				}
 				Keyword::Return => Ok(Ast::Return(self.parse_return()?)),
-				Keyword::Rownum => {
-					let token = self.advance()?;
-					Ok(Ast::Rownum(AstRownum {
-						token: self.tokens.fragment(&token),
-					}))
-				}
 				_ => self.try_parse_keyword_as_function_call(),
 			},
 			_ => match current {

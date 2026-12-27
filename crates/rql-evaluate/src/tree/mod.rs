@@ -32,7 +32,6 @@ use reifydb_value::{
 		constraint::{Constraint, precision::Precision, scale::Scale},
 		decimal::arith::ArithOp,
 		identity::IdentityId,
-		system_columns::SystemColumn,
 		value_type::{
 			ValueType,
 			field::{FieldType, is_sumtype_tag_type},
@@ -88,13 +87,7 @@ impl<'a> Layout<'a> {
 	}
 
 	pub fn resolve(&self, name: &str) -> Option<usize> {
-		let bare = name.strip_prefix('#').unwrap_or(name);
-		SystemColumn::ALL
-			.into_iter()
-			.find(|column| &column.name()[1..] == bare)
-			.and_then(|column| self.index_of(column.name()))
-			.or_else(|| self.index_of(name))
-			.or_else(|| self.sumtype_tag_index(name))
+		self.index_of(name).or_else(|| self.sumtype_tag_index(name))
 	}
 
 	pub(crate) fn is_sumtype_tag(&self, index: usize) -> bool {

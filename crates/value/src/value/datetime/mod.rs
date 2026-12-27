@@ -18,6 +18,7 @@ use crate::{
 	value::{
 		date::{Date, month_days::MonthDays},
 		duration::Duration,
+		system_columns::SystemColumn,
 		temporal::parse::datetime::parse_datetime,
 		time::Time,
 	},
@@ -29,7 +30,7 @@ const NANOS_PER_MICRO: i64 = 1_000;
 const NANOS_PER_DAY: i64 = 86_400 * NANOS_PER_SECOND;
 const ORDER_SIGN_BIT: u64 = 1 << 63;
 
-pub static TIME_COLUMN_NAME: &str = "time";
+pub static TIME_COLUMN_NAME: &str = SystemColumn::Time.name();
 
 #[repr(transparent)]
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]

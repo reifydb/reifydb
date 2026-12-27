@@ -55,10 +55,7 @@ use reifydb_value::{
 	err,
 	error::{ValueError, diagnostic::query::duplicate_field},
 	fragment::Fragment,
-	value::{
-		row_number::ROW_NUMBER_COLUMN_NAME,
-		value_type::{name_length::TypeNameLength, size::TypeSize},
-	},
+	value::value_type::{name_length::TypeNameLength, size::TypeSize},
 };
 
 pub struct ExpressionCompiler {}
@@ -219,28 +216,7 @@ impl ExpressionCompiler {
 			Ast::Variable(var) => Ok(Expression::Variable(VariableExpression {
 				fragment: var.token.to_owned(),
 			})),
-			Ast::Rownum(_rownum) => {
-				let column = ColumnIdentifier {
-					object: ColumnObject::Qualified {
-						namespace: Fragment::Internal {
-							text: Arc::from("_context"),
-						},
-						name: Fragment::Internal {
-							text: Arc::from("_context"),
-						},
-					},
-					name: Fragment::Internal {
-						text: Arc::from(ROW_NUMBER_COLUMN_NAME),
-					},
-				};
-				Ok(Expression::Column(ColumnExpression(column)))
-			}
 			Ast::SystemColumn(node) => {
-				let token = node.token.to_owned();
-				let name = match token.text().strip_prefix('#') {
-					Some(stripped) => token.sub_fragment(1, stripped.len()),
-					None => token,
-				};
 				let column = ColumnIdentifier {
 					object: ColumnObject::Qualified {
 						namespace: Fragment::Internal {
@@ -250,7 +226,7 @@ impl ExpressionCompiler {
 							text: Arc::from("_context"),
 						},
 					},
-					name,
+					name: node.token.to_owned(),
 				};
 				Ok(Expression::Column(ColumnExpression(column)))
 			}

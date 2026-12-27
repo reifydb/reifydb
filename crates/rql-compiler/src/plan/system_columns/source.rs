@@ -10,7 +10,6 @@ use reifydb_model::interface::{
 		view::ResolvedView,
 	},
 };
-use reifydb_rql_plan::nodes::InlineDataNode;
 use reifydb_value::value::system_columns::SystemColumn;
 
 use crate::plan::system_columns::{Found, Mode, Scope, Unmet};
@@ -31,24 +30,10 @@ pub(crate) enum Source<'a> {
 	Series(&'a ResolvedSeries),
 	Queue(&'a ResolvedQueue),
 	Dictionary,
-	InlineData(&'a InlineDataNode),
+	InlineData,
 }
 
 impl Source<'_> {
-	fn has_user_column(&self, name: &str) -> bool {
-		match self {
-			Source::Table(table) => table.columns().iter().any(|column| column.name == name),
-			Source::View(view) => view.columns().iter().any(|column| column.name == name),
-			Source::RingBuffer(ringbuffer) => ringbuffer.columns().iter().any(|column| column.name == name),
-			Source::Series(series) => series.columns().iter().any(|column| column.name == name),
-			Source::Queue(queue) => queue.columns().iter().any(|column| column.name == name),
-			Source::Dictionary => name == "id" || name == "value",
-			Source::InlineData(node) => {
-				node.rows.rows().iter().flatten().any(|alias| alias.alias.0.text() == name)
-			}
-		}
-	}
-
 	fn lacks(&self, column: SystemColumn, mode: Mode) -> Option<String> {
 		let flow_lacks = match mode {
 			Mode::Query => false,
@@ -116,7 +101,7 @@ impl Source<'_> {
 				object_lacks("queue", queue.namespace().name(), queue.name(), column, false)
 			}
 			Source::Dictionary => Some(format!("dictionaries have no {column}")),
-			Source::InlineData(_) => Some(format!("inline data has no {column}")),
+			Source::InlineData => Some(format!("inline data has no {column}")),
 		}
 	}
 }
@@ -133,9 +118,6 @@ fn object_lacks(kind: &str, namespace: &str, name: &str, column: SystemColumn, u
 pub(crate) fn resolve(source: Source<'_>, scope: &Scope) -> Found {
 	let mut found = Found::default();
 	for reference in &scope.references {
-		if source.has_user_column(&reference.column.name()[1..]) {
-			continue;
-		}
 		match source.lacks(reference.column, scope.mode) {
 			Some(note) => found.unmet.push(Unmet {
 				reference: reference.clone(),

@@ -222,17 +222,10 @@ pub(crate) fn access_column_name(expression: &Expression) -> Option<&str> {
 }
 
 pub(crate) fn resolve_column<'a>(layout: &'a RowLayout, name: &str) -> Option<&'a LayoutColumn> {
-	let bare = name.strip_prefix('#').unwrap_or(name);
-	let find = |wanted: &str| layout.columns().iter().find(|column| column.name == wanted);
-	SystemColumn::ALL
-		.into_iter()
-		.find(|column| &column.name()[1..] == bare)
-		.and_then(|column| find(column.name()))
-		.or_else(|| find(name))
-		.or_else(|| {
-			let tag = format!("{name}_tag");
-			layout.columns().iter().find(|column| column.name == tag && column.field_type.sumtype.is_some())
-		})
+	layout.columns().iter().find(|column| column.name == name).or_else(|| {
+		let tag = format!("{name}_tag");
+		layout.columns().iter().find(|column| column.name == tag && column.field_type.sumtype.is_some())
+	})
 }
 
 pub(crate) fn kept_rows(first_admitted: DateTime, rows: &SideRows) -> Vec<usize> {

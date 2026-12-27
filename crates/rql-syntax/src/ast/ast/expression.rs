@@ -182,11 +182,6 @@ pub struct AstVariable {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AstRownum {
-	pub token: Fragment,
-}
-
-#[derive(Debug, Clone, PartialEq)]
 pub struct AstSystemColumn {
 	pub token: Fragment,
 }

@@ -9,7 +9,7 @@ use crate::{Expression, identifier::ColumnIdentifier, syntax::to_label_syntax};
 pub fn display_label(expr: &Expression) -> Fragment {
 	match expr {
 		Expression::Alias(alias) => alias.alias.0.clone(),
-		Expression::Column(column) => column.0.name.clone(),
+		Expression::Column(column) => column.0.label(),
 		_ => {
 			let label = to_label_syntax(expr)
 				.and_then(|tree| print_label(&tree))

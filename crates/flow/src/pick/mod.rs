@@ -33,17 +33,12 @@ pub struct BoundPick {
 	order: Option<RowSlot>,
 }
 
-fn system_named(name: &str) -> Option<SystemColumn> {
-	let bare = name.strip_prefix('#').unwrap_or(name);
-	SystemColumn::ALL.into_iter().find(|column| &column.name()[1..] == bare)
-}
-
 fn system_slot(layout: &RowLayout, column: SystemColumn) -> Option<RowSlot> {
 	layout.position(column.name()).map(|index| layout.columns()[index].slot)
 }
 
 fn refuse(column: &Fragment, right: &str) -> ValueError {
-	match system_named(column.text()) {
+	match SystemColumn::from_name(column.text()) {
 		Some(SystemColumn::Time) => error!(join_pick_without_time(column.clone(), right)),
 		_ => error!(join_pick_column_not_found(column.clone(), right)),
 	}
@@ -59,14 +54,12 @@ fn prefers(ordering: Ordering, direction: &SortDirection) -> bool {
 impl PickKey {
 	fn bind(layout: &RowLayout, key: &SortKey, right: &str) -> Result<Self, ValueError> {
 		let name = key.column.text();
-		let user = layout.user_columns().find(|column| column.name == name).map(|column| column.slot);
-		let system = || system_named(name).and_then(|column| system_slot(layout, column));
-		let slot = user.or_else(system).ok_or_else(|| refuse(&key.column, right))?;
+		let index = layout.position(name).ok_or_else(|| refuse(&key.column, right))?;
 		Ok(Self {
 			column: key.column.clone(),
-			slot,
+			slot: layout.columns()[index].slot,
 			direction: key.direction.clone(),
-			system: user.is_none(),
+			system: SystemColumn::from_name(name).is_some(),
 		})
 	}
 

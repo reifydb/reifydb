@@ -310,10 +310,9 @@ impl ExpressionCompiler {
 				let left = Self::compile(*ast.left)?;
 				let field_name = match *ast.right {
 					Ast::Nop => return Err(AstError::UnexpectedEof.into()),
-					ref name @ (Ast::Identifier(_)
-					| Ast::Literal(_)
-					| Ast::Rownum(_)
-					| Ast::SystemColumn(_)) => name.token().to_owned(),
+					ref name @ (Ast::Identifier(_) | Ast::Literal(_) | Ast::SystemColumn(_)) => {
+						name.token().to_owned()
+					}
 					ref other => {
 						return Err(AstError::UnexpectedToken {
 							expected: "field name".to_string(),

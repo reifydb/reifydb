@@ -30,8 +30,8 @@ fn a_duplicate_column_name_reads_the_first_match() {
 }
 
 #[test]
-fn a_system_column_named_without_its_hash_reads_the_system_column() {
-	// Without the system column rule, rownum would resolve to a user column or not resolve at all.
+fn a_system_column_is_read_with_its_hash_and_named_without_it() {
+	// The result must carry the plain name, otherwise every client sees a renamed column.
 	let mut recorded = Recorded::inline(&[
 		"\"rownum\" FieldType { value_type: Uint64, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"7\", \"8\"]",
 	]);
@@ -41,8 +41,8 @@ fn a_system_column_named_without_its_hash_reads_the_system_column() {
 		col("a", ValueType::Int32, vec![Value::Int32(1), Value::Int32(2)]),
 	]);
 
-	let lowered = env.lowered(&column("rownum"), input.clone()).unwrap();
-	let old = recorded.old(&env, &column("rownum"), input).unwrap();
+	let lowered = env.lowered(&column("#rownum"), input.clone()).unwrap();
+	let old = recorded.old(&env, &column("#rownum"), input).unwrap();
 
 	assert_eq!(strings(&lowered), vec!["7", "8"]);
 	assert_eq!(lowered.0, "rownum");

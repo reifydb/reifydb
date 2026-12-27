@@ -274,9 +274,6 @@ impl Printer<'_> {
 			Ast::StatementExpression(_) => Err(PrintError::Unsupported {
 				construct: "statement expression",
 			}),
-			Ast::Rownum(_) => Err(PrintError::Unsupported {
-				construct: "rownum",
-			}),
 			Ast::SystemColumn(column) => {
 				self.out.push_str(column.token.text());
 				Ok(())

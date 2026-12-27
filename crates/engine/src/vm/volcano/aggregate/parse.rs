@@ -116,19 +116,19 @@ fn parse_group_keys(by: &[Expression]) -> Result<(Vec<String>, Vec<Projection>),
 	let mut keys = Vec::new();
 	let mut projections = Vec::new();
 	for expression in by {
-		let name = match expression {
-			Expression::Column(column) => &column.0.name,
-			Expression::AccessSource(access) => &access.column.name,
+		let read = match expression {
+			Expression::Column(column) => column.column(),
+			Expression::AccessSource(access) => &access.column,
 			other => {
 				return Err(error!(operation::aggregate_group_by_not_column(
 					other.full_fragment_owned()
 				)));
 			}
 		};
-		keys.push(name.text().to_string());
+		keys.push(read.name.text().to_string());
 		projections.push(Projection::Group {
-			column: name.text().to_string(),
-			alias: name.clone(),
+			column: read.name.text().to_string(),
+			alias: read.label(),
 		});
 	}
 	Ok((keys, projections))

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::interface::resolved::object::ResolvedObject;
 use reifydb_rql_expression::{
 	Expression,
 	constant::ConstantExpression,
@@ -38,7 +37,7 @@ fn push_filter(filter: FilterNode, input: Input) -> QueryTree {
 		QueryTree::Map {
 			node,
 			input: Some(inner),
-		} if passes_map(&filter, &node, &inner) => QueryTree::Map {
+		} if passes_map(&filter, &node) => QueryTree::Map {
 			node,
 			input: Some(Box::new(push_filter(filter, inner))),
 		},
@@ -67,10 +66,10 @@ fn blocks_moving(filter: &FilterNode) -> bool {
 	filter.condition.exists(|e| matches!(e, Expression::AccessSource(_)))
 }
 
-fn passes_map(filter: &FilterNode, map: &MapNode, input: &QueryTree) -> bool {
+fn passes_map(filter: &FilterNode, map: &MapNode) -> bool {
 	column_refs(&filter.condition).iter().all(|r| {
 		let name = r.name.text();
-		(is_system_column(name) && user_column_below(input, name) == Some(false))
+		SystemColumn::from_name(name).is_some()
 			|| map.map.iter().any(|e| matches!(e, Expression::Column(c) if c.0.name.text() == name))
 	})
 }
@@ -332,65 +331,8 @@ fn map_inputs(tree: QueryTree) -> QueryTree {
 	}
 }
 
-fn user_column_below(tree: &QueryTree, name: &str) -> Option<bool> {
-	match tree {
-		QueryTree::SourceScan {
-			node,
-		} => match &node.source {
-			ResolvedObject::Dictionary(_) => None,
-			source => Some(source.find_column(name).is_some()),
-		},
-		QueryTree::Filter {
-			input,
-			..
-		}
-		| QueryTree::Order {
-			input,
-			..
-		}
-		| QueryTree::Take {
-			input,
-			..
-		}
-		| QueryTree::Distinct {
-			input,
-			..
-		}
-		| QueryTree::Gate {
-			input,
-			..
-		}
-		| QueryTree::Patch {
-			input: Some(input),
-			..
-		} => user_column_below(input, name),
-		QueryTree::Extend {
-			node,
-			input,
-		} => {
-			if node.extend.iter().any(|e| display_label(e).text() == name) {
-				return Some(true);
-			}
-			match input {
-				Some(input) => user_column_below(input, name),
-				None => Some(false),
-			}
-		}
-		QueryTree::Map {
-			node,
-			..
-		} => Some(node.map.iter().any(|e| display_label(e).text() == name)),
-		_ => None,
-	}
-}
-
 fn is_true(condition: &Expression) -> bool {
 	matches!(condition, Expression::Constant(constant @ ConstantExpression::Bool { .. }) if matches!(constant.to_value(), Ok(Value::Bool(true))))
-}
-
-fn is_system_column(name: &str) -> bool {
-	let bare = name.strip_prefix('#').unwrap_or(name);
-	SystemColumn::ALL.iter().any(|c| &c.name()[1..] == bare)
 }
 
 #[cfg(test)]

@@ -369,7 +369,6 @@ fn ast_kind(ast: &Ast) -> &'static str {
 		Ast::Window(_) => "Window",
 		Ast::StatementExpression(_) => "StatementExpression",
 		Ast::Environment(_) => "Environment",
-		Ast::Rownum(_) => "Rownum",
 		Ast::SystemColumn(_) => "SystemColumn",
 		Ast::DefFunction(_) => "DefFunction",
 		Ast::Return(_) => "Return",

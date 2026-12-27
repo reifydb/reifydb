@@ -9,7 +9,7 @@ pub(crate) mod reference;
 pub(crate) mod source;
 
 use reifydb_model::{error::diagnostic::query::column_not_found, interface::resolved::object::ResolvedObject};
-use reifydb_rql_expression::{Expression, name::display_label};
+use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::nodes::{ReturningScanNode, ScalarNode};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
 
@@ -130,13 +130,6 @@ impl Scope {
 		self
 	}
 
-	fn supplied_by(mut self, expressions: &[Expression]) -> Self {
-		let labels: Vec<Option<SystemColumn>> =
-			expressions.iter().map(|expression| system_column(display_label(expression).text())).collect();
-		self.references.retain(|reference| !labels.contains(&Some(reference.column)));
-		self
-	}
-
 	fn columns(&self) -> Vec<SystemColumn> {
 		self.references.iter().map(|reference| reference.column).collect()
 	}
@@ -158,9 +151,8 @@ impl Scope {
 			.into_iter()
 			.filter(|column| {
 				*column == SystemColumn::RowNumbers
-					|| ((columns.contains(column)
-						|| self.kept.contains(column) || self.named.contains(column))
-						&& !consumed.contains(column))
+					|| columns.contains(column) || self.kept.contains(column)
+					|| (self.named.contains(column) && !consumed.contains(column))
 			})
 			.collect()
 	}
@@ -172,11 +164,6 @@ fn consumed(expressions: &[Expression]) -> Vec<SystemColumn> {
 		.map(|reference| reference.column)
 		.filter(|column| *column != SystemColumn::RowNumbers)
 		.collect()
-}
-
-fn system_column(name: &str) -> Option<SystemColumn> {
-	let bare = name.strip_prefix('#').unwrap_or(name);
-	SystemColumn::ALL.into_iter().find(|column| &column.name()[1..] == bare)
 }
 
 fn statement(plan: &mut PhysicalPlan, scope: Scope) -> Result<Vec<SystemColumn>, ValueError> {
@@ -222,7 +209,7 @@ fn visit(plan: &mut PhysicalPlan, scope: Scope) -> Result<Found, ValueError> {
 		PhysicalPlan::Returning(node) => {
 			Ok(visit(&mut node.post, scope.clone())?.merge(optional(&mut node.pre, scope)?))
 		}
-		PhysicalPlan::InlineData(node) => Ok(resolve(Source::InlineData(node), &scope)),
+		PhysicalPlan::InlineData(_) => Ok(resolve(Source::InlineData, &scope)),
 		PhysicalPlan::RowPointLookup(node) => Ok(lookup(&node.source, &scope)),
 		PhysicalPlan::RowRangeScan(node) => Ok(lookup(&node.source, &scope)),
 		PhysicalPlan::PendingAccess(node) => visit(&mut node.chosen, scope),
@@ -245,7 +232,7 @@ fn visit(plan: &mut PhysicalPlan, scope: Scope) -> Result<Found, ValueError> {
 				.columns
 				.iter()
 				.filter_map(|column| {
-					system_column(column.name()).map(|system| Reference {
+					SystemColumn::from_name(column.name()).map(|system| Reference {
 						column: system,
 						fragment: column.identifier().clone(),
 					})
@@ -255,19 +242,17 @@ fn visit(plan: &mut PhysicalPlan, scope: Scope) -> Result<Found, ValueError> {
 		}
 		PhysicalPlan::Assert(node) => optional(&mut node.input, scope.with(references(&node.conditions))),
 		PhysicalPlan::Map(node) => {
-			let scope = scope.supplied_by(&node.map);
 			node.forward = scope.projection_forward();
 			Ok(optional(&mut node.input, scope.with(references(&node.map)))?.without_named())
 		}
 		PhysicalPlan::Scalar(ScalarNode::Expression(_)) => Ok(Found::default()),
 		PhysicalPlan::Extend(node) => {
 			let consumed = consumed(&node.extend);
-			let scope = scope.supplied_by(&node.extend).with(references(&node.extend));
+			let scope = scope.with(references(&node.extend));
 			Ok(optional(&mut node.input, scope)?.without_consumed(&consumed))
 		}
 		PhysicalPlan::Patch(node) => {
 			let consumed = consumed(&node.assignments);
-			let scope = scope.supplied_by(&node.assignments);
 			node.forward = scope.forward_without(&consumed);
 			Ok(optional(&mut node.input, scope.with(references(&node.assignments)))?
 				.without_consumed(&consumed))

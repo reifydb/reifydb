@@ -405,8 +405,8 @@ fn two_like_expressions_at_different_spans_each_report_their_own_span() {
 }
 
 #[test]
-fn a_bare_name_resolves_to_the_system_column_first() {
-	// A bare system name must pick the system column over a user column, otherwise rownum reads user data.
+fn a_bare_name_resolves_to_the_user_column_and_a_hashed_one_to_the_system_column() {
+	// Each name must find only its own column, otherwise rownum reads the row number instead of user data.
 	let layout = RowLayout::overlay([
 		("rownum".to_string(), FieldType::from(ValueType::Int32)),
 		("x".to_string(), FieldType::from(ValueType::Int32)),
@@ -414,7 +414,7 @@ fn a_bare_name_resolves_to_the_system_column_first() {
 	])
 	.unwrap();
 	let layout = Layout::of(&layout);
-	assert_eq!(layout.resolve("rownum"), Some(2));
+	assert_eq!(layout.resolve("rownum"), Some(0));
 	assert_eq!(layout.resolve("#rownum"), Some(2));
 	assert_eq!(layout.resolve("x"), Some(1));
 	assert_eq!(layout.resolve("created_at"), None);

@@ -36,7 +36,7 @@ const INDEX_AND_CONSTRAINTS = [
 
 const MISC_OPERATIONS = [
     'exists', 'replace', 'cascade', 'restrict', 'to', 'pause', 'resume',
-    'query', 'rename', 'rownum', 'dictionary', 'for', 'output', 'append',
+    'query', 'rename', 'dictionary', 'for', 'output', 'append',
     'assert', 'patch',
 ];
 

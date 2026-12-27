@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::fragment::Fragment;
+use reifydb_value::{fragment::Fragment, value::system_columns::SystemColumn};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -25,6 +25,13 @@ impl ColumnIdentifier {
 		Self {
 			object: ColumnObject::Alias(alias),
 			name,
+		}
+	}
+
+	pub fn label(&self) -> Fragment {
+		match SystemColumn::from_name(self.name.text()) {
+			Some(column) => self.name.sub_fragment(1, column.name().len() - 1),
+			None => self.name.clone(),
 		}
 	}
 

@@ -21,8 +21,8 @@ fn sort_by_a_system_column_survives_fusion_with_take() {
 	// `sort | take` compiles to a top-k node, which must resolve system columns exactly as a bare sort does.
 	let t = seeded();
 
-	let sorted = t.query("FROM test::rows | sort {rownum:ASC}");
-	let fused = t.query("FROM test::rows | sort {rownum:ASC} | take 5");
+	let sorted = t.query("FROM test::rows | sort {#rownum:ASC}");
+	let fused = t.query("FROM test::rows | sort {#rownum:ASC} | take 5");
 
 	assert_eq!(ids(&sorted), ids(&fused), "adding a take must not change which rows a system-column sort returns");
 }
@@ -32,7 +32,7 @@ fn top_k_orders_by_time_when_it_is_the_sort_key() {
 	// Without system-column resolution the top-k node reports the key as an unknown column and the query fails.
 	let t = seeded();
 
-	let frames = t.query("FROM test::rows | sort {#time:DESC, rownum:DESC} | take 2");
+	let frames = t.query("FROM test::rows | sort {#time:DESC, #rownum:DESC} | take 2");
 
 	assert_eq!(ids(&frames), vec![5, 4], "tied #time must fall back to the highest row numbers");
 }
@@ -43,7 +43,7 @@ fn top_k_below_its_limit_takes_the_same_path_for_system_columns() {
 	// way.
 	let t = seeded();
 
-	let frames = t.query("FROM test::rows | sort {rownum:DESC} | take 100");
+	let frames = t.query("FROM test::rows | sort {#rownum:DESC} | take 100");
 
 	assert_eq!(ids(&frames), vec![5, 4, 3, 2, 1], "the under-limit path must honour the same system-column key");
 }

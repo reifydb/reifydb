@@ -1,18 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::str::FromStr;
-
 use reifydb_model::sort::SortKey;
 use reifydb_rql_expression::Expression;
-use reifydb_value::{fragment::Fragment, value::value_type::ValueType};
+use reifydb_value::{fragment::Fragment, value::system_columns::SystemColumn};
 
-use crate::plan::system_columns::{Reference, system_column};
+use crate::plan::system_columns::Reference;
 
 pub(crate) fn sort_references(keys: &[SortKey]) -> Vec<Reference> {
 	keys.iter()
 		.filter_map(|key| {
-			system_column(key.column.text()).map(|column| Reference {
+			SystemColumn::from_name(key.column.text()).map(|column| Reference {
 				column,
 				fragment: key.column.clone(),
 			})
@@ -29,7 +27,7 @@ pub(crate) fn references<'a>(expressions: impl IntoIterator<Item = &'a Expressio
 }
 
 fn push(name: &Fragment, found: &mut Vec<Reference>) {
-	if let Some(column) = system_column(name.text()) {
+	if let Some(column) = SystemColumn::from_name(name.text()) {
 		found.push(Reference {
 			column,
 			fragment: name.clone(),
@@ -42,9 +40,7 @@ fn collect(expression: &Expression, found: &mut Vec<Reference>) {
 		Expression::Column(column) => push(&column.0.name, found),
 		Expression::AccessSource(access) => push(&access.column.name, found),
 		Expression::Alias(alias) => collect(&alias.expression, found),
-		Expression::Call(call) => {
-			call.args.iter().filter(|arg| !names_a_type(arg)).for_each(|arg| collect(arg, found))
-		}
+		Expression::Call(call) => call.args.iter().for_each(|arg| collect(arg, found)),
 		Expression::Cast(cast) => collect(&cast.expression, found),
 		Expression::Prefix(prefix) => collect(&prefix.expression, found),
 		Expression::Add(e) => both(&e.left, &e.right, found),
@@ -88,10 +84,6 @@ fn collect(expression: &Expression, found: &mut Vec<Reference>) {
 		| Expression::Parameter(_)
 		| Expression::Variable(_) => {}
 	}
-}
-
-fn names_a_type(expression: &Expression) -> bool {
-	matches!(expression, Expression::Column(column) if ValueType::from_str(column.0.name.text()).is_ok())
 }
 
 fn both(left: &Expression, right: &Expression, found: &mut Vec<Reference>) {

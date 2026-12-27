@@ -284,7 +284,7 @@ impl Binder<'_, '_> {
 		if let Some(index) = self.layout.resolve(name) {
 			let (column_name, field_type) = self.layout.field(index);
 			let field = match column_name.starts_with('#') {
-				true => (name.to_string(), field_type),
+				true => (column.0.label().text().to_string(), field_type),
 				false => (column_name, field_type),
 			};
 			return self.read(index, field);

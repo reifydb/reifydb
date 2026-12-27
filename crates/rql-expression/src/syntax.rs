@@ -10,7 +10,7 @@ use reifydb_rql_syntax::{
 			expression::{
 				AstBetween, AstInfix, AstLiteralBoolean, AstLiteralDuration, AstLiteralNone,
 				AstLiteralNumber, AstLiteralTemporal, AstLiteralText, AstPrefix, AstPrefixOperator,
-				AstTuple, AstVariable, InfixOperator,
+				AstSystemColumn, AstTuple, AstVariable, InfixOperator,
 			},
 			query::{AstExtend, AstList, AstLiteral, AstMap},
 		},
@@ -20,7 +20,7 @@ use reifydb_rql_syntax::{
 };
 use reifydb_value::{
 	fragment::Fragment,
-	value::{constraint::Constraint, value_type::ValueType},
+	value::{constraint::Constraint, system_columns::SystemColumn, value_type::ValueType},
 };
 
 use crate::{
@@ -62,7 +62,13 @@ fn build(expr: &Expression, label: bool) -> Result<Ast, PrintError> {
 		}),
 		Expression::Constant(constant) => Ast::Literal(literal(constant, None)),
 		Expression::LiftedLiteral(lifted) => Ast::Literal(literal(&lifted.constant, Some(lifted.index))),
-		Expression::Column(column) => ident(&column.0.name),
+		Expression::Column(column) if label => ident(&column.0.label()),
+		Expression::Column(column) => match SystemColumn::from_name(column.0.name.text()) {
+			Some(_) => Ast::SystemColumn(AstSystemColumn {
+				token: column.0.name.clone(),
+			}),
+			None => ident(&column.0.name),
+		},
 		Expression::Add(e) => binary(InfixOperator::Add(op("+")), &e.left, &e.right, label)?,
 		Expression::Sub(e) => binary(InfixOperator::Subtract(op("-")), &e.left, &e.right, label)?,
 		Expression::Mul(e) => binary(InfixOperator::Multiply(op("*")), &e.left, &e.right, label)?,

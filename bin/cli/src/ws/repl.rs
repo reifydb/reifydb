@@ -244,7 +244,7 @@ fn print_frame_truncated(frame: &Frame, width_max: DisplayWidth) {
 	let mut natural_widths: Vec<usize> = Vec::new();
 
 	if has_row_numbers {
-		let header_width = "rownum".width();
+		let header_width = SystemColumn::RowNumbers.name().width();
 		let val_width_max =
 			row_numbers.iter().map(|rn| CellWidth::new(rn.width())).max().unwrap_or(CellWidth::new(0));
 		natural_widths.push(header_width.max(val_width_max.width()));
@@ -292,7 +292,7 @@ fn print_frame_truncated(frame: &Frame, width_max: DisplayWidth) {
 	let mut col_idx = 0;
 
 	if has_row_numbers && col_idx < num_cols_to_show {
-		let name = "rownum";
+		let name = SystemColumn::RowNumbers.name();
 		let w = natural_widths[col_idx];
 		let pad = w - name.width();
 		let l = pad / 2;

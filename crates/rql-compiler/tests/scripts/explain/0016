@@ -12,7 +12,7 @@ admin 'create table test::t16 { id: int32, a: int32 }'
 > +---------+-------------+---------+-----------+
 >
 
-query 'CALL rql::explain("from test::t16 map {id, a} filter {rownum == 1}")'
+query 'CALL rql::explain("from test::t16 map {id, a} filter {#rownum == 1}")'
 ---
 > +-------+---------+----------+------------------+-----------------------+
 > |  idx  |  depth  |  parent  |       kind       |        detail         |

@@ -20,7 +20,7 @@ use reifydb_value::{
 	error,
 	error::ValueError,
 	return_error,
-	value::{Value, sumtype::SumTypeId, system_columns::SystemColumn, value_type::ValueType},
+	value::{Value, sumtype::SumTypeId, value_type::ValueType},
 };
 use tracing::instrument;
 
@@ -118,23 +118,7 @@ fn build_key(key: &SortKey, column: &LayoutColumn) -> Result<OrderKey, ValueErro
 }
 
 pub(crate) fn resolve_layout_column(layout: &RowLayout, name: &str) -> Option<usize> {
-	let system = system_position(layout, name);
-	if system.is_some() {
-		return system;
-	}
-	let named = layout.position(name);
-	if named.is_some() {
-		return named;
-	}
-	sumtype_tag_position(layout, name)
-}
-
-fn system_position(layout: &RowLayout, name: &str) -> Option<usize> {
-	let bare = name.strip_prefix('#').unwrap_or(name);
-	SystemColumn::ALL
-		.into_iter()
-		.find(|column| &column.name()[1..] == bare)
-		.and_then(|column| layout.position(column.name()))
+	layout.position(name).or_else(|| sumtype_tag_position(layout, name))
 }
 
 pub(crate) fn sumtype_tag_position(layout: &RowLayout, name: &str) -> Option<usize> {

@@ -5,7 +5,9 @@ use std::{fmt, ops::Deref};
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de, de::Visitor};
 
-pub static ROW_NUMBER_COLUMN_NAME: &str = "rownum";
+use crate::value::system_columns::SystemColumn;
+
+pub static ROW_NUMBER_COLUMN_NAME: &str = SystemColumn::RowNumbers.name();
 
 #[repr(transparent)]
 #[derive(Debug, Copy, Clone, PartialOrd, PartialEq, Ord, Eq, Hash)]

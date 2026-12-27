@@ -153,8 +153,7 @@ fn ensure_pick_columns_exist(pick: Option<&JoinPick>, right: &QueryPlan, right_n
 	let system = [SystemColumn::RowNumbers, SystemColumn::Time];
 	for key in &pick.keys {
 		let name = key.column.text();
-		if right_names.iter().any(|column| column == name)
-			|| system.iter().any(|column| column.name()[1..] == *name.strip_prefix('#').unwrap_or(name))
+		if right_names.iter().any(|column| column == name) || system.iter().any(|column| column.name() == name)
 		{
 			continue;
 		}
