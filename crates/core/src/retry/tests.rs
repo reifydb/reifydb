@@ -3,7 +3,11 @@
 
 use std::cell::Cell;
 
-use reifydb_model::{execution::ExecutionResult, metrics::execution::ExecutionMetrics, retry::attempts::Attempts};
+use reifydb_model::{
+	execution::{ErrorOrigin, ExecutionResult},
+	metrics::execution::ExecutionMetrics,
+	retry::attempts::Attempts,
+};
 use reifydb_runtime::context::rng::Rng;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
@@ -18,6 +22,7 @@ fn ok() -> ExecutionResult {
 		frames: vec![],
 		named_system_columns: vec![],
 		error: None,
+		origin: None,
 		metrics: ExecutionMetrics::default(),
 	}
 }
@@ -38,6 +43,7 @@ fn err(code: &str) -> ExecutionResult {
 			cause: None,
 			operator_chain: None,
 		}))),
+		origin: Some(ErrorOrigin::Statement),
 		metrics: ExecutionMetrics::default(),
 	}
 }

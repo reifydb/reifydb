@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use axum::{extract::FromRef, http::HeaderValue};
 use reifydb_rql_graphql::compiler::compiler::plan::PlanLimits;
 use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorHandle};
 use reifydb_sub_server::state::AppState;
@@ -33,6 +34,13 @@ pub struct GraphqlServerState {
 	pub schemas: SchemaCache,
 	pub limits: GraphqlLimits,
 	pub graphiql: bool,
+	pub origins: Vec<HeaderValue>,
+}
+
+impl FromRef<GraphqlServerState> for AppState {
+	fn from_ref(state: &GraphqlServerState) -> Self {
+		state.state.clone()
+	}
 }
 
 pub struct GraphqlActorHandle {

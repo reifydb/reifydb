@@ -4,12 +4,13 @@
 use axum::{
 	Router,
 	extract::DefaultBodyLimit,
-	http::Method,
+	http::{HeaderValue, Method},
 	routing::{get, post},
 };
+use reifydb_sub_server::login::{handle_authenticate, handle_logout};
 use tower::limit::ConcurrencyLimitLayer;
 use tower_http::{
-	cors::{Any, CorsLayer},
+	cors::{AllowHeaders, AllowOrigin, CorsLayer},
 	trace::TraceLayer,
 };
 
@@ -28,11 +29,20 @@ pub fn router(state: GraphqlServerState) -> Router {
 			.route("/graphql/assets/{*file}", get(handle_asset)),
 		false => Router::new().route("/graphql", post(handle_query)),
 	};
-	let cors = CorsLayer::new().allow_origin(Any).allow_methods([Method::GET, Method::POST]).allow_headers(Any);
+	let cors = cors(&state.origins);
 	app.route("/health", get(handle_health))
+		.route("/v1/authenticate", post(handle_authenticate))
+		.route("/v1/logout", post(handle_logout))
 		.layer(DefaultBodyLimit::max(BODY_BYTES_MAX))
 		.layer(ConcurrencyLimitLayer::new(connections_max))
 		.layer(cors)
 		.layer(TraceLayer::new_for_http())
 		.with_state(state)
+}
+
+fn cors(origins: &[HeaderValue]) -> CorsLayer {
+	CorsLayer::new()
+		.allow_origin(AllowOrigin::list(origins.iter().cloned()))
+		.allow_methods([Method::GET, Method::POST])
+		.allow_headers(AllowHeaders::mirror_request())
 }

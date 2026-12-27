@@ -26,6 +26,7 @@ use crate::{
 		volcano::{
 			compile::source::extract_source_name_from_query,
 			query::{QueryContext, QueryNode},
+			scan::guarded::GuardedScan,
 		},
 	},
 };
@@ -64,6 +65,7 @@ pub(crate) fn compile_analyzed<'a>(
 pub(crate) fn built(node: Box<dyn QueryNode>, mode: Mode<'_>, scan: bool) -> Box<dyn QueryNode> {
 	match mode {
 		Mode::Analyze(recorder) if node.analyzed().is_none() => Box::new(Analyzed::new(node, recorder, scan)),
+		Mode::Run if scan => Box::new(GuardedScan::new(node)),
 		Mode::Run | Mode::Type(_) | Mode::Analyze(_) => node,
 	}
 }

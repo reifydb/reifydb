@@ -23,6 +23,7 @@ reifydb-runtime = { workspace = true }
 reifydb-sub-core = { workspace = true }
 reifydb-value = { workspace = true }
 
+axum = { workspace = true }
 futures-util = { workspace = true }
 indexmap = { workspace = true }
 libc = { workspace = true }

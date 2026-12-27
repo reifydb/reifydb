@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_engine::engine::StandardEngine;
-use reifydb_model::metrics::execution::ExecutionMetrics;
+use reifydb_model::{interface::catalog::policy::SessionOp, metrics::execution::ExecutionMetrics};
 use reifydb_rql_graphql::{parse::parse_document, plan_query};
 use reifydb_runtime::{
 	actor::{
@@ -17,6 +17,7 @@ use reifydb_value::{
 	error::ValueError,
 	value::{duration::Duration, identity::IdentityId},
 };
+use tracing::error;
 
 use crate::{
 	read::{Answered, Deadline, ReadLimits, is_expected, read},
@@ -73,6 +74,7 @@ impl GraphqlActor {
 			return Err(GraphqlResponse::unavailable());
 		}
 		let mut tx = self.engine.begin_query(identity).map_err(without_data)?;
+		self.engine.check_session(&mut tx, SessionOp::Query).map_err(session_refused)?;
 		let schema = self.schemas.get(&self.engine.catalog(), &mut tx).map_err(without_data)?;
 		let operation = request.operation.as_deref();
 		let plan = plan_query(&schema, &document, operation, &request.variables, self.limits.plan)?;
@@ -106,6 +108,18 @@ impl Actor for GraphqlActor {
 			GraphqlMessage::Stop => Directive::Stop,
 		}
 	}
+}
+
+fn session_refused(error: ValueError) -> GraphqlResponse {
+	let code = error.0.code.as_str();
+	if code == "SESSION_001" {
+		return GraphqlResponse::denied(error.0.message.clone());
+	}
+	if is_expected(&error) && !code.starts_with("POLICY_") {
+		return GraphqlResponse::unavailable();
+	}
+	error!("the session policy failed: {error}");
+	GraphqlResponse::denied("the session policy failed".to_string())
 }
 
 fn without_data(error: ValueError) -> GraphqlResponse {

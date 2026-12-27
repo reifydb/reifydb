@@ -28,6 +28,8 @@ use reifydb_value::{
 
 use crate::vm::services::Services;
 
+pub(crate) mod guarded;
+
 #[cfg(feature = "column")]
 pub mod column_block_sequence;
 #[cfg(feature = "column")]

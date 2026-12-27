@@ -168,7 +168,10 @@ impl QueryRun {
 				Step::Wait(wait)
 			}
 			Ok(Outcome::Done) => Step::Done(self.end(transaction, cursor.finish())),
-			Err(error) => Step::Done(self.end(transaction, cursor.fail(error))),
+			Err(error) => {
+				let identity = transaction.borrow().identity();
+				Step::Done(self.end(transaction, cursor.fail(error, identity)))
+			}
 		}
 	}
 

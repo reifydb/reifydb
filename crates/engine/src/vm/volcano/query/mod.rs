@@ -95,6 +95,10 @@ pub trait QueryNode: Send + Sync {
 	fn analyzed(&self) -> Option<&NodeStats> {
 		None
 	}
+
+	fn failed_in_scan(&self) -> bool {
+		self.children().iter().any(|child| child.failed_in_scan())
+	}
 }
 
 #[derive(Default)]
@@ -174,6 +178,10 @@ impl QueryNode for Box<dyn QueryNode> {
 
 	fn analyzed(&self) -> Option<&NodeStats> {
 		(**self).analyzed()
+	}
+
+	fn failed_in_scan(&self) -> bool {
+		(**self).failed_in_scan()
 	}
 }
 

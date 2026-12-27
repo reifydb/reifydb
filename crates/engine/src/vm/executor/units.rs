@@ -5,7 +5,7 @@ use std::{iter, sync::Arc, time::Duration as StdDuration};
 
 use reifydb_codec::frame::Frame;
 use reifydb_model::{
-	execution::ExecutionResult,
+	execution::{ErrorOrigin, ExecutionResult},
 	internal_error,
 	metrics::execution::{ExecutionMetrics, StatementMetrics},
 };
@@ -20,7 +20,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
-	value::{Value, duration::Duration, system_columns::SystemColumn},
+	value::{Value, duration::Duration, identity::IdentityId, system_columns::SystemColumn},
 };
 use tracing::instrument;
 
@@ -57,6 +57,7 @@ impl Emitted {
 			frames: self.frames,
 			named_system_columns: self.named_system_columns,
 			error: None,
+			origin: None,
 			metrics,
 		}
 	}
@@ -80,6 +81,7 @@ pub(crate) struct UnitCursor {
 	result: Vec<Frame>,
 	output: Emitted,
 	saw_output: bool,
+	failed_in_scan: bool,
 	metrics: Vec<StatementMetrics>,
 	io: Option<IoSlot>,
 }
@@ -147,6 +149,7 @@ impl UnitCursor {
 			result: vec![],
 			output: Emitted::default(),
 			saw_output: false,
+			failed_in_scan: false,
 			metrics: Vec::new(),
 			io: None,
 		}
@@ -163,7 +166,7 @@ impl UnitCursor {
 				outcome.expect_done();
 				self.finish()
 			}
-			Err(error) => self.fail(error),
+			Err(error) => self.fail(error, tx.identity()),
 		}
 	}
 
@@ -236,6 +239,7 @@ impl UnitCursor {
 	}
 
 	fn record(&mut self, mut active: ActiveUnit, run_result: Result<(), ValueError>) -> Result<(), ValueError> {
+		self.failed_in_scan = active.vm.failed_in_scan;
 		self.symbols = Some(active.vm.symbols);
 		let compiled = active.unit.compiled();
 		let run_result = run_result.map_err(|mut error| {
@@ -273,8 +277,12 @@ impl UnitCursor {
 		select_frames(self.saw_output, self.output, last).into_result(build_metrics(self.metrics))
 	}
 
-	pub(crate) fn fail(self, error: ValueError) -> ExecutionResult {
-		error_result(error, build_metrics(self.metrics))
+	pub(crate) fn fail(self, error: ValueError, identity: IdentityId) -> ExecutionResult {
+		let origin = match self.failed_in_scan {
+			true => ErrorOrigin::Scan,
+			false => ErrorOrigin::above_scan(identity),
+		};
+		error_result(error, origin, build_metrics(self.metrics))
 	}
 }
 
@@ -312,18 +320,19 @@ pub(crate) fn select_frames(saw_output: bool, output: Emitted, last: Emitted) ->
 }
 
 #[inline]
-pub(crate) fn error_result(error: ValueError, metrics: ExecutionMetrics) -> ExecutionResult {
+pub(crate) fn error_result(error: ValueError, origin: ErrorOrigin, metrics: ExecutionMetrics) -> ExecutionResult {
 	ExecutionResult {
 		frames: vec![],
 		named_system_columns: vec![],
 		error: Some(error),
+		origin: Some(origin),
 		metrics,
 	}
 }
 
-pub(crate) fn unexecuted_result(error: ValueError) -> ExecutionResult {
+pub(crate) fn unexecuted_result(error: ValueError, origin: ErrorOrigin) -> ExecutionResult {
 	let metrics = ExecutionMetrics::default();
-	error_result(error, metrics)
+	error_result(error, origin, metrics)
 }
 
 pub(crate) fn extract_rows_affected(result: &[Frame]) -> Result<u64, ValueError> {

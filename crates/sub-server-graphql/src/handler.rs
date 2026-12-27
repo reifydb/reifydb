@@ -13,14 +13,12 @@ use axum::{
 use reifydb_core::actors::server::Operation;
 use reifydb_runtime::context::clock::Instant;
 use reifydb_sub_server::{
+	auth::extract_identity,
 	dispatch::{Measured, dispatch_with},
 	execute::ExecuteError,
 	interceptor::{Protocol, RequestContext, RequestMetadata},
 };
-use reifydb_value::{
-	params::Params,
-	value::{duration::Duration, identity::IdentityId},
-};
+use reifydb_value::{params::Params, value::duration::Duration};
 
 use crate::{
 	actor::GraphqlMessage,
@@ -42,6 +40,10 @@ pub async fn handle_query(State(state): State<GraphqlServerState>, headers: Head
 			"the answer is application/graphql-response+json or application/json",
 		);
 	};
+	let identity = match extract_identity(state.state.auth_service(), &headers) {
+		Ok(identity) => identity,
+		Err(error) => return into_http(&GraphqlResponse::unidentified(error), media),
+	};
 	let request = match GraphqlRequest::from_body(&body) {
 		Ok(request) => request,
 		Err(error) => return into_http(&error.into(), media),
@@ -50,7 +52,7 @@ pub async fn handle_query(State(state): State<GraphqlServerState>, headers: Head
 		return into_http(&GraphqlResponse::too_long(state.limits.query_bytes_max), media);
 	}
 	let ctx = RequestContext {
-		identity: IdentityId::root(),
+		identity,
 		operation: Operation::Query,
 		rql: request.query.clone(),
 		params: Params::None,
@@ -113,6 +115,7 @@ pub fn into_http(response: &GraphqlResponse, media: MediaType) -> Response {
 		Outcome::NotReadable => StatusCode::BAD_REQUEST,
 		Outcome::Refused => StatusCode::UNPROCESSABLE_ENTITY,
 		Outcome::Denied => StatusCode::FORBIDDEN,
+		Outcome::Unidentified(error) => error.refusal().status,
 		Outcome::TimedOut => StatusCode::GATEWAY_TIMEOUT,
 		Outcome::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
 	};

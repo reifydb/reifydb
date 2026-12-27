@@ -16,6 +16,8 @@ pub mod ephemeral_subscription;
 pub mod execute;
 pub mod format;
 pub mod interceptor;
+#[cfg(not(reifydb_single_threaded))]
+pub mod login;
 pub mod response;
 pub mod rql_length;
 pub mod state;

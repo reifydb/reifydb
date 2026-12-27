@@ -43,6 +43,7 @@ pub struct Vm {
 	pub(crate) emitted_scalar: Option<(Variable, String)>,
 	pub(crate) call_result_column: Option<String>,
 	pub(crate) suspended: Option<Suspended>,
+	pub(crate) failed_in_scan: bool,
 
 	pub(crate) ops: BoundOps,
 
@@ -72,6 +73,7 @@ impl Vm {
 			emitted_scalar: None,
 			call_result_column: None,
 			suspended: None,
+			failed_in_scan: false,
 			ops: BoundOps::new(),
 			params,
 			params_hidden: false,

@@ -10,7 +10,7 @@ use reifydb_core::event::{
 };
 use reifydb_model::{
 	common::CommitVersion,
-	execution::ExecutionResult,
+	execution::{ErrorOrigin, ExecutionResult},
 	interface::{
 		catalog::object::ObjectId,
 		change::{Change, ChangeOrigin},
@@ -128,6 +128,7 @@ impl AdminTransaction {
 				frames: vec![],
 				named_system_columns: vec![],
 				error: Some(e),
+				origin: Some(ErrorOrigin::Statement),
 				metrics: Default::default(),
 			};
 		}

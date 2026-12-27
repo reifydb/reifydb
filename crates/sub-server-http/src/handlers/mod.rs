@@ -13,13 +13,10 @@ use reifydb_codec::{
 	frame::Frame,
 	json::{to::convert_frames, types::ResponseFrame},
 };
-use reifydb_core::actors::server::{
-	Operation, ServerAuthResponse, ServerLogoutResponse, ServerMessage, method_not_enabled_reason,
-};
+use reifydb_core::actors::server::Operation;
 use reifydb_model::metrics::execution::ExecutionMetrics;
-use reifydb_runtime::actor::reply::reply_channel;
 use reifydb_sub_server::{
-	auth::{AuthError, extract_identity_from_auth_header},
+	auth::extract_identity,
 	binding::dispatch_binding,
 	claim::{WireClaimRequest, native::dispatch_claim},
 	dispatch::dispatch,
@@ -28,7 +25,7 @@ use reifydb_sub_server::{
 	response::{CONTENT_TYPE_FRAMES, CONTENT_TYPE_RBCF, encode_frames_rbcf, resolve_response_json},
 	wire::WireParams,
 };
-use reifydb_value::{params::Params, value::identity::IdentityId};
+use reifydb_value::params::Params;
 use serde::{Deserialize, Serialize};
 use serde_json::to_string;
 use tracing::{debug_span, instrument};
@@ -73,194 +70,6 @@ pub async fn health() -> (StatusCode, Json<HealthResponse>) {
 			status: "ok",
 		}),
 	)
-}
-
-#[derive(Debug, Serialize)]
-pub struct LogoutResponse {
-	pub status: String,
-}
-
-#[derive(Debug, Deserialize)]
-pub struct AuthenticateRequest {
-	pub method: String,
-
-	#[serde(default)]
-	pub credentials: HashMap<String, String>,
-}
-
-#[derive(Debug, Serialize)]
-pub struct AuthenticateResponse {
-	pub status: String,
-
-	#[serde(skip_serializing_if = "Option::is_none")]
-	pub token: Option<String>,
-
-	#[serde(skip_serializing_if = "Option::is_none")]
-	pub identity: Option<String>,
-
-	#[serde(skip_serializing_if = "Option::is_none")]
-	pub challenge_id: Option<String>,
-
-	#[serde(skip_serializing_if = "Option::is_none")]
-	pub payload: Option<HashMap<String, String>>,
-
-	#[serde(skip_serializing_if = "Option::is_none")]
-	pub reason: Option<String>,
-}
-
-pub async fn handle_authenticate(
-	State(state): State<HttpServerState>,
-	headers: HeaderMap,
-	Json(request): Json<AuthenticateRequest>,
-) -> Result<Response, SubServerHttpError> {
-	let caller = extract_identity(&state, &headers)?;
-	let auth_response = send_authenticate(&state, request, caller).await?;
-
-	match auth_response {
-		ServerAuthResponse::Authenticated {
-			identity,
-			token,
-		} => Ok((
-			StatusCode::OK,
-			Json(AuthenticateResponse {
-				status: "authenticated".to_string(),
-				token: Some(token),
-				identity: Some(identity.to_string()),
-				challenge_id: None,
-				payload: None,
-				reason: None,
-			}),
-		)
-			.into_response()),
-		ServerAuthResponse::Challenge {
-			challenge_id,
-			payload,
-		} => Ok((
-			StatusCode::OK,
-			Json(AuthenticateResponse {
-				status: "challenge".to_string(),
-				token: None,
-				identity: None,
-				challenge_id: Some(challenge_id),
-				payload: Some(payload),
-				reason: None,
-			}),
-		)
-			.into_response()),
-		ServerAuthResponse::Failed {
-			reason,
-		} => Ok((
-			StatusCode::UNAUTHORIZED,
-			Json(AuthenticateResponse {
-				status: "failed".to_string(),
-				token: None,
-				identity: None,
-				challenge_id: None,
-				payload: None,
-				reason: Some(reason),
-			}),
-		)
-			.into_response()),
-		ServerAuthResponse::MethodNotEnabled {
-			method,
-		} => Ok((
-			StatusCode::FORBIDDEN,
-			Json(AuthenticateResponse {
-				status: "method_not_enabled".to_string(),
-				token: None,
-				identity: None,
-				challenge_id: None,
-				payload: None,
-				reason: Some(method_not_enabled_reason(&method)),
-			}),
-		)
-			.into_response()),
-		ServerAuthResponse::Error(error) => Ok((
-			if error.is_caller_mistake {
-				StatusCode::BAD_REQUEST
-			} else {
-				StatusCode::INTERNAL_SERVER_ERROR
-			},
-			Json(AuthenticateResponse {
-				status: "failed".to_string(),
-				token: None,
-				identity: None,
-				challenge_id: None,
-				payload: None,
-				reason: Some(error.reason),
-			}),
-		)
-			.into_response()),
-	}
-}
-
-#[inline]
-async fn send_authenticate(
-	state: &HttpServerState,
-	request: AuthenticateRequest,
-	caller: IdentityId,
-) -> Result<ServerAuthResponse, SubServerHttpError> {
-	let (reply, receiver) = reply_channel();
-	let (actor_ref, _handle) = state.spawn_actor();
-	actor_ref
-		.send(ServerMessage::Authenticate {
-			caller,
-			method: request.method,
-			credentials: request.credentials,
-			reply,
-		})
-		.ok()
-		.ok_or_else(|| SubServerHttpError::Internal("actor mailbox closed".into()))?;
-
-	receiver.recv().await.map_err(|_| SubServerHttpError::Internal("actor stopped".into()))
-}
-
-pub async fn handle_logout(
-	State(state): State<HttpServerState>,
-	headers: HeaderMap,
-) -> Result<Response, SubServerHttpError> {
-	let token = extract_bearer_token(&headers)?;
-	let logout_response = send_logout(&state, token).await?;
-
-	match logout_response {
-		ServerLogoutResponse::Ok => Ok((
-			StatusCode::OK,
-			Json(LogoutResponse {
-				status: "ok".to_string(),
-			}),
-		)
-			.into_response()),
-		ServerLogoutResponse::InvalidToken => Err(SubServerHttpError::Auth(AuthError::InvalidToken)),
-		ServerLogoutResponse::Error(reason) => Err(SubServerHttpError::Internal(reason)),
-	}
-}
-
-#[inline]
-fn extract_bearer_token(headers: &HeaderMap) -> Result<&str, SubServerHttpError> {
-	let auth_header =
-		headers.get("authorization").ok_or(SubServerHttpError::Auth(AuthError::MissingCredentials))?;
-	let auth_str = auth_header.to_str().map_err(|_| SubServerHttpError::Auth(AuthError::InvalidHeader))?;
-	let token = auth_str.strip_prefix("Bearer ").ok_or(SubServerHttpError::Auth(AuthError::InvalidHeader))?.trim();
-
-	if token.is_empty() {
-		return Err(SubServerHttpError::Auth(AuthError::InvalidToken));
-	}
-	Ok(token)
-}
-
-#[inline]
-async fn send_logout(state: &HttpServerState, token: &str) -> Result<ServerLogoutResponse, SubServerHttpError> {
-	let (reply, receiver) = reply_channel();
-	let (actor_ref, _handle) = state.spawn_actor();
-	actor_ref
-		.send(ServerMessage::Logout {
-			token: token.to_string(),
-			reply,
-		})
-		.ok()
-		.ok_or_else(|| SubServerHttpError::Internal("actor mailbox closed".into()))?;
-
-	receiver.recv().await.map_err(|_| SubServerHttpError::Internal("actor stopped".into()))
 }
 
 fn build_metadata(headers: &HeaderMap) -> RequestMetadata {
@@ -310,7 +119,7 @@ pub async fn handle_queue_claim(
 	headers: HeaderMap,
 	Json(request): Json<WireClaimRequest>,
 ) -> Result<Response, SubServerHttpError> {
-	let identity = extract_identity(&state, &headers)?;
+	let identity = extract_identity(state.auth_service(), &headers)?;
 	let metadata = build_metadata(&headers);
 	let request = request.into_claim_request().map_err(SubServerHttpError::BadRequest)?;
 
@@ -345,7 +154,7 @@ fn build_request_context(
 	headers: &HeaderMap,
 	request: StatementRequest,
 ) -> Result<RequestContext, SubServerHttpError> {
-	let identity = extract_identity(state, headers)?;
+	let identity = extract_identity(state.auth_service(), headers)?;
 	let metadata = build_metadata(headers);
 	let params = match request.params {
 		None => Params::None,
@@ -391,18 +200,6 @@ fn encode_query_response(frames: Vec<Frame>, format_params: &FormatParams) -> Re
 	}
 }
 
-#[instrument(name = "http::extract_identity", level = "trace", skip_all)]
-fn extract_identity(state: &HttpServerState, headers: &HeaderMap) -> Result<IdentityId, SubServerHttpError> {
-	if let Some(auth_header) = headers.get("authorization") {
-		let auth_str = auth_header.to_str().map_err(|_| SubServerHttpError::Auth(AuthError::InvalidHeader))?;
-
-		return extract_identity_from_auth_header(state.auth_service(), auth_str)
-			.map_err(SubServerHttpError::Auth);
-	}
-
-	Ok(IdentityId::anonymous())
-}
-
 pub async fn handle_binding(
 	State(state): State<HttpServerState>,
 	Path(path): Path<String>,
@@ -417,7 +214,7 @@ pub async fn handle_binding(
 	let (procedure, namespace) = find_binding_targets(&state, &binding)?;
 	let params = coerce_binding_params(&procedure, &path_captures, &query_params)?;
 
-	let identity = extract_identity(&state, &headers)?;
+	let identity = extract_identity(state.auth_service(), &headers)?;
 	let metadata = build_metadata(&headers);
 
 	let (frames, metrics) =

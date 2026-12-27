@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use reifydb_model::interface::catalog::policy::SessionOp;
 use reifydb_runtime::{
 	context::{RuntimeContext, clock::Clock, rng::Rng, transaction::TransactionContext},
 	version_epoch::VersionEpoch,
@@ -10,7 +11,7 @@ use reifydb_runtime::{
 use reifydb_transaction::{
 	TransactionId,
 	commit::DeferredFlowCommit,
-	transaction::{admin::AdminTransaction, command::CommandTransaction, query::QueryTransaction},
+	transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction, query::QueryTransaction},
 };
 use reifydb_value::{error::ValueError, reifydb_assertions, value::identity::IdentityId};
 use tracing::instrument;
@@ -87,6 +88,10 @@ impl StandardEngine {
 		let mut transaction = QueryTransaction::new(multi, single, context);
 		self.equip_query(&mut transaction);
 		Ok(transaction)
+	}
+
+	pub fn check_session(&self, tx: &mut QueryTransaction, operation: SessionOp) -> Result<(), ValueError> {
+		self.executor.check_session(&mut Transaction::Query(tx), operation)
 	}
 
 	fn equip_query(&self, transaction: &mut QueryTransaction) {

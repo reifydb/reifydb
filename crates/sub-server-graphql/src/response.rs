@@ -4,6 +4,7 @@
 use std::fmt::Write;
 
 use reifydb_rql_graphql::{RqlGraphqlError, document::position::Pos, parse::error::ParseError};
+use reifydb_sub_server::auth::AuthError;
 use reifydb_value::value::Value;
 use serde_json::to_string;
 
@@ -34,6 +35,7 @@ pub enum Outcome {
 	NotReadable,
 	Refused,
 	Denied,
+	Unidentified(AuthError),
 	TimedOut,
 	Unavailable,
 }
@@ -80,6 +82,11 @@ impl GraphqlResponse {
 
 	pub fn denied(message: String) -> Self {
 		Self::without_data(Outcome::Denied, message, Vec::new())
+	}
+
+	pub fn unidentified(error: AuthError) -> Self {
+		let message = error.refusal().message.to_string();
+		Self::without_data(Outcome::Unidentified(error), message, Vec::new())
 	}
 
 	pub fn too_long(bytes_max: usize) -> Self {
@@ -206,6 +213,10 @@ impl Found {
 			Answer::Failed(_) if self.errors.len() == ERRORS_MAX => self.left_out += 1,
 			Answer::Failed(error) => {
 				let (ReadError::Rql {
+					pos,
+					..
+				}
+				| ReadError::PolicyFailed {
 					pos,
 					..
 				}

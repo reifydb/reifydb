@@ -3,9 +3,8 @@
 
 use std::ops::Deref;
 
-use reifydb_core::actors::server::ServerMessage;
-use reifydb_runtime::actor::mailbox::ActorRef;
-use reifydb_sub_server::{actor::ServerActorHandle, state::AppState};
+use axum::extract::FromRef;
+use reifydb_sub_server::state::AppState;
 
 #[derive(Clone)]
 pub struct HttpServerState {
@@ -22,9 +21,11 @@ impl HttpServerState {
 	pub fn state(&self) -> &AppState {
 		&self.state
 	}
+}
 
-	pub fn spawn_actor(&self) -> (ActorRef<ServerMessage>, ServerActorHandle) {
-		self.state.spawn_server_actor()
+impl FromRef<HttpServerState> for AppState {
+	fn from_ref(state: &HttpServerState) -> Self {
+		state.state.clone()
 	}
 }
 

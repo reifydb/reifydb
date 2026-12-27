@@ -14,7 +14,10 @@ use reifydb_catalog::{catalog::Catalog, vtable::system::operator_libary::Operato
 use reifydb_codec::frame::Frame;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_model::metrics::execution::ExecutionMetrics;
-use reifydb_model::{execution::ExecutionResult, interface::catalog::policy::SessionOp};
+use reifydb_model::{
+	execution::{ErrorOrigin, ExecutionResult},
+	interface::catalog::policy::SessionOp,
+};
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_compiler::compiler::CompilationResult;
 use reifydb_rql_evaluate::stack::SymbolTable;
@@ -131,7 +134,7 @@ impl Executor {
 		}
 		let symbols = match self.prepare(tx, &params, operation) {
 			Ok(symbols) => symbols,
-			Err(error) => return Started::Finished(unexecuted_result(error)),
+			Err(error) => return Started::Finished(unexecuted_result(error, ErrorOrigin::Statement)),
 		};
 		let start_compile = self.0.runtime_context.clock.instant();
 		match self.compile_query(tx, rql) {
@@ -143,9 +146,9 @@ impl Executor {
 				Transaction::Admin(_) | Transaction::Test(_) => {
 					Started::Units(UnitCursor::incremental(state, params, symbols))
 				}
-				Transaction::Command(_) | Transaction::Query(_) => {
-					Started::Finished(unexecuted_result(ddl_requires_admin_txn()))
-				}
+				Transaction::Command(_) | Transaction::Query(_) => Started::Finished(
+					unexecuted_result(ddl_requires_admin_txn(), ErrorOrigin::Statement),
+				),
 			},
 			Err(error) if operation == Some(SessionOp::Command) => {
 				Started::Finished(self.handle_command_compile_error(error))
@@ -169,6 +172,11 @@ impl Executor {
 		Ok(symbols)
 	}
 
+	pub(crate) fn check_session(&self, tx: &mut Transaction<'_>, operation: SessionOp) -> Result<(), ValueError> {
+		self.prepare(tx, &Params::None, Some(operation))?;
+		Ok(())
+	}
+
 	#[inline]
 	#[cfg_attr(reifydb_single_threaded, allow(unused_variables))]
 	fn handle_rql_compile_error(
@@ -182,20 +190,23 @@ impl Executor {
 		if let Ok(Some(frames)) = self.try_forward_remote_query(tx, &err, rql, params.clone()) {
 			return forwarded_result(frames);
 		}
-		unexecuted_result(err)
+		unexecuted_result(err, ErrorOrigin::above_scan(tx.identity()))
 	}
 
 	fn handle_command_compile_error(&self, err: ValueError) -> ExecutionResult {
 		#[cfg(not(reifydb_single_threaded))]
 		if self.0.remote_registry.is_some() && remote::is_remote_query(&err) {
-			return unexecuted_result(ValueError(Box::new(Diagnostic {
-				code: "REMOTE_002".to_string(),
-				message: "Write operations on remote namespaces are not supported".to_string(),
-				help: Some("Use the remote instance directly for write operations".to_string()),
-				..Default::default()
-			})));
+			return unexecuted_result(
+				ValueError(Box::new(Diagnostic {
+					code: "REMOTE_002".to_string(),
+					message: "Write operations on remote namespaces are not supported".to_string(),
+					help: Some("Use the remote instance directly for write operations".to_string()),
+					..Default::default()
+				})),
+				ErrorOrigin::Statement,
+			);
 		}
-		unexecuted_result(err)
+		unexecuted_result(err, ErrorOrigin::Statement)
 	}
 }
 

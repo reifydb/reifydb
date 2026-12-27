@@ -4,15 +4,35 @@
 use std::{ops::Deref, sync::Arc};
 
 use reifydb_codec::{frame::Frame, row::layout::RowLayout};
-use reifydb_value::{error::ValueError, value::system_columns::SystemColumn};
+use reifydb_value::{
+	error::ValueError,
+	value::{identity::IdentityId, system_columns::SystemColumn},
+};
 
 use crate::{internal_err, metrics::execution::ExecutionMetrics};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ErrorOrigin {
+	Scan,
+	Policy,
+	Statement,
+}
+
+impl ErrorOrigin {
+	pub fn above_scan(identity: IdentityId) -> Self {
+		match identity.is_privileged() {
+			true => ErrorOrigin::Statement,
+			false => ErrorOrigin::Policy,
+		}
+	}
+}
 
 #[derive(Debug)]
 pub struct ExecutionResult {
 	pub frames: Vec<Frame>,
 	pub named_system_columns: Vec<Vec<SystemColumn>>,
 	pub error: Option<ValueError>,
+	pub origin: Option<ErrorOrigin>,
 	pub metrics: ExecutionMetrics,
 }
 
@@ -22,6 +42,7 @@ impl ExecutionResult {
 			frames: vec![],
 			named_system_columns: vec![],
 			error: Some(error),
+			origin: Some(ErrorOrigin::Statement),
 			metrics: ExecutionMetrics::default(),
 		}
 	}

@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_model::{execution::ExecutionResult, metrics::execution::ExecutionMetrics};
+use reifydb_model::{
+	execution::{ErrorOrigin, ExecutionResult},
+	metrics::execution::ExecutionMetrics,
+};
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_compiler::compiler::CompilationResult;
 use reifydb_rql_evaluate::stack::SymbolTable;
@@ -30,7 +33,7 @@ impl Executor {
 		let prepared = self.prepare_test(txn, &cmd.params);
 		match prepared {
 			Ok(symbols) => self.compile_and_execute_test(txn, cmd, symbols),
-			Err(error) => unexecuted_result(error),
+			Err(error) => unexecuted_result(error, ErrorOrigin::Statement),
 		}
 	}
 
@@ -91,7 +94,7 @@ impl Executor {
 		) {
 			return forwarded_result(frames);
 		}
-		error_result(err, ExecutionMetrics::default())
+		error_result(err, ErrorOrigin::Statement, ExecutionMetrics::default())
 	}
 }
 

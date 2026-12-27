@@ -131,6 +131,10 @@ impl QueryInput {
 		self.drain.fill(&mut self.node, txn, &mut self.ctx)
 	}
 
+	pub(crate) fn failed_in_scan(&self) -> bool {
+		self.node.failed_in_scan()
+	}
+
 	pub(crate) fn finish(mut self) -> (Arc<RowLayout>, Vec<Row>) {
 		let rows = self.drain.take();
 		let columns = self.node.layout().columns();

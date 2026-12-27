@@ -5,14 +5,12 @@ use axum::{
 	Router,
 	routing::{any, get, post},
 };
+use reifydb_sub_server::login::{handle_authenticate, handle_logout};
 use tower::limit::ConcurrencyLimitLayer;
 use tower_http::trace::TraceLayer;
 
 use crate::{
-	handlers::{
-		handle_admin, handle_authenticate, handle_binding, handle_command, handle_logout, handle_query,
-		handle_queue_claim, health,
-	},
+	handlers::{handle_admin, handle_binding, handle_command, handle_query, handle_queue_claim, health},
 	state::HttpServerState,
 };
 

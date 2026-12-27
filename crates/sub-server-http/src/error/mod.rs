@@ -91,11 +91,7 @@ impl IntoResponse for SubServerHttpError {
 			if diag.rql.is_none() && !rql.is_empty() {
 				diag.with_rql(rql);
 			}
-			let status = if diag.code.starts_with("POLICY_") {
-				StatusCode::FORBIDDEN
-			} else {
-				StatusCode::BAD_REQUEST
-			};
+			let status = engine_status(&diag.code);
 			let body = Json(DiagnosticResponse {
 				diagnostic: WithSources {
 					value: diag,
@@ -105,23 +101,9 @@ impl IntoResponse for SubServerHttpError {
 		}
 
 		let (status, code, message) = match &self {
-			SubServerHttpError::Auth(AuthError::MissingCredentials) => {
-				(StatusCode::UNAUTHORIZED, "AUTH_REQUIRED", "Authentication required")
-			}
-			SubServerHttpError::Auth(AuthError::InvalidToken) => {
-				(StatusCode::UNAUTHORIZED, "INVALID_TOKEN", "Invalid authentication token")
-			}
-			SubServerHttpError::Auth(AuthError::Expired) => {
-				(StatusCode::UNAUTHORIZED, "TOKEN_EXPIRED", "Authentication token expired")
-			}
-			SubServerHttpError::Auth(AuthError::InvalidHeader) => {
-				(StatusCode::BAD_REQUEST, "INVALID_HEADER", "Malformed authorization header")
-			}
-			SubServerHttpError::Auth(AuthError::InsufficientPermissions) => {
-				(StatusCode::FORBIDDEN, "FORBIDDEN", "Insufficient permissions for this operation")
-			}
-			SubServerHttpError::Auth(AuthError::Internal) => {
-				(StatusCode::INTERNAL_SERVER_ERROR, "INTERNAL_ERROR", "Internal server error")
+			SubServerHttpError::Auth(error) => {
+				let refusal = error.refusal();
+				(refusal.status, refusal.code, refusal.message)
 			}
 			SubServerHttpError::Execute(ExecuteError::Timeout) => {
 				(StatusCode::GATEWAY_TIMEOUT, "QUERY_TIMEOUT", "Query execution timed out")
@@ -169,6 +151,13 @@ impl IntoResponse for SubServerHttpError {
 
 		let body = Json(ErrorResponse::new(code, message));
 		(status, body).into_response()
+	}
+}
+
+fn engine_status(code: &str) -> StatusCode {
+	match code.starts_with("POLICY_") || code == "SESSION_001" {
+		true => StatusCode::FORBIDDEN,
+		false => StatusCode::BAD_REQUEST,
 	}
 }
 

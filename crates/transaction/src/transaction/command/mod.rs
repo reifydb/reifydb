@@ -7,7 +7,7 @@ use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::{event::EventBus, marker::MarkerSink, util::ioc::IocContainer};
 use reifydb_model::{
 	common::CommitVersion,
-	execution::ExecutionResult,
+	execution::{ErrorOrigin, ExecutionResult},
 	interface::{
 		catalog::object::ObjectId,
 		change::{Change, ChangeOrigin},
@@ -162,6 +162,7 @@ impl CommandTransaction {
 				frames: vec![],
 				named_system_columns: vec![],
 				error: Some(e),
+				origin: Some(ErrorOrigin::Statement),
 				metrics: Default::default(),
 			};
 		}

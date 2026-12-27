@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use axum::http::HeaderValue;
 use reifydb_auth::service::AuthService;
 use reifydb_core::{interface::WithEventBus, util::ioc::IocContainer};
 use reifydb_engine::engine::StandardEngine;
+use reifydb_model::internal_error;
 use reifydb_runtime::{
 	actor::system::ActorSpawner,
 	context::{clock::Clock, rng::Rng},
@@ -31,6 +33,7 @@ pub struct GraphqlConfigurator {
 	pub(crate) query_timeout: Duration,
 	pub(crate) limits: GraphqlLimits,
 	pub(crate) graphiql: bool,
+	pub(crate) origins: Vec<String>,
 }
 
 impl Default for GraphqlConfigurator {
@@ -47,6 +50,7 @@ impl GraphqlConfigurator {
 			query_timeout: Duration::from_seconds(30).unwrap(),
 			limits: GraphqlLimits::default(),
 			graphiql: false,
+			origins: Vec::new(),
 		}
 	}
 
@@ -82,6 +86,11 @@ impl GraphqlConfigurator {
 
 	pub fn graphiql(mut self, enabled: bool) -> Self {
 		self.graphiql = enabled;
+		self
+	}
+
+	pub fn allow_origin(mut self, origin: impl Into<String>) -> Self {
+		self.origins.push(origin.into());
 		self
 	}
 }
@@ -123,8 +132,17 @@ impl SubsystemFactory for GraphqlSubsystemFactory {
 			schemas,
 			limits: configured.limits,
 			graphiql: configured.graphiql,
+			origins: parse_origins(&configured.origins)?,
 		};
 		let handle = ioc.resolve::<Handle>()?;
 		Ok(Box::new(GraphqlSubsystem::new(configured.bind_addr, state, handle)?))
 	}
+}
+
+fn parse_origins(origins: &[String]) -> Result<Vec<HeaderValue>, ValueError> {
+	let parse = |origin: &String| match HeaderValue::from_str(origin) {
+		Ok(value) if origin != "*" => Ok(value),
+		_ => Err(internal_error!("'{}' is not a web address", origin)),
+	};
+	origins.iter().map(parse).collect()
 }

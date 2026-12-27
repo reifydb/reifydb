@@ -58,7 +58,13 @@ impl Vm {
 			Suspended::Query {
 				input,
 				..
-			} => input.fill(&mut tx.reborrow())?,
+			} => match input.fill(&mut tx.reborrow()) {
+				Ok(pending) => pending,
+				Err(error) => {
+					self.failed_in_scan = input.failed_in_scan();
+					return Err(error);
+				}
+			},
 			Suspended::Dml {
 				input,
 				..
