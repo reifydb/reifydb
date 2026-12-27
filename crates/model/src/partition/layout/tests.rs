@@ -11,7 +11,7 @@ use reifydb_value::value::{
 
 use super::*;
 use crate::{
-	interface::catalog::{column::ColumnIndex, id::column::ColumnId},
+	interface::catalog::id::column::ColumnId,
 	partition::{PARTITION_KEY_LIMIT, partition_of_exact_values},
 };
 
@@ -74,7 +74,6 @@ fn columns() -> Vec<Column> {
 				TypeSpec::bare(ValueType::Utf8),
 			),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: Some(MINTS),
 		},
@@ -83,7 +82,6 @@ fn columns() -> Vec<Column> {
 			name: "day".to_string(),
 			constraint: TypeConstraint::of(ValueType::Int32),
 			properties: vec![],
-			index: ColumnIndex(1),
 			auto_increment: false,
 			dictionary_id: None,
 		},

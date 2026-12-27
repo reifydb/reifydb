@@ -3,11 +3,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
-	id::object::NamespaceId,
-	vtable::VTable,
-};
+use reifydb_model::interface::catalog::{column::Column, id::object::NamespaceId, vtable::VTable};
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
 use crate::system::ids::{columns::procedures::in_process::*, vtable::PROCEDURES_IN_PROCESS};
@@ -26,7 +22,6 @@ pub fn procedures_in_process() -> Arc<VTable> {
 					name: "id".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
-					index: ColumnIndex(0),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -35,7 +30,6 @@ pub fn procedures_in_process() -> Arc<VTable> {
 					name: "namespace_id".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
-					index: ColumnIndex(1),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -44,7 +38,6 @@ pub fn procedures_in_process() -> Arc<VTable> {
 					name: "name".to_string(),
 					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
-					index: ColumnIndex(2),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -53,7 +46,6 @@ pub fn procedures_in_process() -> Arc<VTable> {
 					name: "handler_name".to_string(),
 					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
-					index: ColumnIndex(3),
 					auto_increment: false,
 					dictionary_id: None,
 				},

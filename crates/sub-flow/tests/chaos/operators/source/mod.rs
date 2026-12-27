@@ -27,7 +27,7 @@ use reifydb_model::{
 	common::{CommitVersion, TimeSource},
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex},
+			column::Column,
 			flow::OperatorId,
 			id::{
 				buffer::RingBufferId,
@@ -162,7 +162,6 @@ fn columns(dictionary: DictionaryId) -> Vec<Column> {
 			name: SYMBOL_COLUMN.to_string(),
 			constraint: TypeConstraint::of(ValueType::Utf8),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: Some(dictionary),
 		},
@@ -171,7 +170,6 @@ fn columns(dictionary: DictionaryId) -> Vec<Column> {
 			name: VALUE_COLUMN.to_string(),
 			constraint: TypeConstraint::of(ValueType::Int64),
 			properties: vec![],
-			index: ColumnIndex(1),
 			auto_increment: false,
 			dictionary_id: None,
 		},

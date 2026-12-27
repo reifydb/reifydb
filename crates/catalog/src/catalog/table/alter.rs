@@ -12,7 +12,7 @@ use crate::{
 	CatalogStore,
 	catalog::{Catalog, table::TableColumnToCreate},
 	error::{CatalogError, kind::CatalogObjectKind},
-	store::{column::create::ColumnToCreate, definition::column_index},
+	store::{column::create::ColumnToCreate, definition::reject_too_many_columns},
 };
 
 impl Catalog {
@@ -25,22 +25,11 @@ impl Catalog {
 		namespace_name: &str,
 	) -> Result<Table, ValueError> {
 		self.alter_table_with_tracking(txn, table_id, |txn, pre| {
-			let index = column_index(
+			reject_too_many_columns(
 				CatalogObjectKind::Table,
 				&column.name.with_text(&pre.name),
-				pre.columns.len(),
+				pre.columns.len() + 1,
 			)?;
-			for (position, existing) in pre.columns.iter().enumerate() {
-				if usize::from(*existing.index) != position {
-					let position = column_index(CatalogObjectKind::Table, &column.name, position)?;
-					CatalogStore::move_column(
-						txn,
-						ObjectId::Table(table_id),
-						existing.id,
-						position,
-					)?;
-				}
-			}
 			CatalogStore::create_column(
 				txn,
 				table_id,
@@ -51,7 +40,6 @@ impl Catalog {
 					column: column.name.text().to_string(),
 					constraint: column.constraint,
 					properties: column.properties,
-					index,
 					auto_increment: column.auto_increment,
 					dictionary_id: column.dictionary_id,
 				},

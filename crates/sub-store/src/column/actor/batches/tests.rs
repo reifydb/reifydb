@@ -12,7 +12,7 @@ use reifydb_extension::block_encoding::{
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
-		column::{Column, ColumnIndex},
+		column::Column,
 		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
 		series::{Series, SeriesEncoding, SeriesKey},
 	},
@@ -133,7 +133,6 @@ fn column(name: &str, ty: ValueType) -> Column {
 		name: name.into(),
 		constraint: TypeConstraint::of(ty),
 		properties: vec![],
-		index: ColumnIndex(0),
 		auto_increment: false,
 		dictionary_id: None,
 	}

@@ -4,7 +4,6 @@
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_model::{
 	interface::catalog::{
-		column::ColumnIndex,
 		id::{column::ColumnId, object::TableId},
 		property::{ColumnPropertyKind, ColumnSaturationStrategy},
 	},
@@ -35,7 +34,6 @@ fn test_create_column() {
 			column: "col_1".to_string(),
 			constraint: TypeConstraint::of(ValueType::Bool),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: None,
 		},
@@ -52,7 +50,6 @@ fn test_create_column() {
 			column: "col_2".to_string(),
 			constraint: TypeConstraint::of(ValueType::Int16),
 			properties: vec![],
-			index: ColumnIndex(1),
 			auto_increment: false,
 			dictionary_id: None,
 		},
@@ -89,7 +86,6 @@ fn test_create_column_with_auto_increment() {
 			column: "id".to_string(),
 			constraint: TypeConstraint::of(ValueType::Uint64),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: true,
 			dictionary_id: None,
 		},
@@ -119,7 +115,6 @@ fn test_auto_increment_invalid_type() {
 			column: "name".to_string(),
 			constraint: TypeConstraint::of(ValueType::Utf8),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: true,
 			dictionary_id: None,
 		},
@@ -140,7 +135,6 @@ fn test_auto_increment_invalid_type() {
 			column: "is_active".to_string(),
 			constraint: TypeConstraint::of(ValueType::Bool),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: true,
 			dictionary_id: None,
 		},
@@ -159,7 +153,6 @@ fn test_auto_increment_invalid_type() {
 			column: "price".to_string(),
 			constraint: TypeConstraint::of(ValueType::Float64),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: true,
 			dictionary_id: None,
 		},
@@ -184,7 +177,6 @@ fn test_column_already_exists() {
 			column: "col_1".to_string(),
 			constraint: TypeConstraint::of(ValueType::Bool),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: None,
 		},
@@ -201,7 +193,6 @@ fn test_column_already_exists() {
 			column: "col_1".to_string(),
 			constraint: TypeConstraint::of(ValueType::Bool),
 			properties: vec![],
-			index: ColumnIndex(1),
 			auto_increment: false,
 			dictionary_id: None,
 		},
@@ -223,7 +214,7 @@ fn test_digest_column_constraint_bytes_are_pinned() {
 	let mut txn = create_test_admin_transaction();
 	ensure_test_table(&mut txn);
 
-	let mut create = |name: &str, index: u8, constraint: TypeConstraint| {
+	let mut create = |name: &str, constraint: TypeConstraint| {
 		CatalogStore::create_column(
 			&mut txn,
 			TableId::persistent(1),
@@ -234,7 +225,6 @@ fn test_digest_column_constraint_bytes_are_pinned() {
 				column: name.to_string(),
 				constraint,
 				properties: vec![],
-				index: ColumnIndex(index),
 				auto_increment: false,
 				dictionary_id: None,
 			},
@@ -242,9 +232,8 @@ fn test_digest_column_constraint_bytes_are_pinned() {
 		.unwrap()
 		.id
 	};
-	let plain = create("plain", 0, TypeConstraint::of(ValueType::digest(ValueType::Duration, 10_000)));
-	let optional =
-		create("optional", 1, TypeConstraint::optional_of(ValueType::digest(ValueType::Uint128, 100_000)));
+	let plain = create("plain", TypeConstraint::of(ValueType::digest(ValueType::Duration, 10_000)));
+	let optional = create("optional", TypeConstraint::optional_of(ValueType::digest(ValueType::Uint128, 100_000)));
 
 	assert_eq!(stored_type_and_constraint(&mut txn, plain), (vec![30, 18, 0x10, 0x27, 0, 0], vec![0]));
 	assert_eq!(
@@ -268,7 +257,6 @@ fn a_created_column_reports_exactly_the_properties_stored_for_it() {
 			column: "saturating".to_string(),
 			constraint: TypeConstraint::of(ValueType::Int16),
 			properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::Error)],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: None,
 		},

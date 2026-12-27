@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
-	id::column::ColumnId,
-};
+use reifydb_model::interface::catalog::{column::Column, id::column::ColumnId};
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
 use super::*;
@@ -28,7 +25,6 @@ fn plain(names: &[&str]) -> Vec<Column> {
 			name: n.to_string(),
 			constraint: TypeConstraint::of(ValueType::Utf8),
 			properties: vec![],
-			index: ColumnIndex(i as u8),
 			auto_increment: false,
 			dictionary_id: None,
 		})

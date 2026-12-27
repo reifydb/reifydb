@@ -169,10 +169,9 @@ fn pinned() -> Vec<Pin> {
 				field("object", ValueType::Uint64, 9, 8),
 				field("name", ValueType::Utf8, 17, 8),
 				field("value_type", ValueType::Blob, 25, 8),
-				field("index", ValueType::Uint8, 33, 1),
-				field("auto_increment", ValueType::Bool, 34, 1),
-				field("constraint", ValueType::Blob, 35, 8),
-				field("dictionary_id", ValueType::Uint64, 43, 8),
+				field("auto_increment", ValueType::Bool, 33, 1),
+				field("constraint", ValueType::Blob, 34, 8),
+				field("dictionary_id", ValueType::Uint64, 42, 8),
 			],
 		),
 		(
@@ -181,7 +180,6 @@ fn pinned() -> Vec<Pin> {
 			vec![
 				field("id", ValueType::Uint64, 1, 8),
 				field("name", ValueType::Utf8, 9, 8),
-				field("index", ValueType::Uint8, 17, 1),
 			],
 		),
 		(
@@ -709,7 +707,7 @@ fn structurally_identical_shapes_share_one_layout() {
 	// a smaller group means one index shape drifted away from its identical siblings
 	let id_name: Vec<&str> =
 		pinned().iter().filter(|(_, shape, _)| **shape == *BINDING_NAMESPACE_SHAPE).map(|(n, ..)| *n).collect();
-	assert_eq!(id_name.len(), 17, "the id/name index shapes must stay interchangeable by layout");
+	assert_eq!(id_name.len(), 18, "the id/name index shapes must stay interchangeable by layout");
 
 	let flow_id: Vec<&str> =
 		pinned().iter().filter(|(_, shape, _)| **shape == *FLOW_EDGE_BY_FLOW_SHAPE).map(|(n, ..)| *n).collect();

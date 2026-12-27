@@ -97,7 +97,7 @@ pub(crate) fn create_durable_subscription(
 		allowed,
 	)?;
 
-	let sort = extract_view_sort(&plan.as_clause, &plan.subscription, &plan.columns)?;
+	let sort = extract_view_sort(&plan.as_clause, &plan.columns);
 	let view = services.catalog.create_deferred_view_allowing(
 		txn,
 		ViewToCreate {

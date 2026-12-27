@@ -3,11 +3,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
-	id::object::NamespaceId,
-	vtable::VTable,
-};
+use reifydb_model::interface::catalog::{column::Column, id::object::NamespaceId, vtable::VTable};
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
 use super::ids::{columns::queue_partitions::*, vtable::QUEUE_PARTITIONS};
@@ -26,7 +22,6 @@ pub fn queue_partitions() -> Arc<VTable> {
 					name: "queue_id".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
-					index: ColumnIndex(0),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -35,7 +30,6 @@ pub fn queue_partitions() -> Arc<VTable> {
 					name: "partition".to_string(),
 					constraint: TypeConstraint::of(ValueType::Blob),
 					properties: vec![],
-					index: ColumnIndex(1),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -44,7 +38,6 @@ pub fn queue_partitions() -> Arc<VTable> {
 					name: "depth".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
-					index: ColumnIndex(2),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -53,7 +46,6 @@ pub fn queue_partitions() -> Arc<VTable> {
 					name: "in_flight".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
-					index: ColumnIndex(3),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -62,7 +54,6 @@ pub fn queue_partitions() -> Arc<VTable> {
 					name: "blocked_keys".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
-					index: ColumnIndex(4),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -71,7 +62,6 @@ pub fn queue_partitions() -> Arc<VTable> {
 					name: "dead".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
-					index: ColumnIndex(5),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -80,7 +70,6 @@ pub fn queue_partitions() -> Arc<VTable> {
 					name: "done".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
-					index: ColumnIndex(6),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -89,7 +78,6 @@ pub fn queue_partitions() -> Arc<VTable> {
 					name: "oldest_due_at".to_string(),
 					constraint: TypeConstraint::of(ValueType::DateTime),
 					properties: vec![],
-					index: ColumnIndex(7),
 					auto_increment: false,
 					dictionary_id: None,
 				},

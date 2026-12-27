@@ -11,7 +11,7 @@ use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex},
+			column::Column,
 			dictionary::Dictionary,
 			id::{
 				column::ColumnId,
@@ -72,7 +72,6 @@ fn sink() -> SinkSeriesViewOperator {
 			name: "k".to_string(),
 			constraint: TypeConstraint::of(ValueType::Int32),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: None,
 		}],
@@ -170,7 +169,6 @@ fn region_sink_with_ttl() -> SinkSeriesViewOperator {
 		name: name.to_string(),
 		constraint: TypeConstraint::of(ty),
 		properties: vec![],
-		index: ColumnIndex(id as u8 - 1),
 		auto_increment: false,
 		dictionary_id: None,
 	};
@@ -286,7 +284,6 @@ fn sym_series(dictionary: &Dictionary) -> SinkSeriesViewOperator {
 		name: "k".to_string(),
 		constraint: TypeConstraint::of(ValueType::Int32),
 		properties: vec![],
-		index: ColumnIndex(0),
 		auto_increment: false,
 		dictionary_id: None,
 	};
@@ -295,7 +292,7 @@ fn sym_series(dictionary: &Dictionary) -> SinkSeriesViewOperator {
 		namespace: NamespaceId(1),
 		name: "s".to_string(),
 		kind: ViewKind::Deferred,
-		columns: vec![k, emit_sym_column(2, 1, dictionary)],
+		columns: vec![k, emit_sym_column(2, dictionary)],
 		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: vec![],

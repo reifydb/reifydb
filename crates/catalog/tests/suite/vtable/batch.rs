@@ -3,7 +3,7 @@
 
 use reifydb_catalog::vtable::Batch;
 use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
+	column::Column,
 	id::{column::ColumnId, object::NamespaceId},
 	vtable::{VTable, VTableId},
 };
@@ -19,7 +19,6 @@ fn optional_utf8_vtable() -> VTable {
 			name: "name".to_string(),
 			constraint: TypeConstraint::optional_of(ValueType::Utf8),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: None,
 		}],

@@ -17,6 +17,7 @@ use crate::{CatalogStore, store::column::shape::object_column};
 
 pub struct ColumnInfo {
 	pub column: Column,
+	pub ordinal: usize,
 	pub object_id: ObjectId,
 	pub is_view: bool,
 	pub entity_kind: &'static str,
@@ -46,7 +47,7 @@ impl CatalogStore {
 			result.push(Self::get_column(rx, id)?);
 		}
 
-		result.sort_by_key(|c| c.index);
+		result.sort_by_key(|c| c.id);
 
 		Ok(result)
 	}
@@ -57,9 +58,10 @@ impl CatalogStore {
 		let tables = CatalogStore::list_tables(rx)?;
 		for table in tables {
 			let columns = CatalogStore::list_columns(rx, table.id)?;
-			for column in columns {
+			for (ordinal, column) in columns.into_iter().enumerate() {
 				result.push(ColumnInfo {
 					column,
+					ordinal,
 					object_id: table.id.into(),
 					is_view: false,
 					entity_kind: "table",
@@ -72,9 +74,10 @@ impl CatalogStore {
 		let views = CatalogStore::list_views_all(rx)?;
 		for view in views {
 			let columns = CatalogStore::list_columns(rx, view.id())?;
-			for column in columns {
+			for (ordinal, column) in columns.into_iter().enumerate() {
 				result.push(ColumnInfo {
 					column,
+					ordinal,
 					object_id: view.id().into(),
 					is_view: true,
 					entity_kind: "view",
@@ -87,9 +90,10 @@ impl CatalogStore {
 		let ringbuffers = CatalogStore::list_ringbuffers(rx)?;
 		for ringbuffer in ringbuffers {
 			let columns = CatalogStore::list_columns(rx, ringbuffer.id)?;
-			for column in columns {
+			for (ordinal, column) in columns.into_iter().enumerate() {
 				result.push(ColumnInfo {
 					column,
+					ordinal,
 					object_id: ringbuffer.id.into(),
 					is_view: false,
 					entity_kind: "ring buffer",
@@ -101,9 +105,10 @@ impl CatalogStore {
 
 		let series = CatalogStore::list_series(rx)?;
 		for series in series {
-			for column in series.columns {
+			for (ordinal, column) in series.columns.into_iter().enumerate() {
 				result.push(ColumnInfo {
 					column,
+					ordinal,
 					object_id: series.id.into(),
 					is_view: false,
 					entity_kind: "series",
@@ -115,9 +120,10 @@ impl CatalogStore {
 
 		let queues = CatalogStore::list_queues(rx)?;
 		for queue in queues {
-			for column in queue.columns {
+			for (ordinal, column) in queue.columns.into_iter().enumerate() {
 				result.push(ColumnInfo {
 					column,
+					ordinal,
 					object_id: queue.id.into(),
 					is_view: false,
 					entity_kind: "queue",

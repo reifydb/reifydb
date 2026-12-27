@@ -137,6 +137,13 @@ fn is_stored_form(value: &Value, dictionary: &Dictionary, decoded: TypeRef) -> b
 	}
 }
 
+fn sort_column(columns: &[Column], key: &ViewSortKey) -> Result<usize, ValueError> {
+	match columns.iter().position(|column| column.id == key.column) {
+		Some(index) => Ok(index),
+		None => internal_err!("the view sort names column {} but the view has no such column", key.column.0),
+	}
+}
+
 pub fn value_sort_runs<T: Intern + ?Sized>(
 	txn: &mut T,
 	sort: &[ViewSortKey],
@@ -148,7 +155,7 @@ pub fn value_sort_runs<T: Intern + ?Sized>(
 	}
 	let mut runs: Vec<KeySerializer> = (0..rows.len()).map(|_| KeySerializer::new()).collect();
 	for key in sort {
-		let index = key.column.0 as usize;
+		let index = sort_column(columns, key)?;
 		let column = &columns[index];
 		let mut keys: Vec<Value> = (0..rows.len()).map(|row| rows.value(row, index).into_owned()).collect();
 		if let Some(id) = column.dictionary_id

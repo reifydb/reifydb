@@ -18,7 +18,7 @@ use reifydb_model::{
 	common::TimeSource,
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex},
+			column::Column,
 			id::{column::ColumnId, durability::Durability, object::NamespaceId},
 			partition::PartitionColumn as DeclaredPartition,
 			table::Table,
@@ -572,7 +572,6 @@ fn partition_columns(columns: &[PartitionColumn]) -> Vec<Column> {
 			name: name.to_string(),
 			constraint: constraint.clone(),
 			properties: vec![],
-			index: ColumnIndex(index as u8),
 			auto_increment: false,
 			dictionary_id: None,
 		})

@@ -4,10 +4,7 @@
 use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_model::{
 	common::TimeSource,
-	interface::catalog::{
-		column::{Column, ColumnIndex},
-		id::column::ColumnId,
-	},
+	interface::catalog::{column::Column, id::column::ColumnId},
 };
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
@@ -24,7 +21,6 @@ fn create_test_ringbuffer(id: RingBufferId, namespace: NamespaceId, name: &str) 
 				name: "id".to_string(),
 				constraint: TypeConstraint::of(ValueType::Int32),
 				properties: vec![],
-				index: ColumnIndex(0),
 				auto_increment: true,
 				dictionary_id: None,
 			},
@@ -33,7 +29,6 @@ fn create_test_ringbuffer(id: RingBufferId, namespace: NamespaceId, name: &str) 
 				name: "data".to_string(),
 				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
-				index: ColumnIndex(1),
 				auto_increment: false,
 				dictionary_id: None,
 			},

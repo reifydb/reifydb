@@ -119,7 +119,7 @@ pub(crate) fn create_deferred_windowed_view_group(
 		};
 		prefixes.push(member_prefix);
 
-		let sort = extract_view_sort(&as_clause, &member.view, &plan.columns)?;
+		let sort = extract_view_sort(&as_clause, &plan.columns);
 		let view = services.catalog.create_deferred_view(
 			txn,
 			ViewToCreate {

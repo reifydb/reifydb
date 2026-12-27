@@ -38,7 +38,7 @@ use reifydb_model::{
 	delta::RemoveVisibility,
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex},
+			column::Column,
 			flow::OperatorId,
 			id::{
 				column::ColumnId,
@@ -128,13 +128,12 @@ impl Layout {
 	}
 }
 
-fn column(id: u64, name: &str, ty: ValueType, index: u8) -> Column {
+fn column(id: u64, name: &str, ty: ValueType) -> Column {
 	Column {
 		id: ColumnId(id),
 		name: name.to_string(),
 		constraint: TypeConstraint::of(ty),
 		properties: vec![],
-		index: ColumnIndex(index),
 		auto_increment: false,
 		dictionary_id: None,
 	}
@@ -143,7 +142,7 @@ fn column(id: u64, name: &str, ty: ValueType, index: u8) -> Column {
 // Matches generator::shape so a corpus row coerces without conversion. No dictionary column: those
 // need a catalog-backed harness, and are recorded as uncovered rather than faked here.
 fn columns() -> Vec<Column> {
-	vec![column(1, GROUP_COLUMN, ValueType::Int32, 0), column(2, VALUE_COLUMN, ValueType::Int64, 1)]
+	vec![column(1, GROUP_COLUMN, ValueType::Int32), column(2, VALUE_COLUMN, ValueType::Int64)]
 }
 
 fn namespace() -> Namespace {

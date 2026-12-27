@@ -42,24 +42,24 @@ impl BaseVTable for SystemVirtualTableColumns {
 
 		let mut rows = Vec::new();
 		for vtable in VTableRegistry::list_vtables(txn)? {
-			for col in &vtable.columns {
+			for (ordinal, col) in vtable.columns.iter().enumerate() {
 				rows.push(vec![
 					Value::uint64(col.id.0),
 					Value::uint64(vtable.id.0),
 					Value::utf8(col.name.as_str()),
 					Value::utf8(type_constraint_text(&col.constraint)),
-					Value::uint16(u16::from(col.index.0)),
+					Value::uint16(ordinal as u16),
 				]);
 			}
 		}
 		for vtable in self.catalog.list_user_vtables() {
-			for col in &vtable.columns {
+			for (ordinal, col) in vtable.columns.iter().enumerate() {
 				rows.push(vec![
 					Value::uint64(col.id.0),
 					Value::uint64(vtable.id.0),
 					Value::utf8(col.name.as_str()),
 					Value::utf8(type_constraint_text(&col.constraint)),
-					Value::uint16(u16::from(col.index.0)),
+					Value::uint16(ordinal as u16),
 				]);
 			}
 		}

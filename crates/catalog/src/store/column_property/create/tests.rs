@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::interface::catalog::{
-	column::ColumnIndex,
 	id::{column::ColumnId, object::TableId},
 	property::{ColumnPropertyKind, ColumnSaturationStrategy},
 };
@@ -43,7 +42,6 @@ fn test_create_column_property_duplicate_error() {
 			column: "col1".to_string(),
 			constraint: TypeConstraint::of(ValueType::Int16),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: None,
 		},

@@ -7,9 +7,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
 	interface::catalog::{
-		column::{Column, ColumnIndex},
+		column::Column,
 		id::{
 			buffer::QueueId,
+			column::ColumnId,
 			object::{NamespaceId, ViewId},
 		},
 		key::PrimaryKey,
@@ -22,7 +23,7 @@ use crate::{
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ViewSortKey {
-	pub column: ColumnIndex,
+	pub column: ColumnId,
 	pub direction: SortDirection,
 }
 

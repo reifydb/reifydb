@@ -282,11 +282,9 @@ fn test_create_ringbuffer_preserves_column_order() {
 
 	assert_eq!(result.columns.len(), 3);
 	assert_eq!(result.columns[0].name, "first");
-	assert_eq!(result.columns[0].index.0, 0);
 	assert_eq!(result.columns[1].name, "second");
-	assert_eq!(result.columns[1].index.0, 1);
 	assert_eq!(result.columns[2].name, "third");
-	assert_eq!(result.columns[2].index.0, 2);
+	assert!(result.columns.is_sorted_by(|left, right| left.id < right.id));
 }
 
 use reifydb_model::common::TimeSource;

@@ -25,7 +25,6 @@ use reifydb_model::{
 	default::flow::LOOKUP_CACHE_ENTRIES_TESTING,
 	interface::{
 		catalog::{
-			column::ColumnIndex,
 			dictionary::Dictionary,
 			id::{column::ColumnId, object::ViewId},
 			partition::PartitionColumn,
@@ -375,7 +374,6 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 				Constraint::Dictionary(dictionary.id, dictionary.id_type.clone()),
 			),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: Some(dictionary.id),
 		},
@@ -384,7 +382,6 @@ fn lookup_partition_equals_the_partition_a_table_and_a_view_stored() {
 			name: "v".to_string(),
 			constraint: TypeConstraint::of(ValueType::Int32),
 			properties: vec![],
-			index: ColumnIndex(1),
 			auto_increment: false,
 			dictionary_id: None,
 		},

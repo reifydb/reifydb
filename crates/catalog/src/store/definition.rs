@@ -3,13 +3,14 @@
 
 use reifydb_model::{
 	common::TimeSource,
-	interface::catalog::{column::ColumnIndex, partition::PartitionColumn, series::SeriesEncoding},
+	interface::catalog::{partition::PartitionColumn, series::SeriesEncoding},
 };
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
 
 use crate::error::{CatalogError, kind::CatalogObjectKind};
 
 const PARTITION_BY_FIELD: &str = "partition_by";
+const COLUMNS_MAX: usize = 256;
 
 fn invalid(kind: CatalogObjectKind, name: &Fragment, field: &'static str, reason: &str) -> CatalogError {
 	CatalogError::InvalidDefinition {
@@ -21,11 +22,11 @@ fn invalid(kind: CatalogObjectKind, name: &Fragment, field: &'static str, reason
 	}
 }
 
-pub fn column_index(kind: CatalogObjectKind, name: &Fragment, position: usize) -> Result<ColumnIndex, ValueError> {
-	match u8::try_from(position) {
-		Ok(index) => Ok(ColumnIndex(index)),
-		Err(_) => Err(invalid(kind, name, "columns", "must be at most 256").into()),
+pub fn reject_too_many_columns(kind: CatalogObjectKind, name: &Fragment, count: usize) -> Result<(), ValueError> {
+	if count > COLUMNS_MAX {
+		return Err(invalid(kind, name, "columns", "must be at most 256").into());
 	}
+	Ok(())
 }
 
 pub(crate) fn reject_invalid_column_list(

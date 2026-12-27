@@ -15,7 +15,7 @@ use reifydb_model::{
 	},
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex, columns_layout, view_layout},
+			column::{Column, columns_layout, view_layout},
 			flow::{FlowEdge, FlowId},
 			id::{
 				column::ColumnId,
@@ -61,7 +61,6 @@ fn columns() -> Vec<Column> {
 		name: "v".to_string(),
 		constraint: TypeConstraint::of(ValueType::Int64),
 		properties: Vec::new(),
-		index: ColumnIndex(0),
 		auto_increment: false,
 		dictionary_id: None,
 	}]

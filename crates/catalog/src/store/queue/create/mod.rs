@@ -25,8 +25,8 @@ use crate::{
 	store::{
 		column::create::ColumnToCreate,
 		definition::{
-			column_index, reject_empty_text, reject_invalid_column_list, reject_invalid_partition_by,
-			reject_invalid_time,
+			reject_empty_text, reject_invalid_column_list, reject_invalid_partition_by,
+			reject_invalid_time, reject_too_many_columns,
 		},
 		queue::shape::{encode_deduplicate, encode_dispatch, queue, queue_namespace},
 		sequence::system::SystemSequence,
@@ -199,8 +199,9 @@ impl CatalogStore {
 		queue_id: QueueId,
 		to_create: QueueToCreate,
 	) -> Result<Vec<Column>, ValueError> {
+		reject_too_many_columns(CatalogObjectKind::Queue, &to_create.name, to_create.columns.len())?;
 		let mut columns = Vec::new();
-		for (idx, col) in to_create.columns.into_iter().enumerate() {
+		for col in to_create.columns.into_iter() {
 			columns.push(CatalogStore::create_column(
 				txn,
 				queue_id,
@@ -211,7 +212,6 @@ impl CatalogStore {
 					column: col.name.text().to_string(),
 					constraint: col.constraint,
 					properties: col.properties,
-					index: column_index(CatalogObjectKind::Queue, &to_create.name, idx)?,
 					auto_increment: col.auto_increment,
 					dictionary_id: col.dictionary_id,
 				},

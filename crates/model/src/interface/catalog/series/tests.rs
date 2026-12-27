@@ -87,7 +87,7 @@ use super::{Series, SeriesKey};
 use crate::{
 	common::TimeSource,
 	interface::catalog::{
-		column::{Column, ColumnIndex},
+		column::Column,
 		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
 	},
 };
@@ -98,7 +98,6 @@ fn column(index: u8, name: &str, constraint: TypeConstraint, dictionary_id: Opti
 		name: name.to_string(),
 		constraint,
 		properties: vec![],
-		index: ColumnIndex(index),
 		auto_increment: false,
 		dictionary_id,
 	}

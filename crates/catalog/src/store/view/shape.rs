@@ -3,9 +3,13 @@
 
 use reifydb_macro::catalog_shape;
 use reifydb_model::{
-	interface::catalog::{column::ColumnIndex, view::ViewSortKey},
+	interface::catalog::{column::Column, view::ViewSortKey},
+	internal_err,
 	sort::SortDirection,
 };
+use reifydb_value::error::ValueError;
+
+use crate::store::view::create::ViewSortToCreate;
 
 catalog_shape! {
 	pub(crate) view {
@@ -51,23 +55,44 @@ pub(crate) fn encode_view_sort(sort: &[ViewSortKey]) -> String {
 		.join(",")
 }
 
-pub(crate) fn parse_view_sort(encoded: &str) -> Vec<ViewSortKey> {
+pub(crate) fn parse_view_sort(encoded: &str, columns: &[Column]) -> Result<Vec<ViewSortKey>, ValueError> {
 	if encoded.is_empty() {
-		return Vec::new();
+		return Ok(Vec::new());
 	}
-	encoded.split(',')
-		.filter_map(|part| {
-			let (idx, dir) = part.split_once(':')?;
-			let column = ColumnIndex(idx.parse::<u8>().ok()?);
-			let direction = match dir {
-				"a" => SortDirection::Asc,
-				"d" => SortDirection::Desc,
-				_ => return None,
-			};
-			Some(ViewSortKey {
-				column,
-				direction,
-			})
+	encoded.split(',').map(|part| parse_view_sort_key(part, columns)).collect()
+}
+
+fn parse_view_sort_key(part: &str, columns: &[Column]) -> Result<ViewSortKey, ValueError> {
+	let key = part.split_once(':').and_then(|(id, direction)| {
+		let id = id.parse::<u64>().ok()?;
+		let column = columns.iter().find(|column| column.id.0 == id)?.id;
+		let direction = match direction {
+			"a" => SortDirection::Asc,
+			"d" => SortDirection::Desc,
+			_ => return None,
+		};
+		Some(ViewSortKey {
+			column,
+			direction,
+		})
+	});
+	match key {
+		Some(key) => Ok(key),
+		None => internal_err!("the stored view sort key {part:?} names no column and direction of the view"),
+	}
+}
+
+pub(crate) fn resolve_view_sort(sort: &[ViewSortToCreate], columns: &[Column]) -> Result<Vec<ViewSortKey>, ValueError> {
+	sort.iter()
+		.map(|key| match columns.iter().find(|column| column.name == key.column) {
+			Some(column) => Ok(ViewSortKey {
+				column: column.id,
+				direction: key.direction.clone(),
+			}),
+			None => internal_err!(
+				"the view sort names column {} but the view has no such column",
+				key.column
+			),
 		})
 		.collect()
 }

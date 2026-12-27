@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::interface::catalog::{
-	column::ColumnIndex,
 	id::{column::ColumnId, object::TableId},
 	property::{ColumnPropertyKind, ColumnSaturationStrategy},
 };
@@ -27,7 +26,6 @@ fn test_ok() {
 			column: "with_policy".to_string(),
 			constraint: TypeConstraint::of(ValueType::Int16),
 			properties: vec![ColumnPropertyKind::Saturation(ColumnSaturationStrategy::None)],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: None,
 		},

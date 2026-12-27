@@ -23,7 +23,7 @@ use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{
-			column::{Column as CatalogColumn, ColumnIndex, view_layout},
+			column::{Column as CatalogColumn, view_layout},
 			dictionary::Dictionary,
 			flow::OperatorId,
 			id::{
@@ -98,7 +98,6 @@ fn test_view_def() -> View {
 			name: "v".to_string(),
 			constraint: TypeConstraint::of(ValueType::Float64),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: None,
 		}],
@@ -304,7 +303,6 @@ fn sym_view_def(dictionary: &Dictionary) -> View {
 			Constraint::Dictionary(dictionary.id, dictionary.id_type.clone()),
 		),
 		properties: vec![],
-		index: ColumnIndex(1),
 		auto_increment: false,
 		dictionary_id: Some(dictionary.id),
 	});

@@ -6,7 +6,7 @@ use reifydb_model::{
 	common::TimeSource,
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex},
+			column::Column,
 			id::{
 				column::ColumnId,
 				object::{NamespaceId, TableId},
@@ -118,7 +118,6 @@ impl Compiler {
 				name: col.name.text().to_string(),
 				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
-				index: ColumnIndex(0),
 				auto_increment: false,
 				dictionary_id: None,
 			};

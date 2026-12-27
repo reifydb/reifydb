@@ -5,10 +5,7 @@ use reifydb_codec::{
 	constraint::decode_constraint_info, reader::Reader, row::catalog::EncodedCatalogRow, typeinfo::decode_type_spec,
 };
 use reifydb_model::{
-	interface::catalog::{
-		column::{Column, ColumnIndex},
-		id::column::ColumnId,
-	},
+	interface::catalog::{column::Column, id::column::ColumnId},
 	internal,
 	key::column::ColumnsKey,
 };
@@ -33,7 +30,6 @@ impl CatalogStore {
 
 		let id = ColumnId(column::get_id(&bytes));
 		let name = column::get_name(&bytes).to_string();
-		let index = ColumnIndex(column::get_index(&bytes));
 		let auto_increment = column::get_auto_increment(&bytes);
 
 		let dict_id_raw = column::get_dictionary_id(&bytes);
@@ -60,7 +56,6 @@ impl CatalogStore {
 			id,
 			name,
 			constraint,
-			index,
 			properties,
 			auto_increment,
 			dictionary_id,

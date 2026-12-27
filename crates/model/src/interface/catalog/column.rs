@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::ops::Deref;
-
 use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	shape::RowFamily,
@@ -30,7 +28,6 @@ pub struct Column {
 	pub name: String,
 	pub constraint: TypeConstraint,
 	pub properties: Vec<ColumnProperty>,
-	pub index: ColumnIndex,
 	pub auto_increment: bool,
 	pub dictionary_id: Option<DictionaryId>,
 }
@@ -45,30 +42,6 @@ pub fn shown_name<'a>(name: &'a str, constraint: &TypeConstraint) -> &'a str {
 	match constraint.constraint() {
 		Some(Constraint::SumType(_)) => name.strip_suffix("_tag").unwrap_or(name),
 		_ => name,
-	}
-}
-
-#[repr(transparent)]
-#[derive(Debug, Copy, Clone, PartialOrd, PartialEq, Ord, Eq, Hash, Serialize, Deserialize)]
-pub struct ColumnIndex(pub u8);
-
-impl Deref for ColumnIndex {
-	type Target = u8;
-
-	fn deref(&self) -> &Self::Target {
-		&self.0
-	}
-}
-
-impl PartialEq<u8> for ColumnIndex {
-	fn eq(&self, other: &u8) -> bool {
-		self.0.eq(other)
-	}
-}
-
-impl From<ColumnIndex> for u8 {
-	fn from(value: ColumnIndex) -> Self {
-		value.0
 	}
 }
 

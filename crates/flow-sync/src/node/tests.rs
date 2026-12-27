@@ -14,7 +14,7 @@ use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, TimeSource},
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex, columns_layout},
+			column::{Column, columns_layout},
 			dictionary::Dictionary,
 			flow::OperatorId,
 			id::{
@@ -62,7 +62,6 @@ fn column(ordinal: u8, name: &str, constraint: TypeConstraint, dictionary_id: Op
 		name: name.to_string(),
 		constraint,
 		properties: Vec::new(),
-		index: ColumnIndex(ordinal),
 		auto_increment: false,
 		dictionary_id,
 	}

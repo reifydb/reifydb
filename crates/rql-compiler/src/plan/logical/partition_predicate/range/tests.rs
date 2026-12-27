@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
-	id::column::ColumnId,
-};
+use reifydb_model::interface::catalog::{column::Column, id::column::ColumnId};
 use reifydb_rql_expression::{
 	binary::{
 		AndExpression, BetweenExpression, EqExpression, GreaterThanEqExpression, GreaterThanExpression,
@@ -28,7 +25,6 @@ fn col(name: &str, ty: ValueType) -> Column {
 		name: name.to_string(),
 		constraint: TypeConstraint::of(ty),
 		properties: Vec::new(),
-		index: ColumnIndex(0),
 		auto_increment: false,
 		dictionary_id: None,
 	}

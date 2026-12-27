@@ -5,7 +5,7 @@ use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
-		column::{Column, ColumnIndex},
+		column::Column,
 		id::{column::ColumnId, object::TableId},
 		table::Table,
 	},
@@ -25,7 +25,6 @@ fn dictionary_column(id: u64, name: &str, constraint: TypeConstraint, dictionary
 		name: name.to_string(),
 		constraint,
 		properties: vec![],
-		index: ColumnIndex(id as u8),
 		auto_increment: false,
 		dictionary_id: Some(dictionary_id),
 	}

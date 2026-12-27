@@ -11,7 +11,7 @@ use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, TimeSource},
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex},
+			column::Column,
 			id::{
 				buffer::QueueId,
 				column::ColumnId,
@@ -57,7 +57,6 @@ fn column(index: u8, name: &str, ty: ValueType) -> Column {
 		name: name.to_string(),
 		constraint: TypeConstraint::of(ty),
 		properties: vec![],
-		index: ColumnIndex(index),
 		auto_increment: false,
 		dictionary_id: None,
 	}

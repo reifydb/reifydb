@@ -9,7 +9,6 @@ catalog_shape! {
 		object: u64,
 		name: utf8,
 		value_type: blob,
-		index: u8,
 		auto_increment: bool,
 		constraint: blob,
 		dictionary_id: u64,
@@ -18,6 +17,5 @@ catalog_shape! {
 	pub(crate) object_column {
 		id: u64,
 		name: utf8,
-		index: u8,
 	}
 }

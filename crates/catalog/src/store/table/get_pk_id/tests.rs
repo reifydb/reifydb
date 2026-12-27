@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::interface::catalog::{column::ColumnIndex, id::object::TableId, object::ObjectId};
+use reifydb_model::interface::catalog::{id::object::TableId, object::ObjectId};
 use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
@@ -27,7 +27,6 @@ fn test_get_table_pk_id_with_primary_key() {
 			column: "id".to_string(),
 			constraint: TypeConstraint::of(ValueType::Uint64),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: None,
 		},

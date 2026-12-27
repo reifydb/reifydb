@@ -16,7 +16,7 @@ use reifydb_model::{
 	delta::RemoveVisibility,
 	interface::{
 		catalog::{
-			column::{Column as CatalogColumn, ColumnIndex, view_layout},
+			column::{Column as CatalogColumn, view_layout},
 			dictionary::Dictionary,
 			id::{
 				column::ColumnId,
@@ -99,7 +99,6 @@ fn view_def(partitioned: bool) -> View {
 			name: "base".to_string(),
 			constraint: TypeConstraint::of(ValueType::Utf8),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: None,
 		});
@@ -109,11 +108,6 @@ fn view_def(partitioned: bool) -> View {
 		name: "n".to_string(),
 		constraint: TypeConstraint::of(ValueType::Int32),
 		properties: vec![],
-		index: ColumnIndex(if partitioned {
-			1
-		} else {
-			0
-		}),
 		auto_increment: false,
 		dictionary_id: None,
 	});
@@ -1219,7 +1213,6 @@ fn sym_ring(dictionary: &Dictionary) -> (View, SinkRingBufferViewOperator) {
 		name: "n".to_string(),
 		constraint: TypeConstraint::of(ValueType::Int32),
 		properties: vec![],
-		index: ColumnIndex(0),
 		auto_increment: false,
 		dictionary_id: None,
 	};
@@ -1228,7 +1221,7 @@ fn sym_ring(dictionary: &Dictionary) -> (View, SinkRingBufferViewOperator) {
 		namespace: NamespaceId(1),
 		name: "rb".to_string(),
 		kind: ViewKind::Deferred,
-		columns: vec![n, emit_sym_column(2, 1, dictionary)],
+		columns: vec![n, emit_sym_column(2, dictionary)],
 		row_shape: RowShapeId(1),
 		primary_key: None,
 		partition_by: Vec::new(),

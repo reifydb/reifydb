@@ -4,10 +4,7 @@
 use reifydb_value::value::{constraint::TypeConstraint, dictionary::DictionaryId, value_type::ValueType};
 
 use super::*;
-use crate::interface::catalog::{
-	column::{Column, ColumnIndex},
-	id::column::ColumnId,
-};
+use crate::interface::catalog::{column::Column, id::column::ColumnId};
 
 #[test]
 fn a_stored_list_round_trips_names_and_modes() {
@@ -50,7 +47,6 @@ fn column(index: u8, name: &str, dictionary_id: Option<DictionaryId>) -> Column 
 		name: name.to_string(),
 		constraint: TypeConstraint::of(ValueType::Utf8),
 		properties: vec![],
-		index: ColumnIndex(index),
 		auto_increment: false,
 		dictionary_id,
 	}

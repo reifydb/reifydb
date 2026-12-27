@@ -5,7 +5,6 @@ use reifydb_model::{
 	common::TimeSource,
 	flow::operator::{FlowNode, OperatorDef},
 	interface::catalog::{
-		column::ColumnIndex,
 		durable_subscription::DurableSubscription,
 		flow::{Flow, FlowEdge, FlowId, OperatorId},
 		handler::Handler,
@@ -122,8 +121,6 @@ pub fn create_test_column(
 ) {
 	ensure_test_table(txn);
 
-	let columns = CatalogStore::list_columns(&mut Transaction::Admin(&mut *txn), TableId::persistent(1)).unwrap();
-
 	CatalogStore::create_column(
 		txn,
 		TableId::persistent(1),
@@ -134,7 +131,6 @@ pub fn create_test_column(
 			column: name.to_string(),
 			constraint,
 			properties,
-			index: ColumnIndex(columns.len() as u8),
 			auto_increment: false,
 			dictionary_id: None,
 		},
@@ -208,8 +204,6 @@ pub fn create_test_ringbuffer_column(
 	constraint: TypeConstraint,
 	properties: Vec<ColumnPropertyKind>,
 ) {
-	let columns = CatalogStore::list_columns(&mut Transaction::Admin(&mut *txn), ringbuffer_id).unwrap();
-
 	CatalogStore::create_column(
 		txn,
 		ringbuffer_id,
@@ -220,7 +214,6 @@ pub fn create_test_ringbuffer_column(
 			column: name.to_string(),
 			constraint,
 			properties,
-			index: ColumnIndex(columns.len() as u8),
 			auto_increment: false,
 			dictionary_id: None,
 		},

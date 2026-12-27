@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
+	column::Column,
 	id::column::ColumnId,
 	view::{TableView, ViewKind},
 };
@@ -23,7 +23,6 @@ fn create_test_view(id: ViewId, namespace: NamespaceId, name: &str) -> View {
 				name: "id".to_string(),
 				constraint: TypeConstraint::of(ValueType::Int8),
 				properties: vec![],
-				index: ColumnIndex(0),
 				auto_increment: false,
 				dictionary_id: None,
 			},
@@ -32,7 +31,6 @@ fn create_test_view(id: ViewId, namespace: NamespaceId, name: &str) -> View {
 				name: "name".to_string(),
 				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
-				index: ColumnIndex(1),
 				auto_increment: false,
 				dictionary_id: None,
 			},

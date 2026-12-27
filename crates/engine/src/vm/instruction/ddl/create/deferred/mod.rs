@@ -76,7 +76,7 @@ pub(crate) fn create_deferred_view(
 		other => view_storage(other),
 	};
 
-	let sort = extract_view_sort(&plan.as_clause, &plan.view, &plan.columns)?;
+	let sort = extract_view_sort(&plan.as_clause, &plan.columns);
 
 	let result = services.catalog.create_deferred_view(
 		txn,

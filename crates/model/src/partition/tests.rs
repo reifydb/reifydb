@@ -11,7 +11,7 @@ use reifydb_value::value::{
 
 use super::*;
 use crate::{
-	interface::catalog::{column::ColumnIndex, id::column::ColumnId},
+	interface::catalog::id::column::ColumnId,
 	partition::layout::{DecodeIds, PartitionLayout},
 };
 
@@ -21,7 +21,6 @@ fn pool(dictionary_id: Option<DictionaryId>) -> Vec<Column> {
 		name: "pool".to_string(),
 		constraint: TypeConstraint::of(ValueType::Utf8),
 		properties: vec![],
-		index: ColumnIndex(0),
 		auto_increment: false,
 		dictionary_id,
 	}]

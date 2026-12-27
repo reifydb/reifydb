@@ -43,7 +43,6 @@ pub fn load_primary_keys(rx: &mut Transaction<'_>, catalog: &CatalogCache) -> Re
 				name: column.name,
 				constraint: column.constraint,
 				properties: column.properties,
-				index: column.index,
 				auto_increment: column.auto_increment,
 				dictionary_id: None,
 			});

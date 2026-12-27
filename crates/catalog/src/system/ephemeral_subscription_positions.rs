@@ -3,11 +3,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
-	id::object::NamespaceId,
-	vtable::VTable,
-};
+use reifydb_model::interface::catalog::{column::Column, id::object::NamespaceId, vtable::VTable};
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
 use super::ids::{columns::ephemeral_subscription_positions::*, vtable::EPHEMERAL_SUBSCRIPTION_POSITIONS};
@@ -26,7 +22,6 @@ pub fn ephemeral_subscription_positions() -> Arc<VTable> {
 					name: "ephemeral_subscription_id".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
-					index: ColumnIndex(0),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -35,7 +30,6 @@ pub fn ephemeral_subscription_positions() -> Arc<VTable> {
 					name: "object_id".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
-					index: ColumnIndex(1),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -44,7 +38,6 @@ pub fn ephemeral_subscription_positions() -> Arc<VTable> {
 					name: "lag".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
-					index: ColumnIndex(2),
 					auto_increment: false,
 					dictionary_id: None,
 				},

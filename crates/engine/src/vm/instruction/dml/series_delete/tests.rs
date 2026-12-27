@@ -5,7 +5,7 @@ use reifydb_codec::row::{layout::RowLayout, shape::id::RowShapeId, view::Row};
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
-		column::{Column, ColumnIndex},
+		column::Column,
 		id::{buffer::SeriesId, column::ColumnId, object::NamespaceId},
 		series::{Series, SeriesKey},
 	},
@@ -28,7 +28,6 @@ fn series() -> Series {
 		name: name.to_string(),
 		constraint: TypeConstraint::of(ValueType::Int32),
 		properties: vec![],
-		index: ColumnIndex(index),
 		auto_increment: false,
 		dictionary_id: None,
 	};

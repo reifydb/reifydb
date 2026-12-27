@@ -10,7 +10,7 @@ use reifydb_codec::row::{
 	table::EncodedTableRow,
 	view::{RowBase, RowHeader},
 };
-use reifydb_model::interface::catalog::{column::ColumnIndex, id::column::ColumnId};
+use reifydb_model::interface::catalog::id::column::ColumnId;
 use reifydb_testing::flow::rows::{layout_of, rows_of};
 use reifydb_value::value::{
 	Value,
@@ -84,7 +84,6 @@ fn target(name: &str, ty: ValueType) -> CatalogColumn {
 		name: name.to_string(),
 		constraint: TypeConstraint::of(ty),
 		properties: vec![],
-		index: ColumnIndex(0),
 		auto_increment: false,
 		dictionary_id: None,
 	}

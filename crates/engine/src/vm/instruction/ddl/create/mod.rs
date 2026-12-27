@@ -9,13 +9,11 @@ use std::iter::once;
 
 use reifydb_catalog::{
 	catalog::view::ViewColumnToCreate,
-	error::kind::CatalogObjectKind,
-	store::{definition::column_index, view::create::ViewStorage},
+	store::view::create::{ViewSortToCreate, ViewStorage},
 };
-use reifydb_model::{interface::catalog::view::ViewSortKey, sort::SortKey};
+use reifydb_model::sort::SortKey;
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{nodes::create::CompiledViewStorageKind, query::QueryPlan};
-use reifydb_value::{error::ValueError, fragment::Fragment};
 
 fn outermost_sort(plan: &QueryPlan) -> Option<&Vec<SortKey>> {
 	let mut current = plan;
@@ -60,33 +58,25 @@ pub(crate) fn view_storage(kind: &CompiledViewStorageKind) -> ViewStorage {
 	}
 }
 
-pub(crate) fn extract_view_sort(
-	as_clause: &QueryPlan,
-	view: &Fragment,
-	columns: &[ViewColumnToCreate],
-) -> Result<Vec<ViewSortKey>, ValueError> {
+pub(crate) fn extract_view_sort(as_clause: &QueryPlan, columns: &[ViewColumnToCreate]) -> Vec<ViewSortToCreate> {
 	let Some(by) = outermost_sort(as_clause) else {
-		return Ok(Vec::new());
+		return Vec::new();
 	};
-	resolve_sort_keys(by, view, columns)
+	resolve_sort_keys(by, columns)
 }
 
-fn resolve_sort_keys(
-	by: &[SortKey],
-	view: &Fragment,
-	columns: &[ViewColumnToCreate],
-) -> Result<Vec<ViewSortKey>, ValueError> {
+fn resolve_sort_keys(by: &[SortKey], columns: &[ViewColumnToCreate]) -> Vec<ViewSortToCreate> {
 	let mut resolved = Vec::with_capacity(by.len());
 	for key in by {
-		let Some(index) = columns.iter().position(|c| c.name.text() == key.column.text()) else {
-			return Ok(Vec::new());
-		};
-		resolved.push(ViewSortKey {
-			column: column_index(CatalogObjectKind::View, view, index)?,
+		if !columns.iter().any(|c| c.name.text() == key.column.text()) {
+			return Vec::new();
+		}
+		resolved.push(ViewSortToCreate {
+			column: key.column.text().to_string(),
 			direction: key.direction.clone(),
 		});
 	}
-	Ok(resolved)
+	resolved
 }
 
 pub mod authentication;

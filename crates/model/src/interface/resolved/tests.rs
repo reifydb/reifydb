@@ -12,7 +12,7 @@ use crate::{
 	common::TimeSource,
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex},
+			column::Column,
 			id::{
 				column::ColumnId,
 				object::{NamespaceId, TableId},
@@ -43,7 +43,6 @@ fn test_table() -> Table {
 				name: "id".to_string(),
 				constraint: TypeConstraint::of(ValueType::Int64),
 				properties: vec![],
-				index: ColumnIndex(0),
 				auto_increment: false,
 				dictionary_id: None,
 			},
@@ -52,7 +51,6 @@ fn test_table() -> Table {
 				name: "name".to_string(),
 				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
-				index: ColumnIndex(1),
 				auto_increment: false,
 				dictionary_id: None,
 			},
@@ -120,7 +118,6 @@ fn test_resolved_column() {
 		name: "id".to_string(),
 		constraint: TypeConstraint::of(ValueType::Int64),
 		properties: vec![],
-		index: ColumnIndex(0),
 		auto_increment: false,
 		dictionary_id: None,
 	};

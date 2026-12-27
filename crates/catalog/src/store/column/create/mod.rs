@@ -40,7 +40,7 @@ fn constraint_blob(type_constraint: &TypeConstraint) -> Blob {
 }
 
 use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex, shown_name},
+	column::{Column, shown_name},
 	id::column::ColumnId,
 };
 use reifydb_value::error::ValueError;
@@ -61,7 +61,6 @@ pub(crate) struct ColumnToCreate {
 	pub column: String,
 	pub constraint: TypeConstraint,
 	pub properties: Vec<ColumnPropertyKind>,
-	pub index: ColumnIndex,
 	pub auto_increment: bool,
 	pub dictionary_id: Option<DictionaryId>,
 }
@@ -207,7 +206,6 @@ impl CatalogStore {
 		column::set_object(&mut row, u64::from(object));
 		column::set_name(&mut row, &column_to_create.column);
 		column::set_value_type(&mut row, &value_type_blob(&column_to_create.constraint));
-		column::set_index(&mut row, u8::from(column_to_create.index));
 		column::set_auto_increment(&mut row, column_to_create.auto_increment);
 		column::set_constraint(&mut row, &constraint_blob(&column_to_create.constraint));
 
@@ -226,7 +224,6 @@ impl CatalogStore {
 		let mut row = object_column::allocate();
 		object_column::set_id(&mut row, u64::from(id));
 		object_column::set_name(&mut row, &column_to_create.column);
-		object_column::set_index(&mut row, u8::from(column_to_create.index));
 		txn.set(vec![(ColumnKey::new(object, id).into(), row.freeze().into())])
 	}
 
@@ -245,7 +242,6 @@ impl CatalogStore {
 			id,
 			name: column_to_create.column,
 			constraint: column_to_create.constraint,
-			index: column_to_create.index,
 			properties,
 			auto_increment: column_to_create.auto_increment,
 			dictionary_id: column_to_create.dictionary_id,

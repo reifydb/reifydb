@@ -27,7 +27,7 @@ use crate::{
 	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		column::create::ColumnToCreate,
-		definition::{column_index, reject_invalid_partition_by, reject_invalid_time},
+		definition::{reject_invalid_partition_by, reject_invalid_time, reject_too_many_columns},
 		sequence::system::SystemSequence,
 		table::shape::{table, table_namespace},
 	},
@@ -164,8 +164,9 @@ impl CatalogStore {
 			.map(|s| s.name().to_string())
 			.unwrap_or_else(|| format!("namespace_{}", to_create.namespace));
 
+		reject_too_many_columns(CatalogObjectKind::Table, &to_create.name, to_create.columns.len())?;
 		let mut columns = Vec::with_capacity(to_create.columns.len());
-		for (idx, column_to_create) in to_create.columns.into_iter().enumerate() {
+		for column_to_create in to_create.columns.into_iter() {
 			columns.push(Self::create_column(
 				txn,
 				table,
@@ -176,7 +177,6 @@ impl CatalogStore {
 					column: column_to_create.name.text().to_string(),
 					constraint: column_to_create.constraint.clone(),
 					properties: column_to_create.properties.clone(),
-					index: column_index(CatalogObjectKind::Table, &to_create.name, idx)?,
 					auto_increment: column_to_create.auto_increment,
 					dictionary_id: column_to_create.dictionary_id,
 				},
@@ -208,10 +208,9 @@ impl CatalogStore {
 		to_create: TableToCreate,
 		column_ids: &[ColumnId],
 	) -> Result<Vec<Column>, ValueError> {
+		reject_too_many_columns(CatalogObjectKind::Table, &to_create.name, to_create.columns.len())?;
 		let mut columns = Vec::with_capacity(column_ids.len());
-		for (idx, (column_to_create, &col_id)) in
-			to_create.columns.into_iter().zip(column_ids.iter()).enumerate()
-		{
+		for (column_to_create, &col_id) in to_create.columns.into_iter().zip(column_ids.iter()) {
 			columns.push(Self::create_column_with_id(
 				txn,
 				col_id,
@@ -223,7 +222,6 @@ impl CatalogStore {
 					column: column_to_create.name.text().to_string(),
 					constraint: column_to_create.constraint.clone(),
 					properties: column_to_create.properties.clone(),
-					index: column_index(CatalogObjectKind::Table, &to_create.name, idx)?,
 					auto_increment: column_to_create.auto_increment,
 					dictionary_id: column_to_create.dictionary_id,
 				},

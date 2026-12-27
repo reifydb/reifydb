@@ -33,8 +33,8 @@ use crate::{
 	store::{
 		column::create::ColumnToCreate,
 		definition::{
-			column_index, reject_invalid_encoding, reject_invalid_partition_by, reject_invalid_time,
-			reject_zero_tag,
+			reject_invalid_encoding, reject_invalid_partition_by, reject_invalid_time,
+			reject_too_many_columns, reject_zero_tag,
 		},
 		sequence::system::SystemSequence,
 		series::shape::{series, series_namespace},
@@ -220,8 +220,9 @@ impl CatalogStore {
 		series_id: SeriesId,
 		to_create: &SeriesToCreate,
 	) -> Result<Vec<Column>, ValueError> {
+		reject_too_many_columns(CatalogObjectKind::Series, &to_create.name, to_create.columns.len())?;
 		let mut columns = Vec::new();
-		for (idx, col) in to_create.columns.iter().enumerate() {
+		for col in to_create.columns.iter() {
 			columns.push(CatalogStore::create_column(
 				txn,
 				series_id,
@@ -232,7 +233,6 @@ impl CatalogStore {
 					column: col.name.text().to_string(),
 					constraint: col.constraint.clone(),
 					properties: col.properties.clone(),
-					index: column_index(CatalogObjectKind::Series, &to_create.name, idx)?,
 					auto_increment: false,
 					dictionary_id: col.dictionary_id,
 				},
@@ -274,8 +274,9 @@ impl CatalogStore {
 		to_create: &SeriesToCreate,
 		column_ids: &[ColumnId],
 	) -> Result<Vec<Column>, ValueError> {
+		reject_too_many_columns(CatalogObjectKind::Series, &to_create.name, to_create.columns.len())?;
 		let mut columns = Vec::new();
-		for (idx, (col, &col_id)) in to_create.columns.iter().zip(column_ids.iter()).enumerate() {
+		for (col, &col_id) in to_create.columns.iter().zip(column_ids.iter()) {
 			columns.push(CatalogStore::create_column_with_id(
 				txn,
 				col_id,
@@ -287,7 +288,6 @@ impl CatalogStore {
 					column: col.name.text().to_string(),
 					constraint: col.constraint.clone(),
 					properties: col.properties.clone(),
-					index: column_index(CatalogObjectKind::Series, &to_create.name, idx)?,
 					auto_increment: false,
 					dictionary_id: col.dictionary_id,
 				},

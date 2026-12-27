@@ -27,7 +27,9 @@ use crate::{
 	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		column::create::ColumnToCreate,
-		definition::{column_index, reject_invalid_partition_by, reject_invalid_time, reject_zero_capacity},
+		definition::{
+			reject_invalid_partition_by, reject_invalid_time, reject_too_many_columns, reject_zero_capacity,
+		},
 		ringbuffer::shape::{ringbuffer, ringbuffer_namespace},
 		sequence::system::SystemSequence,
 	},
@@ -185,8 +187,9 @@ impl CatalogStore {
 		ringbuffer_id: RingBufferId,
 		to_create: RingBufferToCreate,
 	) -> Result<Vec<Column>, ValueError> {
+		reject_too_many_columns(CatalogObjectKind::RingBuffer, &to_create.name, to_create.columns.len())?;
 		let mut columns = Vec::new();
-		for (idx, col) in to_create.columns.into_iter().enumerate() {
+		for col in to_create.columns.into_iter() {
 			columns.push(CatalogStore::create_column(
 				txn,
 				ringbuffer_id,
@@ -197,7 +200,6 @@ impl CatalogStore {
 					column: col.name.text().to_string(),
 					constraint: col.constraint,
 					properties: col.properties,
-					index: column_index(CatalogObjectKind::RingBuffer, &to_create.name, idx)?,
 					auto_increment: col.auto_increment,
 					dictionary_id: col.dictionary_id,
 				},
@@ -254,8 +256,9 @@ impl CatalogStore {
 		to_create: RingBufferToCreate,
 		column_ids: &[ColumnId],
 	) -> Result<Vec<Column>, ValueError> {
+		reject_too_many_columns(CatalogObjectKind::RingBuffer, &to_create.name, to_create.columns.len())?;
 		let mut columns = Vec::new();
-		for (idx, (col, &col_id)) in to_create.columns.into_iter().zip(column_ids.iter()).enumerate() {
+		for (col, &col_id) in to_create.columns.into_iter().zip(column_ids.iter()) {
 			columns.push(CatalogStore::create_column_with_id(
 				txn,
 				col_id,
@@ -267,7 +270,6 @@ impl CatalogStore {
 					column: col.name.text().to_string(),
 					constraint: col.constraint,
 					properties: col.properties,
-					index: column_index(CatalogObjectKind::RingBuffer, &to_create.name, idx)?,
 					auto_increment: col.auto_increment,
 					dictionary_id: col.dictionary_id,
 				},

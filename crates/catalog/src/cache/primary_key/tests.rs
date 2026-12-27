@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
+	column::Column,
 	id::{column::ColumnId, index::PrimaryKeyId},
 };
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
@@ -18,7 +18,6 @@ fn create_test_primary_key(id: PrimaryKeyId) -> PrimaryKey {
 			name: "id".to_string(),
 			constraint: TypeConstraint::of(ValueType::Int32),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: true,
 			dictionary_id: None,
 		}],
@@ -57,7 +56,6 @@ fn test_primary_key_update() {
 		name: "name".to_string(),
 		constraint: TypeConstraint::of(ValueType::Utf8),
 		properties: vec![],
-		index: ColumnIndex(1),
 		auto_increment: false,
 		dictionary_id: None,
 	});

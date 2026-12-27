@@ -3,11 +3,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
-	id::object::NamespaceId,
-	vtable::VTable,
-};
+use reifydb_model::interface::catalog::{column::Column, id::object::NamespaceId, vtable::VTable};
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
 use crate::system::{
@@ -26,7 +22,6 @@ pub fn bindings_http() -> Arc<VTable> {
 				name: "method".to_string(),
 				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
-				index: ColumnIndex(4),
 				auto_increment: false,
 				dictionary_id: None,
 			},
@@ -35,7 +30,6 @@ pub fn bindings_http() -> Arc<VTable> {
 				name: "path".to_string(),
 				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
-				index: ColumnIndex(5),
 				auto_increment: false,
 				dictionary_id: None,
 			},
@@ -44,7 +38,6 @@ pub fn bindings_http() -> Arc<VTable> {
 				name: "format".to_string(),
 				constraint: TypeConstraint::of(ValueType::Utf8),
 				properties: vec![],
-				index: ColumnIndex(6),
 				auto_increment: false,
 				dictionary_id: None,
 			},

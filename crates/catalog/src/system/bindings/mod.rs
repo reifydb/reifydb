@@ -6,10 +6,7 @@ pub mod http;
 pub mod list;
 pub mod ws;
 
-use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
-	id::column::ColumnId,
-};
+use reifydb_model::interface::catalog::{column::Column, id::column::ColumnId};
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
 pub(crate) fn common_columns() -> Vec<Column> {
@@ -19,7 +16,6 @@ pub(crate) fn common_columns() -> Vec<Column> {
 			name: "id".to_string(),
 			constraint: TypeConstraint::of(ValueType::Uint64),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: None,
 		},
@@ -28,7 +24,6 @@ pub(crate) fn common_columns() -> Vec<Column> {
 			name: "namespace_id".to_string(),
 			constraint: TypeConstraint::of(ValueType::Uint64),
 			properties: vec![],
-			index: ColumnIndex(1),
 			auto_increment: false,
 			dictionary_id: None,
 		},
@@ -37,7 +32,6 @@ pub(crate) fn common_columns() -> Vec<Column> {
 			name: "procedure_id".to_string(),
 			constraint: TypeConstraint::of(ValueType::Uint64),
 			properties: vec![],
-			index: ColumnIndex(2),
 			auto_increment: false,
 			dictionary_id: None,
 		},
@@ -46,7 +40,6 @@ pub(crate) fn common_columns() -> Vec<Column> {
 			name: "name".to_string(),
 			constraint: TypeConstraint::of(ValueType::Utf8),
 			properties: vec![],
-			index: ColumnIndex(3),
 			auto_increment: false,
 			dictionary_id: None,
 		},

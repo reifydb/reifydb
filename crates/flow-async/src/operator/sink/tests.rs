@@ -16,7 +16,7 @@ use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex, view_layout},
+			column::{Column, view_layout},
 			dictionary::Dictionary,
 			flow::OperatorId,
 			id::{
@@ -222,7 +222,6 @@ fn dictionary_sink_of(columns: &[(&str, &Dictionary)], input: &RowLayout) -> Tab
 					Constraint::Dictionary(dictionary.id, dictionary.id_type.clone()),
 				),
 				properties: vec![],
-				index: ColumnIndex(index as u8),
 				auto_increment: false,
 				dictionary_id: Some(dictionary.id),
 			})
@@ -428,7 +427,6 @@ fn region_view_sink() -> SinkTableViewOperator {
 			name: "region".to_string(),
 			constraint: TypeConstraint::of(ValueType::Utf8),
 			properties: vec![],
-			index: ColumnIndex(0),
 			auto_increment: false,
 			dictionary_id: None,
 		}],
@@ -498,7 +496,7 @@ pub(crate) fn emit_syms(engine: &TestEngine) -> Dictionary {
 	syms(engine, "emit_syms")
 }
 
-pub(crate) fn emit_sym_column(id: u64, index: u8, dictionary: &Dictionary) -> Column {
+pub(crate) fn emit_sym_column(id: u64, dictionary: &Dictionary) -> Column {
 	Column {
 		id: ColumnId(id),
 		name: "sym".to_string(),
@@ -507,7 +505,6 @@ pub(crate) fn emit_sym_column(id: u64, index: u8, dictionary: &Dictionary) -> Co
 			Constraint::Dictionary(dictionary.id, dictionary.id_type.clone()),
 		),
 		properties: vec![],
-		index: ColumnIndex(index),
 		auto_increment: false,
 		dictionary_id: Some(dictionary.id),
 	}

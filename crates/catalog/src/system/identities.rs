@@ -3,11 +3,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
-	id::object::NamespaceId,
-	vtable::VTable,
-};
+use reifydb_model::interface::catalog::{column::Column, id::object::NamespaceId, vtable::VTable};
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
 use super::ids::{
@@ -29,7 +25,6 @@ pub fn identities() -> Arc<VTable> {
 					name: "id".to_string(),
 					constraint: TypeConstraint::of(ValueType::IdentityId),
 					properties: vec![],
-					index: ColumnIndex(0),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -38,7 +33,6 @@ pub fn identities() -> Arc<VTable> {
 					name: "name".to_string(),
 					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
-					index: ColumnIndex(1),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -47,7 +41,6 @@ pub fn identities() -> Arc<VTable> {
 					name: "enabled".to_string(),
 					constraint: TypeConstraint::of(ValueType::Bool),
 					properties: vec![],
-					index: ColumnIndex(2),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -56,7 +49,6 @@ pub fn identities() -> Arc<VTable> {
 					name: "kind".to_string(),
 					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
-					index: ColumnIndex(3),
 					auto_increment: false,
 					dictionary_id: None,
 				},

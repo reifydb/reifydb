@@ -8,20 +8,16 @@ mod from_column {
 	use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
 	use crate::{
-		interface::catalog::{
-			column::{Column, ColumnIndex},
-			id::column::ColumnId,
-		},
+		interface::catalog::{column::Column, id::column::ColumnId},
 		row::row_shape_from_columns,
 	};
 
-	fn make_column(id: u64, name: &str, ty: ValueType, index: u8) -> Column {
+	fn make_column(id: u64, name: &str, ty: ValueType) -> Column {
 		Column {
 			id: ColumnId(id),
 			name: name.to_string(),
 			constraint: TypeConstraint::of(ty),
 			properties: vec![],
-			index: ColumnIndex(index),
 			auto_increment: false,
 			dictionary_id: None,
 		}
@@ -29,7 +25,7 @@ mod from_column {
 
 	#[test]
 	fn test_from_column_single_field() {
-		let columns = vec![make_column(1, "id", ValueType::Int64, 0)];
+		let columns = vec![make_column(1, "id", ValueType::Int64)];
 
 		let shape = row_shape_from_columns(RowFamily::Table, columns.as_slice());
 
@@ -41,9 +37,9 @@ mod from_column {
 	#[test]
 	fn test_from_column_multiple_fields() {
 		let columns = vec![
-			make_column(1, "a", ValueType::Int8, 0),
-			make_column(2, "b", ValueType::Int16, 1),
-			make_column(3, "c", ValueType::Int32, 2),
+			make_column(1, "a", ValueType::Int8),
+			make_column(2, "b", ValueType::Int16),
+			make_column(3, "c", ValueType::Int32),
 		];
 
 		let shape = row_shape_from_columns(RowFamily::Table, columns.as_slice());
@@ -60,9 +56,9 @@ mod from_column {
 	#[test]
 	fn test_from_column_preserves_field_order() {
 		let columns = vec![
-			make_column(1, "first", ValueType::Utf8, 0),
-			make_column(2, "second", ValueType::Int32, 1),
-			make_column(3, "third", ValueType::Bool, 2),
+			make_column(1, "first", ValueType::Utf8),
+			make_column(2, "second", ValueType::Int32),
+			make_column(3, "third", ValueType::Bool),
 		];
 
 		let shape = row_shape_from_columns(RowFamily::Table, columns.as_slice());
@@ -78,11 +74,11 @@ mod from_column {
 	#[test]
 	fn test_from_column_equivalence_with_direct_construction() {
 		let columns = vec![
-			make_column(1, "f0", ValueType::Uint8, 0),
-			make_column(2, "f1", ValueType::Uint16, 1),
-			make_column(3, "f2", ValueType::Uint32, 2),
-			make_column(4, "f3", ValueType::Uint64, 3),
-			make_column(5, "f4", ValueType::Uint128, 4),
+			make_column(1, "f0", ValueType::Uint8),
+			make_column(2, "f1", ValueType::Uint16),
+			make_column(3, "f2", ValueType::Uint32),
+			make_column(4, "f3", ValueType::Uint64),
+			make_column(5, "f4", ValueType::Uint128),
 		];
 
 		let shape_from_columns = row_shape_from_columns(RowFamily::Table, columns.as_slice());
@@ -122,15 +118,15 @@ mod from_column {
 	#[test]
 	fn test_from_column_nine_fields() {
 		let columns = vec![
-			make_column(1, "f0", ValueType::Bool, 0),
-			make_column(2, "f1", ValueType::Int8, 1),
-			make_column(3, "f2", ValueType::Int16, 2),
-			make_column(4, "f3", ValueType::Int32, 3),
-			make_column(5, "f4", ValueType::Int64, 4),
-			make_column(6, "f5", ValueType::Uint8, 5),
-			make_column(7, "f6", ValueType::Uint16, 6),
-			make_column(8, "f7", ValueType::Uint32, 7),
-			make_column(9, "f8", ValueType::Uint64, 8),
+			make_column(1, "f0", ValueType::Bool),
+			make_column(2, "f1", ValueType::Int8),
+			make_column(3, "f2", ValueType::Int16),
+			make_column(4, "f3", ValueType::Int32),
+			make_column(5, "f4", ValueType::Int64),
+			make_column(6, "f5", ValueType::Uint8),
+			make_column(7, "f6", ValueType::Uint16),
+			make_column(8, "f7", ValueType::Uint32),
+			make_column(9, "f8", ValueType::Uint64),
 		];
 
 		let shape = row_shape_from_columns(RowFamily::Table, columns.as_slice());

@@ -12,7 +12,7 @@ use reifydb_export::{
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
-		column::{Column, ColumnIndex},
+		column::Column,
 		dictionary::Dictionary,
 		id::{
 			buffer::{QueueId, RingBufferId, SeriesId},
@@ -98,7 +98,6 @@ fn column(id: u64, name: &str, constraint: TypeConstraint) -> Column {
 		name: name.to_string(),
 		constraint,
 		properties: vec![],
-		index: ColumnIndex(id as u8),
 		auto_increment: false,
 		dictionary_id: None,
 	}

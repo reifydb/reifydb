@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_catalog::{
 	catalog::{Catalog, name::QualifiedName},
 	error::kind::{CatalogObjectKind, NameKind},
-	store::definition::column_index,
+	store::definition::reject_too_many_columns,
 	vtable::{
 		tables::UserVTableDataFunction,
 		user::{UserVTable, UserVTableColumn, registry::UserVTableEntry},
@@ -254,7 +254,7 @@ fn reject_taken_name(
 }
 
 fn convert_vtable_user_columns_to_columns(name: &str, columns: &[UserVTableColumn]) -> Result<Vec<Column>, ValueError> {
-	let name = Fragment::internal(name);
+	reject_too_many_columns(CatalogObjectKind::VirtualTable, &Fragment::internal(name), columns.len())?;
 	columns.iter()
 		.enumerate()
 		.map(|(idx, col)| {
@@ -264,7 +264,6 @@ fn convert_vtable_user_columns_to_columns(name: &str, columns: &[UserVTableColum
 				name: col.name.clone(),
 				constraint,
 				properties: vec![],
-				index: column_index(CatalogObjectKind::VirtualTable, &name, idx)?,
 				auto_increment: false,
 				dictionary_id: None,
 			})

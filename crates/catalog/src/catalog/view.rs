@@ -7,7 +7,7 @@ use reifydb_model::{
 		change::{CatalogTrackQueueChangeOperations, CatalogTrackViewChangeOperations},
 		id::object::{NamespaceId, ViewId},
 		queue::Queue,
-		view::{View, ViewSortKey},
+		view::View,
 	},
 	internal,
 };
@@ -31,7 +31,8 @@ use crate::{
 	},
 	error::kind::NameKind,
 	store::view::create::{
-		ViewColumnToCreate as StoreViewColumnToCreate, ViewStorage, ViewToCreate as StoreViewToCreate,
+		ViewColumnToCreate as StoreViewColumnToCreate, ViewSortToCreate, ViewStorage,
+		ViewToCreate as StoreViewToCreate,
 	},
 };
 
@@ -49,7 +50,7 @@ pub struct ViewToCreate {
 	pub namespace: NamespaceId,
 	pub columns: Vec<ViewColumnToCreate>,
 	pub storage: ViewStorage,
-	pub sort: Vec<ViewSortKey>,
+	pub sort: Vec<ViewSortToCreate>,
 }
 
 impl ViewToCreate {

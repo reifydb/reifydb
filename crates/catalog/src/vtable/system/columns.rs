@@ -54,7 +54,7 @@ impl BaseVTable for SystemColumnsTable {
 					Value::utf8(info.object_id.kind_name()),
 					Value::utf8(info.column.name),
 					Value::utf8(column_type),
-					Value::uint16(u16::from(info.column.index.0)),
+					Value::uint16(info.ordinal as u16),
 					Value::bool(info.column.auto_increment),
 					info.column.dictionary_id.map_or(Value::none(), |d| Value::uint64(d.0)),
 				]

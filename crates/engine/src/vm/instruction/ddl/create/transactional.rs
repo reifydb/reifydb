@@ -66,7 +66,7 @@ pub(crate) fn create_transactional_view(
 		} => return Err(error!(flow_transactional_not_supported("queue storage"))),
 	};
 
-	let sort = extract_view_sort(&plan.as_clause, &plan.view, &plan.columns)?;
+	let sort = extract_view_sort(&plan.as_clause, &plan.columns);
 
 	sync_transactional_views(services, Transaction::Admin(txn))?;
 

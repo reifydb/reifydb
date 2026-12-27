@@ -112,7 +112,7 @@ pub(crate) fn decode_view(
 
 	let row_shape = RowShapeId(view::get_row_shape(bytes));
 	let storage_kind = view::get_storage_kind(bytes);
-	let sort = parse_view_sort(view::get_sort(bytes));
+	let sort = parse_view_sort(view::get_sort(bytes), &columns)?;
 	let partition_by_encoded = view::get_partition_by(bytes);
 	let partition_by: Vec<PartitionColumn> = decode_partition_by(partition_by_encoded)?;
 

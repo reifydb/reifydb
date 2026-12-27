@@ -23,6 +23,7 @@ use reifydb_model::{
 		ringbuffer::RingBufferMetadataKey,
 	},
 	row::row_shape_from_columns,
+	sort::SortDirection,
 };
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
@@ -36,9 +37,11 @@ use crate::{
 	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		column::create::ColumnToCreate,
-		definition::{column_index, reject_invalid_partition_by, reject_zero_capacity, reject_zero_tag},
+		definition::{
+			reject_invalid_partition_by, reject_too_many_columns, reject_zero_capacity, reject_zero_tag,
+		},
 		sequence::system::SystemSequence,
-		view::shape::{encode_view_sort, view, view_namespace, view_queue, view_ringbuffer},
+		view::shape::{encode_view_sort, resolve_view_sort, view, view_namespace, view_queue, view_ringbuffer},
 	},
 };
 
@@ -100,13 +103,19 @@ impl Default for ViewStorage {
 	}
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct ViewSortToCreate {
+	pub column: String,
+	pub direction: SortDirection,
+}
+
 #[derive(Debug, Clone)]
 pub struct ViewToCreate {
 	pub name: Fragment,
 	pub namespace: NamespaceId,
 	pub columns: Vec<ViewColumnToCreate>,
 	pub storage: ViewStorage,
-	pub sort: Vec<ViewSortKey>,
+	pub sort: Vec<ViewSortToCreate>,
 }
 
 impl CatalogStore {
@@ -135,6 +144,7 @@ impl CatalogStore {
 
 		let view_id = SystemSequence::next_view_id(txn)?;
 		let columns = Self::insert_columns_for_view(txn, view_id, to_create.clone())?;
+		let sort = resolve_view_sort(&to_create.sort, &columns)?;
 		let family = match &to_create.storage {
 			ViewStorage::Table {
 				..
@@ -151,21 +161,12 @@ impl CatalogStore {
 		};
 		let fields = row_shape_from_columns(family, &columns).fields().to_vec();
 		let row_shape = Self::register_row_shape(&mut Transaction::Admin(&mut *txn), family, fields)?.id();
-		Self::store_view(txn, view_id, namespace_id, &to_create, kind, row_shape)?;
+		Self::store_view(txn, view_id, namespace_id, &to_create, &sort, kind, row_shape)?;
 		Self::link_view_to_namespace(txn, namespace_id, view_id, to_create.name.text())?;
 		Self::initialize_view_family_metadata(txn, view_id, &to_create.storage)?;
 
 		let name = to_create.name.text().to_string();
-		Ok(Self::built_view(
-			view_id,
-			namespace_id,
-			name,
-			kind,
-			to_create.storage,
-			to_create.sort,
-			columns,
-			row_shape,
-		))
+		Ok(Self::built_view(view_id, namespace_id, name, kind, to_create.storage, sort, columns, row_shape))
 	}
 
 	fn validate_view(to_create: &ViewToCreate) -> Result<(), ValueError> {
@@ -291,6 +292,7 @@ impl CatalogStore {
 		view: ViewId,
 		namespace: NamespaceId,
 		to_create: &ViewToCreate,
+		sort: &[ViewSortKey],
 		kind: ViewKind,
 		row_shape: RowShapeId,
 	) -> Result<(), ValueError> {
@@ -307,7 +309,7 @@ impl CatalogStore {
 			},
 		);
 		view::set_primary_key(&mut row, 0u64);
-		view::set_sort(&mut row, encode_view_sort(&to_create.sort));
+		view::set_sort(&mut row, encode_view_sort(sort));
 		view::set_partition_by(&mut row, encode_partition_by(to_create.storage.partition_by()));
 
 		match &to_create.storage {
@@ -422,10 +424,11 @@ impl CatalogStore {
 		view: ViewId,
 		to_create: ViewToCreate,
 	) -> Result<Vec<Column>, ValueError> {
+		reject_too_many_columns(CatalogObjectKind::View, &to_create.name, to_create.columns.len())?;
 		let mut columns = Vec::new();
 		let namespace = Self::get_namespace(&mut Transaction::Admin(&mut *txn), to_create.namespace)?;
 
-		for (idx, column_to_create) in to_create.columns.into_iter().enumerate() {
+		for column_to_create in to_create.columns.into_iter() {
 			columns.push(Self::create_column(
 				txn,
 				view,
@@ -436,7 +439,6 @@ impl CatalogStore {
 					column: column_to_create.name.text().to_string(),
 					constraint: column_to_create.constraint.clone(),
 					properties: vec![],
-					index: column_index(CatalogObjectKind::View, &to_create.name, idx)?,
 					auto_increment: false,
 					dictionary_id: column_to_create.dictionary_id,
 				},

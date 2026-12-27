@@ -21,7 +21,7 @@ use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
 		catalog::{
-			column::{Column, ColumnIndex, view_layout},
+			column::{Column, view_layout},
 			dictionary::Dictionary,
 			flow::OperatorId,
 			id::{
@@ -80,7 +80,6 @@ fn column(ordinal: u8, name: &str, constraint: TypeConstraint, dictionary_id: Op
 		name: name.to_string(),
 		constraint,
 		properties: Vec::new(),
-		index: ColumnIndex(ordinal),
 		auto_increment: false,
 		dictionary_id,
 	}
@@ -106,7 +105,7 @@ fn view(symbol: Column, sort: Vec<ViewSortKey>, partition_by: &[&str]) -> View {
 
 fn by_qty() -> Vec<ViewSortKey> {
 	vec![ViewSortKey {
-		column: ColumnIndex(1),
+		column: ColumnId(1),
 		direction: SortDirection::Asc,
 	}]
 }

@@ -3,11 +3,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
-	id::object::NamespaceId,
-	vtable::VTable,
-};
+use reifydb_model::interface::catalog::{column::Column, id::object::NamespaceId, vtable::VTable};
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
 use crate::system::ids::{columns::authentication_methods::*, vtable::AUTHENTICATION_METHODS};
@@ -26,7 +22,6 @@ pub fn authentication_methods() -> Arc<VTable> {
 					name: "id".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint64),
 					properties: vec![],
-					index: ColumnIndex(0),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -35,7 +30,6 @@ pub fn authentication_methods() -> Arc<VTable> {
 					name: "name".to_string(),
 					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
-					index: ColumnIndex(1),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -44,7 +38,6 @@ pub fn authentication_methods() -> Arc<VTable> {
 					name: "ttl".to_string(),
 					constraint: TypeConstraint::of(ValueType::Duration),
 					properties: vec![],
-					index: ColumnIndex(2),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -53,7 +46,6 @@ pub fn authentication_methods() -> Arc<VTable> {
 					name: "promote_guest".to_string(),
 					constraint: TypeConstraint::of(ValueType::Bool),
 					properties: vec![],
-					index: ColumnIndex(3),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -62,7 +54,6 @@ pub fn authentication_methods() -> Arc<VTable> {
 					name: "properties".to_string(),
 					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
-					index: ColumnIndex(4),
 					auto_increment: false,
 					dictionary_id: None,
 				},

@@ -4,7 +4,7 @@
 use std::sync::{Arc, OnceLock};
 
 use reifydb_model::interface::catalog::{
-	column::{Column, ColumnIndex},
+	column::Column,
 	id::{column::ColumnId, object::NamespaceId},
 	vtable::VTable,
 };
@@ -26,7 +26,6 @@ pub fn operator_types() -> Arc<VTable> {
 					name: "id".to_string(),
 					constraint: TypeConstraint::of(ValueType::Uint8),
 					properties: vec![],
-					index: ColumnIndex(0),
 					auto_increment: false,
 					dictionary_id: None,
 				},
@@ -35,7 +34,6 @@ pub fn operator_types() -> Arc<VTable> {
 					name: "name".to_string(),
 					constraint: TypeConstraint::of(ValueType::Utf8),
 					properties: vec![],
-					index: ColumnIndex(1),
 					auto_increment: false,
 					dictionary_id: None,
 				},
