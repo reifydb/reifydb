@@ -11,6 +11,7 @@ use crate::{
 		value::{Name, Value},
 	},
 	parse::{
+		ParseLimits,
 		error::ParseError,
 		string::{block_string_value, string_value},
 		token::{Token, TokenKind, Tokens},
@@ -20,13 +21,12 @@ use crate::{
 mod executable;
 mod service;
 
-const DEPTH_MAX: u16 = 128;
-
 pub(crate) struct Parser<'a> {
 	tokens: Tokens<'a>,
 	current: Token<'a>,
 	document: Document,
-	depth: u16,
+	depth: usize,
+	limits: ParseLimits,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,7 +44,7 @@ enum OpenValue {
 }
 
 impl<'a> Parser<'a> {
-	pub(crate) fn new(text: &'a str) -> Result<Self, ParseError> {
+	pub(crate) fn new(text: &'a str, limits: ParseLimits) -> Result<Self, ParseError> {
 		let mut tokens = Tokens::new(text);
 		Ok(Self {
 			current: tokens.next()?,
@@ -55,6 +55,7 @@ impl<'a> Parser<'a> {
 				values: Vec::new(),
 			},
 			depth: 0,
+			limits,
 		})
 	}
 
@@ -350,9 +351,9 @@ impl<'a> Parser<'a> {
 	}
 
 	fn enter(&mut self, pos: Pos) -> Result<(), ParseError> {
-		if self.depth == DEPTH_MAX {
+		if self.depth == self.limits.depth_max {
 			return Err(ParseError::TooDeep {
-				max: DEPTH_MAX,
+				max: self.limits.depth_max,
 				pos,
 			});
 		}

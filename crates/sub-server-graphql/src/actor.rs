@@ -69,7 +69,7 @@ impl GraphqlActor {
 		request: &GraphqlRequest,
 		started: Instant,
 	) -> Result<Answered, GraphqlResponse> {
-		let document = parse_document(&request.query)?;
+		let document = parse_document(&request.query, self.limits.parse)?;
 		if self.engine.is_shutting_down() {
 			return Err(GraphqlResponse::unavailable());
 		}

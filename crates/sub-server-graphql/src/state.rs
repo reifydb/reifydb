@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use axum::{extract::FromRef, http::HeaderValue};
-use reifydb_rql_graphql::compiler::compiler::plan::PlanLimits;
+use reifydb_rql_graphql::{compiler::compiler::plan::PlanLimits, parse::ParseLimits};
 use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorHandle};
 use reifydb_sub_server::state::AppState;
 
@@ -14,6 +14,7 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct GraphqlLimits {
 	pub query_bytes_max: usize,
+	pub parse: ParseLimits,
 	pub plan: PlanLimits,
 	pub rows_max: usize,
 }
@@ -22,6 +23,7 @@ impl Default for GraphqlLimits {
 	fn default() -> Self {
 		Self {
 			query_bytes_max: 20_000,
+			parse: ParseLimits::default(),
 			plan: PlanLimits::default(),
 			rows_max: 100_000,
 		}

@@ -26,7 +26,7 @@ pub enum ParseError {
 	},
 	#[error("Nesting deeper than {max} levels at line {}, column {}", pos.line, pos.column)]
 	TooDeep {
-		max: u16,
+		max: usize,
 		pos: Pos,
 	},
 }

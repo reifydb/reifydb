@@ -11,6 +11,19 @@ use crate::{
 	parse::{error::ParseError, parser::Parser},
 };
 
-pub fn parse_document(text: &str) -> Result<Document, ParseError> {
-	Parser::new(text)?.document()
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ParseLimits {
+	pub depth_max: usize,
+}
+
+impl Default for ParseLimits {
+	fn default() -> Self {
+		Self {
+			depth_max: 128,
+		}
+	}
+}
+
+pub fn parse_document(text: &str, limits: ParseLimits) -> Result<Document, ParseError> {
+	Parser::new(text, limits)?.document()
 }

@@ -13,7 +13,7 @@ use reifydb_routine_abi::{
 use reifydb_rql_graphql::{
 	compiler::compiler::plan::{KEYS_PARAM, PlanLimits, ReadPlan},
 	document::{Definition, Document},
-	parse::parse_document,
+	parse::{ParseLimits, parse_document},
 	plan_query,
 	schema::{Schema, catalog::Visibility},
 	values::RequestError,
@@ -97,9 +97,11 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 			procedure: Fragment::internal("graphql::explain"),
 			reason,
 		})?;
-		let document = parse_document(&query).map_err(|e| RoutineError::ProcedureExecutionFailed {
-			procedure: Fragment::internal("graphql::explain"),
-			reason: format!("{e}"),
+		let document = parse_document(&query, ParseLimits::default()).map_err(|e| {
+			RoutineError::ProcedureExecutionFailed {
+				procedure: Fragment::internal("graphql::explain"),
+				reason: format!("{e}"),
+			}
 		})?;
 		let visibility = match ctx.identity.is_privileged() {
 			true => Visibility::Everything,

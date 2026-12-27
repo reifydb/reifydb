@@ -74,6 +74,11 @@ impl GraphqlConfigurator {
 		self
 	}
 
+	pub fn depth_max(mut self, max: usize) -> Self {
+		self.limits.parse.depth_max = max;
+		self
+	}
+
 	pub fn reads_max(mut self, max: usize) -> Self {
 		self.limits.plan.reads_max = max;
 		self
