@@ -28,7 +28,7 @@ use crate::error::{
 			window_immutable_not_smaller_than_drop, window_immutable_not_smaller_than_window,
 			window_incompatible_slide_type, window_pane_larger_than_window,
 			window_pane_not_dividing_window, window_pane_required, window_slide_not_positive,
-			window_slide_too_large,
+			window_slide_too_large, window_slide_too_small,
 		},
 		write::{
 			changes_with_refused, insert_mixed_row_types, insert_ordinal_wrong_length,
@@ -50,6 +50,13 @@ impl IntoDiagnostic for RqlError {
 				slide_value,
 				window_value,
 			} => window_slide_too_large(fragment, slide_value, window_value),
+			RqlError::WindowSlideTooSmall {
+				fragment,
+				slide_value,
+				window_value,
+				windows,
+				max,
+			} => window_slide_too_small(fragment, slide_value, window_value, windows, max),
 			RqlError::WindowSlideNotPositive {
 				fragment,
 				window_value,

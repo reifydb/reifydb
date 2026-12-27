@@ -27,6 +27,15 @@ pub enum RqlError {
 		window_value: String,
 	},
 
+	#[error("Slide is too small for the window")]
+	WindowSlideTooSmall {
+		fragment: Fragment,
+		slide_value: String,
+		window_value: String,
+		windows: u64,
+		max: u64,
+	},
+
 	#[error("Slide must be a positive value")]
 	WindowSlideNotPositive {
 		fragment: Fragment,

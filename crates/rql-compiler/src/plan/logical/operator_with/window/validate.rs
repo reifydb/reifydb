@@ -12,6 +12,8 @@ use crate::{
 	},
 };
 
+const WINDOWS_PER_ROW_MAX: u64 = 10_000;
+
 impl Compiler {
 	pub(crate) fn reject_span_past_nanoseconds(parsed: &ParsedConfig) -> Result<(), ValueError> {
 		for span in [&parsed.duration, &parsed.slide_duration, &parsed.gap, &parsed.drop].into_iter().flatten()
@@ -158,6 +160,32 @@ impl Compiler {
 		let slide_declared = Self::declared_slide(parsed);
 		Err(RqlError::WindowSlideNotPositive {
 			window_value: Self::declared_text(Self::declared_size(parsed).as_ref()),
+			fragment: slide_declared.unwrap_or_else(|| parsed.window.clone()),
+		}
+		.into())
+	}
+
+	pub(crate) fn reject_too_many_windows(
+		parsed: &ParsedConfig,
+		size: &WindowSize,
+		slide: &WindowSize,
+	) -> Result<(), ValueError> {
+		let windows = match (size, slide) {
+			(WindowSize::Duration(size), WindowSize::Duration(slide)) => {
+				size.as_nanos()?.unsigned_abs().div_ceil(slide.as_nanos()?.unsigned_abs())
+			}
+			(WindowSize::Slots(size), WindowSize::Slots(slide)) => size.div_ceil(*slide),
+			_ => return Ok(()),
+		};
+		if windows <= WINDOWS_PER_ROW_MAX {
+			return Ok(());
+		}
+		let slide_declared = Self::declared_slide(parsed);
+		Err(RqlError::WindowSlideTooSmall {
+			slide_value: Self::declared_text(slide_declared.as_ref()),
+			window_value: Self::declared_text(Self::declared_size(parsed).as_ref()),
+			windows,
+			max: WINDOWS_PER_ROW_MAX,
 			fragment: slide_declared.unwrap_or_else(|| parsed.window.clone()),
 		}
 		.into())

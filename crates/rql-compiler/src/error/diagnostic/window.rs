@@ -27,6 +27,31 @@ pub(crate) fn window_slide_too_large(fragment: Fragment, slide_value: String, wi
 	}
 }
 
+pub(crate) fn window_slide_too_small(
+	fragment: Fragment,
+	slide_value: String,
+	window_value: String,
+	windows: u64,
+	max: u64,
+) -> Diagnostic {
+	Diagnostic {
+		code: "WINDOW_024".to_string(),
+		rql: None,
+		message: format!(
+			"Slide ({slide_value}) is too small for window ({window_value}): every row would be in {windows} windows, at most {max} are allowed"
+		),
+		column: None,
+		fragment,
+		label: Some("slide too small".to_string()),
+		help: Some(format!(
+			"Make the slide larger or the window smaller, so that window / slide is at most {max}"
+		)),
+		notes: Vec::new(),
+		cause: None,
+		operator_chain: None,
+	}
+}
+
 pub(crate) fn window_slide_not_positive(fragment: Fragment, window_value: String) -> Diagnostic {
 	Diagnostic {
 		code: "WINDOW_008".to_string(),

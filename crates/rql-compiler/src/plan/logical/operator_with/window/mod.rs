@@ -291,6 +291,7 @@ impl Compiler {
 				Self::reject_slide_in_a_different_domain(parsed, &size, &slide)?;
 				Self::reject_slide_of_zero(parsed, &slide)?;
 				Self::reject_slide_not_smaller_than_size(parsed, &size, &slide)?;
+				Self::reject_too_many_windows(parsed, &size, &slide)?;
 				Ok(WindowKind::Sliding {
 					size,
 					slide,
