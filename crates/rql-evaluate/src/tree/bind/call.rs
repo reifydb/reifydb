@@ -16,7 +16,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, size::TypeSize, type_spec::TypeSpec},
 	},
 };
 
@@ -58,6 +58,9 @@ impl Binder<'_, '_> {
 	) -> Result<Node, ValueError> {
 		if matches!(shape, Construct::Tuple) && items.len() == 1 {
 			return self.node(items[0]);
+		}
+		if matches!(shape, Construct::Tuple) {
+			TypeSize::of_elements(items.len()).check(fragment)?;
 		}
 		let name = fragment.text();
 		if items.is_empty() {

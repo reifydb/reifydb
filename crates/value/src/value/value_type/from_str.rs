@@ -5,7 +5,10 @@ use std::str::FromStr;
 
 use crate::value::{
 	constraint::{precision::Precision, scale::Scale},
-	value_type::{TYPE_DEPTH_MAX, ValueType, field::FieldType, name_length::TypeNameLength, type_spec::TypeSpec},
+	value_type::{
+		TYPE_DEPTH_MAX, ValueType, field::FieldType, name_length::TypeNameLength, size::TypeSize,
+		type_spec::TypeSpec,
+	},
 };
 
 impl FromStr for FieldType {
@@ -98,16 +101,20 @@ fn parse_composite(name: &str, args: &[&str], depth: u16) -> Result<ValueType, (
 		}
 		("ENUM", [name]) => Ok(ValueType::enum_named(parse_name(name)?)),
 		("TUPLE", types) => {
+			parse_size(TypeSize::of_elements(types.len()))?;
 			types.iter().map(|ty| parse_item(ty, depth)).collect::<Result<_, _>>().map(ValueType::tuple)
 		}
-		("RECORD", fields) => fields
-			.iter()
-			.map(|field| {
-				let (name, ty) = field.split_once(':').ok_or(())?;
-				Ok((parse_name(name.trim())?, parse_item(ty.trim(), depth)?))
-			})
-			.collect::<Result<_, _>>()
-			.map(ValueType::record),
+		("RECORD", fields) => {
+			let fields = fields
+				.iter()
+				.map(|field| field.split_once(':').map(|(name, ty)| (name.trim(), ty.trim())).ok_or(()))
+				.collect::<Result<Vec<_>, _>>()?;
+			parse_size(TypeSize::of_fields(fields.iter().map(|(name, _)| *name)))?;
+			fields.into_iter()
+				.map(|(name, ty)| Ok((parse_name(name)?, parse_item(ty, depth)?)))
+				.collect::<Result<_, _>>()
+				.map(ValueType::record)
+		}
 		("DIGEST", [inner, accuracy]) => {
 			Ok(ValueType::digest(parse_type(inner, depth)?, parse_accuracy(accuracy)?))
 		}
@@ -118,6 +125,13 @@ fn parse_composite(name: &str, args: &[&str], depth: u16) -> Result<ValueType, (
 fn parse_name(name: &str) -> Result<String, ()> {
 	match TypeNameLength::of(name) <= TypeNameLength::MAX {
 		true => Ok(name.to_string()),
+		false => Err(()),
+	}
+}
+
+fn parse_size(size: TypeSize) -> Result<(), ()> {
+	match size <= TypeSize::MAX {
+		true => Ok(()),
 		false => Err(()),
 	}
 }

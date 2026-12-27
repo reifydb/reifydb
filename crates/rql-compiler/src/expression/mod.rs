@@ -55,7 +55,10 @@ use reifydb_value::{
 	err,
 	error::{ValueError, diagnostic::query::duplicate_field},
 	fragment::Fragment,
-	value::{row_number::ROW_NUMBER_COLUMN_NAME, value_type::name_length::TypeNameLength},
+	value::{
+		row_number::ROW_NUMBER_COLUMN_NAME,
+		value_type::{name_length::TypeNameLength, size::TypeSize},
+	},
 };
 
 pub struct ExpressionCompiler {}
@@ -328,6 +331,7 @@ impl ExpressionCompiler {
 					let expr = Self::compile(*kv.value)?;
 					fields.push((name, expr));
 				}
+				TypeSize::of_fields(fields.iter().map(|(name, _)| name.text())).check(&fragment)?;
 				Ok(Expression::Record(RecordExpression {
 					fields,
 					fragment,

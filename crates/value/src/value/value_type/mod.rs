@@ -10,6 +10,7 @@ pub mod interned;
 pub mod name_length;
 pub mod promote;
 pub mod scalar;
+pub mod size;
 pub mod super_type;
 pub mod type_spec;
 

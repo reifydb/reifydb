@@ -16,7 +16,7 @@ mod kind_impl;
 
 use crate::{
 	fragment::Fragment,
-	value::value_type::{ValueType, name_length::TypeNameLength},
+	value::value_type::{ValueType, name_length::TypeNameLength, size::TypeSize},
 };
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -400,6 +400,12 @@ pub enum TypeError {
 	#[error("the name inside a type is longer than {} bytes", max.bytes())]
 	TypeNameTooLong {
 		max: TypeNameLength,
+		fragment: Fragment,
+	},
+
+	#[error("a type is larger than {} bytes", max.bytes())]
+	TypeTooLarge {
+		max: TypeSize,
 		fragment: Fragment,
 	},
 

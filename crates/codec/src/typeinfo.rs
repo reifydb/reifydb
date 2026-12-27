@@ -5,7 +5,7 @@ use std::str::from_utf8;
 
 use reifydb_value::value::{
 	digest::Digest,
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, size::TypeSize, type_spec::TypeSpec},
 };
 
 use crate::{
@@ -130,6 +130,8 @@ pub fn decode_type_children(r: &mut Reader, tag: TypeTag) -> Result<ValueType, D
 		ValueKind::DictionaryId => ValueType::dictionary_id(decode_type_spec(r)?),
 		ValueKind::Record => {
 			let count = r.u16()?;
+			r.check_type_size(TypeSize::of_elements(count as usize).bytes())?;
+			let mut size = 0;
 			let mut fields = Vec::with_capacity((count as usize).min(r.remaining()));
 			for _ in 0..count {
 				let name_len = r.u16()? as usize;
@@ -141,12 +143,15 @@ pub fn decode_type_children(r: &mut Reader, tag: TypeTag) -> Result<ValueType, D
 					})?
 					.to_string();
 				r.check_type_name(&name)?;
+				size += TypeSize::of_fields([name.as_str()]).bytes();
+				r.check_type_size(size)?;
 				fields.push((name, decode_type_spec(r)?));
 			}
 			ValueType::record(fields)
 		}
 		ValueKind::Tuple => {
 			let count = r.u16()?;
+			r.check_type_size(TypeSize::of_elements(count as usize).bytes())?;
 			let mut elements = Vec::with_capacity((count as usize).min(r.remaining()));
 			for _ in 0..count {
 				elements.push(decode_type_spec(r)?);

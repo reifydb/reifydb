@@ -3,7 +3,7 @@
 
 use reifydb_value::{
 	error::{TypeError, ValueError},
-	value::value_type::{ValueType, name_length::TypeNameLength},
+	value::value_type::{ValueType, name_length::TypeNameLength, size::TypeSize},
 };
 use thiserror::Error;
 
@@ -83,6 +83,11 @@ pub enum DecodeError {
 	#[error("the name inside a type is longer than {} bytes", max.bytes())]
 	TypeNameTooLong {
 		max: TypeNameLength,
+	},
+
+	#[error("a type is larger than {} bytes", max.bytes())]
+	TypeTooLarge {
+		max: TypeSize,
 	},
 }
 

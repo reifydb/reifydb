@@ -6,7 +6,7 @@ use reifydb_value::{
 	value::{
 		constraint::{precision::Precision, scale::Scale},
 		digest::Digest,
-		value_type::{ValueType, name_length::TypeNameLength, type_spec::TypeSpec},
+		value_type::{ValueType, name_length::TypeNameLength, size::TypeSize, type_spec::TypeSpec},
 	},
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as DeError, ser::Error as SerError};
@@ -204,21 +204,38 @@ fn value_type_json(ty: &ValueType) -> JsonValue {
 }
 
 pub fn from_caller_json(value: &JsonValue) -> Result<TypeSpec, String> {
-	check_names(value)?;
+	check_limits(value)?;
 	from_json(value)
 }
 
-fn check_names(value: &JsonValue) -> Result<(), String> {
+fn check_limits(value: &JsonValue) -> Result<(), String> {
 	match value {
-		JsonValue::Array(items) => items.iter().try_for_each(check_names),
-		JsonValue::Object(object) => object.iter().try_for_each(|(key, item)| match item {
-			JsonValue::String(name) if key == NAME || key == ENUM => {
-				TypeNameLength::check(name, &Fragment::None).map_err(|error| error.to_string())
-			}
-			_ => check_names(item),
-		}),
+		JsonValue::Array(items) => items.iter().try_for_each(check_limits),
+		JsonValue::Object(object) => {
+			check_size(object)?;
+			object.iter().try_for_each(|(key, item)| match item {
+				JsonValue::String(name) if key == NAME || key == ENUM => {
+					TypeNameLength::check(name, &Fragment::None).map_err(|error| error.to_string())
+				}
+				_ => check_limits(item),
+			})
+		}
 		_ => Ok(()),
 	}
+}
+
+fn check_size(object: &Map<String, JsonValue>) -> Result<(), String> {
+	let Some(members) = object.get(UNDERLYING).and_then(JsonValue::as_array) else {
+		return Ok(());
+	};
+	let size = match object.get(ID).and_then(JsonValue::as_str) {
+		Some("Record") => TypeSize::of_fields(
+			members.iter().filter_map(|field| field.get(NAME).and_then(JsonValue::as_str)),
+		),
+		Some("Tuple") => TypeSize::of_elements(members.len()),
+		_ => return Ok(()),
+	};
+	size.check(&Fragment::None).map_err(|error| error.to_string())
 }
 
 pub fn from_json(value: &JsonValue) -> Result<TypeSpec, String> {

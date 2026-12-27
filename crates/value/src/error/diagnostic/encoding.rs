@@ -6,7 +6,7 @@ use crate::{
 	fragment::Fragment,
 	value::{
 		dictionary::capacity::DictionaryCapacity,
-		value_type::{ValueType, name_length::TypeNameLength},
+		value_type::{ValueType, name_length::TypeNameLength, size::TypeSize},
 	},
 };
 
@@ -79,6 +79,21 @@ pub(crate) fn type_name_too_long(max: TypeNameLength, fragment: Fragment) -> Dia
 		fragment,
 		label: Some("name is too long".to_string()),
 		help: Some("use a shorter name, or keep the long text in a value".to_string()),
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn type_too_large(max: TypeSize, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CONV_009".to_string(),
+		rql: None,
+		message: format!("a type is larger than {} bytes", max.bytes()),
+		column: None,
+		fragment,
+		label: Some("type is too large".to_string()),
+		help: Some("use fewer fields or shorter names, or split the value into several".to_string()),
 		notes: vec![],
 		cause: None,
 		operator_chain: None,

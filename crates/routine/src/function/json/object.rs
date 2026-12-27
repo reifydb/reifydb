@@ -7,7 +7,7 @@ use reifydb_routine_abi::{
 };
 use reifydb_value::value::{
 	Value,
-	value_type::{ValueType, name_length::TypeNameLength, type_spec::TypeSpec},
+	value_type::{ValueType, name_length::TypeNameLength, size::TypeSize, type_spec::TypeSpec},
 };
 
 pub struct JsonObject {
@@ -64,6 +64,7 @@ impl<'a> Routine<FunctionContext<'a>> for JsonObject {
 				fields.push((key.clone(), pair[1].clone()));
 			}
 		}
+		TypeSize::of_fields(fields.iter().map(|(name, _)| name.as_str())).check(&ctx.fragment)?;
 
 		NestingDepth::check(args)?;
 		Ok(Value::Any(Box::new(Value::record_literal(fields))))
