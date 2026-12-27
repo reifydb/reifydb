@@ -295,11 +295,6 @@ impl InstructionCompiler {
 	}
 
 	fn compile_like_a_query(&mut self, expr: &Expression) {
-		expr.visit(|read| match read {
-			Expression::Variable(variable) => self.query_reads.push(variable.fragment.clone()),
-			Expression::Column(column) => self.query_reads.push(column.0.name.clone()),
-			_ => {}
-		});
 		self.emit(Instruction::EvalScalar(ScalarNode::Expression(AliasExpression {
 			alias: IdentExpression(Fragment::internal(OUTPUT_COLUMN)),
 			expression: Box::new(expr.clone()),

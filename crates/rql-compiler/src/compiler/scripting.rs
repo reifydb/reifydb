@@ -152,8 +152,7 @@ impl InstructionCompiler {
 			body_compiler.compile_plan(plan)?;
 		}
 		body_compiler.emit(Instruction::Halt);
-		let captures =
-			scan_free_variables(&body_compiler.instructions, &body_compiler.query_reads, &node.parameters);
+		let captures = scan_free_variables(&mut body_compiler.instructions, &node.parameters)?;
 		let compiled_closure = CompiledClosure {
 			parameters: node.parameters,
 			body: body_compiler.instructions.into(),

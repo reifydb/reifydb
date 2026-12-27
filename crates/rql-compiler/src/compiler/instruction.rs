@@ -8,11 +8,15 @@ use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpres
 use reifydb_rql_plan::{
 	instruction::{Addr, Instruction},
 	nodes,
+	query::QueryPlan,
 };
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
 use crate::{
-	compiler::{InstructionCompiler, OUTPUT_COLUMN},
+	compiler::{
+		InstructionCompiler, OUTPUT_COLUMN,
+		visit::{Folding, PlanVisitor, visit_instruction},
+	},
 	plan::physical::PhysicalPlan,
 };
 
@@ -23,56 +27,70 @@ pub(crate) fn compile_instructions(plan: PhysicalPlan, routines: &Routines) -> R
 	Ok(compiler.instructions.into())
 }
 
-pub(crate) fn scan_free_variables(
-	body: &[Instruction],
-	query_reads: &[Fragment],
-	params: &[nodes::FunctionParameter],
-) -> Vec<Fragment> {
-	let param_names: HashSet<&str> = params
-		.iter()
-		.map(|p| {
-			let name = p.name.text();
-			name.strip_prefix('$').unwrap_or(name)
-		})
-		.collect();
+struct Reads(Vec<Fragment>);
 
-	let mut local_vars = HashSet::new();
-	for instr in body {
-		if let Instruction::DeclareVar(name) = instr {
-			let stripped = if name.text().starts_with('$') {
-				&name.text()[1..]
-			} else {
-				name.text()
-			};
-			local_vars.insert(stripped.to_string());
-		}
+impl PlanVisitor for Reads {
+	fn expression(&mut self, expression: &mut Expression, _folding: Folding) {
+		expression.visit(|node| match node {
+			Expression::Variable(variable) => self.0.push(variable.fragment.clone()),
+			Expression::Column(column) => self.0.push(column.0.name.clone()),
+			_ => {}
+		});
 	}
 
-	let mut free_vars = Vec::new();
-	let mut seen = HashSet::new();
-	let mut read = |name: &Fragment| {
-		let stripped = name.text().strip_prefix('$').unwrap_or(name.text());
-		if !param_names.contains(stripped)
-			&& !local_vars.contains(stripped)
-			&& seen.insert(stripped.to_string())
-		{
-			free_vars.push(name.clone());
+	fn source(&mut self, plan: &mut QueryPlan) -> Result<(), ValueError> {
+		match plan {
+			QueryPlan::PendingAccess(node) => node
+				.conditions
+				.iter_mut()
+				.for_each(|condition| self.expression(condition, Folding::Never)),
+			QueryPlan::InlineData(node) => {
+				for field in node.rows.rows_mut().iter_mut().flatten() {
+					self.expression(&mut field.expression, Folding::Never);
+				}
+			}
+			QueryPlan::RemoteScan(node) => node.variables.iter().for_each(|name| self.variable(name)),
+			other => unreachable!("{} is not a source with literals", other.name()),
 		}
-	};
+		Ok(())
+	}
 
-	for instr in body {
-		match instr {
-			Instruction::LoadVar(name) => read(name),
+	fn literal_push(&mut self, _instruction: &mut Instruction) -> Result<(), ValueError> {
+		Ok(())
+	}
+
+	fn variable(&mut self, name: &str) {
+		self.0.push(Fragment::internal(name));
+	}
+}
+
+fn bare(name: &Fragment) -> &str {
+	name.text().strip_prefix('$').unwrap_or(name.text())
+}
+
+pub(crate) fn scan_free_variables(
+	body: &mut [Instruction],
+	params: &[nodes::FunctionParameter],
+) -> Result<Vec<Fragment>, ValueError> {
+	let mut own: HashSet<String> = params.iter().map(|param| bare(&param.name).to_string()).collect();
+	let mut reads = Reads(Vec::new());
+	for instruction in body {
+		match instruction {
+			Instruction::DeclareVar(name) => {
+				own.insert(bare(name).to_string());
+			}
+			Instruction::LoadVar(name) => reads.0.push(name.clone()),
 			Instruction::FieldAccess {
 				object,
 				..
-			} => read(object),
-			Instruction::DefineClosure(closure_def) => closure_def.captures.iter().for_each(&mut read),
-			_ => {}
+			} => reads.0.push(object.clone()),
+			Instruction::DefineClosure(closure) => reads.0.extend(closure.captures.iter().cloned()),
+			Instruction::DefineFunction(_) => {}
+			other => visit_instruction(other, &mut reads)?,
 		}
 	}
-	query_reads.iter().for_each(read);
-	free_vars
+	let mut seen = own;
+	Ok(reads.0.into_iter().filter(|name| seen.insert(bare(name).to_string())).collect())
 }
 
 pub(crate) fn hidden_queue_column(name: &str, expression: Expression) -> Expression {
@@ -115,7 +133,6 @@ impl InstructionCompiler {
 		Self {
 			routines,
 			instructions: Vec::new(),
-			query_reads: Vec::new(),
 			loop_stack: Vec::new(),
 			scope_depth: 0,
 		}

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{ops::Bound, sync::Arc};
 
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{
 	instruction::Instruction,
-	nodes::{ScalarNode, mutate::InsertQueueNode},
+	nodes::{ColumnBoundValue, PartitionKey, RowKey, ScalarNode, SeriesBound, TakeLimit, mutate::InsertQueueNode},
 	query::QueryPlan,
 };
 use reifydb_value::error::ValueError;
@@ -24,6 +24,8 @@ pub(crate) trait PlanVisitor {
 	fn source(&mut self, plan: &mut QueryPlan) -> Result<(), ValueError>;
 
 	fn literal_push(&mut self, instruction: &mut Instruction) -> Result<(), ValueError>;
+
+	fn variable(&mut self, _name: &str) {}
 }
 
 pub(crate) fn is_shareable(instructions: &[Instruction]) -> bool {
@@ -128,7 +130,10 @@ pub(crate) fn visit_instructions(
 	Ok(())
 }
 
-fn visit_instruction(instruction: &mut Instruction, visitor: &mut dyn PlanVisitor) -> Result<(), ValueError> {
+pub(crate) fn visit_instruction(
+	instruction: &mut Instruction,
+	visitor: &mut dyn PlanVisitor,
+) -> Result<(), ValueError> {
 	let (input, returning) = match instruction {
 		Instruction::PushLifted {
 			..
@@ -138,6 +143,10 @@ fn visit_instruction(instruction: &mut Instruction, visitor: &mut dyn PlanVisito
 		Instruction::Query(plan) => return visit_query(plan, visitor),
 		Instruction::EvalScalar(ScalarNode::Expression(alias)) => {
 			visitor.expression(&mut alias.expression, Folding::Whole);
+			return Ok(());
+		}
+		Instruction::EvalScalar(ScalarNode::Variable(node)) => {
+			visitor.variable(node.variable_expr.name());
 			return Ok(());
 		}
 		Instruction::Dispatch(node) => {
@@ -192,10 +201,36 @@ fn visit_query(plan: &mut QueryPlan, visitor: &mut dyn PlanVisitor) -> Result<()
 		QueryPlan::PendingAccess(_) | QueryPlan::InlineData(_) | QueryPlan::RemoteScan(_) => {
 			visitor.source(plan)
 		}
-		QueryPlan::RowPointLookup(node) => visit_query(&mut node.fallback, visitor),
-		QueryPlan::RowRangeScan(node) => visit_query(&mut node.fallback, visitor),
-		QueryPlan::PartitionParameterScan(node) => visit_query(&mut node.scan, visitor),
-		QueryPlan::SeriesParameterScan(node) => visit_query(&mut node.scan, visitor),
+		QueryPlan::RowPointLookup(node) => {
+			node.keys.iter().for_each(|key| visit_row_key(key, visitor));
+			visit_query(&mut node.fallback, visitor)
+		}
+		QueryPlan::RowRangeScan(node) => {
+			visit_row_key(&node.start, visitor);
+			visit_row_key(&node.end, visitor);
+			visit_query(&mut node.fallback, visitor)
+		}
+		QueryPlan::PartitionParameterScan(node) => {
+			node.keys.iter().for_each(|key| visit_partition_key(key, visitor));
+			visit_query(&mut node.scan, visitor)
+		}
+		QueryPlan::SeriesScan(node) => {
+			for bound in &node.column_bounds {
+				if let ColumnBoundValue::Variable(variable) = &bound.value {
+					visitor.variable(variable.name());
+				}
+			}
+			Ok(())
+		}
+		QueryPlan::SeriesParameterScan(node) => {
+			for bound in node.starts.iter().chain(&node.ends) {
+				if let SeriesBound::Variable(variable) = bound {
+					visitor.variable(variable.name());
+				}
+			}
+			node.partition_keys.iter().flatten().for_each(|key| visit_partition_key(key, visitor));
+			visit_query(&mut node.scan, visitor)
+		}
 		QueryPlan::Aggregate(node) => {
 			visit_all(&mut node.by, Folding::Projection, visitor);
 			visit_all(&mut node.map, Folding::Projection, visitor);
@@ -238,7 +273,16 @@ fn visit_query(plan: &mut QueryPlan, visitor: &mut dyn PlanVisitor) -> Result<()
 			visit_query(&mut node.left, visitor)?;
 			visit_query(&mut node.right, visitor)
 		}
-		QueryPlan::Take(node) => visit_query(&mut node.input, visitor),
+		QueryPlan::Take(node) => {
+			if let TakeLimit::Variable(name) = &node.take {
+				visitor.variable(name);
+			}
+			visit_query(&mut node.input, visitor)
+		}
+		QueryPlan::Variable(node) => {
+			visitor.variable(node.variable_expr.name());
+			Ok(())
+		}
 		QueryPlan::Sort(node) => visit_query(&mut node.input, visitor),
 		QueryPlan::Map(node) => {
 			visit_all(&mut node.map, Folding::Projection, visitor);
@@ -278,14 +322,49 @@ fn visit_query(plan: &mut QueryPlan, visitor: &mut dyn PlanVisitor) -> Result<()
 		| QueryPlan::ViewScan(_)
 		| QueryPlan::RingBufferScan(_)
 		| QueryPlan::DictionaryScan(_)
-		| QueryPlan::SeriesScan(_)
 		| QueryPlan::QueueScan(_)
 		| QueryPlan::IndexScan(_)
-		| QueryPlan::Variable(_)
 		| QueryPlan::ReturningScan(_)
 		| QueryPlan::Environment(_)
 		| QueryPlan::RunTests(_)
 		| QueryPlan::SharedInput
 		| QueryPlan::SharedWindow => Ok(()),
+	}
+}
+
+fn visit_row_key(key: &RowKey, visitor: &mut dyn PlanVisitor) {
+	if let RowKey::Variable(variable) = key {
+		visitor.variable(variable.name());
+	}
+}
+
+fn visit_partition_key(key: &PartitionKey, visitor: &mut dyn PlanVisitor) {
+	match key {
+		PartitionKey::Constant(_) => {}
+		PartitionKey::Variable {
+			variable,
+			..
+		}
+		| PartitionKey::InList {
+			variable,
+			..
+		} => visitor.variable(variable.name()),
+		PartitionKey::Dictionary {
+			key,
+			..
+		} => visit_partition_key(key, visitor),
+		PartitionKey::Range {
+			start,
+			end,
+		} => {
+			for bound in [start, end] {
+				if let Bound::Included(key) | Bound::Excluded(key) = bound {
+					visit_partition_key(key, visitor);
+				}
+			}
+		}
+		PartitionKey::In(keys) | PartitionKey::Prefix(keys) => {
+			keys.iter().for_each(|key| visit_partition_key(key, visitor))
+		}
 	}
 }

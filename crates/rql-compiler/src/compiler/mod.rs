@@ -469,7 +469,6 @@ struct LoopContext {
 struct InstructionCompiler {
 	routines: Routines,
 	instructions: Vec<Instruction>,
-	query_reads: Vec<Fragment>,
 	loop_stack: Vec<LoopContext>,
 	scope_depth: usize,
 }
