@@ -15,6 +15,7 @@ pub enum Protocol {
 	Http,
 	WebSocket,
 	Grpc,
+	Graphql,
 }
 
 #[derive(Debug, Clone, Default)]

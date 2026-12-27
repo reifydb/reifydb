@@ -1,10 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::{collections::HashMap, sync::Arc};
+
 use reifydb_model::interface::catalog::relationship::RelationshipCardinality;
 use reifydb_value::value::Value;
 
+use crate::document::position::Pos;
+
 pub const KEYS_PARAM: &str = "k";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PlanLimits {
+	pub reads_max: usize,
+	pub meta_fields_max: usize,
+}
+
+impl Default for PlanLimits {
+	fn default() -> Self {
+		Self {
+			reads_max: 100,
+			meta_fields_max: 10_000,
+		}
+	}
+}
+
+pub type EnumNames = Arc<HashMap<String, String>>;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct ReadPlan {
@@ -15,6 +36,7 @@ pub struct ReadPlan {
 #[derive(Debug, Clone, PartialEq)]
 pub struct PlanField {
 	pub key: String,
+	pub pos: Pos,
 	pub source: FieldSource,
 }
 
@@ -22,7 +44,10 @@ pub struct PlanField {
 pub enum FieldSource {
 	Namespace(Vec<PlanField>),
 	Read(usize),
-	Column(String),
+	Column {
+		name: String,
+		enum_names: Option<EnumNames>,
+	},
 	TypeName(String),
 	Introspection(MetaField),
 }
@@ -39,6 +64,7 @@ pub struct MetaField {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Read {
 	pub path: Vec<String>,
+	pub pos: Pos,
 	pub link: Option<ParentLink>,
 	pub rql: String,
 	pub params: Vec<(String, Value)>,

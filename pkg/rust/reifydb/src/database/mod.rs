@@ -27,6 +27,8 @@ use reifydb_runtime::{
 use reifydb_sub_api::subsystem::HealthStatus;
 #[cfg(feature = "sub_flow")]
 use reifydb_sub_flow::subsystem::FlowSubsystem;
+#[cfg(all(feature = "sub_server_graphql", not(reifydb_single_threaded)))]
+use reifydb_sub_server_graphql::subsystem::GraphqlSubsystem;
 #[cfg(all(feature = "sub_server_grpc", not(reifydb_single_threaded)))]
 use reifydb_sub_server_grpc::subsystem::GrpcSubsystem;
 #[cfg(all(feature = "sub_server_http", not(reifydb_single_threaded)))]
@@ -74,6 +76,11 @@ impl Database {
 	#[cfg(feature = "sub_flow")]
 	pub fn sub_flow(&self) -> Option<&FlowSubsystem> {
 		self.subsystem::<FlowSubsystem>()
+	}
+
+	#[cfg(all(feature = "sub_server_graphql", not(reifydb_single_threaded)))]
+	pub fn sub_server_graphql(&self) -> Option<&GraphqlSubsystem> {
+		self.subsystem::<GraphqlSubsystem>()
 	}
 
 	#[cfg(all(feature = "sub_server_grpc", not(reifydb_single_threaded)))]

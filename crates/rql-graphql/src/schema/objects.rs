@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::{HashMap, HashSet};
+use std::{
+	collections::{HashMap, HashSet},
+	sync::Arc,
+};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_model::interface::catalog::{
@@ -13,10 +16,11 @@ use reifydb_rql_syntax::print::quote_ident;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{constraint::Constraint, sumtype::SumTypeId},
+	value::{constraint::Constraint, sumtype::SumTypeId, value_type::ValueType},
 };
 
 use crate::{
+	compiler::compiler::plan::EnumNames,
 	schema::{
 		build::{Candidate, ORDER_DIRECTION, unique_fields},
 		builtin::{OWN_SCALARS, type_of},
@@ -51,6 +55,8 @@ pub(crate) struct Objects<'a> {
 struct EnumType {
 	name: String,
 	taken: bool,
+	names: EnumNames,
+	all_named: bool,
 }
 
 struct Shown {
@@ -92,7 +98,7 @@ impl Objects<'_> {
 			types.push(order_type(object, &shown, left_out));
 			entries.push(ObjectEntry {
 				rql: qualified(object)?,
-				columns: object.columns.iter().map(column_entry).collect(),
+				columns: object.columns.iter().map(|column| column_entry(column, &enums)).collect(),
 				links,
 				partition: object.partition.clone(),
 			});
@@ -124,6 +130,7 @@ impl Objects<'_> {
 			};
 			let name = type_name(namespace, &sumtype.name);
 			let taken = !names.take(&[name.clone()]);
+			let mut value_names = HashMap::new();
 			if !taken {
 				let (own, lost) = unique_fields(
 					sumtype.variants.iter().map(|variant| variant.name.as_str()),
@@ -139,6 +146,11 @@ impl Objects<'_> {
 					),
 					reason,
 				}));
+				value_names.extend(sumtype
+					.variants
+					.iter()
+					.zip(&own)
+					.filter_map(|(variant, name)| Some((variant.name.clone(), name.clone()?))));
 				let values = sumtype.variants.iter().zip(own).filter_map(|(variant, name)| {
 					Some(EnumEntry {
 						name: name?,
@@ -160,6 +172,8 @@ impl Objects<'_> {
 				EnumType {
 					name,
 					taken,
+					all_named: value_names.len() == sumtype.variants.len(),
+					names: Arc::new(value_names),
 				},
 			);
 		}
@@ -274,10 +288,11 @@ fn shown_name(column: &Column) -> &str {
 	}
 }
 
-fn column_entry(column: &Column) -> ColumnEntry {
+fn column_entry(column: &Column, enums: &HashMap<SumTypeId, EnumType>) -> ColumnEntry {
 	ColumnEntry {
 		read_as: shown_name(column).to_string(),
 		filter_as: column.name.clone(),
+		enum_names: enum_of(column).map(|id| enums[&id].names.clone()),
 		ty: column.constraint.get_type(),
 		required: !column.constraint.is_optional(),
 	}
@@ -291,16 +306,16 @@ fn shown_columns(object: &Candidate, enums: &HashMap<SumTypeId, EnumType>, left_
 			continue;
 		};
 		let ty = column.constraint.get_type();
-		let (name, is_enum) = match enum_of(column).map(|id| &enums[&id]) {
+		let (name, is_enum, may_be_empty) = match enum_of(column).map(|id| &enums[&id]) {
 			Some(own) if own.taken => {
 				lost.push((index, LeftOutReason::TypeNameTaken(own.name.clone())));
 				continue;
 			}
-			Some(own) => (own.name.clone(), true),
+			Some(own) => (own.name.clone(), true, !own.all_named),
 			None => match scalar_of(&ty) {
 				Some(scalar) => {
 					let (name, _) = OWN_SCALARS.iter().find(|(_, own)| *own == scalar).unwrap();
-					(name.to_string(), false)
+					(name.to_string(), false, matches!(ty, ValueType::Float32 | ValueType::Float64))
 				}
 				None => {
 					lost.push((index, LeftOutReason::NoType(ty)));
@@ -313,7 +328,7 @@ fn shown_columns(object: &Candidate, enums: &HashMap<SumTypeId, EnumType>, left_
 			field,
 			ty: name,
 			is_enum,
-			required: !column.constraint.is_optional(),
+			required: !column.constraint.is_optional() && !may_be_empty,
 		});
 	}
 	lost.sort_by_key(|(index, _)| *index);

@@ -12,7 +12,7 @@ use crate::{
 	compiler::compiler::{
 		arguments::{ParamList, read_arguments},
 		introspection::meta_field,
-		plan::{FieldSource, JunctionRead, KEYS_PARAM, ParentLink, PlanField, Read, ReadPlan},
+		plan::{FieldSource, JunctionRead, KEYS_PARAM, ParentLink, PlanField, PlanLimits, Read, ReadPlan},
 	},
 	document::{
 		executable::{OperationType, SelectionSet},
@@ -39,11 +39,44 @@ pub enum CompilerError {
 		max: usize,
 		pos: Pos,
 	},
+	#[error("the query needs more than {max} reads at {pos}")]
+	TooManyReads {
+		max: usize,
+		pos: Pos,
+	},
+	#[error("the query asks for more than {max} schema fields at {pos}")]
+	TooManyMetaFields {
+		max: usize,
+		pos: Pos,
+	},
 	#[error("expected {expected} at {pos}")]
 	WrongValue {
 		expected: String,
 		pos: Pos,
 	},
+}
+
+impl CompilerError {
+	pub(crate) fn position(&self) -> Pos {
+		match self {
+			CompilerError::TooManyLevels {
+				pos,
+				..
+			}
+			| CompilerError::TooManyReads {
+				pos,
+				..
+			}
+			| CompilerError::TooManyMetaFields {
+				pos,
+				..
+			}
+			| CompilerError::WrongValue {
+				pos,
+				..
+			} => *pos,
+		}
+	}
 }
 
 struct Level {
@@ -53,7 +86,25 @@ struct Level {
 	depth: usize,
 }
 
-pub fn compile(query: &Runnable<'_>) -> Result<ReadPlan, CompilerError> {
+pub(crate) struct Budget {
+	limits: PlanLimits,
+	meta_fields: usize,
+}
+
+impl Budget {
+	pub(crate) fn take_meta_field(&mut self, pos: Pos) -> Result<(), CompilerError> {
+		if self.meta_fields == self.limits.meta_fields_max {
+			return Err(CompilerError::TooManyMetaFields {
+				max: self.limits.meta_fields_max,
+				pos,
+			});
+		}
+		self.meta_fields += 1;
+		Ok(())
+	}
+}
+
+pub fn compile(query: &Runnable<'_>, limits: PlanLimits) -> Result<ReadPlan, CompilerError> {
 	let system = query.schema().system();
 	let root = match query.operation().ty {
 		OperationType::Query => &system.query,
@@ -62,8 +113,13 @@ pub fn compile(query: &Runnable<'_>) -> Result<ReadPlan, CompilerError> {
 	};
 	let root = root.as_ref().and_then(|name| query.schema().find(name));
 	let root = root.expect("the checks accept only an operation with a type");
+	let mut budget = Budget {
+		limits,
+		meta_fields: 0,
+	};
 	let mut reads = Vec::new();
-	let fields = walk_namespace(query, &mut reads, root, &[&query.operation().selection_set.node], &[])?;
+	let fields =
+		walk_namespace(query, &mut budget, &mut reads, root, &[&query.operation().selection_set.node], &[])?;
 	Ok(ReadPlan {
 		fields,
 		reads,
@@ -72,6 +128,7 @@ pub fn compile(query: &Runnable<'_>) -> Result<ReadPlan, CompilerError> {
 
 fn walk_namespace(
 	query: &Runnable<'_>,
+	budget: &mut Budget,
 	reads: &mut Vec<Read>,
 	namespace: TypeId,
 	selections: &[&SelectionSet],
@@ -87,11 +144,14 @@ fn walk_namespace(
 			FieldOrigin::None if name == TYPE_NAME => {
 				FieldSource::TypeName(schema.entry(namespace).name.clone())
 			}
-			FieldOrigin::None => FieldSource::Introspection(meta_field(query, namespace, &field, 1)?),
+			FieldOrigin::None => {
+				FieldSource::Introspection(meta_field(query, budget, namespace, &field, 1)?)
+			}
 			FieldOrigin::Namespace => {
 				let inner = schema.find(&entry.ty.name.0).expect("a namespace has a type");
 				FieldSource::Namespace(walk_namespace(
 					query,
+					budget,
 					reads,
 					inner,
 					&selections_of(&field),
@@ -100,6 +160,7 @@ fn walk_namespace(
 			}
 			FieldOrigin::Object(object) => FieldSource::Read(add_read(
 				query,
+				budget,
 				reads,
 				&field,
 				Level {
@@ -120,6 +181,7 @@ fn walk_namespace(
 
 fn add_read(
 	query: &Runnable<'_>,
+	budget: &mut Budget,
 	reads: &mut Vec<Read>,
 	field: &CollectedField<'_>,
 	level: Level,
@@ -128,6 +190,12 @@ fn add_read(
 	if level.depth > LEVELS_MAX {
 		return Err(CompilerError::TooManyLevels {
 			max: LEVELS_MAX,
+			pos: first.pos,
+		});
+	}
+	if reads.len() == budget.limits.reads_max {
+		return Err(CompilerError::TooManyReads {
+			max: budget.limits.reads_max,
 			pos: first.pos,
 		});
 	}
@@ -141,6 +209,7 @@ fn add_read(
 	let index = reads.len();
 	reads.push(Read {
 		path: level.path.clone(),
+		pos: first.pos,
 		link: level.link,
 		rql: String::new(),
 		params: params.into_params(),
@@ -157,9 +226,12 @@ fn add_read(
 		let source = match schema.field(ty, name).expect("the checks accept only known fields").origin {
 			FieldOrigin::None => FieldSource::TypeName(schema.entry(ty).name.clone()),
 			FieldOrigin::Column(column) => {
-				let column = &object.columns[column].read_as;
-				columns.push(column.clone());
-				FieldSource::Column(column.clone())
+				let column = &object.columns[column];
+				columns.push(column.read_as.clone());
+				FieldSource::Column {
+					name: column.read_as.clone(),
+					enum_names: column.enum_names.clone(),
+				}
 			}
 			FieldOrigin::Link(link) => {
 				let entry = &object.links[link];
@@ -167,6 +239,7 @@ fn add_read(
 				parent_columns.push(link.parent_column.clone());
 				FieldSource::Read(add_read(
 					query,
+					budget,
 					reads,
 					&child,
 					Level {
@@ -258,6 +331,7 @@ fn selections_of<'a>(field: &CollectedField<'a>) -> Vec<&'a SelectionSet> {
 fn plan_field(field: &CollectedField<'_>, source: FieldSource) -> PlanField {
 	PlanField {
 		key: field.key.to_string(),
+		pos: field.fields[0].pos,
 		source,
 	}
 }

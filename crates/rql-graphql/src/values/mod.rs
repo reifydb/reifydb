@@ -61,6 +61,30 @@ pub enum RequestError {
 	},
 }
 
+impl RequestError {
+	pub(crate) fn position(&self) -> Option<Pos> {
+		match self {
+			RequestError::NoOperation
+			| RequestError::SeveralOperations
+			| RequestError::UnknownOperation {
+				..
+			} => None,
+			RequestError::MissingVariable {
+				pos,
+				..
+			}
+			| RequestError::WrongVariable {
+				pos,
+				..
+			}
+			| RequestError::TooManyLevels {
+				pos,
+				..
+			} => Some(*pos),
+		}
+	}
+}
+
 #[derive(Debug)]
 pub struct Runnable<'a> {
 	checked: &'a Checked<'a>,

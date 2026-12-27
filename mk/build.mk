@@ -94,3 +94,8 @@ build-wasm-release:
 		exit 1; \
 	fi
 	@./scripts/build-wasm.sh wasm-release
+
+.PHONY: graphiql
+graphiql:
+	@echo "Building the GraphiQL files..."
+	@cd crates/sub-server-graphql/graphiql && npm ci && npm run build && python3 assets.py

@@ -6,6 +6,24 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
+#[cfg(not(reifydb_single_threaded))]
+pub mod actor;
+#[cfg(not(reifydb_single_threaded))]
+pub mod factory;
+#[cfg(not(reifydb_single_threaded))]
+pub mod graphiql;
+#[cfg(not(reifydb_single_threaded))]
+pub mod handler;
 pub mod introspection;
+#[cfg(not(reifydb_single_threaded))]
+pub mod media;
 pub mod read;
+pub mod request;
+pub mod response;
+#[cfg(not(reifydb_single_threaded))]
+pub mod routes;
 pub mod schema;
+#[cfg(not(reifydb_single_threaded))]
+pub mod state;
+#[cfg(not(reifydb_single_threaded))]
+pub mod subsystem;

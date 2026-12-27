@@ -31,6 +31,8 @@ use reifydb_sub_flow::builder::FlowConfigurator;
 use reifydb_sub_metrics::profiler::builder::ProfilerConfigurator;
 #[cfg(all(feature = "sub_server", not(reifydb_single_threaded)))]
 use reifydb_sub_server::interceptor::RequestInterceptor;
+#[cfg(all(feature = "sub_server_graphql", not(reifydb_single_threaded)))]
+use reifydb_sub_server_graphql::factory::{GraphqlConfigurator, GraphqlSubsystemFactory};
 #[cfg(all(feature = "sub_server_grpc", not(reifydb_single_threaded)))]
 use reifydb_sub_server_grpc::factory::{GrpcConfigurator, GrpcSubsystemFactory};
 #[cfg(all(feature = "sub_server_http", not(reifydb_single_threaded)))]
@@ -259,6 +261,16 @@ impl<E: Engine> ServerBuilder<E> {
 	#[cfg(reifydb_target = "host")]
 	pub fn with_procedure_dir(mut self, dir: impl Into<PathBuf>) -> Self {
 		self.procedure_dir = Some(dir.into());
+		self
+	}
+
+	#[cfg(all(feature = "sub_server_graphql", not(reifydb_single_threaded)))]
+	pub fn with_graphql<F>(mut self, configurator: F) -> Self
+	where
+		F: FnOnce(GraphqlConfigurator) -> GraphqlConfigurator + Send + 'static,
+	{
+		let factory = GraphqlSubsystemFactory::new(configurator);
+		self.subsystem_factories.push(Box::new(factory));
 		self
 	}
 

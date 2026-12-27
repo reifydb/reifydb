@@ -3,13 +3,14 @@
 
 use crate::{
 	collect::{CollectedField, collect_fields},
-	compiler::compiler::{CompilerError, LEVELS_MAX, plan::MetaField, selections_of},
+	compiler::compiler::{Budget, CompilerError, LEVELS_MAX, plan::MetaField, selections_of},
 	schema::TypeId,
 	values::{InputValue, Runnable, coerce::coerce_arguments},
 };
 
 pub(crate) fn meta_field(
 	query: &Runnable<'_>,
+	budget: &mut Budget,
 	parent: TypeId,
 	field: &CollectedField<'_>,
 	levels: usize,
@@ -21,6 +22,7 @@ pub(crate) fn meta_field(
 			pos: first.pos,
 		});
 	}
+	budget.take_meta_field(first.pos)?;
 	let name = &first.node.name.node.0;
 	let entry = query.schema().field(parent, name).expect("the checks accept only known fields");
 	let arguments =
@@ -34,7 +36,7 @@ pub(crate) fn meta_field(
 	let fields = match first.node.selection_set {
 		Some(_) => collect_fields(query, ty, &selections_of(field))
 			.iter()
-			.map(|inner| meta_field(query, ty, inner, levels + 1))
+			.map(|inner| meta_field(query, budget, ty, inner, levels + 1))
 			.collect::<Result<_, _>>()?,
 		None => Vec::new(),
 	};

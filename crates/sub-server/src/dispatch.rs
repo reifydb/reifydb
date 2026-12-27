@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 #[cfg(not(reifydb_single_threaded))]
-pub use host::{dispatch, dispatch_ephemeral_subscribe};
+pub use host::{Measured, dispatch, dispatch_ephemeral_subscribe, dispatch_with};
 
 #[cfg(not(reifydb_single_threaded))]
 mod host {
@@ -16,7 +16,10 @@ mod host {
 		interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 		metrics::execution::ExecutionMetrics,
 	};
-	use reifydb_runtime::{actor::reply::reply_channel, context::clock::Instant};
+	use reifydb_runtime::{
+		actor::reply::{Reply, reply_channel},
+		context::clock::Instant,
+	};
 	use reifydb_value::{
 		error::{IntoDiagnostic, TypeError},
 		value::duration::Duration,
@@ -25,38 +28,91 @@ mod host {
 	use tracing::instrument;
 
 	use crate::{
+		actor::ServerActorHandle,
 		execute::ExecuteError,
 		interceptor::{RequestContext, ResponseContext},
 		rql_length::RqlLength,
 		state::AppState,
 	};
 
+	pub struct Measured<R> {
+		pub result: R,
+		pub metrics: ExecutionMetrics,
+		pub rows: usize,
+	}
+
+	pub async fn dispatch_with<M, R, H>(
+		state: &AppState,
+		mut ctx: RequestContext,
+		send: impl FnOnce(&RequestContext, Reply<M>) -> Result<H, ExecuteError>,
+		finish: impl FnOnce(M, Instant) -> Result<Measured<R>, ExecuteError>,
+	) -> Result<Measured<R>, ExecuteError> {
+		run_pre_execute(state, &mut ctx).await?;
+		let start = state.clock().instant();
+		let (reply, receiver) = reply_channel();
+		let _handle = send(&ctx, reply)?;
+		let response = timeout(state.query_timeout().to_std(), receiver.recv())
+			.await
+			.map_err(|_| ExecuteError::Timeout)?
+			.map_err(|_| ExecuteError::Disconnected)?;
+		let measured = finish(response, start)?;
+		run_post_execute(state, &ctx, &measured.metrics, measured.rows).await;
+		Ok(measured)
+	}
+
 	#[instrument(name = "dispatch::request", level = "debug", skip_all, fields(op = ?ctx.operation))]
 	pub async fn dispatch(
 		state: &AppState,
-		mut ctx: RequestContext,
+		ctx: RequestContext,
 	) -> Result<(Vec<Frame>, ExecutionMetrics), ExecuteError> {
 		RqlLength::of([ctx.rql.as_str()]).check()?;
-		run_pre_execute(state, &mut ctx).await?;
-		let start = state.clock().instant();
-		let response = send_server_message(state, &ctx).await?;
-		let (frames, metrics) = finalize_dispatch_metrics(response, start)?;
-		run_post_execute(state, &ctx, &metrics, frames.len()).await;
-		Ok((frames, metrics))
+		let send = |ctx: &RequestContext, reply| {
+			let msg = build_server_message(
+				ctx.operation,
+				ctx.identity,
+				ctx.rql.clone(),
+				ctx.params.clone(),
+				reply,
+			);
+			send_to_server_actor(state, msg)
+		};
+		let finish = |response, start| {
+			let (frames, metrics) = finalize_dispatch_metrics(response, start)?;
+			Ok(Measured {
+				rows: frames.len(),
+				result: frames,
+				metrics,
+			})
+		};
+		let measured = dispatch_with(state, ctx, send, finish).await?;
+		Ok((measured.result, measured.metrics))
 	}
 
 	#[instrument(name = "dispatch::ephemeral_subscribe", level = "debug", skip_all, fields(op = ?ctx.operation))]
 	pub async fn dispatch_ephemeral_subscribe(
 		state: &AppState,
-		mut ctx: RequestContext,
+		ctx: RequestContext,
 		options: EphemeralSubscribeOptions,
 	) -> Result<EphemeralSubscribeOutcome, ExecuteError> {
-		run_pre_execute(state, &mut ctx).await?;
-		let start = state.clock().instant();
-		let response = send_ephemeral_subscribe_message(state, &ctx, options).await?;
-		let (outcome, metrics) = finalize_ephemeral_subscribe_metrics(response, start)?;
-		run_post_execute(state, &ctx, &metrics, 0).await;
-		Ok(outcome.claim())
+		let send = |ctx: &RequestContext, reply| {
+			let msg = ServerMessage::EphemeralSubscribe {
+				identity: ctx.identity,
+				rql: ctx.rql.clone(),
+				params: ctx.params.clone(),
+				options,
+				reply,
+			};
+			send_to_server_actor(state, msg)
+		};
+		let finish = |response, start| {
+			let (outcome, metrics) = finalize_ephemeral_subscribe_metrics(response, start)?;
+			Ok(Measured {
+				result: outcome,
+				metrics,
+				rows: 0,
+			})
+		};
+		Ok(dispatch_with(state, ctx, send, finish).await?.result.claim())
 	}
 
 	#[inline]
@@ -89,38 +145,10 @@ mod host {
 		state.request_interceptors().post_execute(&response_ctx).await;
 	}
 
-	#[instrument(name = "dispatch::send_server_message", level = "debug", skip_all)]
-	async fn send_server_message(state: &AppState, ctx: &RequestContext) -> Result<ServerResponse, ExecuteError> {
-		let (reply, receiver) = reply_channel();
-		let msg = build_server_message(ctx.operation, ctx.identity, ctx.rql.clone(), ctx.params.clone(), reply);
-		let (actor_ref, _handle) = state.spawn_server_actor();
+	fn send_to_server_actor(state: &AppState, msg: ServerMessage) -> Result<ServerActorHandle, ExecuteError> {
+		let (actor_ref, handle) = state.spawn_server_actor();
 		actor_ref.send(msg).ok().ok_or(ExecuteError::Disconnected)?;
-		timeout(state.query_timeout().to_std(), receiver.recv())
-			.await
-			.map_err(|_| ExecuteError::Timeout)?
-			.map_err(|_| ExecuteError::Disconnected)
-	}
-
-	#[instrument(name = "dispatch::send_ephemeral_subscribe_message", level = "debug", skip_all)]
-	async fn send_ephemeral_subscribe_message(
-		state: &AppState,
-		ctx: &RequestContext,
-		options: EphemeralSubscribeOptions,
-	) -> Result<ServerEphemeralSubscribeResponse, ExecuteError> {
-		let (reply, receiver) = reply_channel();
-		let msg = ServerMessage::EphemeralSubscribe {
-			identity: ctx.identity,
-			rql: ctx.rql.clone(),
-			params: ctx.params.clone(),
-			options,
-			reply,
-		};
-		let (actor_ref, _handle) = state.spawn_server_actor();
-		actor_ref.send(msg).ok().ok_or(ExecuteError::Disconnected)?;
-		timeout(state.query_timeout().to_std(), receiver.recv())
-			.await
-			.map_err(|_| ExecuteError::Timeout)?
-			.map_err(|_| ExecuteError::Disconnected)
+		Ok(handle)
 	}
 
 	#[inline]

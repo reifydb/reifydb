@@ -62,9 +62,9 @@ pub(crate) fn read_arguments(
 		let definition = entry.arguments.iter().find(|definition| definition.name == name)?;
 		Some((Given::new(query, argument.value)?, definition, argument.name.pos))
 	};
+	let find_value = |name: &str| find(name).filter(|(value, _, _)| !value.is_null());
 
-	let filter = match find("where") {
-		Some((value, _, _)) if value.is_null() => return Err(wrong_value("an object with filters", &value)),
+	let filter = match find_value("where") {
 		Some((value, definition, _)) => {
 			let TypeShape::InputObject {
 				fields,
@@ -83,13 +83,13 @@ pub(crate) fn read_arguments(
 		}
 		None => None,
 	};
-	let direction = match find("orderDirection") {
+	let direction = match find_value("orderDirection") {
 		Some((value, definition, pos)) => {
 			Some((enum_entry(query, definition, &value, "asc or desc")?.name == "desc", pos))
 		}
 		None => None,
 	};
-	let sort = match (find("orderBy"), direction) {
+	let sort = match (find_value("orderBy"), direction) {
 		(Some((value, definition, _)), direction) => {
 			let column = enum_entry(query, definition, &value, "the name of a column")?;
 			let EnumOrigin::SortColumn(column) = column.origin else {
@@ -111,7 +111,7 @@ pub(crate) fn read_arguments(
 		}
 		(None, None) => None,
 	};
-	let count = |name: &str| find(name).map(|(value, _, _)| read_count(&value)).transpose();
+	let count = |name: &str| find_value(name).map(|(value, _, _)| read_count(&value)).transpose();
 
 	Ok(Arguments {
 		filter,

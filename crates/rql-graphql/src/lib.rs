@@ -15,8 +15,11 @@ use thiserror::Error;
 
 use crate::{
 	check::{check, error::CheckErrors},
-	compiler::compiler::{CompilerError, compile, plan::ReadPlan},
-	document::{Document, Type},
+	compiler::compiler::{
+		CompilerError, compile,
+		plan::{PlanLimits, ReadPlan},
+	},
+	document::{Document, Type, position::Pos},
 	schema::Schema,
 	values::{InputValue, RequestError, Runnable},
 };
@@ -31,15 +34,48 @@ pub enum RqlGraphqlError {
 	Compiler(#[from] CompilerError),
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueryFault {
+	pub message: String,
+	pub positions: Vec<Pos>,
+}
+
+impl RqlGraphqlError {
+	pub fn faults(&self) -> Vec<QueryFault> {
+		match self {
+			RqlGraphqlError::Check(errors) => {
+				errors.0.iter()
+					.map(|error| QueryFault {
+						message: error.to_string(),
+						positions: match error.positions.is_empty() {
+							true => vec![error.at],
+							false => error.positions.clone(),
+						},
+					})
+					.collect()
+			}
+			RqlGraphqlError::Request(error) => vec![QueryFault {
+				message: error.to_string(),
+				positions: error.position().into_iter().collect(),
+			}],
+			RqlGraphqlError::Compiler(error) => vec![QueryFault {
+				message: error.to_string(),
+				positions: vec![error.position()],
+			}],
+		}
+	}
+}
+
 pub fn plan_query(
 	schema: &Schema,
 	document: &Document,
 	operation: Option<&str>,
 	variables: &HashMap<String, InputValue>,
+	limits: PlanLimits,
 ) -> Result<ReadPlan, RqlGraphqlError> {
 	let checked = check(schema, document)?;
 	let query = Runnable::new(&checked, operation, variables)?;
-	Ok(compile(&query)?)
+	Ok(compile(&query, limits)?)
 }
 
 #[derive(Debug, Clone, Copy)]

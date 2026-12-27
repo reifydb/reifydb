@@ -11,7 +11,7 @@ use reifydb_routine_abi::{
 	output::ProcedureOutput,
 };
 use reifydb_rql_graphql::{
-	compiler::compiler::plan::{KEYS_PARAM, ReadPlan},
+	compiler::compiler::plan::{KEYS_PARAM, PlanLimits, ReadPlan},
 	document::{Definition, Document},
 	parse::parse_document,
 	plan_query,
@@ -106,12 +106,13 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 			false => Visibility::WithReadPolicy,
 		};
 		let schema = Schema::from_catalog(ctx.catalog, ctx.tx, visibility)?;
-		let plan = plan_query(&schema, &document, None, &HashMap::new()).map_err(|e| {
-			RoutineError::ProcedureExecutionFailed {
-				procedure: Fragment::internal("graphql::explain"),
-				reason: format!("{e}"),
-			}
-		})?;
+		let plan =
+			plan_query(&schema, &document, None, &HashMap::new(), PlanLimits::default()).map_err(|e| {
+				RoutineError::ProcedureExecutionFailed {
+					procedure: Fragment::internal("graphql::explain"),
+					reason: format!("{e}"),
+				}
+			})?;
 
 		if let Some(error) = missing_variable(&document) {
 			return Err(RoutineError::ProcedureExecutionFailed {

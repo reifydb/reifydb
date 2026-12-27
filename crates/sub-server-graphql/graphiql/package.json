@@ -1,0 +1,17 @@
+{
+  "name": "reifydb-graphiql",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "graphiql": "6.1.2",
+    "graphql": "16.15.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "vite": "7.3.8"
+  },
+  "scripts": {
+    "build": "vite build"
+  }
+}

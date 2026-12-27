@@ -5,6 +5,7 @@ use reifydb_model::interface::catalog::relationship::RelationshipCardinality;
 use reifydb_value::value::value_type::ValueType;
 
 use crate::{
+	compiler::compiler::plan::EnumNames,
 	document::{Type, service::DirectiveLocation},
 	values::InputValue,
 };
@@ -166,6 +167,7 @@ pub struct ObjectEntry {
 pub struct ColumnEntry {
 	pub read_as: String,
 	pub filter_as: String,
+	pub enum_names: Option<EnumNames>,
 	pub ty: ValueType,
 	pub required: bool,
 }
