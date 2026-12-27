@@ -6,17 +6,17 @@ pub(crate) mod shape_header {
 	use reifydb_model::return_internal_error;
 	use reifydb_value::error::ValueError;
 
-	pub(crate) fn encode(family: RowFamily, field_count: u16) -> EncodedPodRow {
-		let mut body = [0u8; 3];
-		body[0] = family as u8;
-		body[1..].copy_from_slice(&field_count.to_be_bytes());
+	pub(crate) fn encode(family: RowFamily, field_count: u16, columns: &[u64]) -> EncodedPodRow {
+		let mut body = vec![family as u8];
+		body.extend(field_count.to_be_bytes());
+		body.extend(columns.iter().flat_map(|column| column.to_be_bytes()));
 		EncodedPodRow::new(&body)
 	}
 
-	pub(crate) fn decode(row: &EncodedPodRow) -> Result<(RowFamily, u16), ValueError> {
-		let Ok(bytes) = <[u8; 3]>::try_from(row.body()) else {
+	pub(crate) fn decode(row: &EncodedPodRow) -> Result<(RowFamily, u16, Vec<u64>), ValueError> {
+		let Some((bytes, columns)) = row.body().split_first_chunk::<3>() else {
 			return_internal_error!(
-				"Row-shape header is {} bytes wide, expected 3. This indicates a corrupt shape header.",
+				"Row-shape header is {} bytes wide, expected at least 3. This indicates a corrupt shape header.",
 				row.len()
 			)
 		};
@@ -26,7 +26,16 @@ pub(crate) mod shape_header {
 				bytes[0]
 			)
 		};
-		Ok((family, u16::from_be_bytes([bytes[1], bytes[2]])))
+		let field_count = u16::from_be_bytes([bytes[1], bytes[2]]);
+		let (columns, rest) = columns.as_chunks::<8>();
+		if !rest.is_empty() || !(columns.is_empty() || columns.len() == usize::from(field_count)) {
+			return_internal_error!(
+				"Row-shape header names {} columns for {} fields. This indicates a corrupt shape header.",
+				columns.len(),
+				field_count
+			)
+		}
+		Ok((family, field_count, columns.iter().map(|column| u64::from_be_bytes(*column)).collect()))
 	}
 }
 

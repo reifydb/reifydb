@@ -26,7 +26,13 @@ impl CatalogStore {
 		family: RowFamily,
 		fields: Vec<RowShapeField>,
 	) -> Result<RegisteredRowShape, ValueError> {
-		let shape = RowShape::new(family, fields);
+		Self::register_shape(txn, RowShape::new(family, fields))
+	}
+
+	pub(crate) fn register_shape(
+		txn: &mut Transaction<'_>,
+		shape: RowShape,
+	) -> Result<RegisteredRowShape, ValueError> {
 		let registered = match txn.reborrow() {
 			Transaction::Admin(_) | Transaction::Test(_) => {
 				RegisteredRowShape::new(shape, next_row_shape_id(txn)?)
@@ -34,7 +40,7 @@ impl CatalogStore {
 			Transaction::Command(_) | Transaction::Query(_) => {
 				return internal_err!(
 					"a {:?} row shape must be registered by its ddl in an admin transaction",
-					family
+					shape.family()
 				);
 			}
 		};
@@ -45,6 +51,12 @@ impl CatalogStore {
 			Transaction::Command(_) | Transaction::Query(_) => {}
 		}
 		Ok(registered)
+	}
+
+	pub(crate) fn table_shape(txn: &mut Transaction<'_>, columns: &[Column]) -> Result<RowShape, ValueError> {
+		let fields = Self::column_shape_fields(txn, columns)?;
+		Ok(RowShape::new(RowFamily::Table, fields)
+			.with_columns(columns.iter().map(|column| column.id.0).collect()))
 	}
 
 	pub(crate) fn column_shape_fields<'a>(

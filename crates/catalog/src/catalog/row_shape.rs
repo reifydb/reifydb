@@ -44,16 +44,14 @@ impl Catalog {
 		&self,
 		txn: &mut Transaction<'_>,
 		current: RowShapeId,
-		family: RowFamily,
-		fields: Vec<RowShapeField>,
+		wanted: RowShape,
 	) -> Result<RegisteredRowShape, ValueError> {
-		let wanted = RowShape::new(family, fields);
 		if let Some(shape) = self.get_or_load_row_shape(current, txn)?
 			&& shape == wanted
 		{
 			return Ok(RegisteredRowShape::new(shape, current));
 		}
-		CatalogStore::register_row_shape(txn, family, wanted.fields().to_vec())
+		CatalogStore::register_shape(txn, wanted)
 	}
 
 	pub fn list_row_shapes(&self, txn: &mut Transaction<'_>) -> Vec<RegisteredRowShape> {

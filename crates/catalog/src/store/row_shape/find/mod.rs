@@ -34,8 +34,8 @@ pub(crate) fn find_row_shape_by_id(txn: &mut Transaction<'_>, id: RowShapeId) ->
 		Span::current().record("field_count", 0);
 		return Ok(None);
 	};
-	let (family, field_count) = shape_header::decode(EncodedPodRow::view(&header_entry.bytes))?;
-	let shape = read_shape(txn, id, family, field_count as usize)?;
+	let (family, field_count, columns) = shape_header::decode(EncodedPodRow::view(&header_entry.bytes))?;
+	let shape = read_shape(txn, id, family, field_count as usize, columns)?;
 	Span::current().record("found", true);
 	Span::current().record("field_count", shape.field_count());
 	Ok(Some(shape))
@@ -51,7 +51,7 @@ pub(crate) fn find_row_shape_by_id(txn: &mut Transaction<'_>, id: RowShapeId) ->
 	)
 )]
 pub fn load_all_row_shapes(rx: &mut Transaction<'_>) -> Result<Vec<RegisteredRowShape>, ValueError> {
-	let mut shape_headers: Vec<(RowShapeId, RowFamily, usize)> = Vec::new();
+	let mut shape_headers: Vec<(RowShapeId, RowFamily, usize, Vec<u64>)> = Vec::new();
 
 	{
 		let range = RowShapeKey::full_scan();
@@ -64,15 +64,15 @@ pub fn load_all_row_shapes(rx: &mut Transaction<'_>) -> Result<Vec<RegisteredRow
 				return Err(ValueError(Box::new(internal("Failed to decode shape key"))));
 			};
 
-			let (family, field_count) = shape_header::decode(EncodedPodRow::view(&entry.bytes))?;
+			let (family, field_count, columns) = shape_header::decode(EncodedPodRow::view(&entry.bytes))?;
 
-			shape_headers.push((shape_key.id, family, field_count as usize));
+			shape_headers.push((shape_key.id, family, field_count as usize, columns));
 		}
 	}
 
 	let mut shapes = Vec::with_capacity(shape_headers.len());
-	for (id, family, field_count) in shape_headers {
-		shapes.push(RegisteredRowShape::new(read_shape(rx, id, family, field_count)?, id));
+	for (id, family, field_count, columns) in shape_headers {
+		shapes.push(RegisteredRowShape::new(read_shape(rx, id, family, field_count, columns)?, id));
 	}
 
 	let total_fields: usize = shapes.iter().map(|s| s.field_count()).sum();
@@ -87,6 +87,7 @@ fn read_shape(
 	id: RowShapeId,
 	family: RowFamily,
 	field_count: usize,
+	columns: Vec<u64>,
 ) -> Result<RowShape, ValueError> {
 	let mut fields = Vec::with_capacity(field_count);
 	for i in 0..field_count {
@@ -110,7 +111,11 @@ fn read_shape(
 			size,
 		});
 	}
-	Ok(RowShape::from_layout(family, fields))
+	let shape = RowShape::from_layout(family, fields);
+	Ok(match columns.is_empty() {
+		true => shape,
+		false => shape.with_columns(columns),
+	})
 }
 
 #[cfg(test)]

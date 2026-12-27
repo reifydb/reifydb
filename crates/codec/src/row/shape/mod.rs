@@ -138,6 +138,9 @@ pub struct Inner {
 	pub fields: Vec<RowShapeField>,
 
 	#[serde(skip)]
+	columns: Vec<u64>,
+
+	#[serde(skip)]
 	cached_layout: OnceLock<usize>,
 }
 
@@ -186,8 +189,23 @@ impl RowShape {
 		Self(Arc::new(Inner {
 			family,
 			fields,
+			columns: Vec::new(),
 			cached_layout: OnceLock::new(),
 		}))
+	}
+
+	pub fn with_columns(self, columns: Vec<u64>) -> Self {
+		assert_eq!(self.fields.len(), columns.len(), "a row shape names one column for each of its fields");
+		Self(Arc::new(Inner {
+			family: self.family,
+			fields: self.fields.clone(),
+			columns,
+			cached_layout: OnceLock::new(),
+		}))
+	}
+
+	pub fn columns(&self) -> &[u64] {
+		&self.columns
 	}
 
 	pub fn family(&self) -> RowFamily {

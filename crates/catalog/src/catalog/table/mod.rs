@@ -3,7 +3,7 @@
 
 mod alter;
 
-use reifydb_codec::row::shape::{RowFamily, registered::RegisteredRowShape};
+use reifydb_codec::row::shape::registered::RegisteredRowShape;
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
@@ -110,8 +110,8 @@ impl Catalog {
 		txn: &mut Transaction<'_>,
 		table: &Table,
 	) -> Result<RegisteredRowShape, ValueError> {
-		let fields = CatalogStore::column_shape_fields(txn, &table.columns)?;
-		self.current_or_registered_row_shape(txn, table.row_shape, RowFamily::Table, fields)
+		let wanted = CatalogStore::table_shape(txn, &table.columns)?;
+		self.current_or_registered_row_shape(txn, table.row_shape, wanted)
 	}
 
 	#[instrument(name = "catalog::table::find", level = "trace", skip(self, txn))]

@@ -43,11 +43,14 @@ use reifydb_value::{
 };
 use smallvec::SmallVec;
 
-use crate::{error::FlowSinkError, txn::Resolve};
+use crate::{error::FlowSinkError, operator::source::align::Aligner, txn::Resolve};
+
+mod align;
 
 pub struct SourceOperator {
 	operator: OperatorId,
 	layout: RowLayout,
+	columns: Vec<Column>,
 }
 
 impl SourceOperator {
@@ -55,6 +58,7 @@ impl SourceOperator {
 		Ok(Self {
 			operator,
 			layout: columns_layout(columns, family)?,
+			columns: columns.to_vec(),
 		})
 	}
 
@@ -62,6 +66,7 @@ impl SourceOperator {
 		Ok(Self {
 			operator,
 			layout: series_layout(series)?,
+			columns: Vec::new(),
 		})
 	}
 
@@ -75,10 +80,13 @@ impl SourceOperator {
 
 	pub fn apply(&self, change: Change) -> Result<Change, ValueError> {
 		let commit = Value::Uint64(change.version.commit.0);
+		let mut aligner = Aligner::new(&self.columns);
 		let diffs = change
 			.diffs
 			.into_iter()
-			.map(|diff| map_sides(diff, |rows| stamp_commit_version(&self.layout, rows, &commit)))
+			.map(|diff| aligner.align(diff))
+			.filter_map(Result::transpose)
+			.map(|diff| map_sides(diff?, |rows| stamp_commit_version(&self.layout, rows, &commit)))
 			.collect::<Result<Vec<_>, ValueError>>()?;
 		Ok(Change::from_flow(self.operator, change.version, diffs, change.changed_at))
 	}

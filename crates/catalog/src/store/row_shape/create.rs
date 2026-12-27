@@ -29,7 +29,7 @@ pub(crate) fn create_row_shape(txn: &mut Transaction<'_>, shape: &RegisteredRowS
 	}
 	txn.set(vec![(
 		RowShapeKey::new(id).into(),
-		shape_header::encode(shape.family(), shape.field_count() as u16).into_bytes(),
+		shape_header::encode(shape.family(), shape.field_count() as u16, shape.columns()).into_bytes(),
 	)])?;
 
 	for (idx, field) in shape.fields().iter().enumerate() {

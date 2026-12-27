@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::RowFamily;
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
@@ -81,9 +80,8 @@ impl CatalogStore {
 		partition_by: Vec<PartitionColumn>,
 		time: TimeSource,
 	) -> Result<Table, ValueError> {
-		let fields = Self::column_shape_fields(&mut Transaction::Admin(&mut *txn), &columns)?;
-		let row_shape =
-			Self::register_row_shape(&mut Transaction::Admin(&mut *txn), RowFamily::Table, fields)?.id();
+		let shape = Self::table_shape(&mut Transaction::Admin(&mut *txn), &columns)?;
+		let row_shape = Self::register_shape(&mut Transaction::Admin(&mut *txn), shape)?.id();
 		let table = Table {
 			id: table_id,
 			namespace: namespace_id,
