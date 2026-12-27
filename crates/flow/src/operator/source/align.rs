@@ -14,7 +14,7 @@ use reifydb_value::error::ValueError;
 
 use crate::operator::source::map_sides;
 
-pub(super) struct Aligner<'a> {
+pub(crate) struct Aligner<'a> {
 	columns: &'a [Column],
 	last: Option<Alignment>,
 }
@@ -26,14 +26,14 @@ struct Alignment {
 }
 
 impl<'a> Aligner<'a> {
-	pub(super) fn new(columns: &'a [Column]) -> Self {
+	pub(crate) fn new(columns: &'a [Column]) -> Self {
 		Self {
 			columns,
 			last: None,
 		}
 	}
 
-	pub(super) fn align(&mut self, diff: Diff) -> Result<Option<Diff>, ValueError> {
+	pub(crate) fn align(&mut self, diff: Diff) -> Result<Option<Diff>, ValueError> {
 		let Some(diff) = self.without_rewritten(diff) else {
 			return Ok(None);
 		};
