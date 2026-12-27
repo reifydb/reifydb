@@ -130,7 +130,7 @@ impl Executor {
 		operation: Option<SessionOp>,
 	) -> Started {
 		if let Err(error) = tx.refuse_if_stopped() {
-			return Started::Finished(unexecuted_result(error));
+			return Started::Finished(unexecuted_result(error, ErrorOrigin::Statement));
 		}
 		let symbols = match self.prepare(tx, &params, operation) {
 			Ok(symbols) => symbols,
