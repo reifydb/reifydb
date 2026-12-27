@@ -9,6 +9,8 @@ use thiserror::Error;
 
 use crate::{ast::ast::*, token::token::TokenKind};
 
+const DEPTH_MAX: u16 = 128;
+
 #[derive(Error, Debug)]
 pub enum ParserError {
 	#[error("Unexpected token {0:?}, expected {1:?} at line {2}, column {3}")]
@@ -17,11 +19,14 @@ pub enum ParserError {
 	UnexpectedEOF(TokenKind, u32, u32),
 	#[error("Invalid escape in string at line {0}, column {1}")]
 	InvalidEscape(u32, u32),
+	#[error("Nesting deeper than {max} levels at line {0}, column {1}", max = DEPTH_MAX)]
+	TooDeep(u32, u32),
 }
 
 pub struct Parser {
 	tokens: Tokens<TokenKind>,
 	pos: usize,
+	depth: u16,
 }
 
 impl Parser {
@@ -29,6 +34,7 @@ impl Parser {
 		Self {
 			tokens,
 			pos: 0,
+			depth: 0,
 		}
 	}
 
@@ -54,16 +60,29 @@ impl Parser {
 		})
 	}
 
-	fn parse_selection_set(&mut self) -> Result<Vec<AstSelection>, ParserError> {
-		self.expect(TokenKind::BraceOpen)?;
-		let mut selections = Vec::new();
-
-		while self.peek().kind != TokenKind::BraceClose && !self.is_eof() {
-			selections.push(self.parse_selection()?);
+	fn nested<T>(&mut self, parse: impl FnOnce(&mut Self) -> Result<T, ParserError>) -> Result<T, ParserError> {
+		if self.depth == DEPTH_MAX {
+			let span = self.peek().span;
+			return Err(ParserError::TooDeep(span.line, span.column));
 		}
+		self.depth += 1;
+		let parsed = parse(self);
+		self.depth -= 1;
+		parsed
+	}
 
-		self.expect(TokenKind::BraceClose)?;
-		Ok(selections)
+	fn parse_selection_set(&mut self) -> Result<Vec<AstSelection>, ParserError> {
+		self.nested(|parser| {
+			parser.expect(TokenKind::BraceOpen)?;
+			let mut selections = Vec::new();
+
+			while parser.peek().kind != TokenKind::BraceClose && !parser.is_eof() {
+				selections.push(parser.parse_selection()?);
+			}
+
+			parser.expect(TokenKind::BraceClose)?;
+			Ok(selections)
+		})
 	}
 
 	fn parse_selection(&mut self) -> Result<AstSelection, ParserError> {
@@ -146,32 +165,32 @@ impl Parser {
 					Ok(AstValue::Enum(t))
 				}
 			}
-			TokenKind::BracketOpen => {
-				self.consume();
+			TokenKind::BracketOpen => self.nested(|parser| {
+				parser.consume();
 				let mut values = Vec::new();
-				while self.peek().kind != TokenKind::BracketClose && !self.is_eof() {
-					values.push(self.parse_value()?);
+				while parser.peek().kind != TokenKind::BracketClose && !parser.is_eof() {
+					values.push(parser.parse_value()?);
 				}
-				self.expect(TokenKind::BracketClose)?;
+				parser.expect(TokenKind::BracketClose)?;
 				Ok(AstValue::List(values))
-			}
-			TokenKind::BraceOpen => {
-				self.consume();
+			}),
+			TokenKind::BraceOpen => self.nested(|parser| {
+				parser.consume();
 				let mut fields = Vec::new();
-				while self.peek().kind != TokenKind::BraceClose && !self.is_eof() {
-					let t = self.expect(TokenKind::Name)?;
-					let name = self.tokens.fragment(&t);
-					self.expect(TokenKind::Colon)?;
-					let value = self.parse_value()?;
+				while parser.peek().kind != TokenKind::BraceClose && !parser.is_eof() {
+					let t = parser.expect(TokenKind::Name)?;
+					let name = parser.tokens.fragment(&t);
+					parser.expect(TokenKind::Colon)?;
+					let value = parser.parse_value()?;
 					fields.push(AstObjectField {
-						token: self.tokens.fragment(&t),
+						token: parser.tokens.fragment(&t),
 						name,
 						value,
 					});
 				}
-				self.expect(TokenKind::BraceClose)?;
+				parser.expect(TokenKind::BraceClose)?;
 				Ok(AstValue::Object(fields))
-			}
+			}),
 			_ => Err(ParserError::UnexpectedToken(
 				token.kind,
 				TokenKind::Name,
