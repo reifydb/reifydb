@@ -76,18 +76,16 @@ fn row_reads_stay_pinned_to_requested_version() {
 	let row_value = make_value("own_row").into_bytes();
 
 	let mut cmd = engine.begin_command(IdentityId::system()).unwrap();
-	cmd.track_partition_writes_only().unwrap();
 	cmd.set(vec![(
 		QueueDeduplicationKey::new(QueueId(1), b"warmup".iter().map(|b| !b).collect::<Vec<u8>>()).into(),
 		make_value("w").into_bytes(),
 	)])
 	.unwrap();
-	let low_version = cmd.commit_unchecked().unwrap().version;
+	let low_version = cmd.commit().unwrap();
 
 	let mut cmd = engine.begin_command(IdentityId::system()).unwrap();
-	cmd.track_partition_writes_only().unwrap();
 	cmd.set(vec![(row.clone().into(), row_value)]).unwrap();
-	let committed_at = cmd.commit_unchecked().unwrap().version;
+	let committed_at = cmd.commit().unwrap();
 	assert!(low_version < committed_at);
 
 	let mut txn = EphemeralTransaction::new(

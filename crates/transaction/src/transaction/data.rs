@@ -23,7 +23,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	change::RowChange,
-	multi::RangeScope,
+	multi::{RangeScope, transaction::write::merge::Merge},
 	transaction::{Transaction, write::Write},
 };
 
@@ -59,6 +59,18 @@ impl<'a> Transaction<'a> {
 			Transaction::Admin(txn) => txn.get(keys),
 			Transaction::Query(txn) => txn.get(keys),
 			Transaction::Test(t) => t.inner.get(keys),
+		}
+	}
+
+	pub fn get_untracked(
+		&mut self,
+		keys: &[TaggedKey],
+	) -> Result<Vec<Option<MultiVersionRow<TaggedKey>>>, ValueError> {
+		match self {
+			Transaction::Command(txn) => txn.get_untracked(keys),
+			Transaction::Admin(txn) => txn.get_untracked(keys),
+			Transaction::Query(txn) => txn.get(keys),
+			Transaction::Test(t) => t.inner.get_untracked(keys),
 		}
 	}
 
@@ -183,6 +195,10 @@ impl<'a> Transaction<'a> {
 
 	pub fn set(&mut self, entries: Vec<(TaggedKey, EncodedBytes)>) -> Result<(), ValueError> {
 		Write::set(self.write_ops(), entries)
+	}
+
+	pub fn merge(&mut self, entries: Vec<(TaggedKey, Merge)>) -> Result<(), ValueError> {
+		Write::merge(self.write_ops(), entries)
 	}
 
 	pub fn set_with_pre(&mut self, entries: Vec<(TaggedKey, EncodedBytes, SetPre)>) -> Result<(), ValueError> {

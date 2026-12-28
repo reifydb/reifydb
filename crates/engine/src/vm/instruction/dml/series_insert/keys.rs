@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+	collections::{BTreeSet, HashMap},
+	sync::Arc,
+};
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_flow::writer::series::{SeriesRowAddress, update_series_metadata_for_insert};
+use reifydb_flow::writer::series::{SeriesInsertTally, SeriesRowAddress, apply_series_metadata_after_insert};
 use reifydb_model::{
 	error::CoreError,
 	interface::{
@@ -26,7 +29,10 @@ use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
 	params::Params,
-	value::{identity::IdentityId, partition::Partition, row_number::RowNumber, value_type::ValueType},
+	value::{
+		datetime::DateTime, identity::IdentityId, partition::Partition, row_number::RowNumber,
+		value_type::ValueType,
+	},
 };
 
 use crate::{
@@ -120,6 +126,11 @@ pub(crate) struct AssignedKeys {
 	pub(crate) row_numbers: Vec<RowNumber>,
 }
 
+pub(crate) enum MissingKeys<'a> {
+	Refuse,
+	Generate(&'a Arc<Services>),
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn assign_series_keys(
 	catalog: &Catalog,
@@ -128,45 +139,49 @@ pub(crate) fn assign_series_keys(
 	partitions: &[Partition],
 	keys: Vec<Option<u64>>,
 	tags: &[Option<u8>],
-	metadata: &mut HashMap<Partition, SeriesPartitionMetadata>,
-	mut generate: impl FnMut(&SeriesPartitionMetadata) -> Result<u64, ValueError>,
+	tallies: &mut HashMap<Partition, SeriesInsertTally>,
+	missing: MissingKeys<'_>,
 ) -> Result<AssignedKeys, ValueError> {
 	let storage_id = StorageId::series(series.id);
 	let partitioned = !partitions.is_empty();
-	let first_number = match partitioned {
-		true => Some(catalog.reserve_series_row_numbers(txn, series.id, keys.len() as u64)?.0),
-		false => None,
-	};
 	let mut assigned = AssignedKeys {
 		keys: Vec::with_capacity(keys.len()),
 		storage: Vec::with_capacity(keys.len()),
 		row_numbers: Vec::with_capacity(keys.len()),
 	};
-	let mut missing: Vec<Partition> = (0..keys.len())
-		.map(|row| partitions.get(row).cloned().unwrap_or_default())
-		.filter(|partition| !metadata.contains_key(partition))
-		.collect();
-	missing.sort_unstable();
-	missing.dedup();
-	if !missing.is_empty() {
-		let loaded = catalog.find_series_metadata(txn, series.id, &missing)?;
-		for (partition, found) in missing.into_iter().zip(loaded) {
-			metadata.insert(partition, found.unwrap_or_default());
-		}
+	if keys.is_empty() {
+		return Ok(assigned);
 	}
+	let first_number = catalog.reserve_series_row_numbers(txn, series.id, keys.len() as u64)?.0;
+	let mut numbered = load_numbered_partitions(catalog, txn, series, partitions, &keys, tallies)?;
 	for (row, (given, &variant_tag)) in keys.into_iter().zip(tags).enumerate() {
 		let partition = partitions.get(row).cloned().unwrap_or_default();
-		let partition_metadata = metadata.entry(partition.clone()).or_default();
-		let key_value = match given {
-			Some(key_value) => key_value,
-			None => generate(partition_metadata)?,
+		let newest = numbered.get_mut(&partition);
+		let key_value = match (given, &missing, &series.key) {
+			(Some(key_value), ..) => key_value,
+			(None, MissingKeys::Refuse, _) => {
+				return Err(internal_error!("series {} kept a row without a key", series.name));
+			}
+			(
+				None,
+				MissingKeys::Generate(services),
+				SeriesKey::DateTime {
+					precision,
+					..
+				},
+			) => generate_timestamp(services, precision),
+			(None, MissingKeys::Generate(_), _) => {
+				let newest = newest.as_deref().expect("a partition that generates keys is loaded");
+				next_integer_key(series, newest)?
+			}
 		};
-		partition_metadata.sequence_counter += 1;
-		let sequence = match first_number {
-			Some(first) => first + row as u64,
-			None => partition_metadata.sequence_counter,
-		};
-		update_series_metadata_for_insert(partition_metadata, key_value);
+		if let Some(newest) = newest {
+			let mut tally = SeriesInsertTally::new();
+			tally.record(key_value);
+			apply_series_metadata_after_insert(newest, &tally, DateTime::default());
+		}
+		tallies.entry(partition.clone()).or_default().record(key_value);
+		let sequence = first_number + row as u64;
 		let storage_key = SeriesRowAddress {
 			storage: storage_id,
 			partition: partitioned.then_some(partition),
@@ -180,6 +195,42 @@ pub(crate) fn assign_series_keys(
 		assigned.row_numbers.push(RowNumber::from(sequence));
 	}
 	Ok(assigned)
+}
+
+fn load_numbered_partitions(
+	catalog: &Catalog,
+	txn: &mut Transaction<'_>,
+	series: &Series,
+	partitions: &[Partition],
+	keys: &[Option<u64>],
+	tallies: &HashMap<Partition, SeriesInsertTally>,
+) -> Result<HashMap<Partition, SeriesPartitionMetadata>, ValueError> {
+	if matches!(series.key, SeriesKey::DateTime { .. }) {
+		return Ok(HashMap::new());
+	}
+	let wanted: Vec<Partition> = keys
+		.iter()
+		.enumerate()
+		.filter(|(_, key)| key.is_none())
+		.map(|(row, _)| partitions.get(row).cloned().unwrap_or_default())
+		.collect::<BTreeSet<_>>()
+		.into_iter()
+		.collect();
+	if wanted.is_empty() {
+		return Ok(HashMap::new());
+	}
+	let found = catalog.find_series_metadata(txn, series.id, &wanted)?;
+	Ok(wanted
+		.into_iter()
+		.zip(found)
+		.map(|(partition, found)| {
+			let mut metadata = found.unwrap_or_default();
+			if let Some(tally) = tallies.get(&partition) {
+				apply_series_metadata_after_insert(&mut metadata, tally, DateTime::default());
+			}
+			(partition, metadata)
+		})
+		.collect())
 }
 
 #[inline]
@@ -208,23 +259,6 @@ pub(crate) fn build_insert_series_query_context(
 		io,
 		returning: None,
 	})
-}
-
-#[inline]
-pub(crate) fn generate_series_key(
-	services: &Arc<Services>,
-	series: &Series,
-	metadata: &SeriesPartitionMetadata,
-) -> Result<u64, ValueError> {
-	let SeriesKey::DateTime {
-		precision,
-		..
-	} = &series.key
-	else {
-		return next_integer_key(series, metadata);
-	};
-	let timestamp = generate_timestamp(services, precision);
-	Ok(timestamp)
 }
 
 fn next_integer_key(series: &Series, metadata: &SeriesPartitionMetadata) -> Result<u64, ValueError> {

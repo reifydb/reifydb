@@ -353,3 +353,23 @@ fn merged_one_row_inserts_number_their_rows_in_the_order_they_were_added() {
 	let values: Vec<i32> = frames[0].rows().map(|r| r.get::<i32>("v").unwrap().unwrap()).collect();
 	assert_eq!(values, vec![20, 10, 30], "a table scan returns the newest row number first");
 }
+
+#[test]
+fn test_large_batch() {
+	let t = TestEngine::new();
+	let identity = TestEngine::identity();
+
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE TABLE test::large { n: int32 }");
+
+	let rows: Vec<_> = (1..=1000).map(|n| params! { n: n }).collect();
+
+	let mut builder = t.bulk_insert(identity);
+	builder.table("test::large").rows(rows).done();
+	let result = builder.execute().unwrap();
+
+	assert_eq!(result.tables[0].inserted, 1000);
+
+	let frames = t.query("FROM test::large");
+	assert_eq!(TestEngine::row_count(&frames), 1000);
+}

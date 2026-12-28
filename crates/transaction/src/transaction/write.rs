@@ -9,10 +9,11 @@ use reifydb_model::{
 };
 use reifydb_value::error::ValueError;
 
-use crate::change::RowChange;
+use crate::{change::RowChange, multi::transaction::write::merge::Merge};
 
 pub trait Write {
 	fn set(&mut self, entries: Vec<(TaggedKey, EncodedBytes)>) -> Result<(), ValueError>;
+	fn merge(&mut self, entries: Vec<(TaggedKey, Merge)>) -> Result<(), ValueError>;
 	fn set_with_pre(&mut self, entries: Vec<(TaggedKey, EncodedBytes, SetPre)>) -> Result<(), ValueError>;
 	fn remove(&mut self, entries: Vec<(TaggedKey, Option<EncodedBytes>)>) -> Result<(), ValueError>;
 

@@ -46,9 +46,73 @@ pub enum MetadataWrite {
 	Remove(Option<Partition>),
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RingChange {
+	pub seen: RingBufferMetadata,
+	pub written: RingBufferMetadata,
+	pub peak: u64,
+	pub lowest_added: Option<RowNumber>,
+	pub pushed_out: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RingMerged {
+	Save(RingBufferMetadata),
+	Remove,
+	Conflict,
+}
+
+impl RingChange {
+	pub fn apply(&self, capacity: u64, partitioned: bool, newest: Option<RingBufferMetadata>) -> RingMerged {
+		let newest = match newest {
+			Some(newest) => newest,
+			None if partitioned => RingBufferMetadata {
+				count: 0,
+				head: self.lowest_added.map_or(self.written.head, |row| row.0),
+			},
+			None => return RingMerged::Conflict,
+		};
+		if self.pushed_out && newest.count != self.seen.count {
+			return RingMerged::Conflict;
+		}
+		if newest.count + self.peak > capacity {
+			return RingMerged::Conflict;
+		}
+		let Some(count) = (newest.count + self.written.count).checked_sub(self.seen.count) else {
+			return RingMerged::Conflict;
+		};
+		if partitioned && (count == 0 || self.written.is_empty()) {
+			return match count == 0 && self.written.is_empty() {
+				true => RingMerged::Remove,
+				false => RingMerged::Conflict,
+			};
+		}
+		RingMerged::Save(RingBufferMetadata {
+			count,
+			head: self.merged_head(capacity, newest.head),
+		})
+	}
+
+	fn merged_head(&self, capacity: u64, newest: u64) -> u64 {
+		let Some(lowest) = self.lowest_added else {
+			return newest;
+		};
+		if capacity == 1 && !self.written.is_empty() {
+			return self.written.head;
+		}
+		match self.pushed_out {
+			true => newest.max(self.written.head).min(lowest.0),
+			false => newest.min(lowest.0),
+		}
+	}
+}
+
 struct Tracked {
 	loaded: Option<RingBufferMetadata>,
 	current: Option<RingBufferMetadata>,
+	most: u64,
+	lowest_added: Option<RowNumber>,
+	pushed_out: bool,
 }
 
 pub struct Ring {
@@ -87,6 +151,9 @@ impl Ring {
 				Tracked {
 					loaded,
 					current: loaded,
+					most: 0,
+					lowest_added: None,
+					pushed_out: false,
 				},
 			);
 		}
@@ -102,9 +169,11 @@ impl Ring {
 		Ok(self.tracked[&partition].current)
 	}
 
-	fn set(&mut self, partition: Option<Partition>, metadata: RingBufferMetadata) {
-		self.tracked.get_mut(&partition).expect("metadata is loaded before it is changed").current =
-			Some(metadata);
+	fn set(&mut self, partition: &Option<Partition>, metadata: RingBufferMetadata) -> &mut Tracked {
+		let tracked = self.tracked.get_mut(partition).expect("metadata is loaded before it is changed");
+		tracked.current = Some(metadata);
+		tracked.most = tracked.most.max(metadata.count);
+		tracked
 	}
 
 	fn oldest_live(
@@ -202,7 +271,10 @@ impl Ring {
 				evicted,
 			});
 		}
-		self.set(partition, metadata);
+		let tracked = self.set(&partition, metadata);
+		let kept = tracked.lowest_added.map(|row| row.max(RowNumber(metadata.head)));
+		tracked.lowest_added = kept.into_iter().chain(rows.iter().copied()).min();
+		tracked.pushed_out |= evictions > 0;
 		Ok(placements)
 	}
 
@@ -232,10 +304,36 @@ impl Ring {
 			};
 			let removed: Vec<Option<EncodedBytes>> = stored.by_ref().take(rows.len()).collect();
 			metadata.count -= removed.iter().flatten().count() as u64;
-			self.set(partition.clone(), metadata);
+			self.set(partition, metadata);
 			removals.push(removed);
 		}
 		Ok(removals)
+	}
+
+	pub fn changes(&self) -> Vec<(Option<Partition>, RingChange)> {
+		let mut changes = Vec::new();
+		for (partition, tracked) in &self.tracked {
+			let Some(written) = tracked.current else {
+				continue;
+			};
+			let untouched = tracked.lowest_added.is_none() && tracked.loaded == Some(written);
+			let never_stored = partition.is_some() && tracked.loaded.is_none() && written.is_empty();
+			if untouched || never_stored {
+				continue;
+			}
+			let seen = tracked.loaded.unwrap_or_default();
+			changes.push((
+				partition.clone(),
+				RingChange {
+					seen,
+					written,
+					peak: tracked.most.saturating_sub(seen.count),
+					lowest_added: tracked.lowest_added,
+					pushed_out: tracked.pushed_out,
+				},
+			));
+		}
+		changes
 	}
 
 	pub fn writes(&self) -> Vec<MetadataWrite> {

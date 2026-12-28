@@ -49,37 +49,11 @@ impl RingCounters<DmlTransaction<'_>> for CatalogRing<'_> {
 		txn: &mut DmlTransaction<'_>,
 		partitions: &[Option<Partition>],
 	) -> Result<Vec<Option<RingBufferMetadata>>, ValueError> {
-		self.catalog.find_partition_metadata(&mut txn.tx, self.ringbuffer, partitions)
+		self.catalog.find_partition_metadata_untracked(&mut txn.tx, self.ringbuffer, partitions)
 	}
 
 	fn reserve(&self, txn: &mut DmlTransaction<'_>, batch_count: u64) -> Result<u64, ValueError> {
 		Ok(self.catalog.reserve_ringbuffer_row_numbers(&mut txn.tx, self.ringbuffer.id, batch_count)?.0)
-	}
-
-	fn save_metadata(
-		&self,
-		txn: &mut DmlTransaction<'_>,
-		entries: &[(Option<Partition>, RingBufferMetadata)],
-	) -> Result<(), ValueError> {
-		self.catalog.save_partition_metadata(&mut txn.tx, self.ringbuffer, entries)
-	}
-
-	fn remove_metadata(
-		&self,
-		txn: &mut DmlTransaction<'_>,
-		partitions: &[Option<Partition>],
-	) -> Result<(), ValueError> {
-		self.catalog.remove_partition_metadata(&mut txn.tx, self.ringbuffer, partitions)?;
-		let object = ObjectId::ringbuffer(self.ringbuffer.id);
-		let registry: Vec<_> = partitions
-			.iter()
-			.flatten()
-			.map(|partition| (PartitionKey::new(object, partition.clone()).into(), None))
-			.collect();
-		if registry.is_empty() {
-			return Ok(());
-		}
-		txn.tx.remove(registry)
 	}
 }
 
@@ -132,11 +106,22 @@ pub fn save_ring(
 	ringbuffer: &RingBuffer,
 	ring: &Ring,
 ) -> Result<(), ValueError> {
-	let counters = CatalogRing {
-		catalog,
-		ringbuffer,
-	};
-	RingMetadata::new(&mut DmlTransaction::over(txn.reborrow()), ringbuffer.id.into()).save(&counters, ring)
+	let changes = ring.changes();
+	if changes.is_empty() {
+		return Ok(());
+	}
+	let object = ObjectId::ringbuffer(ringbuffer.id);
+	let emptied: Vec<_> = changes
+		.iter()
+		.filter(|(_, change)| change.written.is_empty())
+		.filter_map(|(partition, _)| partition.clone())
+		.map(|partition| (PartitionKey::new(object, partition).into(), None))
+		.collect();
+	catalog.merge_ring_metadata(txn, ringbuffer, changes)?;
+	if emptied.is_empty() {
+		return Ok(());
+	}
+	txn.remove(emptied)
 }
 
 pub trait RingBufferOperations {

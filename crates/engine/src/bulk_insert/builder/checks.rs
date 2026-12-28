@@ -31,11 +31,7 @@ use reifydb_value::{
 };
 
 use crate::{
-	bulk_insert::{
-		builder::Writer,
-		coerce::with_row_note,
-		validation::CoercedRows,
-	},
+	bulk_insert::{builder::Writer, coerce::with_row_note, validation::CoercedRows},
 	error::EngineError,
 	policy::PolicyEvaluator,
 	vm::instruction::dml::{

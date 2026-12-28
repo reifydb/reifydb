@@ -2,12 +2,15 @@
 // Copyright (c) 2026 ReifyDB
 
 use core::mem;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use reifydb_core::{
 	event::transaction::PostCommitEvent,
 	interface::operator::OperatorSection,
-	wal::{CommitRecord, encoded::EncodedCommit},
+	wal::{
+		CommitRecord,
+		encoded::{EncodedCommit, OpenCommit},
+	},
 };
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, SourceVersion},
@@ -24,7 +27,7 @@ use crate::{
 	error::TransactionError,
 	multi::{
 		lease::VersionLeaseGuard,
-		oracle::{CreateCommitResult, Prepared},
+		oracle::{CreateCommitResult, Prepared, PreparedRecord},
 		transaction::write::{MultiWriteTransaction, Phase},
 	},
 	wal::check_record_size,
@@ -105,8 +108,22 @@ impl MultiWriteTransaction {
 				}
 			}
 		}
+		let (plain, merged) = deltas.split_at(deltas.len() - self.merges.len());
 		let persistent: Vec<&Delta> =
-			deltas.iter().filter(|delta| self.engine.store.is_persistent(delta.key())).collect();
+			plain.iter().filter(|delta| self.engine.store.is_persistent(delta.key())).collect();
+		if !merged.is_empty() {
+			let merged = merged.iter().filter(|delta| self.engine.store.is_persistent(delta.key())).count();
+			let mut head = Vec::new();
+			CommitRecord::encode_head(&persistent, merged, &mut head);
+			check_record_size(&self.oracle.wal, &head)?;
+			return Ok(Prepared {
+				snapshot_keys,
+				buf: Some(PreparedRecord::Open(OpenCommit::pack(head))),
+				merges: self.merges.clone(),
+				install: None,
+				before_visible: None,
+			});
+		}
 		let mut buf = Vec::new();
 		CommitRecord::encode_refs(
 			CommitVersion(0),
@@ -119,7 +136,8 @@ impl MultiWriteTransaction {
 		check_record_size(&self.oracle.wal, &buf)?;
 		Ok(Prepared {
 			snapshot_keys,
-			buf: Some(EncodedCommit::pack(buf)),
+			buf: Some(PreparedRecord::Closed(EncodedCommit::pack(buf))),
+			merges: BTreeMap::new(),
 			install: None,
 			before_visible: None,
 		})
@@ -135,11 +153,27 @@ impl MultiWriteTransaction {
 
 	#[inline]
 	pub(crate) fn build_deltas(&self) -> CowVec<Delta> {
+		if !self.merges.is_empty() {
+			return self.build_merged_deltas();
+		}
 		let deltas = self.delta_log.iter().map(|pending| pending.delta.clone());
 		if self.delta_log.len() == self.pending_writes.len() {
 			return CowVec::new(deltas.collect());
 		}
 		CowVec::new(optimize_deltas(deltas, &self.committed_pres))
+	}
+
+	fn build_merged_deltas(&self) -> CowVec<Delta> {
+		let plain = self
+			.delta_log
+			.iter()
+			.filter(|pending| !self.merges.contains_key(pending.key()))
+			.map(|pending| pending.delta.clone());
+		let mut deltas = optimize_deltas(plain, &self.committed_pres);
+		deltas.extend(self.merges.keys().map(|key| {
+			self.pending_writes.get(key).expect("a merged key keeps its pending row").delta.clone()
+		}));
+		CowVec::new(deltas)
 	}
 
 	pub(crate) fn resolve_removed_after_set(&mut self) -> Result<(), ValueError> {
@@ -183,6 +217,7 @@ impl MultiWriteTransaction {
 		let _ = mem::take(&mut self.delta_log);
 		let _ = mem::take(&mut self.removed_after_set);
 		let _ = mem::take(&mut self.committed_pres);
+		let _ = mem::take(&mut self.merges);
 	}
 }
 

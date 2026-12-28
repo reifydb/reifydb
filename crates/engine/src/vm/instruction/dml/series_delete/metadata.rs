@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_flow::writer::series::{SeriesDeleteTally, apply_series_metadata_after_delete};
-use reifydb_model::interface::catalog::series::Series;
+use reifydb_model::interface::catalog::series::{Series, SeriesPartitionMetadata};
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -23,19 +23,19 @@ pub(crate) fn write_deleted_metadata(
 	series: &Series,
 	deleted: HashMap<Partition, SeriesDeleteTally>,
 ) -> Result<(), ValueError> {
-	let (partitions, tallies): (Vec<Partition>, Vec<SeriesDeleteTally>) = deleted.into_iter().unzip();
-	let found = services.catalog.find_series_metadata(transaction, series.id, &partitions)?;
-	let updates: Vec<_> = partitions
+	let partitioned = !series.partition_by.is_empty();
+	let changes = deleted
 		.into_iter()
-		.zip(tallies)
-		.zip(found)
-		.filter_map(|((partition, tally), metadata)| {
-			let mut metadata = metadata?;
-			apply_series_metadata_after_delete(&mut metadata, &tally);
-			Some((partition, metadata))
+		.map(|(partition, tally)| {
+			let change = move |newest: Option<SeriesPartitionMetadata>| {
+				let mut metadata = newest.or_else(|| partitioned.then(SeriesPartitionMetadata::new))?;
+				apply_series_metadata_after_delete(&mut metadata, &tally);
+				Some(metadata)
+			};
+			(partition, change)
 		})
 		.collect();
-	services.catalog.update_series_metadata_txn(transaction, series.id, updates)
+	services.catalog.merge_series_metadata(transaction, series.id, changes)
 }
 
 #[inline]

@@ -11,7 +11,11 @@ use reifydb_codec::row::{
 use reifydb_model::{
 	common::TimeSource,
 	delta::{Delta, RemoveAnnounce, SetPre},
-	interface::catalog::id::{buffer::RingBufferId, object::NamespaceId},
+	interface::catalog::{
+		id::{buffer::RingBufferId, object::NamespaceId},
+		ringbuffer::{RingBufferMetadata, encode_ringbuffer_metadata},
+	},
+	key::ringbuffer::RingBufferMetadataKey,
 	row::row_shape_from_columns,
 };
 use reifydb_testing::engine::create_test_admin_transaction;
@@ -214,6 +218,8 @@ fn released_row_numbers_are_never_handed_out_again_across_sessions() {
 	let mut admin = create_test_admin_transaction();
 	let mut txn = Transaction::Admin(&mut admin);
 	let shape = row_shape_from_columns(RowFamily::RingBuffer, &ringbuffer.columns);
+	let empty = encode_ringbuffer_metadata(&RingBufferMetadata::default());
+	txn.set(vec![(RingBufferMetadataKey::new(ringbuffer.id).into(), empty.into_bytes())]).unwrap();
 
 	let mut ring = Ring::new(capacity);
 	let first = reserve_ring_rows(catalog, &mut txn, &ringbuffer, capacity as usize).unwrap();

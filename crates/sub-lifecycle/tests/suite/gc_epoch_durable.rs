@@ -508,7 +508,7 @@ fn a_corrupt_epoch_sample_fails_hydration_instead_of_shrinking_coverage() {
 	let mut txn = engine.begin_command(IdentityId::system()).expect("system command transaction");
 	txn.set(vec![(VersionEpochKey::new(now).into(), EncodedPodRow::new(&[1, 2, 3]).into_bytes())])
 		.expect("write the corrupt sample");
-	txn.commit_unchecked().expect("commit the corrupt sample");
+	txn.commit().expect("commit the corrupt sample");
 
 	let hydrated = hydrate(&engine, Duration::from_days(7).unwrap());
 

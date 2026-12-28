@@ -13,7 +13,10 @@ use reifydb_model::{
 		series::{SeriesRowKey, partitioned::PartitionedSeriesRowKey},
 	},
 };
-use reifydb_value::{error::ValueError, value::partition::Partition};
+use reifydb_value::{
+	error::ValueError,
+	value::{datetime::DateTime, partition::Partition},
+};
 use series_key::SeriesKey;
 
 use crate::{
@@ -180,6 +183,56 @@ impl Default for SeriesDeleteTally {
 	}
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeriesInsertTally {
+	pub count: u64,
+	pub key_min: u64,
+	pub key_max: u64,
+}
+
+impl SeriesInsertTally {
+	pub fn new() -> Self {
+		Self {
+			count: 0,
+			key_min: u64::MAX,
+			key_max: 0,
+		}
+	}
+
+	pub fn record(&mut self, key: u64) {
+		self.count += 1;
+		self.key_min = self.key_min.min(key);
+		self.key_max = self.key_max.max(key);
+	}
+}
+
+impl Default for SeriesInsertTally {
+	fn default() -> Self {
+		Self::new()
+	}
+}
+
+pub fn apply_series_metadata_after_insert(
+	metadata: &mut SeriesPartitionMetadata,
+	tally: &SeriesInsertTally,
+	written_at: DateTime,
+) {
+	if tally.count == 0 {
+		return;
+	}
+	if metadata.row_count == 0 {
+		metadata.oldest_key = tally.key_min;
+		metadata.newest_key = tally.key_max;
+	} else {
+		metadata.oldest_key = metadata.oldest_key.min(tally.key_min);
+		metadata.newest_key = metadata.newest_key.max(tally.key_max);
+	}
+	metadata.dirty_from_key = metadata.dirty_from_key.min(tally.key_min);
+	metadata.dirty_to_key = metadata.dirty_to_key.max(tally.key_max.saturating_add(1));
+	metadata.row_count += tally.count;
+	metadata.last_write_at = metadata.last_write_at.max(written_at);
+}
+
 pub fn apply_series_metadata_after_delete(metadata: &mut SeriesPartitionMetadata, tally: &SeriesDeleteTally) {
 	metadata.row_count = metadata.row_count.saturating_sub(tally.count);
 	if metadata.row_count == 0 {
@@ -190,23 +243,6 @@ pub fn apply_series_metadata_after_delete(metadata: &mut SeriesPartitionMetadata
 		metadata.dirty_from_key = metadata.dirty_from_key.min(tally.key_min.key());
 		metadata.dirty_to_key = metadata.dirty_to_key.max(tally.key_max.key().saturating_add(1));
 	}
-}
-
-pub fn update_series_metadata_for_insert(metadata: &mut SeriesPartitionMetadata, key_value: u64) {
-	if metadata.row_count == 0 {
-		metadata.oldest_key = key_value;
-		metadata.newest_key = key_value;
-	} else {
-		if key_value < metadata.oldest_key {
-			metadata.oldest_key = key_value;
-		}
-		if key_value > metadata.newest_key {
-			metadata.newest_key = key_value;
-		}
-	}
-	metadata.dirty_from_key = metadata.dirty_from_key.min(key_value);
-	metadata.dirty_to_key = metadata.dirty_to_key.max(key_value.saturating_add(1));
-	metadata.row_count += 1;
 }
 
 #[cfg(test)]

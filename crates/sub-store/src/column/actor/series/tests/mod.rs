@@ -28,7 +28,7 @@ fn stored_metadata(engine: &StandardEngine) -> SeriesPartitionMetadata {
 	metadata
 }
 
-fn race_unchecked_bulks(mark: impl Fn(&SeriesMaterializationActor, &StandardEngine, &Series)) {
+fn race_bulks(mark: impl Fn(&SeriesMaterializationActor, &StandardEngine, &Series)) {
 	let test = TestEngine::new();
 	test.admin("CREATE NAMESPACE test");
 	test.admin("CREATE SERIES test::s { k: int64, v: int32 } WITH { key: k }");
@@ -62,7 +62,7 @@ fn race_unchecked_bulks(mark: impl Fn(&SeriesMaterializationActor, &StandardEngi
 			for k in 1..=20_000i64 {
 				let mut builder = engine.bulk_insert(IdentityId::system());
 				builder.series("test::s").rows([params! { k: k, v: 1 }]).done();
-				builder.execute().expect("the unchecked bulk commits");
+				builder.execute().expect("the bulk commits");
 			}
 		});
 		while !bulk.is_finished() {
@@ -78,7 +78,6 @@ fn race_unchecked_bulks(mark: impl Fn(&SeriesMaterializationActor, &StandardEngi
 	};
 	let metadata = stored_metadata(&engine);
 	assert_eq!(metadata.row_count, stored, "row_count must count every committed row");
-	assert_eq!(metadata.sequence_counter, stored, "the counter must never rewind below the rows it numbered");
 }
 
 #[test]
@@ -172,7 +171,7 @@ fn region_metadata(engine: &StandardEngine, series: &Series, name: &str) -> Opti
 }
 
 #[test]
-fn an_emptied_series_partition_loses_its_registry_row_and_keeps_its_row_counter() {
+fn an_emptied_series_partition_loses_its_registry_row_and_keeps_its_metadata_row() {
 	let (test, actor, series) = partitioned_series();
 	let engine = test.inner().clone();
 	test.command(
@@ -185,12 +184,12 @@ fn an_emptied_series_partition_loses_its_registry_row_and_keeps_its_row_counter(
 
 	assert!(!region_registered(&engine, &series, "us"), "an emptied partition must lose its registry row");
 	let kept = region_metadata(&engine, &series, "us").expect("the metadata row must stay");
-	assert_eq!(kept.sequence_counter, 2, "the row counter must survive, otherwise a later row reuses a row number");
+	assert_eq!(kept.row_count, 0);
 
 	test.command("INSERT test::p [{ k: 3, region: \"us\", v: 3 }]");
 	assert!(region_registered(&engine, &series, "us"), "the next write must register the partition again");
 	let after = region_metadata(&engine, &series, "us").unwrap();
-	assert_eq!(after.sequence_counter, 3, "the new row must be numbered after every earlier row");
+	assert_eq!(after.row_count, 1);
 }
 
 #[test]
@@ -206,7 +205,7 @@ fn a_series_partition_that_still_holds_a_row_keeps_its_registry_row() {
 }
 
 #[test]
-fn a_staged_registry_removal_conflicts_with_an_unchecked_bulk_into_the_same_series_partition() {
+fn a_staged_registry_removal_conflicts_with_a_bulk_into_the_same_series_partition() {
 	let (test, actor, series) = partitioned_series();
 	let engine = test.inner().clone();
 	test.command("INSERT test::p [{ k: 1, region: \"us\", v: 1 }]");
@@ -217,7 +216,7 @@ fn a_staged_registry_removal_conflicts_with_an_unchecked_bulk_into_the_same_seri
 	assert!(staged, "precondition: an empty partition must have its removal staged");
 	let mut builder = engine.bulk_insert(IdentityId::system());
 	builder.series("test::p").rows([params! { k: 9i64, region: "us", v: 9 }]).done();
-	builder.execute().expect("the unchecked bulk commits");
+	builder.execute().expect("the bulk commits");
 
 	let error = admin.commit().expect_err("a removal that read the partition empty must not land over the bulk");
 
@@ -226,7 +225,7 @@ fn a_staged_registry_removal_conflicts_with_an_unchecked_bulk_into_the_same_seri
 }
 
 #[test]
-fn a_registry_removal_commits_beside_an_unchecked_bulk_into_another_series_partition() {
+fn a_registry_removal_commits_beside_a_bulk_into_another_series_partition() {
 	let (test, _actor, series) = partitioned_series();
 	let engine = test.inner().clone();
 	test.command("INSERT test::p [{ k: 1, region: \"us\", v: 1 }]");
@@ -236,7 +235,7 @@ fn a_registry_removal_commits_beside_an_unchecked_bulk_into_another_series_parti
 	admin.mark_partition_read(StorageId::Series(series.id), region("us")).unwrap();
 	let mut builder = engine.bulk_insert(IdentityId::system());
 	builder.series("test::p").rows([params! { k: 9i64, region: "eu", v: 9 }]).done();
-	builder.execute().expect("the unchecked bulk commits");
+	builder.execute().expect("the bulk commits");
 	Transaction::Admin(&mut admin)
 		.remove(vec![(PartitionKey::new(ObjectId::Series(series.id), region("us")).into(), None)])
 		.unwrap();

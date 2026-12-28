@@ -519,3 +519,134 @@ fn a_preload_reads_every_partition_in_one_call_and_a_remove_reads_no_more_metada
 	ring.preload(&mut store, &[a, b]).unwrap();
 	assert_eq!(store.metadata_calls, 1, "tracked partitions are never read again");
 }
+
+fn ring_metadata(count: u64, head: u64) -> RingBufferMetadata {
+	RingBufferMetadata {
+		count,
+		head,
+	}
+}
+
+fn added(seen: RingBufferMetadata, count: u64, lowest: u64) -> RingChange {
+	RingChange {
+		seen,
+		written: ring_metadata(seen.count + count, seen.head),
+		peak: count,
+		lowest_added: Some(RowNumber(lowest)),
+		pushed_out: false,
+	}
+}
+
+#[test]
+fn a_ring_change_counts_on_top_of_the_newest_row() {
+	// Saving the count the writer computed would lose every row stored since it read the ring.
+	let change = added(ring_metadata(3, 1), 2, 10);
+	assert_eq!(change.apply(10, false, Some(ring_metadata(7, 1))), RingMerged::Save(ring_metadata(9, 1)));
+}
+
+#[test]
+fn a_ring_change_that_no_longer_fits_conflicts() {
+	// Counting past the capacity would leave rows no eviction ever finds.
+	let change = added(ring_metadata(3, 1), 2, 10);
+	assert_eq!(change.apply(10, false, Some(ring_metadata(8, 1))), RingMerged::Save(ring_metadata(10, 1)));
+	assert_eq!(change.apply(10, false, Some(ring_metadata(9, 1))), RingMerged::Conflict);
+}
+
+#[test]
+fn a_ring_change_that_pushed_out_rows_conflicts_once_the_count_moved() {
+	// With room made meanwhile nothing had to be pushed out, so storing it would drop rows without need.
+	let change = RingChange {
+		seen: ring_metadata(10, 1),
+		written: ring_metadata(10, 3),
+		peak: 0,
+		lowest_added: Some(RowNumber(11)),
+		pushed_out: true,
+	};
+	assert_eq!(change.apply(10, false, Some(ring_metadata(10, 1))), RingMerged::Save(ring_metadata(10, 3)));
+	assert_eq!(change.apply(10, false, Some(ring_metadata(5, 1))), RingMerged::Conflict);
+}
+
+#[test]
+fn a_ring_change_never_moves_the_head_past_a_row_it_stores() {
+	// A row below the head is never found again, so the ring would look corrupt at its next eviction.
+	let change = added(ring_metadata(0, 1), 2, 4);
+	assert_eq!(change.apply(10, false, Some(ring_metadata(3, 50))), RingMerged::Save(ring_metadata(5, 4)));
+	assert_eq!(change.apply(10, true, None), RingMerged::Save(ring_metadata(2, 4)));
+}
+
+#[test]
+fn a_ring_change_that_empties_a_partition_removes_it_only_if_it_is_empty() {
+	// Removing the row of a partition another writer just filled would hide the rows of that writer.
+	let emptied = RingChange {
+		seen: ring_metadata(2, 1),
+		written: ring_metadata(0, 1),
+		peak: 0,
+		lowest_added: None,
+		pushed_out: false,
+	};
+	assert_eq!(emptied.apply(10, true, Some(ring_metadata(2, 1))), RingMerged::Remove);
+	assert_eq!(emptied.apply(10, false, Some(ring_metadata(2, 1))), RingMerged::Save(ring_metadata(0, 1)));
+	assert_eq!(emptied.apply(10, true, Some(ring_metadata(3, 1))), RingMerged::Conflict);
+}
+
+#[test]
+fn a_ring_change_on_a_dropped_ring_conflicts() {
+	// An unpartitioned ring keeps its row for life, so a missing row means the ring is gone.
+	let change = added(ring_metadata(0, 1), 1, 1);
+	assert_eq!(change.apply(10, false, None), RingMerged::Conflict);
+}
+
+#[test]
+fn the_first_row_of_a_ring_of_one_becomes_its_head() {
+	// A head left at zero never finds the row again, so the next insert would call the ring corrupt.
+	let mut store = MemoryStore::default();
+	store.metadata.insert(None, RingBufferMetadata::default());
+	let mut ring = Ring::new(1);
+	let row = store.reserve(1).unwrap();
+	ring.place(&mut store, &[(None, vec![RowNumber(row)])]).unwrap();
+	let (_, change) = ring.changes().pop().expect("the placement changes the ring");
+	assert_eq!(change.apply(1, false, change.seen.into()), RingMerged::Save(ring_metadata(1, row)));
+}
+
+#[test]
+fn the_head_of_a_ring_of_one_names_its_only_row() {
+	// With capacity one the head is read as the stored row itself, not as a lower bound.
+	let mut store = MemoryStore::default();
+	insert(&mut store, 1, None, &[1]);
+	let mut ring = Ring::new(1);
+	let row = store.reserve(1).unwrap();
+	ring.place(&mut store, &[(None, vec![RowNumber(row)])]).unwrap();
+	let (_, change) = ring.changes().pop().expect("the placement changes the ring");
+	assert_eq!(change.apply(1, false, change.seen.into()), RingMerged::Save(ring_metadata(1, row)));
+}
+
+#[test]
+fn a_ring_reports_the_most_rows_it_held_at_once() {
+	// Rows added before a delete of the same transaction must fit too, not only what is left at the end.
+	let mut store = MemoryStore::default();
+	let mut ring = Ring::new(5);
+	let first = store.reserve(3).unwrap();
+	let rows: Vec<RowNumber> = (first..first + 3).map(RowNumber).collect();
+	ring.place(&mut store, &[(None, rows.clone())]).unwrap();
+	for &number in &rows {
+		store.rows.insert((None, number), row(number.0, None));
+	}
+	ring.remove(&mut store, &[(None, rows[..2].to_vec())]).unwrap();
+
+	let changes = ring.changes();
+
+	assert_eq!(changes.len(), 1);
+	assert_eq!((changes[0].1.written.count, changes[0].1.peak), (1, 3));
+	assert_eq!(changes[0].1.lowest_added, Some(RowNumber(first)));
+	assert!(!changes[0].1.pushed_out);
+}
+
+#[test]
+fn an_untouched_ring_reports_no_change() {
+	// Reporting it would make a pure reader write the shared row.
+	let mut store = MemoryStore::default();
+	insert(&mut store, 5, None, &[1]);
+	let mut ring = Ring::new(5);
+	ring.metadata(&mut store, None).unwrap();
+	assert!(ring.changes().is_empty());
+}

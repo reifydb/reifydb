@@ -405,18 +405,16 @@ fn deferred_reads_owned_rows_at_state_version() {
 	let row_value = make_value("own_row").into_bytes();
 
 	let mut cmd = engine.begin_command(IdentityId::system()).unwrap();
-	cmd.track_partition_writes_only().unwrap();
 	cmd.set(vec![(
 		QueueDeduplicationKey::new(QueueId(1), b"warmup".iter().map(|b| !b).collect::<Vec<u8>>()).into(),
 		make_value("w").into_bytes(),
 	)])
 	.unwrap();
-	let low_version = cmd.commit_unchecked().unwrap().version;
+	let low_version = cmd.commit().unwrap();
 
 	let mut cmd = engine.begin_command(IdentityId::system()).unwrap();
-	cmd.track_partition_writes_only().unwrap();
 	cmd.set(vec![(row_key.clone().into(), row_value.clone())]).unwrap();
-	let committed_at = cmd.commit_unchecked().unwrap().version;
+	let committed_at = cmd.commit().unwrap();
 	assert!(low_version < committed_at);
 
 	let mut txn = DeferredTransaction::new(DeferredParams {

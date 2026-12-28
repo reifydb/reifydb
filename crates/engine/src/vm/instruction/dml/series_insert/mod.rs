@@ -141,7 +141,7 @@ impl SeriesInsertWrite {
 		insert.track_written(txn, &prepared.row_numbers, &written);
 		let inserted_count = count_inserted(&written);
 		let returned_rows = collect_returned_rows(&self.returning, &prepared.row_numbers, &written);
-		insert.write_metadata(txn, prepared.metadata)?;
+		insert.write_metadata(txn, prepared.tallies)?;
 
 		let namespace_name = self.namespace.name();
 		let Some(returning_plan) = &self.returning else {

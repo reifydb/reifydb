@@ -17,9 +17,7 @@ use reifydb_model::{
 		tag::KeyTag,
 	},
 };
-use reifydb_value::{
-	byte_size::ByteSize, error::ValueError, reifydb_assertions, value::partition::Partition,
-};
+use reifydb_value::{byte_size::ByteSize, error::ValueError, reifydb_assertions, value::partition::Partition};
 use tracing::{instrument, warn};
 
 use super::{MultiTransaction, version::StandardVersionProvider};
@@ -32,11 +30,13 @@ use crate::{
 		marker::Marker,
 		oracle::{BeforeVisible, Oracle},
 		pending::PendingWrites,
+		transaction::write::merge::PendingMerge,
 		types::DeltaEntry,
 	},
 };
 
 pub(crate) mod commit;
+pub mod merge;
 pub(crate) mod mutate;
 pub(crate) mod range;
 pub(crate) mod read;
@@ -48,6 +48,7 @@ pub struct WriteSavepoint {
 	pub(crate) delta_log_len: usize,
 	pub(crate) removed_after_set_len: usize,
 	pub(crate) conflicts: ConflictManager,
+	pub(crate) merges: BTreeMap<TaggedKey, PendingMerge>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -75,7 +76,7 @@ pub struct MultiWriteTransaction {
 
 	committed_pres: BTreeMap<TaggedKey, EncodedBytes>,
 
-
+	merges: BTreeMap<TaggedKey, PendingMerge>,
 
 	pub(crate) phase: Phase,
 
@@ -107,6 +108,7 @@ impl MultiWriteTransaction {
 			delta_log: Vec::new(),
 			removed_after_set: Vec::new(),
 			committed_pres: BTreeMap::new(),
+			merges: BTreeMap::new(),
 			phase: Phase::Active,
 			self_lease: None,
 			pending_query_pin: None,
@@ -176,6 +178,7 @@ impl MultiWriteTransaction {
 			delta_log_len: self.delta_log.len(),
 			removed_after_set_len: self.removed_after_set.len(),
 			conflicts: self.conflicts.clone(),
+			merges: self.merges.clone(),
 		}
 	}
 
@@ -186,6 +189,7 @@ impl MultiWriteTransaction {
 		self.delta_log.truncate(sp.delta_log_len);
 		self.removed_after_set.truncate(sp.removed_after_set_len);
 		self.conflicts = sp.conflicts;
+		self.merges = sp.merges;
 	}
 }
 
@@ -217,7 +221,6 @@ impl MultiWriteTransaction {
 	pub fn reserve_writes(&mut self, additional: usize) {
 		self.conflicts.reserve_writes(additional);
 	}
-
 }
 
 fn row_bounds_to_typed(

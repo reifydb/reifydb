@@ -10,14 +10,12 @@ use reifydb_value::{error::Diagnostic, params::Params, value::Value};
 
 const TARGETS: [&str; 3] = ["s::t", "s::r", "s::x"];
 
-const MODES: [Mode; 4] = [Mode::Named, Mode::Ordinal, Mode::UncheckedNamed, Mode::UncheckedOrdinal];
+const MODES: [Mode; 2] = [Mode::Named, Mode::Ordinal];
 
 #[derive(Clone, Copy, Debug)]
 enum Mode {
 	Named,
 	Ordinal,
-	UncheckedNamed,
-	UncheckedOrdinal,
 }
 
 fn engine(column_type: &str) -> TestEngine {
@@ -35,21 +33,17 @@ fn rows(mode: Mode, values: &[Value]) -> Vec<Params> {
 		.map(|(idx, d)| {
 			let k = Value::Int64(idx as i64 + 1);
 			match mode {
-				Mode::Named | Mode::UncheckedNamed => Params::from(HashMap::from([
+				Mode::Named => Params::from(HashMap::from([
 					("k".to_string(), k),
 					("d".to_string(), d.clone()),
 				])),
-				Mode::Ordinal | Mode::UncheckedOrdinal => Params::from(vec![k, d.clone()]),
+				Mode::Ordinal => Params::from(vec![k, d.clone()]),
 			}
 		})
 		.collect()
 }
 
-fn execute(
-	mut builder: BulkInsertBuilder<'_>,
-	target: &str,
-	rows: Vec<Params>,
-) -> Result<(), Box<Diagnostic>> {
+fn execute(mut builder: BulkInsertBuilder<'_>, target: &str, rows: Vec<Params>) -> Result<(), Box<Diagnostic>> {
 	match target {
 		"s::r" => {
 			builder.ringbuffer(target).rows(rows).done();
@@ -65,13 +59,7 @@ fn execute(
 }
 
 fn bulk(t: &TestEngine, target: &str, mode: Mode, values: &[Value]) -> Result<(), Box<Diagnostic>> {
-	let rows = rows(mode, values);
-	match mode {
-		Mode::Named | Mode::Ordinal => execute(t.bulk_insert(TestEngine::identity()), target, rows),
-		Mode::UncheckedNamed | Mode::UncheckedOrdinal => {
-			execute(t.bulk_insert(TestEngine::identity()), target, rows)
-		}
-	}
+	execute(t.bulk_insert(TestEngine::identity()), target, rows(mode, values))
 }
 
 fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
@@ -136,7 +124,7 @@ fn bulk_inserting_text_after_none_into_an_optional_float64_column_is_the_cast_er
 
 #[test]
 fn bulk_inserting_castable_values_of_mixed_types_stores_them_as_the_column_type() {
-	// Unchecked mode skips validation, not coercion, so an int32 must never reach a float64 slot uncast.
+	// Every row is coerced on its own, so an int32 must never reach a float64 slot uncast.
 	let cases: [(&str, Vec<Value>, Vec<Value>); 4] = [
 		("float64", vec![Value::Int32(1), Value::float64(2.5)], vec![Value::float64(1.0), Value::float64(2.5)]),
 		(

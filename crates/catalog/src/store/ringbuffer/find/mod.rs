@@ -57,7 +57,7 @@ impl CatalogStore {
 		}))
 	}
 
-	pub(crate) fn find_partition_metadata(
+	pub(crate) fn find_partition_metadata_untracked(
 		rx: &mut Transaction<'_>,
 		ringbuffer: &RingBuffer,
 		partitions: &[Option<Partition>],
@@ -66,7 +66,7 @@ impl CatalogStore {
 			.iter()
 			.map(|partition| RingBufferMetadataKey::of(ringbuffer.id, partition.clone()).into())
 			.collect();
-		rx.get(&keys)?
+		rx.get_untracked(&keys)?
 			.into_iter()
 			.map(|multi| {
 				multi.map(|multi| decode_ringbuffer_metadata(EncodedPodRow::view(&multi.bytes)))

@@ -5,8 +5,9 @@ use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
 		id::{buffer::RingBufferId, durability::Durability, object::NamespaceId},
-		ringbuffer::{PartitionedMetadata, RingBufferMetadata},
+		ringbuffer::{PartitionedMetadata, RingBufferMetadata, encode_ringbuffer_metadata},
 	},
+	key::ringbuffer::RingBufferMetadataKey,
 };
 use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
@@ -38,11 +39,16 @@ fn a_point_partition_read_answers_what_the_listed_partition_answers() {
 		head: 7,
 	};
 	let mut tx = Transaction::Admin(&mut txn);
-	CatalogStore::save_partition_metadata(
-		&mut tx,
-		&ringbuffer,
-		&[(Some(Partition::from_encoded(&[9])), filled), (Some(Partition::from_encoded(&[3])), emptied)],
-	)
+	tx.set(vec![
+		(
+			RingBufferMetadataKey::of(ringbuffer.id, Some(Partition::from_encoded(&[9]))).into(),
+			encode_ringbuffer_metadata(&filled).into_bytes(),
+		),
+		(
+			RingBufferMetadataKey::of(ringbuffer.id, Some(Partition::from_encoded(&[3]))).into(),
+			encode_ringbuffer_metadata(&emptied).into_bytes(),
+		),
+	])
 	.unwrap();
 	let listed = CatalogStore::list_ringbuffer_partitions(&mut tx, ringbuffer.id.into()).unwrap();
 

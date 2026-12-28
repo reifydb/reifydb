@@ -105,7 +105,28 @@ impl MultiWriteTransaction {
 		if let Some(counters) = &self.counters {
 			counters.get_call(keys.iter().map(TaggedKey::kind));
 		}
-		self.read_many(ctx, keys)
+		self.read_many(ctx, keys, true)
+	}
+
+	#[instrument(name = "transaction::command::get_untracked", level = "trace", skip(self, ctx, keys), fields(
+		txn_id = %self.id,
+		keys = keys.len()
+	))]
+	pub fn get_untracked(
+		&mut self,
+		ctx: &TransactionContext,
+		keys: &[TaggedKey],
+	) -> Result<Vec<Option<TransactionValue>>, ValueError> {
+		if self.phase == Phase::Discarded {
+			return Err(TransactionError::RolledBack.into());
+		}
+		if keys.is_empty() {
+			return Ok(Vec::new());
+		}
+		if let Some(counters) = &self.counters {
+			counters.get_call(keys.iter().map(TaggedKey::kind));
+		}
+		self.read_many(ctx, keys, false)
 	}
 
 	#[instrument(name = "transaction::command::contains", level = "trace", skip(self, ctx, keys), fields(
@@ -122,13 +143,14 @@ impl MultiWriteTransaction {
 		if let Some(counters) = &self.counters {
 			counters.contains_call(keys.iter().map(TaggedKey::kind));
 		}
-		Ok(self.read_many(ctx, keys)?.iter().map(Option::is_some).collect())
+		Ok(self.read_many(ctx, keys, true)?.iter().map(Option::is_some).collect())
 	}
 
 	fn read_many(
 		&mut self,
 		ctx: &TransactionContext,
 		keys: &[TaggedKey],
+		tracked: bool,
 	) -> Result<Vec<Option<TransactionValue>>, ValueError> {
 		let version = self.version();
 		let mut found: Vec<Option<TransactionValue>> = Vec::with_capacity(keys.len());
@@ -147,7 +169,9 @@ impl MultiWriteTransaction {
 					.into()
 				})),
 				None => {
-					self.conflicts.mark_read(key);
+					if tracked {
+						self.conflicts.mark_read(key);
+					}
 					unread.push(slot);
 					found.push(None);
 				}

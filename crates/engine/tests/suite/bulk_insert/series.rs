@@ -156,7 +156,7 @@ fn a_bulk_insert_registers_its_partition_even_when_the_registry_row_is_removed_w
 	trigger.store(true, Ordering::SeqCst);
 	let mut builder = t.bulk_insert(TestEngine::identity());
 	builder.series("test::s").row(params! { ts: 9, region: "us", n: 9 }).done();
-	builder.execute().expect("the unchecked bulk commits");
+	builder.execute().expect("the bulk commits");
 
 	assert!(!trigger.load(Ordering::SeqCst), "precondition: the removal ran inside the bulk transaction");
 	assert!(

@@ -738,25 +738,15 @@ fn a_column_added_under_a_dropped_or_renamed_name_never_shows_the_old_values() {
 	.unwrap();
 }
 
-fn bulk_outcome(db: &TestDb, unchecked: bool, target: &str, row: Params) -> String {
+fn bulk_outcome(db: &TestDb, target: &str, row: Params) -> String {
 	let result = catch_unwind(AssertUnwindSafe(|| {
-		if unchecked {
-			let mut builder = db.engine().bulk_insert(IdentityId::root());
-			match target {
-				"table" => builder.table("t::c").rows([row]).done(),
-				"ringbuffer" => builder.ringbuffer("t::r").rows([row]).done(),
-				_ => builder.series("t::s").rows([row]).done(),
-			};
-			builder.execute().map(|_| ())
-		} else {
-			let mut builder = db.engine().bulk_insert(IdentityId::root());
-			match target {
-				"table" => builder.table("t::c").rows([row]).done(),
-				"ringbuffer" => builder.ringbuffer("t::r").rows([row]).done(),
-				_ => builder.series("t::s").rows([row]).done(),
-			};
-			builder.execute().map(|_| ())
-		}
+		let mut builder = db.engine().bulk_insert(IdentityId::root());
+		match target {
+			"table" => builder.table("t::c").rows([row]).done(),
+			"ringbuffer" => builder.ringbuffer("t::r").rows([row]).done(),
+			_ => builder.series("t::s").rows([row]).done(),
+		};
+		builder.execute().map(|_| ())
 	}));
 	match result {
 		Ok(Ok(())) => String::from("accepted"),
@@ -766,7 +756,7 @@ fn bulk_outcome(db: &TestDb, unchecked: bool, target: &str, row: Params) -> Stri
 }
 
 #[test]
-fn a_validated_bulk_insert_refuses_every_value_that_an_rql_insert_refuses() {
+fn a_bulk_insert_refuses_every_value_that_an_rql_insert_refuses() {
 	// Without the column checks on the bulk path, a bulk load stores values the declared types forbid.
 	let db = memory_db();
 	db.admin("create namespace t");
@@ -776,7 +766,7 @@ fn a_validated_bulk_insert_refuses_every_value_that_an_rql_insert_refuses() {
 	db.admin("create series t::s { id: int64, i8: int8, s: utf8(3), col_tag: uint8 } with { key: id }");
 	let mut stored = Vec::new();
 	for target in ["table", "ringbuffer", "series"] {
-		let good = bulk_outcome(&db, false, target, params! { id: 1, i8: 1, s: "abc", col_tag: 0u8 });
+		let good = bulk_outcome(&db, target, params! { id: 1, i8: 1, s: "abc", col_tag: 0u8 });
 		assert_eq!(good, "accepted", "precondition: a valid row loads into the {target}");
 		let broken = [
 			("i8 out of range", params! { id: 2, i8: 300, s: "abc", col_tag: 0u8 }),
@@ -786,12 +776,12 @@ fn a_validated_bulk_insert_refuses_every_value_that_an_rql_insert_refuses() {
 			("col unknown", params! { id: 6, i8: 1, s: "abc", col_tag: 9u8 }),
 		];
 		for (case, row) in broken {
-			let outcome = bulk_outcome(&db, false, target, row);
+			let outcome = bulk_outcome(&db, target, row);
 			if !outcome.starts_with("error") && (target, case) != ("series", "col unknown") {
 				stored.push((target, case, outcome));
 			}
 		}
 	}
-	assert_eq!(stored, [], "rows a validated bulk insert took or panicked on: (target, case, outcome)");
+	assert_eq!(stored, [], "rows a bulk insert took or panicked on: (target, case, outcome)");
 	assert_eq!(db.row_count("from t::c"), 1, "only the valid row is stored");
 }

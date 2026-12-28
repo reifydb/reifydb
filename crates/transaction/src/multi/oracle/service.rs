@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use reifydb_core::{
 	interface::{
@@ -28,10 +28,13 @@ use crate::{
 	multi::{
 		conflict::ConflictManager,
 		oracle::{
-			CommitShared, CommittedWindow, CreateCommitResult, OracleState, Prepared, SpanTiming,
-			cleanup::cleanup_old_windows,
+			CommitShared, CommittedWindow, CreateCommitResult, MergeOutcome, OracleState, Prepared,
+			PreparedRecord, SpanTiming, cleanup::cleanup_old_windows,
 		},
-		transaction::version::VersionProvider,
+		transaction::{
+			version::VersionProvider,
+			write::merge::{Merged, PendingMerge},
+		},
 	},
 	wal::check_record_size,
 };
@@ -57,6 +60,12 @@ where
 		}
 
 		if self.detect_conflicts(state, version, &conflicts, timing) {
+			return Ok(CreateCommitResult::Conflict(conflicts));
+		}
+
+		if let Some(prepared) = &prepared
+			&& let MergeOutcome::Conflict = self.apply_merges(deltas, &prepared.merges)?
+		{
 			return Ok(CreateCommitResult::Conflict(conflicts));
 		}
 
@@ -97,21 +106,29 @@ where
 	) -> bool {
 		let read_keys = conflicts.get_read_keys();
 		let write_keys = conflicts.get_write_keys();
+		let merge_keys = conflicts.get_merge_keys();
 		if timing.recording {
 			Span::current().record("read_keys", read_keys.len());
 			Span::current().record("write_keys", write_keys.len());
 		}
 		let member_reads = conflicts.get_member_reads();
-		let has_keys = !read_keys.is_empty() || !write_keys.is_empty() || !member_reads.is_empty();
+		let has_keys = !read_keys.is_empty()
+			|| !write_keys.is_empty()
+			|| !merge_keys.is_empty()
+			|| !member_reads.is_empty();
 		let has_ranges = conflicts.has_range_operations();
 		if !has_keys && !has_ranges {
 			return false;
 		}
 
 		let mut key_hashes: SmallVec<[u64; 8]> = SmallVec::new();
+		let mut merge_hashes: SmallVec<[u64; 8]> = SmallVec::new();
 		if !has_ranges {
-			for key in read_keys.iter().chain(write_keys.iter()) {
+			for key in read_keys.iter().chain(write_keys) {
 				key_hashes.push(hash_item(key));
+			}
+			for key in merge_keys {
+				merge_hashes.push(hash_item(key));
 			}
 			for member in member_reads {
 				key_hashes.push(hash_item(member));
@@ -125,7 +142,10 @@ where
 			if window.version_max <= version {
 				continue;
 			}
-			if !has_ranges && !key_hashes.iter().any(|hash| window.might_have_key_hash(*hash)) {
+			if !has_ranges
+				&& !key_hashes.iter().any(|hash| window.might_have_key_hash(*hash))
+				&& !merge_hashes.iter().any(|hash| window.might_have_written_hash(*hash))
+			{
 				continue;
 			}
 			windows_checked += 1;
@@ -157,6 +177,40 @@ where
 		false
 	}
 
+	pub(crate) fn apply_merges(
+		&self,
+		deltas: &mut CowVec<Delta>,
+		merges: &BTreeMap<TaggedKey, PendingMerge>,
+	) -> Result<MergeOutcome, ValueError> {
+		if merges.is_empty() {
+			return Ok(MergeOutcome::Applied);
+		}
+		let first = deltas.len() - merges.len();
+		let keys: Vec<TaggedKey> = merges.keys().cloned().collect();
+		let next = CommitVersion(self.versions.current()?.0 + 1);
+		let newest = self.store.get_previous(&self.system_context(), &keys, next)?;
+		for (slot, ((key, merge), newest)) in merges.iter().zip(newest).enumerate() {
+			let newest = newest.map(|row| row.bytes);
+			if newest == merge.base {
+				continue;
+			}
+			let delta = match merge.apply(newest.as_ref())? {
+				Merged::Set(bytes) => Delta::Set {
+					key: key.clone(),
+					bytes,
+					pre: newest.map_or(SetPre::Absent, SetPre::Present),
+				},
+				Merged::Remove => match newest {
+					Some(pre) => Delta::remove_announced(key.clone(), pre),
+					None => Delta::remove_silent(key.clone()),
+				},
+				Merged::Conflict => return Ok(MergeOutcome::Conflict),
+			};
+			deltas.make_mut()[first + slot] = delta;
+		}
+		Ok(MergeOutcome::Applied)
+	}
+
 	#[inline]
 	pub(crate) fn allocate_commit_version(
 		&self,
@@ -173,6 +227,7 @@ where
 		let clock_start = timing.mark(&self.clock);
 		let commit_version = self.versions.reserve()?;
 		let source = source.unwrap_or(SourceVersion::from(commit_version));
+		let merged = prepared.as_ref().map_or(0, |prepared| prepared.merges.len());
 		let (buf, install, before_visible) = match prepared {
 			Some(prepared) if fresh => (prepared.buf, prepared.install, prepared.before_visible),
 			Some(prepared) => {
@@ -182,7 +237,18 @@ where
 			None => (None, None, None),
 		};
 		let encoded = match buf {
-			Some(mut buf) => {
+			Some(PreparedRecord::Open(open)) => {
+				let mut tail = Vec::new();
+				CommitRecord::encode_tail(
+					&self.persistent(&deltas[deltas.len() - merged..]),
+					&mut tail,
+				);
+				let mut buf = open.close(&tail);
+				check_record_size(&self.wal, buf.as_bytes())?;
+				buf.stamp(commit_version, source);
+				buf
+			}
+			Some(PreparedRecord::Closed(mut buf)) => {
 				buf.stamp(commit_version, source);
 				buf
 			}
@@ -192,8 +258,7 @@ where
 			}
 			None => {
 				self.resolve_unknown_pres(deltas, commit_version)?;
-				let persistent: Vec<&Delta> =
-					deltas.iter().filter(|delta| self.store.is_persistent(delta.key())).collect();
+				let persistent = self.persistent(deltas);
 				let mut encoded = Vec::new();
 				CommitRecord::encode_refs(
 					commit_version,
@@ -246,6 +311,10 @@ where
 		);
 
 		Ok((commit_version, lsn, at))
+	}
+
+	fn persistent<'d>(&self, deltas: &'d [Delta]) -> Vec<&'d Delta> {
+		deltas.iter().filter(|delta| self.store.is_persistent(delta.key())).collect()
 	}
 
 	pub(crate) fn system_context(&self) -> TransactionContext {

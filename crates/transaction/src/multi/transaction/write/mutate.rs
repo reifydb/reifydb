@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::BTreeSet,
-};
+use std::collections::BTreeSet;
 
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_model::{
@@ -267,6 +265,7 @@ impl MultiWriteTransaction {
 		self.conflicts.rollback();
 		self.delta_log.clear();
 		self.removed_after_set.clear();
+		self.merges.clear();
 		Ok(())
 	}
 }
@@ -292,7 +291,7 @@ impl MultiWriteTransaction {
 		Ok(())
 	}
 
-	fn admit(&mut self, entries: u64, size: ByteSize) -> Result<(), ValueError> {
+	pub(crate) fn admit(&mut self, entries: u64, size: ByteSize) -> Result<(), ValueError> {
 		let cnt = self.count + entries;
 		let size = self.size + size;
 		if cnt >= self.pending_writes.batch_entries_max().entries()
@@ -308,7 +307,11 @@ impl MultiWriteTransaction {
 
 	fn apply(&mut self, pending: DeltaEntry) {
 		self.conflicts.mark_write(pending.key());
+		self.merges.remove(pending.key());
+		self.stage(pending);
+	}
 
+	pub(crate) fn stage(&mut self, pending: DeltaEntry) {
 		self.delta_log.push(pending.clone());
 		let removes = matches!(pending.delta, Delta::Remove { .. });
 		let replaced = self.pending_writes.insert(pending);

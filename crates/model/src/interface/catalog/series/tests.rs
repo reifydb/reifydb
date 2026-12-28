@@ -11,7 +11,6 @@ fn every_field_survives_a_round_trip_at_the_declared_width() {
 		row_count: 42,
 		oldest_key: 100,
 		newest_key: 900,
-		sequence_counter: 7,
 		last_write_at: DateTime::from_order(1_700_000_000_000_000_000),
 		dirty_from_key: 512,
 		dirty_to_key: 1024,
@@ -29,7 +28,6 @@ fn the_key_bounds_do_not_swap_because_they_select_which_buckets_materialise() {
 		row_count: 1,
 		oldest_key: 1,
 		newest_key: u64::MAX,
-		sequence_counter: 0,
 		last_write_at: DateTime::default(),
 		dirty_from_key: u64::MAX,
 		dirty_to_key: 0,
@@ -42,19 +40,18 @@ fn the_key_bounds_do_not_swap_because_they_select_which_buckets_materialise() {
 }
 
 #[test]
-fn a_row_of_the_wrong_width_is_rejected_rather_than_rewinding_the_sequence_counter() {
+fn a_row_of_the_wrong_width_is_rejected() {
 	assert!(decode_series_partition_metadata(&EncodedPodRow::new(&[0u8; 32])).is_err());
-	assert!(decode_series_partition_metadata(&EncodedPodRow::new(&[0u8; 55])).is_err());
-	assert!(decode_series_partition_metadata(&EncodedPodRow::new(&[0u8; 57])).is_err());
+	assert!(decode_series_partition_metadata(&EncodedPodRow::new(&[0u8; 47])).is_err());
+	assert!(decode_series_partition_metadata(&EncodedPodRow::new(&[0u8; 56])).is_err());
 }
 
 #[test]
-fn the_last_write_stamp_does_not_collide_with_the_sequence_counter() {
+fn the_last_write_stamp_does_not_collide_with_its_neighbours() {
 	let metadata = SeriesPartitionMetadata {
 		row_count: 0,
 		oldest_key: 0,
 		newest_key: 0,
-		sequence_counter: u64::MAX,
 		last_write_at: DateTime::from_order(1),
 		dirty_from_key: u64::MAX,
 		dirty_to_key: 0,
@@ -62,7 +59,8 @@ fn the_last_write_stamp_does_not_collide_with_the_sequence_counter() {
 
 	let decoded = decode_series_partition_metadata(&encode_series_partition_metadata(&metadata)).unwrap();
 
-	assert_eq!(decoded.sequence_counter, u64::MAX);
+	assert_eq!(decoded.dirty_from_key, u64::MAX);
+	assert_eq!(decoded.newest_key, 0);
 	assert_eq!(decoded.last_write_at, DateTime::from_order(1));
 }
 

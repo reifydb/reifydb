@@ -26,7 +26,7 @@ use crate::{
 	return_internal_error,
 };
 
-const SERIES_PARTITION_METADATA_WIDTH: usize = 56;
+const SERIES_PARTITION_METADATA_WIDTH: usize = 48;
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -263,7 +263,6 @@ pub struct SeriesPartitionMetadata {
 	pub row_count: u64,
 	pub oldest_key: u64,
 	pub newest_key: u64,
-	pub sequence_counter: u64,
 	pub last_write_at: DateTime,
 	pub dirty_from_key: u64,
 	pub dirty_to_key: u64,
@@ -275,7 +274,6 @@ impl SeriesPartitionMetadata {
 			row_count: 0,
 			oldest_key: 0,
 			newest_key: 0,
-			sequence_counter: 0,
 			last_write_at: DateTime::default(),
 			dirty_from_key: u64::MAX,
 			dirty_to_key: 0,
@@ -294,7 +292,6 @@ pub fn encode_series_partition_metadata(metadata: &SeriesPartitionMetadata) -> E
 	bytes.extend_from_slice(&metadata.row_count.to_be_bytes());
 	bytes.extend_from_slice(&metadata.oldest_key.to_be_bytes());
 	bytes.extend_from_slice(&metadata.newest_key.to_be_bytes());
-	bytes.extend_from_slice(&metadata.sequence_counter.to_be_bytes());
 	bytes.extend_from_slice(&metadata.last_write_at.to_order().to_be_bytes());
 	bytes.extend_from_slice(&metadata.dirty_from_key.to_be_bytes());
 	bytes.extend_from_slice(&metadata.dirty_to_key.to_be_bytes());
@@ -314,10 +311,9 @@ pub fn decode_series_partition_metadata(row: &EncodedPodRow) -> Result<SeriesPar
 		row_count: u64::from_be_bytes(bytes[0..8].try_into().unwrap()),
 		oldest_key: u64::from_be_bytes(bytes[8..16].try_into().unwrap()),
 		newest_key: u64::from_be_bytes(bytes[16..24].try_into().unwrap()),
-		sequence_counter: u64::from_be_bytes(bytes[24..32].try_into().unwrap()),
-		last_write_at: DateTime::from_order(u64::from_be_bytes(bytes[32..40].try_into().unwrap())),
-		dirty_from_key: u64::from_be_bytes(bytes[40..48].try_into().unwrap()),
-		dirty_to_key: u64::from_be_bytes(bytes[48..56].try_into().unwrap()),
+		last_write_at: DateTime::from_order(u64::from_be_bytes(bytes[24..32].try_into().unwrap())),
+		dirty_from_key: u64::from_be_bytes(bytes[32..40].try_into().unwrap()),
+		dirty_to_key: u64::from_be_bytes(bytes[40..48].try_into().unwrap()),
 	})
 }
 

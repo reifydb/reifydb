@@ -106,19 +106,20 @@ impl Evictor {
 			*dropped_by_partition.entry(partition.unwrap_or_default()).or_default() += block.row_count;
 		}
 		let dropped = dropped_by_partition.values().sum();
-		let (partitions, counts): (Vec<Partition>, Vec<u64>) = dropped_by_partition.into_iter().unzip();
-		let found = catalog.find_series_metadata(&mut Transaction::Admin(&mut admin), id, &partitions)?;
-		let updates: Vec<_> = partitions
+		let partitioned = !series.partition_by.is_empty();
+		let changes = dropped_by_partition
 			.into_iter()
-			.zip(counts)
-			.zip(found)
-			.filter_map(|((partition, count), metadata)| {
-				let mut metadata = metadata?;
-				lower_row_count(&mut metadata, count);
-				Some((partition, metadata))
+			.map(|(partition, count)| {
+				let change = move |newest: Option<SeriesPartitionMetadata>| {
+					let mut metadata =
+						newest.or_else(|| partitioned.then(SeriesPartitionMetadata::new))?;
+					lower_row_count(&mut metadata, count);
+					Some(metadata)
+				};
+				(partition, change)
 			})
 			.collect();
-		catalog.update_series_metadata_txn(&mut Transaction::Admin(&mut admin), id, updates)?;
+		catalog.merge_series_metadata(&mut Transaction::Admin(&mut admin), id, changes)?;
 		admin.commit()?;
 		Ok(dropped)
 	}
@@ -200,21 +201,19 @@ impl Evictor {
 			deleted_by_partition.entry(partition).or_default().record(key_value);
 		}
 		remove_expired(&mut txn, &expired, eviction)?;
-		let (partitions, tallies): (Vec<Partition>, Vec<SeriesDeleteTally>) =
-			deleted_by_partition.into_iter().unzip();
-		let found =
-			catalog.find_series_metadata(&mut Transaction::Command(&mut txn), series.id, &partitions)?;
-		let updates: Vec<_> = partitions
+		let changes = deleted_by_partition
 			.into_iter()
-			.zip(tallies)
-			.zip(found)
-			.filter_map(|((partition, tally), metadata)| {
-				let mut metadata = metadata?;
-				apply_series_metadata_after_delete(&mut metadata, &tally);
-				Some((partition, metadata))
+			.map(|(partition, tally)| {
+				let change = move |newest: Option<SeriesPartitionMetadata>| {
+					let mut metadata =
+						newest.or_else(|| partitioned.then(SeriesPartitionMetadata::new))?;
+					apply_series_metadata_after_delete(&mut metadata, &tally);
+					Some(metadata)
+				};
+				(partition, change)
 			})
 			.collect();
-		catalog.update_series_metadata_txn(&mut Transaction::Command(&mut txn), series.id, updates)?;
+		catalog.merge_series_metadata(&mut Transaction::Command(&mut txn), series.id, changes)?;
 		txn.commit()?;
 		Ok((deleted, drained))
 	}

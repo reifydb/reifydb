@@ -6,16 +6,16 @@ use std::cell::Cell;
 use super::*;
 
 #[test]
-fn a_dirty_mark_reset_never_rewinds_what_an_unchecked_bulk_committed() {
-	race_unchecked_bulks(|actor, _, series| {
+fn a_dirty_mark_reset_never_rewinds_what_a_bulk_committed() {
+	race_bulks(|actor, _, series| {
 		actor.reset_dirty_mark(series, Partition::default()).expect("the reset commits");
 	});
 }
 
 #[test]
-fn a_dirty_mark_clear_never_rewinds_what_an_unchecked_bulk_committed() {
+fn a_dirty_mark_clear_never_rewinds_what_a_bulk_committed() {
 	let cleared = Cell::new(0u64);
-	race_unchecked_bulks(|actor, engine, series| {
+	race_bulks(|actor, engine, series| {
 		let observed = stored_metadata(engine);
 		actor.clear_dirty_mark(series, Partition::default(), &observed).expect("the clear commits");
 		let after = stored_metadata(engine);

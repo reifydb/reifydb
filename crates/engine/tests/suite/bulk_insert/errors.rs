@@ -135,3 +135,21 @@ fn test_error_ringbuffer_namespace_not_found() {
 	let msg = format!("{}", err);
 	assert!(msg.contains("namespace") || msg.contains("not found"), "Expected namespace error, got: {}", msg);
 }
+
+#[test]
+fn a_bulk_insert_of_none_into_a_required_column_names_the_table_and_column() {
+	// A refused none must say which table and column it hit, otherwise a caller with many tables cannot find it.
+	let t = TestEngine::new();
+	let identity = TestEngine::identity();
+	t.admin("CREATE NAMESPACE test");
+	t.admin("CREATE TABLE test::people { id: int32, name: utf8 }");
+
+	let mut builder = t.bulk_insert(identity);
+	builder.table("test::people").row(params! { id: 1i32 }).done();
+	let err = builder.execute().err().expect("a none in a required column must be refused");
+
+	assert_eq!(err.0.code, "CONSTRAINT_007", "{err:?}");
+	assert!(err.0.message.contains("test::people.name"), "{}", err.0.message);
+	assert_eq!(err.0.fragment.text(), "name", "{err:?}");
+	assert_eq!(TestEngine::row_count(&t.query("FROM test::people")), 0);
+}

@@ -30,11 +30,7 @@ fn returned(t: &TestEngine, rql: &str) -> Vec<Value> {
 	frame.rows.iter().map(|row| frame.layout.values(row)[column].clone()).collect()
 }
 
-fn execute(
-	mut builder: BulkInsertBuilder<'_>,
-	target: &str,
-	d: Value,
-) -> Result<(), Box<Diagnostic>> {
+fn execute(mut builder: BulkInsertBuilder<'_>, target: &str, d: Value) -> Result<(), Box<Diagnostic>> {
 	let rows = vec![Params::from(HashMap::from([("k".to_string(), Value::Int64(1)), ("d".to_string(), d)]))];
 	match target {
 		"s::r" => {
@@ -92,20 +88,14 @@ fn a_plain_none_is_returned_as_a_none_of_the_column_type() {
 
 #[test]
 fn bulk_inserting_a_none_of_blob_into_an_optional_date_column_is_an_unsupported_cast() {
-	// Bulk insert must apply the same slot rule as RQL INSERT, checked and unchecked.
+	// Bulk insert must apply the same slot rule as RQL INSERT.
 	let t = engine("Option(date)");
 	for target in ["s::t", "s::r", "s::x"] {
-		for checked in [true, false] {
-			let d = Value::none_of(ValueType::Blob);
-			let err = match checked {
-				true => execute(t.bulk_insert(TestEngine::identity()), target, d),
-				false => execute(t.bulk_insert(TestEngine::identity()), target, d),
-			}
-			.expect_err(&format!("{target} checked={checked}"));
-			assert_eq!(err.code, "CAST_001", "{target} checked={checked}: {err:?}");
-			assert_eq!(err.fragment.text(), "d", "{target}: the error must name the column");
-			assert_eq!(TestEngine::row_count(&t.query(&format!("FROM {target}"))), 0, "{target}");
-		}
+		let d = Value::none_of(ValueType::Blob);
+		let err = execute(t.bulk_insert(TestEngine::identity()), target, d).expect_err(&format!("{target}"));
+		assert_eq!(err.code, "CAST_001", "{target}: {err:?}");
+		assert_eq!(err.fragment.text(), "d", "{target}: the error must name the column");
+		assert_eq!(TestEngine::row_count(&t.query(&format!("FROM {target}"))), 0, "{target}");
 	}
 }
 

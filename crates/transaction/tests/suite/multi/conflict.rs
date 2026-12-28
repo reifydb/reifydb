@@ -167,36 +167,13 @@ fn test_sweep_line_no_conflict() {
 }
 
 #[test]
-fn test_writes_only_drops_reads_and_plain_key_writes() {
-	let mut cm = ConflictManager::new();
-	cm.set_writes_only();
-
-	cm.reserve_writes(10_000);
-
-	let k = make_key("k");
-	cm.mark_read(&k);
-	cm.mark_write(&k);
-	cm.mark_range(make_range("a", "z"));
-	cm.mark_iter();
-
-	assert!(cm.get_read_keys().is_empty());
-	assert!(cm.get_write_keys().is_empty());
-	assert!(!cm.has_range_operations());
-
-	let mut other = ConflictManager::new();
-	other.mark_write(&k);
-	assert!(!cm.has_conflict(&other));
-}
-
-#[test]
-fn test_writes_only_keeps_the_partition_of_a_partitioned_table_row() {
+fn test_a_write_keeps_the_partition_of_a_partitioned_table_row() {
 	let storage = StorageId::table(TableId::persistent(1));
 	let partition = Partition::from_encoded(&[7]);
 	let mut writer = ConflictManager::new();
-	writer.set_writes_only();
 	writer.mark_write(&TaggedKey::PartitionedRow(PartitionedRowKey::new(storage, partition.clone(), RowNumber(1))));
 
-	assert!(writer.get_write_keys().is_empty(), "the row key itself must not be kept");
+	assert_eq!(writer.get_write_keys().len(), 1, "the row key itself must be kept too");
 	assert!(
 		writer.get_member_writes().contains(&(storage, partition.clone())),
 		"the written partition must be kept"
@@ -212,11 +189,10 @@ fn test_writes_only_keeps_the_partition_of_a_partitioned_table_row() {
 }
 
 #[test]
-fn test_writes_only_keeps_the_partition_of_a_partitioned_series_row() {
+fn test_a_write_keeps_the_partition_of_a_partitioned_series_row() {
 	let storage = StorageId::Series(SeriesId::persistent(1));
 	let partition = Partition::from_encoded(&[7]);
 	let mut writer = ConflictManager::new();
-	writer.set_writes_only();
 	writer.mark_write(&TaggedKey::PartitionedSeriesRow(PartitionedSeriesRowKey {
 		storage,
 		partition: partition.clone(),
@@ -225,7 +201,7 @@ fn test_writes_only_keeps_the_partition_of_a_partitioned_series_row() {
 		sequence: 1,
 	}));
 
-	assert!(writer.get_write_keys().is_empty(), "the row key itself must not be kept");
+	assert_eq!(writer.get_write_keys().len(), 1, "the row key itself must be kept too");
 
 	let mut reader = ConflictManager::new();
 	reader.mark_member_read(storage, partition);

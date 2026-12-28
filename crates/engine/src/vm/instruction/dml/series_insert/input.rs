@@ -13,12 +13,12 @@ use reifydb_codec::row::{
 	shape::registered::RegisteredRowShape,
 	view::{Row, RowSlot},
 };
+use reifydb_flow::writer::series::SeriesInsertTally;
 use reifydb_model::{
 	error::diagnostic::query::column_not_found,
 	interface::catalog::{
 		object::ObjectId,
 		policy::{DataOp, PolicyTargetType},
-		series::SeriesPartitionMetadata,
 		sumtype::SumType,
 	},
 	key::any::TaggedKey,
@@ -43,7 +43,7 @@ use crate::{
 			input::unknown_column,
 			series_insert::{
 				keys::{
-					assign_series_keys, generate_partition_keys, generate_series_key,
+					MissingKeys, assign_series_keys, generate_partition_keys,
 					series_key_partitioned, series_row_partitions,
 				},
 				metadata::{track_series_insert_flow_change, write_inserted_series_metadata},
@@ -84,7 +84,7 @@ pub(crate) struct PreparedSeriesRows {
 	pub(crate) storage: Vec<TaggedKey>,
 	pub(crate) row_numbers: Vec<RowNumber>,
 	pub(crate) partitions: Vec<Partition>,
-	pub(crate) metadata: HashMap<Partition, SeriesPartitionMetadata>,
+	pub(crate) tallies: HashMap<Partition, SeriesInsertTally>,
 	pub(crate) builders: Vec<EncodedSeriesRowBuilder>,
 }
 
@@ -246,7 +246,7 @@ impl SeriesInput<'_> {
 		row_keys: SeriesRowKeys,
 	) -> Result<PreparedSeriesRows, ValueError> {
 		let series = self.target.series;
-		let mut metadata = HashMap::new();
+		let mut tallies = HashMap::new();
 		let assigned = assign_series_keys(
 			&self.services.catalog,
 			transaction,
@@ -254,15 +254,15 @@ impl SeriesInput<'_> {
 			&row_keys.partitions,
 			row_keys.given,
 			&input.tags,
-			&mut metadata,
-			|metadata| generate_series_key(self.services, series, metadata),
+			&mut tallies,
+			MissingKeys::Generate(self.services),
 		)?;
 		Ok(PreparedSeriesRows {
 			keys: assigned.keys,
 			storage: assigned.storage,
 			row_numbers: assigned.row_numbers,
 			partitions: row_keys.partitions,
-			metadata,
+			tallies,
 			builders: Vec::new(),
 		})
 	}
@@ -309,16 +309,10 @@ impl SeriesInput<'_> {
 	pub(crate) fn write_metadata(
 		&self,
 		transaction: &mut Transaction<'_>,
-		metadata: HashMap<Partition, SeriesPartitionMetadata>,
+		tallies: HashMap<Partition, SeriesInsertTally>,
 	) -> Result<(), ValueError> {
 		let series = self.target.series;
 		let now = self.services.runtime_context.clock.now();
-		write_inserted_series_metadata(
-			&self.services.catalog,
-			transaction,
-			series,
-			metadata,
-			now,
-		)
+		write_inserted_series_metadata(&self.services.catalog, transaction, series, tallies, now)
 	}
 }

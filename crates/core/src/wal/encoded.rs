@@ -83,6 +83,43 @@ impl EncodedCommit {
 	}
 }
 
+pub struct OpenCommit {
+	head: EncodedCommit,
+}
+
+impl OpenCommit {
+	pub fn pack(head: Vec<u8>) -> Self {
+		Self {
+			head: EncodedCommit::pack(head),
+		}
+	}
+
+	pub fn close(self, tail: &[u8]) -> EncodedCommit {
+		let mut closed = self.head;
+		#[cfg(not(target_arch = "wasm32"))]
+		if closed.kind == EncodedCommit::PACKED_KIND {
+			append_packed(&mut closed.bytes, tail);
+			return closed;
+		}
+		closed.bytes.extend_from_slice(tail);
+		closed
+	}
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn append_packed(packed: &mut Vec<u8>, tail: &[u8]) {
+	let size: &mut [u8; SIZE_BYTES] =
+		packed[STAMP_BYTES..].first_chunk_mut().expect("a packed commit states its plain size");
+	let total = u32::try_from(tail.len())
+		.ok()
+		.and_then(|tail| u32::from_le_bytes(*size).checked_add(tail))
+		.unwrap_or_else(|| panic!("commit record tail of {} bytes does not fit in u32", tail.len()));
+	*size = total.to_le_bytes();
+	let frame = compress(tail, LEVEL)
+		.unwrap_or_else(|err| panic!("commit record tail of {} bytes failed to compress: {err}", tail.len()));
+	packed.extend_from_slice(&frame);
+}
+
 #[cfg(not(target_arch = "wasm32"))]
 fn pack_smaller(plain: &[u8]) -> Option<Vec<u8>> {
 	let (stamp, body) = plain.split_at_checked(STAMP_BYTES)?;

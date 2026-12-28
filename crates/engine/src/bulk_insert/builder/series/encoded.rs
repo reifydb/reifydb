@@ -7,10 +7,8 @@ use reifydb_codec::row::{
 	bytes::{EncodedRowBuilder, RowBuilder},
 	series::EncodedSeriesRowBuilder,
 };
-use reifydb_model::{
-	interface::catalog::{policy::PolicyTargetType, series::SeriesPartitionMetadata},
-	internal_error,
-};
+use reifydb_flow::writer::series::SeriesInsertTally;
+use reifydb_model::{interface::catalog::policy::PolicyTargetType, internal_error};
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, value::partition::Partition};
 
@@ -20,7 +18,11 @@ use crate::{
 		series::SeriesInsert,
 	},
 	transaction::operation::series::{SeriesRows, write_series_rows},
-	vm::instruction::dml::{coerce::key_out_of_range, series_insert::keys::assign_series_keys, time::RowTime},
+	vm::instruction::dml::{
+		coerce::key_out_of_range,
+		series_insert::keys::{MissingKeys, assign_series_keys},
+		time::RowTime,
+	},
 };
 
 impl SeriesInsert<'_> {
@@ -28,7 +30,7 @@ impl SeriesInsert<'_> {
 		&self,
 		txn: &mut CommandTransaction,
 		rows: &[EncodedRowBuilder],
-		metadata_by_partition: &mut HashMap<Partition, SeriesPartitionMetadata>,
+		tallies: &mut HashMap<Partition, SeriesInsertTally>,
 	) -> Result<u64, ValueError> {
 		if rows.is_empty() {
 			return Ok(0);
@@ -95,8 +97,8 @@ impl SeriesInsert<'_> {
 			&[],
 			keys,
 			&tags,
-			metadata_by_partition,
-			|_| Err(internal_error!("encoded insert into series {} kept a row without a key", series.name)),
+			tallies,
+			MissingKeys::Refuse,
 		)?;
 		let times = RowTime::new(&series.name, &series.time, shape);
 		for builder in built.iter_mut() {

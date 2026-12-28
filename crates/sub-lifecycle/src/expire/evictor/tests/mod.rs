@@ -1407,7 +1407,7 @@ fn a_fully_expired_table_partition_loses_its_registry_row_until_it_is_written_ag
 }
 
 #[test]
-fn expiring_rows_never_conflicts_with_an_unchecked_bulk_into_the_same_partition() {
+fn expiring_rows_never_conflicts_with_a_bulk_into_the_same_partition() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
 	test.admin(
@@ -1444,7 +1444,7 @@ fn expiring_rows_never_conflicts_with_an_unchecked_bulk_into_the_same_partition(
 	remove_expired(&mut txn, &expired, EvictionVisibility::Visible).unwrap();
 	let mut builder = engine.bulk_insert(IdentityId::system());
 	builder.table("test::pt").row(params! { a: "us", v: 9i32 }).done();
-	builder.execute().expect("the unchecked bulk commits");
+	builder.execute().expect("the bulk commits");
 
 	txn.commit().expect("row expiry must not lose its deletes to ingest into the same partition");
 

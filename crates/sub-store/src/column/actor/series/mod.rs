@@ -292,21 +292,7 @@ impl SeriesMaterializationActor {
 	}
 
 	fn reset_dirty_mark(&self, series: &Series, partition: Partition) -> Result<(), ValueError> {
-		let mut admin = self.engine.begin_admin(IdentityId::system())?;
-		let catalog = self.engine.catalog();
-		let mut tx = Transaction::Admin(&mut admin);
-		let Some(mut metadata) =
-			catalog.find_series_metadata(&mut tx, series.id, &[partition.clone()])?.pop().flatten()
-		else {
-			return Ok(());
-		};
-		if metadata.dirty_from_key == u64::MAX && metadata.dirty_to_key == 0 {
-			return Ok(());
-		}
-		metadata.dirty_from_key = u64::MAX;
-		metadata.dirty_to_key = 0;
-		catalog.update_series_metadata_txn(&mut tx, series.id, vec![(partition, metadata)])?;
-		commit_admin(admin)
+		self.clean_dirty_mark(series, partition, |_| true)
 	}
 
 	fn clear_dirty_mark(
@@ -315,23 +301,39 @@ impl SeriesMaterializationActor {
 		partition: Partition,
 		observed: &SeriesPartitionMetadata,
 	) -> Result<(), ValueError> {
-		if observed.dirty_from_key >= observed.dirty_to_key {
+		let observed = observed.clone();
+		self.clean_dirty_mark(series, partition, move |newest| unchanged_since_scan(newest, &observed))
+	}
+
+	fn clean_dirty_mark(
+		&self,
+		series: &Series,
+		partition: Partition,
+		cleans: impl Fn(&SeriesPartitionMetadata) -> bool + Send + Sync + 'static,
+	) -> Result<(), ValueError> {
+		let catalog = self.engine.catalog();
+		let mut query_txn = self.engine.begin_query(IdentityId::system())?;
+		let stored = catalog
+			.find_series_metadata(&mut Transaction::Query(&mut query_txn), series.id, &[partition.clone()])?
+			.pop()
+			.flatten();
+		if stored.is_none_or(|stored| is_clean(&stored) || !cleans(&stored)) {
 			return Ok(());
 		}
 		let mut admin = self.engine.begin_admin(IdentityId::system())?;
-		let catalog = self.engine.catalog();
-		let mut tx = Transaction::Admin(&mut admin);
-		let Some(mut metadata) =
-			catalog.find_series_metadata(&mut tx, series.id, &[partition.clone()])?.pop().flatten()
-		else {
-			return Ok(());
+		let change = move |newest: Option<SeriesPartitionMetadata>| {
+			let mut metadata = newest?;
+			if cleans(&metadata) {
+				metadata.dirty_from_key = u64::MAX;
+				metadata.dirty_to_key = 0;
+			}
+			Some(metadata)
 		};
-		if !unchanged_since_scan(&metadata, observed) {
-			return Ok(());
-		}
-		metadata.dirty_from_key = u64::MAX;
-		metadata.dirty_to_key = 0;
-		catalog.update_series_metadata_txn(&mut tx, series.id, vec![(partition, metadata)])?;
+		catalog.merge_series_metadata(
+			&mut Transaction::Admin(&mut admin),
+			series.id,
+			vec![(partition, change)],
+		)?;
 		commit_admin(admin)
 	}
 
@@ -382,6 +384,10 @@ fn skip_on_conflict(result: Result<(), ValueError>) -> Result<(), ValueError> {
 
 fn unchanged_since_scan(current: &SeriesPartitionMetadata, observed: &SeriesPartitionMetadata) -> bool {
 	current == observed
+}
+
+fn is_clean(metadata: &SeriesPartitionMetadata) -> bool {
+	metadata.dirty_from_key == u64::MAX && metadata.dirty_to_key == 0
 }
 
 fn commit_admin(mut admin: AdminTransaction) -> Result<(), ValueError> {

@@ -6,7 +6,7 @@ use reifydb_model::{
 	interface::catalog::{
 		id::{buffer::RingBufferId, durability::Durability},
 		partition::PartitionColumn,
-		ringbuffer::RingBufferMetadata,
+		ringbuffer::{RingBufferMetadata, encode_ringbuffer_metadata},
 	},
 	key::ringbuffer::RingBufferMetadataKey,
 	partition::partition_of_exact_values,
@@ -122,12 +122,12 @@ fn test_drop_ringbuffer_removes_all_partition_metadata() {
 			count: 3,
 			head: 0,
 		};
-		CatalogStore::save_partition_metadata(
-			&mut Transaction::Admin(&mut txn),
-			&rb,
-			&[(Some(partition), metadata)],
-		)
-		.unwrap();
+		Transaction::Admin(&mut txn)
+			.set(vec![(
+				RingBufferMetadataKey::of(rb.id, Some(partition)).into(),
+				encode_ringbuffer_metadata(&metadata).into_bytes(),
+			)])
+			.unwrap();
 	}
 
 	let before = CatalogStore::list_ringbuffer_partitions(&mut Transaction::Admin(&mut txn), rb.id.into()).unwrap();

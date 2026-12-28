@@ -5,6 +5,7 @@ use std::collections::HashMap;
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{bytes::EncodedBytes, shape::RowShape};
+use reifydb_flow::writer::series::{SeriesInsertTally, apply_series_metadata_after_insert};
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -50,17 +51,22 @@ pub(crate) fn write_inserted_series_metadata(
 	catalog: &Catalog,
 	txn: &mut Transaction<'_>,
 	series: &Series,
-	metadata: HashMap<Partition, SeriesPartitionMetadata>,
+	tallies: HashMap<Partition, SeriesInsertTally>,
 	now: DateTime,
 ) -> Result<(), ValueError> {
-	let updates = metadata
+	let partitioned = !series.partition_by.is_empty();
+	let changes = tallies
 		.into_iter()
-		.map(|(partition, mut metadata)| {
-			metadata.last_write_at = now;
-			(partition, metadata)
+		.map(|(partition, tally)| {
+			let change = move |newest: Option<SeriesPartitionMetadata>| {
+				let mut metadata = newest.or_else(|| partitioned.then(SeriesPartitionMetadata::new))?;
+				apply_series_metadata_after_insert(&mut metadata, &tally, now);
+				Some(metadata)
+			};
+			(partition, change)
 		})
 		.collect();
-	catalog.update_series_metadata_txn(txn, series.id, updates)
+	catalog.merge_series_metadata(txn, series.id, changes)
 }
 
 #[inline]

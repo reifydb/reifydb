@@ -79,7 +79,9 @@ pub trait RingCounters<T> {
 	) -> Result<Vec<Option<RingBufferMetadata>>, ValueError>;
 
 	fn reserve(&self, txn: &mut T, batch_count: u64) -> Result<u64, ValueError>;
+}
 
+pub trait RingMetadataWriter<T>: RingCounters<T> {
 	fn save_metadata(
 		&self,
 		txn: &mut T,
@@ -188,7 +190,7 @@ impl<'a, T: StorageTransaction + Range> RingMetadata<'a, T> {
 		ring.remove(&mut self.adapter(counters), requests)
 	}
 
-	pub fn save<C: RingCounters<T>>(&mut self, counters: &C, ring: &Ring) -> Result<(), ValueError> {
+	pub fn save<C: RingMetadataWriter<T>>(&mut self, counters: &C, ring: &Ring) -> Result<(), ValueError> {
 		let mut saved = Vec::new();
 		let mut dropped = Vec::new();
 		for write in ring.writes() {

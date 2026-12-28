@@ -10,15 +10,9 @@ use reifydb_catalog::{
 	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_codec::row::shape::registered::RegisteredRowShape;
-use reifydb_model::{
-	interface::catalog::{
-		namespace::Namespace,
-		object::ObjectId,
-		policy::PolicyTargetType,
-		series::{Series, SeriesPartitionMetadata},
-		sumtype::SumType,
-	},
-	internal_error,
+use reifydb_flow::writer::series::SeriesInsertTally;
+use reifydb_model::interface::catalog::{
+	namespace::Namespace, object::ObjectId, policy::PolicyTargetType, series::Series, sumtype::SumType,
 };
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::partition::Partition};
@@ -39,7 +33,7 @@ use crate::{
 	vm::instruction::dml::{
 		columns::{intern_dictionary_columns, sumtype_variant_tags},
 		series_insert::{
-			keys::{assign_series_keys, series_row_partitions},
+			keys::{MissingKeys, assign_series_keys, series_row_partitions},
 			metadata::write_inserted_series_metadata,
 		},
 		time::RowTime,
@@ -57,7 +51,7 @@ struct SeriesInsert<'a> {
 #[derive(Default)]
 struct InsertedSeries {
 	rows: u64,
-	metadata_by_partition: HashMap<Partition, SeriesPartitionMetadata>,
+	tallies: HashMap<Partition, SeriesInsertTally>,
 }
 
 pub(crate) fn execute_series_insert(
@@ -78,11 +72,7 @@ pub(crate) fn execute_series_insert(
 	};
 	let coerced = insert.coerce(pending)?;
 	let mut inserted = insert.insert_rows(txn, coerced)?;
-	inserted.rows += insert.insert_encoded(
-		txn,
-		&pending.encoded,
-		&mut inserted.metadata_by_partition,
-	)?;
+	inserted.rows += insert.insert_encoded(txn, &pending.encoded, &mut inserted.tallies)?;
 	let rows = inserted.rows;
 	insert.write_metadata(txn, inserted)?;
 	let result = build_result(pending, rows);
@@ -111,7 +101,7 @@ impl SeriesInsert<'_> {
 			self.series,
 			self.shape,
 			checked,
-			&mut inserted.metadata_by_partition,
+			&mut inserted.tallies,
 		)?;
 		inserted.rows = rows;
 		Ok(inserted)
@@ -155,11 +145,10 @@ impl SeriesInsert<'_> {
 			self.writer.catalog,
 			&mut Transaction::Command(transaction),
 			self.series,
-			inserted.metadata_by_partition,
+			inserted.tallies,
 			self.writer.now,
 		)
 	}
-
 }
 
 fn load_sumtype(
@@ -205,7 +194,7 @@ fn insert_series_rows(
 	series: &Series,
 	shape: &RegisteredRowShape,
 	checked: Checked,
-	metadata_by_partition: &mut HashMap<Partition, SeriesPartitionMetadata>,
+	tallies: &mut HashMap<Partition, SeriesInsertTally>,
 ) -> Result<u64, ValueError> {
 	let catalog = writer.catalog;
 	let Checked {
@@ -249,8 +238,8 @@ fn insert_series_rows(
 		&batch.rows,
 		keys.into_iter().map(Some).collect(),
 		&tags,
-		metadata_by_partition,
-		|_| Err(internal_error!("bulk insert into series {} kept a row without a key", series.name)),
+		tallies,
+		MissingKeys::Refuse,
 	)?;
 	for builder in built.iter_mut() {
 		stamp(builder, &times, now)?;

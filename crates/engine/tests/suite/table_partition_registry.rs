@@ -40,10 +40,10 @@ fn open(t: &TestEngine, rql: &[&str]) -> CommandTransaction {
 	txn
 }
 
-fn unchecked_bulk(t: &TestEngine, region: &str) {
+fn bulk(t: &TestEngine, region: &str) {
 	let mut builder = t.bulk_insert(TestEngine::identity());
 	builder.table("test::t").row(params! { region: region, v: 99i32 }).done();
-	builder.execute().expect("the unchecked bulk commits");
+	builder.execute().expect("the bulk commits");
 }
 
 #[test]
@@ -81,10 +81,10 @@ fn deleting_every_row_through_a_filter_removes_every_registry_row() {
 }
 
 #[test]
-fn a_delete_that_empties_a_partition_conflicts_with_an_unchecked_bulk_insert_into_it() {
+fn a_delete_that_empties_a_partition_conflicts_with_a_bulk_insert_into_it() {
 	let t = engine();
 	let mut delete = open(&t, &[r#"DELETE test::t FILTER { region == "us" }"#]);
-	unchecked_bulk(&t, "us");
+	bulk(&t, "us");
 
 	let error =
 		delete.commit().expect_err("the delete saw the partition empty and must not remove its registry row");
@@ -94,10 +94,10 @@ fn a_delete_that_empties_a_partition_conflicts_with_an_unchecked_bulk_insert_int
 }
 
 #[test]
-fn a_delete_in_one_partition_commits_beside_an_unchecked_bulk_insert_into_another() {
+fn a_delete_in_one_partition_commits_beside_a_bulk_insert_into_another() {
 	let t = engine();
 	let mut delete = open(&t, &[r#"DELETE test::t FILTER { region == "us" }"#]);
-	unchecked_bulk(&t, "eu");
+	bulk(&t, "eu");
 
 	delete.commit().expect("a write into another partition must not block the delete");
 

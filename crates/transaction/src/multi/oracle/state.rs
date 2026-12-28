@@ -48,6 +48,7 @@ impl CommittedWindow {
 		Self {
 			transactions: Vec::with_capacity(200),
 			modified_keys: ModifiedKeyIndex::with_capacity(key_capacity),
+			merged_keys: ModifiedKeyIndex::with_capacity(0),
 			version_max: version_min,
 		}
 	}
@@ -59,6 +60,9 @@ impl CommittedWindow {
 			for key in conflicts.get_write_keys() {
 				self.modified_keys.insert(key);
 			}
+			for key in conflicts.get_merge_keys() {
+				self.merged_keys.insert(key);
+			}
 			for member in conflicts.get_member_writes() {
 				self.modified_keys.insert_member(member);
 			}
@@ -68,6 +72,10 @@ impl CommittedWindow {
 	}
 
 	pub(crate) fn might_have_key_hash(&self, hash: u64) -> bool {
+		self.modified_keys.might_contain_hash(hash) || self.merged_keys.might_contain_hash(hash)
+	}
+
+	pub(crate) fn might_have_written_hash(&self, hash: u64) -> bool {
 		self.modified_keys.might_contain_hash(hash)
 	}
 

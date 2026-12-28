@@ -9,7 +9,7 @@ use std::{
 use super::*;
 
 #[test]
-fn series_eviction_never_loses_the_count_of_an_unchecked_bulk_landing_mid_batch() {
+fn series_eviction_never_loses_the_count_of_a_bulk_landing_mid_batch() {
 	let test = TestEngine::new();
 	test.admin("create namespace test;");
 	test.admin("create series test::s { k: int64, v: int32 } WITH { time: processing, key: k, row: { ttl: 1h } }");
@@ -27,7 +27,7 @@ fn series_eviction_never_loses_the_count_of_an_unchecked_bulk_landing_mid_batch(
 			while !done.load(Ordering::Acquire) && k < 1_002_000 {
 				let mut builder = engine.bulk_insert(IdentityId::system());
 				builder.series("test::s").rows([params! { k: k, v: 2 }]).done();
-				builder.execute().expect("the unchecked bulk commits");
+				builder.execute().expect("the bulk commits");
 				k += 1;
 			}
 		});
@@ -41,6 +41,6 @@ fn series_eviction_never_loses_the_count_of_an_unchecked_bulk_landing_mid_batch(
 	assert_eq!(
 		series_metadata(&test, "s").row_count as usize,
 		stored,
-		"row_count must match the stored rows after eviction raced unchecked bulks"
+		"row_count must match the stored rows after eviction raced bulks"
 	);
 }

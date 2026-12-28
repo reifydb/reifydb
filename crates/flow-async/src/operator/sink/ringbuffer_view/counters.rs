@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_flow::writer::ring::RingCounters;
+use reifydb_flow::writer::ring::{RingCounters, RingMetadataWriter};
 use reifydb_model::{interface::catalog::ringbuffer::RingBufferMetadata, key::operator::state::GroupStateKey};
 use reifydb_value::{error::ValueError, value::partition::Partition};
 
@@ -25,7 +25,9 @@ impl RingCounters<DeferredTransaction> for SinkRingBufferViewOperator {
 		self.write_next_row(txn, base + batch_count)?;
 		Ok(base)
 	}
+}
 
+impl RingMetadataWriter<DeferredTransaction> for SinkRingBufferViewOperator {
 	fn save_metadata(
 		&self,
 		txn: &mut DeferredTransaction,

@@ -13,6 +13,7 @@ use reifydb_model::{
 		storage::StorageId,
 	},
 	internal,
+	ring::RingChange,
 };
 use reifydb_transaction::{
 	change::TransactionalRingBufferChanges,
@@ -340,33 +341,23 @@ impl Catalog {
 		CatalogStore::find_ringbuffer_partition(txn, storage, partition)
 	}
 
-	#[instrument(name = "catalog::ringbuffer::find_partition_metadata", level = "trace", skip(self, txn))]
-	pub fn find_partition_metadata(
+	#[instrument(name = "catalog::ringbuffer::find_partition_metadata_untracked", level = "trace", skip(self, txn))]
+	pub fn find_partition_metadata_untracked(
 		&self,
 		txn: &mut Transaction<'_>,
 		ringbuffer: &RingBuffer,
 		partitions: &[Option<Partition>],
 	) -> Result<Vec<Option<RingBufferMetadata>>, ValueError> {
-		CatalogStore::find_partition_metadata(txn, ringbuffer, partitions)
+		CatalogStore::find_partition_metadata_untracked(txn, ringbuffer, partitions)
 	}
 
-	#[instrument(name = "catalog::ringbuffer::save_partition_metadata", level = "trace", skip(self, txn))]
-	pub fn save_partition_metadata(
+	#[instrument(name = "catalog::ringbuffer::merge_metadata", level = "trace", skip(self, txn, changes))]
+	pub fn merge_ring_metadata(
 		&self,
 		txn: &mut Transaction<'_>,
 		ringbuffer: &RingBuffer,
-		entries: &[(Option<Partition>, RingBufferMetadata)],
+		changes: Vec<(Option<Partition>, RingChange)>,
 	) -> Result<(), ValueError> {
-		CatalogStore::save_partition_metadata(txn, ringbuffer, entries)
-	}
-
-	#[instrument(name = "catalog::ringbuffer::remove_partition_metadata", level = "trace", skip(self, txn))]
-	pub fn remove_partition_metadata(
-		&self,
-		txn: &mut Transaction<'_>,
-		ringbuffer: &RingBuffer,
-		partitions: &[Option<Partition>],
-	) -> Result<(), ValueError> {
-		CatalogStore::remove_partition_metadata(txn, ringbuffer, partitions)
+		CatalogStore::merge_ring_metadata(txn, ringbuffer, changes)
 	}
 }

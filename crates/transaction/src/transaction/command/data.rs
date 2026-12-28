@@ -26,9 +26,7 @@ use reifydb_value::error::ValueError;
 use crate::{
 	change::RowChange,
 	counting::Counters,
-	multi::{
-		RangeScope,
-	},
+	multi::{RangeScope, transaction::write::merge::Merge},
 	transaction::{command::CommandTransaction, read::Read, write::Write},
 };
 
@@ -71,6 +69,21 @@ impl CommandTransaction {
 	}
 
 	#[inline]
+	pub fn get_untracked(
+		&mut self,
+		keys: &[TaggedKey],
+	) -> Result<Vec<Option<MultiVersionRow<TaggedKey>>>, ValueError> {
+		self.check_active()?;
+		Ok(self.cmd
+			.as_mut()
+			.unwrap()
+			.get_untracked(&self.context, keys)?
+			.into_iter()
+			.map(|v| v.map(|v| v.into_multi_version_row()))
+			.collect())
+	}
+
+	#[inline]
 	pub fn contains(&mut self, keys: &[TaggedKey]) -> Result<Vec<bool>, ValueError> {
 		self.check_active()?;
 		self.cmd.as_mut().unwrap().contains(&self.context, keys)
@@ -87,6 +100,12 @@ impl CommandTransaction {
 	pub fn set(&mut self, entries: Vec<(TaggedKey, EncodedBytes)>) -> Result<(), ValueError> {
 		self.check_active()?;
 		self.cmd.as_mut().unwrap().set(entries)
+	}
+
+	#[inline]
+	pub fn merge(&mut self, entries: Vec<(TaggedKey, Merge)>) -> Result<(), ValueError> {
+		self.check_active()?;
+		self.cmd.as_mut().unwrap().merge(&self.context, entries)
 	}
 
 	#[inline]
@@ -273,6 +292,10 @@ impl Write for CommandTransaction {
 	#[inline]
 	fn set(&mut self, entries: Vec<(TaggedKey, EncodedBytes)>) -> Result<(), ValueError> {
 		CommandTransaction::set(self, entries)
+	}
+	#[inline]
+	fn merge(&mut self, entries: Vec<(TaggedKey, Merge)>) -> Result<(), ValueError> {
+		CommandTransaction::merge(self, entries)
 	}
 	#[inline]
 	fn set_with_pre(&mut self, entries: Vec<(TaggedKey, EncodedBytes, SetPre)>) -> Result<(), ValueError> {

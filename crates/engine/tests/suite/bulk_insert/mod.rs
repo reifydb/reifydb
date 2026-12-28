@@ -7,4 +7,3 @@ mod errors;
 mod ringbuffer;
 mod series;
 mod transaction;
-mod unchecked;

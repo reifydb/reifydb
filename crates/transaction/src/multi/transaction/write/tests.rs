@@ -10,7 +10,7 @@ use reifydb_core::{
 };
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
-	delta::SetPre,
+	delta::{Delta, SetPre},
 	interface::catalog::id::{
 		buffer::QueueId,
 		object::{TableId, ViewId},
@@ -28,8 +28,8 @@ use reifydb_value::{
 
 use super::*;
 use crate::{
-	commit::DeferredFlowCommit, counting::Counters, error::TransactionError,
-	interceptor::interceptors::Interceptors, multi::transaction::MultiTransaction,
+	commit::DeferredFlowCommit, counting::Counters, interceptor::interceptors::Interceptors,
+	multi::transaction::MultiTransaction,
 };
 
 fn system_ctx() -> Arc<TransactionContext> {
@@ -187,19 +187,6 @@ fn a_committed_key_set_then_removed_without_a_mark_is_deleted_from_storage() {
 }
 
 #[test]
-fn the_unchecked_commit_resolves_set_then_remove_the_same_way() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("committed", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	txn.set(vec![(test_key("committed").into(), test_bytes("v2"))]).unwrap();
-	txn.remove(&system_ctx(), vec![(test_key("committed").into(), None)]).unwrap();
-	txn.commit_unchecked().unwrap();
-
-	assert_eq!(stored(&engine, "committed"), None);
-}
-
-#[test]
 fn set_then_remove_publishes_one_remove_with_the_committed_pre_image() {
 	let engine = MultiTransaction::testing();
 	committed_with(&engine, &[("committed", "v1"), ("again", "a1")]);
@@ -238,21 +225,6 @@ fn a_key_with_a_known_pre_image_is_neither_read_nor_changed() {
 		vec![Delta::remove_announced(test_key("known").into(), test_bytes("v1"))]
 	);
 	assert_eq!(txn_counters.snapshot().get_committed_calls, 0);
-}
-
-#[test]
-fn an_unchecked_commit_reads_a_tagged_set_then_remove_instead_of_trusting_the_tag() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("tagged", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	let txn_counters = counted(&mut txn);
-	txn.set_with_pre(vec![(test_key("tagged").into(), test_bytes("v2"), SetPre::Present(test_bytes("v1")))])
-		.unwrap();
-	txn.remove(&system_ctx(), vec![(test_key("tagged").into(), None)]).unwrap();
-	txn.commit_unchecked().unwrap();
-
-	assert_eq!(txn_counters.snapshot().get_committed_calls, 1);
 }
 
 #[test]
@@ -334,268 +306,6 @@ fn counted(txn: &mut MultiWriteTransaction) -> Counters {
 	counters
 }
 
-fn unchecked_with(engine: &MultiTransaction, writes: &[(&str, &str)]) {
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	for (key, bytes) in writes {
-		txn.set(vec![(test_key(key).into(), test_bytes(bytes))]).unwrap();
-	}
-	txn.commit_unchecked().unwrap();
-}
-
-fn appended(bytes: &EncodedBytes, tag: &str) -> EncodedBytes {
-	let mut out = bytes.to_vec();
-	out.extend_from_slice(tag.as_bytes());
-	EncodedBytes(CowVec::new(out))
-}
-
-fn appending(tag: &'static str) -> Rebase {
-	Arc::new(move |bytes: &EncodedBytes| Ok(appended(bytes, tag)))
-}
-
-#[test]
-fn a_rebased_write_is_replayed_on_what_an_unchecked_commit_left() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	txn.set_rebased(vec![(test_key("meta").into(), appended(&test_bytes("v1"), "+d"), appending("+d"))]).unwrap();
-	unchecked_with(&engine, &[("meta", "v2")]);
-	txn.commit().unwrap();
-
-	assert_eq!(stored(&engine, "meta"), Some(appended(&test_bytes("v2"), "+d")));
-}
-
-#[test]
-fn a_rebased_write_nobody_raced_commits_once_as_written() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	let written = appended(&test_bytes("v1"), "+d");
-	txn.set_rebased(vec![(test_key("meta").into(), written.clone(), appending("+d"))]).unwrap();
-	let deltas = txn.prepare_commit().unwrap();
-	let (_, _, _, published) = txn.commit_pending(deltas).unwrap();
-
-	assert_eq!(
-		published.iter().cloned().collect::<Vec<_>>(),
-		vec![Delta::Set {
-			key: test_key("meta").into(),
-			bytes: written,
-			pre: SetPre::Present(test_bytes("v1")),
-		}]
-	);
-}
-
-#[test]
-fn rebased_writes_to_one_key_replay_in_order() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	let first = appended(&test_bytes("v1"), "+a");
-	txn.set_rebased(vec![(test_key("meta").into(), first.clone(), appending("+a"))]).unwrap();
-	txn.set_rebased(vec![(test_key("meta").into(), appended(&first, "+b"), appending("+b"))]).unwrap();
-	unchecked_with(&engine, &[("meta", "v2")]);
-	txn.commit().unwrap();
-
-	assert_eq!(stored(&engine, "meta"), Some(appended(&appended(&test_bytes("v2"), "+a"), "+b")));
-}
-
-#[test]
-fn every_key_of_one_rebased_batch_is_replayed() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("left", "l1"), ("right", "r1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	txn.set_rebased(vec![
-		(test_key("left").into(), appended(&test_bytes("l1"), "+a"), appending("+a")),
-		(test_key("right").into(), appended(&test_bytes("r1"), "+b"), appending("+b")),
-	])
-	.unwrap();
-	unchecked_with(&engine, &[("left", "l2"), ("right", "r2")]);
-	txn.commit().unwrap();
-
-	assert_eq!(stored(&engine, "left"), Some(appended(&test_bytes("l2"), "+a")));
-	assert_eq!(stored(&engine, "right"), Some(appended(&test_bytes("r2"), "+b")));
-}
-
-#[test]
-fn one_key_twice_in_a_rebased_batch_replays_both_in_order() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	let first = appended(&test_bytes("v1"), "+a");
-	txn.set_rebased(vec![
-		(test_key("meta").into(), first.clone(), appending("+a")),
-		(test_key("meta").into(), appended(&first, "+b"), appending("+b")),
-	])
-	.unwrap();
-	unchecked_with(&engine, &[("meta", "v2")]);
-	txn.commit().unwrap();
-
-	assert_eq!(stored(&engine, "meta"), Some(appended(&appended(&test_bytes("v2"), "+a"), "+b")));
-}
-
-#[test]
-fn a_plain_write_after_a_rebased_one_commits_as_written() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	txn.set_rebased(vec![(test_key("meta").into(), appended(&test_bytes("v1"), "+d"), appending("+d"))]).unwrap();
-	txn.set(vec![(test_key("meta").into(), test_bytes("plain"))]).unwrap();
-	unchecked_with(&engine, &[("meta", "v2")]);
-	txn.commit().unwrap();
-
-	assert_eq!(stored(&engine, "meta"), Some(test_bytes("plain")));
-}
-
-#[test]
-fn a_rebased_write_over_an_earlier_plain_write_commits_as_written() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	txn.set(vec![(test_key("meta").into(), test_bytes("plain"))]).unwrap();
-	let written = appended(&test_bytes("plain"), "+d");
-	txn.set_rebased(vec![(test_key("meta").into(), written.clone(), appending("+d"))]).unwrap();
-	unchecked_with(&engine, &[("meta", "v2")]);
-	txn.commit().unwrap();
-
-	assert_eq!(stored(&engine, "meta"), Some(written));
-}
-
-#[test]
-fn a_plain_write_between_rebased_ones_stops_the_replay() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	txn.set_rebased(vec![(test_key("meta").into(), appended(&test_bytes("v1"), "+a"), appending("+a"))]).unwrap();
-	txn.set(vec![(test_key("meta").into(), test_bytes("plain"))]).unwrap();
-	let written = appended(&test_bytes("plain"), "+b");
-	txn.set_rebased(vec![(test_key("meta").into(), written.clone(), appending("+b"))]).unwrap();
-	unchecked_with(&engine, &[("meta", "v2")]);
-	txn.commit().unwrap();
-
-	assert_eq!(stored(&engine, "meta"), Some(written));
-}
-
-#[test]
-fn a_plain_write_restoring_earlier_bytes_does_not_revive_a_stopped_replay() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	let first = appended(&test_bytes("v1"), "+a");
-	txn.set_rebased(vec![(test_key("meta").into(), first.clone(), appending("+a"))]).unwrap();
-	txn.set(vec![(test_key("meta").into(), test_bytes("plain"))]).unwrap();
-	txn.set_rebased(vec![(test_key("meta").into(), appended(&test_bytes("plain"), "+b"), appending("+b"))])
-		.unwrap();
-	txn.set(vec![(test_key("meta").into(), first.clone())]).unwrap();
-	let written = appended(&first, "+c");
-	txn.set_rebased(vec![(test_key("meta").into(), written.clone(), appending("+c"))]).unwrap();
-	unchecked_with(&engine, &[("meta", "v2")]);
-	txn.commit().unwrap();
-
-	assert_eq!(stored(&engine, "meta"), Some(written));
-}
-
-#[test]
-fn a_rebased_write_rolled_back_to_a_savepoint_is_not_replayed() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	let first = appended(&test_bytes("v1"), "+a");
-	txn.set_rebased(vec![(test_key("meta").into(), first.clone(), appending("+a"))]).unwrap();
-	let savepoint = txn.savepoint();
-	txn.set_rebased(vec![(test_key("meta").into(), appended(&first, "+b"), appending("+b"))]).unwrap();
-	txn.restore_savepoint(savepoint);
-	unchecked_with(&engine, &[("meta", "v2")]);
-	txn.commit().unwrap();
-
-	assert_eq!(stored(&engine, "meta"), Some(appended(&test_bytes("v2"), "+a")));
-}
-
-#[test]
-fn a_rebased_write_of_a_key_no_commit_holds_commits_as_written() {
-	let engine = MultiTransaction::testing();
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	let written = appended(&test_bytes("fresh"), "+d");
-	txn.set_rebased(vec![(test_key("meta").into(), written.clone(), appending("+d"))]).unwrap();
-	txn.commit().unwrap();
-
-	assert_eq!(stored(&engine, "meta"), Some(written));
-}
-
-#[test]
-fn an_unchecked_commit_landing_after_the_commit_is_prepared_is_still_replayed_on() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	txn.set_rebased(vec![(test_key("meta").into(), appended(&test_bytes("v1"), "+d"), appending("+d"))]).unwrap();
-	let deltas = txn.prepare_commit().unwrap();
-	unchecked_with(&engine, &[("meta", "v2")]);
-	txn.commit_prepared(deltas, |_| {}).unwrap();
-
-	assert_eq!(stored(&engine, "meta"), Some(appended(&test_bytes("v2"), "+d")));
-}
-
-#[test]
-fn the_published_change_carries_the_bytes_replayed_under_the_commit() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	txn.set_rebased(vec![(test_key("meta").into(), appended(&test_bytes("v1"), "+d"), appending("+d"))]).unwrap();
-	let deltas = txn.prepare_commit().unwrap();
-	unchecked_with(&engine, &[("meta", "v2")]);
-	let (_, _, _, published) = txn.commit_pending(deltas).unwrap();
-
-	assert_eq!(
-		published.iter().cloned().collect::<Vec<_>>(),
-		vec![Delta::Set {
-			key: test_key("meta").into(),
-			bytes: appended(&test_bytes("v2"), "+d"),
-			pre: SetPre::Present(test_bytes("v2")),
-		}]
-	);
-}
-
-struct Published(Arc<Mutex<Vec<Delta>>>);
-
-impl EventListener<PostCommitEvent> for Published {
-	fn on(&self, event: &PostCommitEvent) {
-		self.0.lock().extend(event.deltas().iter().cloned());
-	}
-}
-
-#[test]
-fn a_committed_rebased_write_publishes_what_it_installed() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	txn.set_rebased(vec![(test_key("meta").into(), appended(&test_bytes("v1"), "+d"), appending("+d"))]).unwrap();
-	unchecked_with(&engine, &[("meta", "v2")]);
-	let published = Arc::new(Mutex::new(Vec::new()));
-	engine.event_bus.register::<PostCommitEvent, _>(Published(published.clone()));
-	txn.commit().unwrap();
-
-	assert_eq!(
-		*published.lock(),
-		vec![Delta::Set {
-			key: test_key("meta").into(),
-			bytes: appended(&test_bytes("v2"), "+d"),
-			pre: SetPre::Present(test_bytes("v2")),
-		}]
-	);
-}
-
 struct PublishedLayers(Arc<Mutex<Vec<CommitLayer>>>);
 
 impl EventListener<PostCommitEvent> for PublishedLayers {
@@ -620,72 +330,6 @@ fn a_commit_with_one_layer_publishes_no_layers() {
 	commit.commit().unwrap();
 
 	assert!(published.lock().is_empty());
-}
-
-#[test]
-fn a_replay_rewrites_only_its_own_key() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	txn.set(vec![(test_key("other").into(), test_bytes("o1"))]).unwrap();
-	txn.set_rebased(vec![(test_key("meta").into(), appended(&test_bytes("v1"), "+d"), appending("+d"))]).unwrap();
-	unchecked_with(&engine, &[("meta", "v2")]);
-	txn.commit().unwrap();
-
-	assert_eq!(stored(&engine, "other"), Some(test_bytes("o1")));
-	assert_eq!(stored(&engine, "meta"), Some(appended(&test_bytes("v2"), "+d")));
-}
-
-#[test]
-fn a_checked_commit_after_the_read_still_conflicts_a_rebased_write() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	txn.get(&system_ctx(), &[test_key("meta").into()]).unwrap().pop().flatten();
-	txn.set_rebased(vec![(test_key("meta").into(), appended(&test_bytes("v1"), "+d"), appending("+d"))]).unwrap();
-	committed_with(&engine, &[("meta", "v2")]);
-
-	assert!(txn.commit().is_err(), "the checked write after the read must conflict");
-	assert_eq!(stored(&engine, "meta"), Some(test_bytes("v2")));
-}
-
-#[test]
-fn a_conflicting_commit_reports_the_conflict_before_running_its_replay() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	txn.get(&system_ctx(), &[test_key("meta").into()]).unwrap().pop().flatten();
-	let failing: Rebase = Arc::new(|_: &EncodedBytes| Err(TransactionError::RolledBack.into()));
-	txn.set_rebased(vec![(test_key("meta").into(), appended(&test_bytes("v1"), "+d"), failing)]).unwrap();
-	committed_with(&engine, &[("meta", "v2")]);
-
-	assert_eq!(txn.commit().unwrap_err().0.code, "TXN_001");
-}
-
-#[test]
-fn a_replay_that_reproduces_the_written_bytes_leaves_the_deltas_untouched() {
-	let engine = MultiTransaction::testing();
-	committed_with(&engine, &[("meta", "v1")]);
-
-	let mut txn = engine.begin_command(engine.generate_transaction_id()).unwrap();
-	let written = appended(&test_bytes("v1"), "+d");
-	txn.set_rebased(vec![(test_key("meta").into(), written.clone(), appending("+d"))]).unwrap();
-	let deltas = txn.prepare_commit().unwrap();
-	let input = deltas.as_slice().as_ptr();
-	let (_, _, _, published) = txn.commit_pending(deltas).unwrap();
-
-	assert_eq!(published.as_slice().as_ptr(), input);
-	let Delta::Set {
-		bytes,
-		..
-	} = &published.as_slice()[0]
-	else {
-		panic!("the rebased key must publish a set");
-	};
-	assert_eq!(bytes.as_slice().as_ptr(), written.as_slice().as_ptr());
 }
 
 #[test]

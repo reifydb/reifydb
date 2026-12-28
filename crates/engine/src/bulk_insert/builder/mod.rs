@@ -21,8 +21,7 @@ use super::{BulkInsertResult, coerce::RowCoercer};
 use crate::{
 	bulk_insert::{
 		builder::{
-			ringbuffer::execute_ringbuffer_insert,
-			series::execute_series_insert,
+			ringbuffer::execute_ringbuffer_insert, series::execute_series_insert,
 			table::execute_table_insert,
 		},
 		storage::{

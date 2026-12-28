@@ -95,6 +95,7 @@ mod lower_patch;
 mod lower_small_kinds;
 mod map_ends_in_a_comment;
 mod memory_limit;
+mod merged_metadata;
 mod migration_read_policy;
 mod missing_column_lookup;
 mod name_taken_across_kinds;

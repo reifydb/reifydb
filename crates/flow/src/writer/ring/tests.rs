@@ -187,7 +187,9 @@ impl RingCounters<Memory> for Counters {
 		self.next_base.set(base + batch_count);
 		Ok(base)
 	}
+}
 
+impl RingMetadataWriter<Memory> for Counters {
 	fn save_metadata(
 		&self,
 		_txn: &mut Memory,

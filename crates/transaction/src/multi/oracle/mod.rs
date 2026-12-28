@@ -11,7 +11,7 @@ use std::{
 use commit_queue::CommitQueue;
 #[cfg(not(reifydb_single_threaded))]
 use commit_queue::spawn_sequencer;
-use reifydb_core::wal::encoded::EncodedCommit;
+use reifydb_core::wal::encoded::{EncodedCommit, OpenCommit};
 #[cfg(reifydb_assertions)]
 use reifydb_model::delta::SetPre;
 use reifydb_model::{
@@ -42,7 +42,7 @@ use crate::{
 		conflict::ConflictManager,
 		done_until::done_until::DoneUntil,
 		lease::VersionLeases,
-		transaction::version::VersionProvider,
+		transaction::{version::VersionProvider, write::merge::PendingMerge},
 	},
 	wal::CommitWal,
 };
@@ -112,6 +112,7 @@ impl Hasher for PrehashedHasher {
 pub(crate) struct CommittedWindow {
 	transactions: Vec<CommittedTxn>,
 	modified_keys: ModifiedKeyIndex,
+	merged_keys: ModifiedKeyIndex,
 	version_max: CommitVersion,
 }
 
@@ -129,9 +130,20 @@ pub(crate) struct OracleState {
 
 pub(crate) type BeforeVisible = Box<dyn FnOnce(CommitVersion) + Send + Sync>;
 
+pub(crate) enum PreparedRecord {
+	Closed(EncodedCommit),
+	Open(OpenCommit),
+}
+
+pub(crate) enum MergeOutcome {
+	Applied,
+	Conflict,
+}
+
 pub(crate) struct Prepared {
 	pub(crate) snapshot_keys: Vec<TaggedKey>,
-	pub(crate) buf: Option<EncodedCommit>,
+	pub(crate) buf: Option<PreparedRecord>,
+	pub(crate) merges: BTreeMap<TaggedKey, PendingMerge>,
 	pub(crate) install: Option<TierBatch>,
 	pub(crate) before_visible: Option<BeforeVisible>,
 }
@@ -359,7 +371,8 @@ where
 			&mut deltas,
 			Some(Prepared {
 				snapshot_keys: Vec::new(),
-				buf: encoded,
+				buf: encoded.map(PreparedRecord::Closed),
+				merges: BTreeMap::new(),
 				install,
 				before_visible: None,
 			}),

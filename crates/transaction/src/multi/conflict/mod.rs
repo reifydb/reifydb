@@ -167,6 +167,7 @@ pub struct ConflictManager {
 	read_ranges: RangeSet<TaggedKeyBound>,
 	read_all: bool,
 	write_keys: HashSet<TaggedKey>,
+	merge_keys: HashSet<TaggedKey>,
 	member_reads: HashSet<PartitionMember>,
 	member_writes: HashSet<PartitionMember>,
 	sorted_writes: OnceLock<Vec<TaggedKeyBound>>,
@@ -196,6 +197,10 @@ impl ConflictManager {
 			_ => {}
 		}
 		self.write_keys.insert(key.clone());
+	}
+
+	pub fn mark_merge(&mut self, key: &TaggedKey) {
+		self.merge_keys.insert(key.clone());
 	}
 
 	pub fn mark_member_read(&mut self, storage: StorageId, partition: Partition) {
@@ -242,7 +247,10 @@ impl ConflictManager {
 		other_write_keys = other.write_keys.len()
 	), ret)]
 	pub fn has_conflict(&self, other: &Self) -> bool {
-		if !self.write_keys.is_disjoint(&other.write_keys) {
+		if !self.write_keys.is_disjoint(&other.write_keys)
+			|| !self.write_keys.is_disjoint(&other.merge_keys)
+			|| !self.merge_keys.is_disjoint(&other.write_keys)
+		{
 			return true;
 		}
 
@@ -250,7 +258,7 @@ impl ConflictManager {
 			return false;
 		}
 
-		if !self.read_keys.is_disjoint(&other.write_keys) {
+		if !self.read_keys.is_disjoint(&other.write_keys) || !self.read_keys.is_disjoint(&other.merge_keys) {
 			return true;
 		}
 
@@ -258,7 +266,7 @@ impl ConflictManager {
 			return true;
 		}
 
-		if self.read_all && !other.write_keys.is_empty() {
+		if self.read_all && !(other.write_keys.is_empty() && other.merge_keys.is_empty()) {
 			return true;
 		}
 
@@ -271,7 +279,7 @@ impl ConflictManager {
 
 	#[inline]
 	fn has_any_range_conflict(&self, other: &Self) -> bool {
-		if other.write_keys.is_empty() || self.read_ranges.is_empty() {
+		if (other.write_keys.is_empty() && other.merge_keys.is_empty()) || self.read_ranges.is_empty() {
 			return false;
 		}
 		self.read_ranges.any_in_sorted(other.sorted_writes())
@@ -279,8 +287,13 @@ impl ConflictManager {
 
 	fn sorted_writes(&self) -> &[TaggedKeyBound] {
 		self.sorted_writes.get_or_init(|| {
-			let mut sorted: Vec<TaggedKeyBound> =
-				self.write_keys.iter().cloned().map(TaggedKeyBound::Key).collect();
+			let mut sorted: Vec<TaggedKeyBound> = self
+				.write_keys
+				.iter()
+				.chain(&self.merge_keys)
+				.cloned()
+				.map(TaggedKeyBound::Key)
+				.collect();
 			sorted.sort_unstable();
 			sorted
 		})
@@ -292,10 +305,10 @@ impl ConflictManager {
 		self.read_ranges.clear();
 		self.read_all = false;
 		self.write_keys.clear();
+		self.merge_keys.clear();
 		self.member_reads.clear();
 		self.member_writes.clear();
 		self.sorted_writes = OnceLock::new();
-
 	}
 
 	pub fn get_read_keys(&self) -> &HashSet<TaggedKey> {
@@ -304,6 +317,10 @@ impl ConflictManager {
 
 	pub fn get_write_keys(&self) -> &HashSet<TaggedKey> {
 		&self.write_keys
+	}
+
+	pub fn get_merge_keys(&self) -> &HashSet<TaggedKey> {
+		&self.merge_keys
 	}
 
 	pub fn get_member_reads(&self) -> &HashSet<PartitionMember> {

@@ -425,44 +425,6 @@ fn stop_joins_the_sequencer_thread_cleanly() {
 }
 
 #[test]
-fn test_writes_only_then_new_commit_skips_conflict_registration() {
-	let oracle = create_test_oracle(1);
-	let key = create_test_key("shared");
-
-	let mut cm1 = ConflictManager::new();
-	cm1.set_writes_only();
-	cm1.rollback();
-	cm1.mark_write(&key);
-	assert!(
-		cm1.get_write_keys().contains(&key),
-		"rollback must reset ConflictMode to Tracking; otherwise the reused \
-		 manager would silently drop mark_write and the oracle would register \
-		 an empty window for this transaction"
-	);
-
-	let v1 = match oracle.new_commit(CommitVersion(1), cm1, no_deltas(), None).unwrap().0 {
-		CreateCommitResult::Success {
-			version: v,
-			..
-		} => v,
-		other => panic!("T1 should commit, got variant {:?}", discriminant(&other)),
-	};
-	assert!(v1.0 >= 2, "T1's commit version should be at least 2, got {}", v1.0);
-
-	let mut cm2 = ConflictManager::new();
-	cm2.mark_read(&key);
-	cm2.mark_write(&key);
-	let (r2, _) = oracle.new_commit(CommitVersion(1), cm2, no_deltas(), None).unwrap();
-
-	assert!(
-		matches!(r2, CreateCommitResult::Conflict(_)),
-		"T2's read+write of `shared` (read_version=1) must conflict with T1's \
-		 write at v={}",
-		v1.0
-	);
-}
-
-#[test]
 fn lsn_through_errs_low_keeps_its_answer_and_drops_only_older_entries() {
 	let mut state = OracleState {
 		time_windows: BTreeMap::new(),
@@ -592,7 +554,7 @@ fn a_wal_off_commit_never_builds_a_log_record() {
 	}]);
 
 	let (result, _) = oracle
-		.advance_unchecked(deltas, None, ConflictManager::new())
+		.new_commit(CommitVersion(0), ConflictManager::new(), deltas, None)
 		.expect("a wal off commit must never be rejected for a record the log does not keep");
 	let CreateCommitResult::Success {
 		version,
@@ -600,7 +562,7 @@ fn a_wal_off_commit_never_builds_a_log_record() {
 		..
 	} = result
 	else {
-		panic!("an unchecked commit must succeed");
+		panic!("the commit must succeed");
 	};
 	assert_eq!(lsn, Lsn::FIRST, "the switched off log must still hand out the next lsn");
 
@@ -609,53 +571,6 @@ fn a_wal_off_commit_never_builds_a_log_record() {
 		read.into_iter().next().flatten().map(|row| row.bytes),
 		Some(bytes),
 		"the row must be installed at the commit version even though no record was built"
-	);
-}
-
-#[test]
-fn an_unchecked_commit_marks_the_oracle_and_a_flow_commit_does_not() {
-	let oracle = Oracle::new(
-		MockVersionProvider::new(0),
-		ActorSystem::testing(Clock::testing()).spawner(),
-		MultiStore::testing_memory(),
-		Clock::Mock(MockClock::from_millis(1000)),
-		VersionEpoch::new(),
-		Rng::seeded(42),
-		Arc::new(ProfileConfig),
-		nop_wal(ByteSize::from_bytes(4096)).unwrap(),
-		VecDeque::new(),
-	);
-	let set = |name: &str| {
-		CowVec::new(vec![Delta::Set {
-			key: create_test_key(name),
-			bytes: EncodedBytes(CowVec::new(vec![1])),
-			pre: SetPre::Absent,
-		}])
-	};
-
-	let (result, _) = oracle
-		.advance_unchecked(set("unchecked"), None, ConflictManager::new())
-		.expect("the unchecked commit lands");
-	let CreateCommitResult::Success {
-		version: unchecked,
-		..
-	} = result
-	else {
-		panic!("an unchecked commit must succeed");
-	};
-	assert_eq!(
-		oracle.inner.read().last_unchecked,
-		unchecked,
-		"an unchecked commit must mark the oracle, otherwise a checked commit trusts a stale old value"
-	);
-
-	let (flow, _lsn, _at, _deltas) =
-		oracle.commit_deferred_flow(set("flow"), None, None).expect("the flow commit lands");
-	assert!(flow > unchecked, "precondition: the flow commit is the later one");
-	assert_eq!(
-		oracle.inner.read().last_unchecked,
-		unchecked,
-		"a flow commit must leave the mark where the unchecked commit put it"
 	);
 }
 
@@ -798,7 +713,6 @@ impl ModifiedKeyIndex {
 
 fn partition_writer(storage: StorageId, partition: Partition) -> ConflictManager {
 	let mut writer = ConflictManager::new();
-	writer.set_writes_only();
 	writer.mark_write(&TaggedKey::PartitionedRow(PartitionedRowKey::new(storage, partition, RowNumber(1))));
 	writer
 }
@@ -812,13 +726,13 @@ fn one_set(name: &str) -> CowVec<Delta> {
 }
 
 #[test]
-fn an_unchecked_commit_that_wrote_a_partition_conflicts_with_a_checked_reader_of_that_partition() {
+fn a_commit_that_wrote_a_partition_conflicts_with_a_reader_of_that_partition() {
 	let oracle = create_test_oracle(1);
 	let storage = StorageId::table(TableId::persistent(1));
 	let partition = Partition::from_encoded(&[7]);
 
-	oracle.advance_unchecked(one_set("row"), None, partition_writer(storage, partition.clone()))
-		.expect("the unchecked commit lands");
+	oracle.new_commit(CommitVersion(1), partition_writer(storage, partition.clone()), one_set("row"), None)
+		.expect("the partition write lands");
 
 	let mut reader = ConflictManager::new();
 	reader.mark_member_read(storage, partition);
@@ -826,7 +740,7 @@ fn an_unchecked_commit_that_wrote_a_partition_conflicts_with_a_checked_reader_of
 	let (result, _) = oracle.new_commit(CommitVersion(1), reader, no_deltas(), None).unwrap();
 	assert!(
 		matches!(result, CreateCommitResult::Conflict(_)),
-		"a commit that read the whole partition before the unchecked write must conflict, got variant {:?}",
+		"a commit that read the whole partition before the write must conflict, got variant {:?}",
 		discriminant(&result)
 	);
 
@@ -839,44 +753,4 @@ fn an_unchecked_commit_that_wrote_a_partition_conflicts_with_a_checked_reader_of
 		"a reader of another partition must commit, got variant {:?}",
 		discriminant(&result)
 	);
-}
-
-#[test]
-fn an_unchecked_commit_that_wrote_no_partition_adds_no_window() {
-	let oracle = create_test_oracle(1);
-
-	oracle.advance_unchecked(one_set("plain"), None, ConflictManager::new()).expect("the unchecked commit lands");
-
-	assert!(
-		oracle.inner.read().time_windows.is_empty(),
-		"an unchecked commit without a partition write must not grow the windows"
-	);
-}
-
-#[test]
-fn unchecked_partition_commits_evict_the_windows_no_reader_can_still_need() {
-	let oracle = create_windowed_oracle(1);
-	let storage = StorageId::table(TableId::persistent(1));
-
-	for round in 0..(PINNED_WINDOW_SIZE * 4) {
-		let (result, _) = oracle
-			.advance_unchecked(
-				one_set("row"),
-				None,
-				partition_writer(storage, Partition::from_encoded(&u128::to_be_bytes(round as u128))),
-			)
-			.expect("the unchecked commit lands");
-		let CreateCommitResult::Success {
-			version,
-			..
-		} = result
-		else {
-			panic!("an unchecked commit must succeed");
-		};
-		oracle.done_query(version);
-		oracle.done_commit(version);
-	}
-
-	let windows = oracle.inner.read().time_windows.len();
-	assert!(windows <= 2, "windows nobody can still read must be evicted, {windows} are held");
 }

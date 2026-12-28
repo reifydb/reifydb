@@ -55,6 +55,22 @@ impl CommitRecord {
 		encoded[8..16].copy_from_slice(&source.0.to_le_bytes());
 	}
 
+	pub fn encode_head(deltas: &[&Delta], merged: usize, out: &mut Vec<u8>) {
+		out.extend_from_slice(&CommitVersion(0).0.to_le_bytes());
+		out.extend_from_slice(&SourceVersion(0).0.to_le_bytes());
+		put_len(out, deltas.len() + merged);
+		for delta in deltas {
+			put_delta(out, CommitVersion(0), delta);
+		}
+	}
+
+	pub fn encode_tail(merged: &[&Delta], out: &mut Vec<u8>) {
+		for delta in merged {
+			put_delta(out, CommitVersion(0), delta);
+		}
+		put_len(out, OperatorSection::default().slices.len());
+	}
+
 	pub fn encode_refs(
 		version: CommitVersion,
 		source: SourceVersion,

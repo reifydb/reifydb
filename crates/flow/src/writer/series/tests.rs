@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::interface::catalog::id::buffer::SeriesId;
-use reifydb_value::util::cowvec::CowVec;
+use reifydb_value::{util::cowvec::CowVec, value::datetime::DateTime};
 
 use super::*;
 use crate::txn::{Batch, FlowBatch, FlowGet, Get};
@@ -98,7 +98,6 @@ fn metadata() -> SeriesPartitionMetadata {
 		row_count: 3,
 		oldest_key: 10,
 		newest_key: 30,
-		sequence_counter: 3,
 		dirty_from_key: 15,
 		dirty_to_key: 16,
 		..SeriesPartitionMetadata::new()
@@ -213,19 +212,18 @@ fn a_partition_changes_the_key_kind_so_a_partitioned_row_never_lands_on_the_plai
 #[test]
 fn an_insert_counts_the_row_widens_the_key_range_and_the_dirty_range() {
 	let mut older = metadata();
-	update_series_metadata_for_insert(&mut older, 5);
+	apply_series_metadata_after_insert(&mut older, &insert_tally(&[5]), DateTime::default());
 	assert_eq!((older.row_count, older.oldest_key, older.newest_key), (4, 5, 30));
 	assert_eq!((older.dirty_from_key, older.dirty_to_key), (5, 16));
 
 	let mut newer = metadata();
-	update_series_metadata_for_insert(&mut newer, 40);
+	apply_series_metadata_after_insert(&mut newer, &insert_tally(&[40]), DateTime::default());
 	assert_eq!((newer.row_count, newer.oldest_key, newer.newest_key), (4, 10, 40));
 	assert_eq!((newer.dirty_from_key, newer.dirty_to_key), (15, 41));
 
 	let mut inside = metadata();
-	update_series_metadata_for_insert(&mut inside, 20);
+	apply_series_metadata_after_insert(&mut inside, &insert_tally(&[20]), DateTime::default());
 	assert_eq!((inside.row_count, inside.oldest_key, inside.newest_key), (4, 10, 30));
-	assert_eq!(inside.sequence_counter, 3, "the caller owns the sequence counter");
 }
 
 #[test]
@@ -234,7 +232,7 @@ fn the_first_insert_into_an_empty_partition_sets_both_ends_of_the_key_range() {
 		dirty_from_key: u64::MAX,
 		..SeriesPartitionMetadata::new()
 	};
-	update_series_metadata_for_insert(&mut empty, 7);
+	apply_series_metadata_after_insert(&mut empty, &insert_tally(&[7]), DateTime::default());
 	assert_eq!((empty.row_count, empty.oldest_key, empty.newest_key), (1, 7, 7));
 	assert_eq!((empty.dirty_from_key, empty.dirty_to_key), (7, 8));
 }
@@ -242,7 +240,7 @@ fn the_first_insert_into_an_empty_partition_sets_both_ends_of_the_key_range() {
 #[test]
 fn the_top_key_saturates_its_dirty_end_instead_of_wrapping_to_zero() {
 	let mut inserted = metadata();
-	update_series_metadata_for_insert(&mut inserted, u64::MAX);
+	apply_series_metadata_after_insert(&mut inserted, &insert_tally(&[u64::MAX]), DateTime::default());
 	assert_eq!(inserted.dirty_to_key, u64::MAX);
 
 	let mut tally = SeriesDeleteTally::new();
@@ -289,4 +287,34 @@ fn an_empty_tally_leaves_the_dirty_range_alone() {
 	};
 	apply_series_metadata_after_delete(&mut untouched, &SeriesDeleteTally::new());
 	assert_eq!((untouched.row_count, untouched.dirty_from_key, untouched.dirty_to_key), (3, u64::MAX, 0));
+}
+
+fn insert_tally(keys: &[u64]) -> SeriesInsertTally {
+	let mut tally = SeriesInsertTally::new();
+	for &key in keys {
+		tally.record(key);
+	}
+	tally
+}
+
+#[test]
+fn an_insert_tally_widens_the_newest_metadata_and_never_narrows_it() {
+	// Storing the range of the writer alone would hide rows another writer added outside it.
+	let mut metadata = SeriesPartitionMetadata::new();
+	apply_series_metadata_after_insert(&mut metadata, &insert_tally(&[10, 40]), DateTime::from_millis(5));
+	apply_series_metadata_after_insert(&mut metadata, &insert_tally(&[20, 30]), DateTime::from_millis(3));
+
+	assert_eq!(metadata.row_count, 4);
+	assert_eq!((metadata.oldest_key, metadata.newest_key), (10, 40));
+	assert_eq!((metadata.dirty_from_key, metadata.dirty_to_key), (10, 41));
+	assert_eq!(metadata.last_write_at, DateTime::from_millis(5), "a merge never moves the last write back");
+}
+
+#[test]
+fn an_empty_insert_tally_changes_nothing() {
+	// Its key range has no key, writing it would mark the whole series dirty.
+	let mut metadata = SeriesPartitionMetadata::new();
+	apply_series_metadata_after_insert(&mut metadata, &SeriesInsertTally::new(), DateTime::from_millis(1));
+
+	assert_eq!(metadata, SeriesPartitionMetadata::new());
 }
