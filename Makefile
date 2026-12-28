@@ -13,7 +13,7 @@ TEST_CRATE_DIR ?= ../testcrate
 TEST_REGRESSION_DIR ?= ../testregression
 TEST_QUERY_DIR ?= ../testquery
 TEST_GRAPHQL_DIR ?= ../testgraphql
-TEST_DST_DIR ?= ../testsim
+TEST_SIM_DIR ?= ../testsim
 TEST_FUZZ_DIR ?= ../testfuzz
 EXTERNAL_DIR ?= ../external
 TEST_PKG_DIR := ./pkg
@@ -188,7 +188,7 @@ test-siblings:
 	cd $(TEST_CHAOS_DIR) && $(MAKE) test-from-parent
 	cd $(TEST_QUERY_DIR) && $(MAKE) test-from-parent
 	cd $(TEST_GRAPHQL_DIR) && $(MAKE) test-from-parent
-	cd $(TEST_DST_DIR) && $(MAKE) test-from-parent
+	cd $(TEST_SIM_DIR) && $(MAKE) test-from-parent
 	cd $(TEST_REGRESSION_DIR) && $(MAKE) test-from-parent
 
 .PHONY: push-siblings
@@ -198,7 +198,7 @@ push-siblings:
 	cd $(TEST_CHAOS_DIR) && $(MAKE) push
 	cd $(TEST_QUERY_DIR) && $(MAKE) push
 	cd $(TEST_GRAPHQL_DIR) && $(MAKE) push
-	cd $(TEST_DST_DIR) && $(MAKE) push
+	cd $(TEST_SIM_DIR) && $(MAKE) push
 	cd $(TEST_REGRESSION_DIR) && $(MAKE) push
 	cd $(TEST_FUZZ_DIR) && $(MAKE) push
 
@@ -213,7 +213,7 @@ precheck-all:
 		"$(MAKE) -C $(TEST_CHAOS_DIR) precheck-from-parent" \
 		"$(MAKE) -C $(TEST_QUERY_DIR) precheck-from-parent" \
 		"$(MAKE) -C $(TEST_GRAPHQL_DIR) precheck-from-parent" \
-		"$(MAKE) -C $(TEST_DST_DIR) precheck-from-parent" \
+		"$(MAKE) -C $(TEST_SIM_DIR) precheck-from-parent" \
 		"$(MAKE) -C $(TEST_REGRESSION_DIR) precheck-from-parent" \
 		"$(MAKE) -C $(TEST_FUZZ_DIR) precheck-from-parent"
 
@@ -223,11 +223,11 @@ test-chaos-ci:
 
 .PHONY: pull-siblings
 pull-siblings:
-	@./scripts/pull-siblings.sh $(TEST_SUITE_DIR) $(TEST_CRATE_DIR) $(TEST_CHAOS_DIR) $(TEST_QUERY_DIR) $(TEST_GRAPHQL_DIR) $(TEST_DST_DIR) $(TEST_REGRESSION_DIR) $(TEST_FUZZ_DIR)
+	@./scripts/pull-siblings.sh $(TEST_SUITE_DIR) $(TEST_CRATE_DIR) $(TEST_CHAOS_DIR) $(TEST_QUERY_DIR) $(TEST_GRAPHQL_DIR) $(TEST_SIM_DIR) $(TEST_REGRESSION_DIR) $(TEST_FUZZ_DIR)
 
 .PHONY: rebase
 rebase:
-	@./scripts/pull-siblings.sh . $(TEST_SUITE_DIR) $(TEST_CRATE_DIR) $(TEST_CHAOS_DIR) $(TEST_QUERY_DIR) $(TEST_GRAPHQL_DIR) $(TEST_DST_DIR) $(TEST_REGRESSION_DIR) $(TEST_FUZZ_DIR)
+	@./scripts/pull-siblings.sh . $(TEST_SUITE_DIR) $(TEST_CRATE_DIR) $(TEST_CHAOS_DIR) $(TEST_QUERY_DIR) $(TEST_GRAPHQL_DIR) $(TEST_SIM_DIR) $(TEST_REGRESSION_DIR) $(TEST_FUZZ_DIR)
 
 .PHONY: all-siblings
 all-siblings:
@@ -236,7 +236,7 @@ all-siblings:
 	cd $(TEST_CHAOS_DIR) && $(MAKE) all-from-parent
 	cd $(TEST_QUERY_DIR) && $(MAKE) all-from-parent
 	cd $(TEST_GRAPHQL_DIR) && $(MAKE) all-from-parent
-	cd $(TEST_DST_DIR) && $(MAKE) all-from-parent
+	cd $(TEST_SIM_DIR) && $(MAKE) all-from-parent
 	cd $(TEST_REGRESSION_DIR) && $(MAKE) all-from-parent
 	cd $(TEST_FUZZ_DIR) && $(MAKE) all-from-parent
 
@@ -275,7 +275,7 @@ check-code-quality:
 	cd $(TEST_CHAOS_DIR) && $(MAKE) check-code-quality
 	cd $(TEST_QUERY_DIR) && $(MAKE) check-code-quality
 	cd $(TEST_GRAPHQL_DIR) && $(MAKE) check-code-quality
-	cd $(TEST_DST_DIR) && $(MAKE) check-code-quality
+	cd $(TEST_SIM_DIR) && $(MAKE) check-code-quality
 	cd $(TEST_FUZZ_DIR) && $(MAKE) check-code-quality
 #	@MAKEFLAGS= cargo clippy --release --workspace --all-targets -- -D warnings
 
@@ -333,7 +333,7 @@ test-dev: test-workspace test-sim test-pkg-rust test-examples test-suite-dev tes
 
 # Include testing sub-makefiles
 include mk/test-workspace.mk
-include mk/test-dst.mk
+include mk/test-sim.mk
 include mk/test-suites.mk
 include mk/test-crate.mk
 include mk/test-regression.mk

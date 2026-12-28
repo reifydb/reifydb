@@ -18,7 +18,7 @@ clean-siblings:
 	cd $(TEST_CHAOS_DIR) && $(MAKE) clean
 	cd $(TEST_QUERY_DIR) && $(MAKE) clean
 	cd $(TEST_GRAPHQL_DIR) && $(MAKE) clean
-	cd $(TEST_DST_DIR) && $(MAKE) clean
+	cd $(TEST_SIM_DIR) && $(MAKE) clean
 	cd $(TEST_FUZZ_DIR) && $(MAKE) clean
 
 # Clean the entire cargo target directory

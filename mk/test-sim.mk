@@ -7,5 +7,5 @@
 
 .PHONY: test-sim
 test-sim:
-	cd $(TEST_DST_DIR) && $(MAKE) test
+	cd $(TEST_SIM_DIR) && $(MAKE) test
 	@$(MAKE) --no-print-directory sweep-auto
