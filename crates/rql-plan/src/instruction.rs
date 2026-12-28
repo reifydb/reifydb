@@ -196,6 +196,7 @@ pub enum Instruction {
 	DropTest(nodes::drop::DropTestNode),
 	DropBinding(nodes::drop::DropBindingNode),
 	DropRelationship(nodes::drop::DropRelationshipNode),
+	DropPrimaryKey(nodes::drop::DropPrimaryKeyNode),
 
 	CreateIdentity(nodes::security::CreateIdentityNode),
 	CreateIdentityAttribute(nodes::security::CreateIdentityAttributeNode),

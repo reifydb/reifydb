@@ -312,6 +312,7 @@ fn inject_plan(
 		| LogicalPlan::DropTest(_)
 		| LogicalPlan::DropBinding(_)
 		| LogicalPlan::DropRelationship(_)
+		| LogicalPlan::DropPrimaryKey(_)
 		| LogicalPlan::AlterSequence(_)
 		| LogicalPlan::AlterTable(_)
 		| LogicalPlan::AlterRemoteNamespace(_)

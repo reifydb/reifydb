@@ -265,6 +265,7 @@ fn physical_plan_kind_name(plan: &PhysicalPlan) -> &'static str {
 		PhysicalPlan::DropHandler(_) => "DROP HANDLER",
 		PhysicalPlan::DropTest(_) => "DROP TEST",
 		PhysicalPlan::DropBinding(_) => "DROP BINDING",
+		PhysicalPlan::DropPrimaryKey(_) => "DROP PRIMARY KEY",
 		PhysicalPlan::AlterSequence(_) => "ALTER SEQUENCE",
 		PhysicalPlan::AlterTable(_) => "ALTER TABLE",
 		PhysicalPlan::AlterRemoteNamespace(_) => "ALTER REMOTE NAMESPACE",

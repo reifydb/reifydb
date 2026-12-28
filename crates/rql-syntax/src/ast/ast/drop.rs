@@ -43,6 +43,7 @@ pub enum AstDrop {
 	Test(AstDropTest),
 	Binding(AstDropBinding),
 	Relationship(AstDropRelationship),
+	PrimaryKey(AstDropPrimaryKey),
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -173,4 +174,11 @@ pub struct AstDropRelationship {
 	pub if_exists: bool,
 	pub name: Fragment,
 	pub source: MaybeQualifiedTableIdentifier,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct AstDropPrimaryKey {
+	pub token: Fragment,
+	pub if_exists: bool,
+	pub table: MaybeQualifiedTableIdentifier,
 }

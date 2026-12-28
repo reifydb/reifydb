@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use reifydb_catalog::catalog::primary_key::PrimaryKeyToCreate;
+use reifydb_catalog::{catalog::primary_key::PrimaryKeyToCreate, error::CatalogError};
 use reifydb_codec::row::{
 	shape::{RowShape, id::RowShapeId},
 	table::EncodedTableRow,
@@ -62,6 +62,16 @@ pub(crate) fn create_primary_key(
 	else {
 		return_error!(table_not_found(plan.table.clone(), plan.namespace.name(), table_name));
 	};
+
+	if let Some(existing) = get_primary_key(&services.catalog, &mut Transaction::Admin(&mut *txn), &table)? {
+		return Err(CatalogError::PrimaryKeyAlreadyExists {
+			namespace: plan.namespace.name().to_string(),
+			table: table.name,
+			columns: existing.columns.into_iter().map(|column| column.name).collect(),
+			fragment: plan.table,
+		}
+		.into());
+	}
 
 	let table_columns = services.catalog.list_columns(&mut Transaction::Admin(txn), table.id)?;
 

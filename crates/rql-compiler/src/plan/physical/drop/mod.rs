@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub(crate) mod connector;
+pub(crate) mod primary_key;
 pub(crate) mod routine;
 
 use reifydb_catalog::error::CatalogError;

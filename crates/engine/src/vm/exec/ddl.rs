@@ -40,6 +40,7 @@ use crate::vm::{
 			identity_attribute::drop_identity_attribute,
 			namespace::drop_namespace,
 			policy::drop_policy,
+			primary_key::drop_primary_key,
 			procedure::drop_procedure,
 			queue::drop_queue,
 			relationship::drop_relationship,
@@ -345,6 +346,11 @@ impl Vm {
 				s.catalog.reject_system_namespace(&mut Transaction::Admin(t), n.namespace, &n.name)?;
 				drop_relationship(s, t, n.clone())
 			})?,
+			Instruction::DropPrimaryKey(n) => {
+				self.exec_ddl_on(services, tx, n.namespace.name(), &n.table, |s, t| {
+					drop_primary_key(s, t, n.clone())
+				})?
+			}
 			Instruction::DropIdentity(n) => {
 				self.exec_ddl(services, tx, |s, t| drop_identity(s, t, n.clone()))?
 			}

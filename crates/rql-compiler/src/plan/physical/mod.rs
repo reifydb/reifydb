@@ -106,6 +106,7 @@ pub enum PhysicalPlan {
 	DropTest(nodes::drop::DropTestNode),
 	DropBinding(nodes::drop::DropBindingNode),
 	DropRelationship(nodes::drop::DropRelationshipNode),
+	DropPrimaryKey(nodes::drop::DropPrimaryKeyNode),
 
 	AlterSequence(AlterSequenceNode),
 	AlterTable(AlterTableNode),

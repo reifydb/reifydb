@@ -18,6 +18,18 @@ impl CatalogStore {
 		table_id: TableId,
 		primary_key_id: PrimaryKeyId,
 	) -> Result<(), ValueError> {
+		Self::write_table_primary_key(txn, table_id, primary_key_id.0)
+	}
+
+	pub(crate) fn clear_table_primary_key(txn: &mut AdminTransaction, table_id: TableId) -> Result<(), ValueError> {
+		Self::write_table_primary_key(txn, table_id, 0)
+	}
+
+	fn write_table_primary_key(
+		txn: &mut AdminTransaction,
+		table_id: TableId,
+		primary_key: u64,
+	) -> Result<(), ValueError> {
 		let multi = match txn.get(&[TableKey::new(table_id).into()])?.pop().flatten() {
 			Some(v) => v,
 			None => return_internal_error!(format!(
@@ -27,7 +39,7 @@ impl CatalogStore {
 		};
 
 		let mut updated_row = EncodedCatalogRow::from(multi.bytes.clone()).thaw();
-		table::set_primary_key(&mut updated_row, primary_key_id.0);
+		table::set_primary_key(&mut updated_row, primary_key);
 
 		txn.set(vec![(TableKey::new(table_id).into(), updated_row.freeze().into())])?;
 

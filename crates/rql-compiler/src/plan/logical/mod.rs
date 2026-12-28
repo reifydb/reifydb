@@ -44,9 +44,9 @@ use crate::plan::logical::{
 	},
 	drop::node::{
 		DropBindingNode, DropDictionaryNode, DropDurableSubscriptionNode, DropHandlerNode, DropNamespaceNode,
-		DropProcedureNode, DropQueueNode, DropRelationshipNode, DropRingBufferNode, DropSeriesNode,
-		DropSinkNode, DropSourceNode, DropSumTypeNode, DropTableNode, DropTestNode, DropViewNode,
-		DropWindowedViewGroupNode,
+		DropPrimaryKeyNode, DropProcedureNode, DropQueueNode, DropRelationshipNode, DropRingBufferNode,
+		DropSeriesNode, DropSinkNode, DropSourceNode, DropSumTypeNode, DropTableNode, DropTestNode,
+		DropViewNode, DropWindowedViewGroupNode,
 	},
 	mutate::node::{
 		DeleteRingBufferNode, DeleteSeriesNode, DeleteTableNode, InsertDictionaryNode, InsertQueueNode,
@@ -171,6 +171,7 @@ pub enum LogicalPlan {
 	DropTest(DropTestNode),
 	DropBinding(DropBindingNode),
 	DropRelationship(DropRelationshipNode),
+	DropPrimaryKey(DropPrimaryKeyNode),
 
 	AlterSequence(AlterSequenceNode),
 	AlterTable(AlterTableNode),

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::interface::catalog::{
-	id::{column::ColumnId, index::PrimaryKeyId},
+	id::{column::ColumnId, index::PrimaryKeyId, object::TableId},
 	key::PrimaryKey,
 	object::ObjectId,
 };
@@ -37,6 +37,16 @@ impl Catalog {
 		to_create: PrimaryKeyToCreate,
 	) -> Result<PrimaryKeyId, ValueError> {
 		CatalogStore::create_primary_key(txn, to_create.into())
+	}
+
+	#[instrument(name = "catalog::primary_key::drop", level = "info", skip(self, txn, primary_key))]
+	pub fn drop_table_primary_key(
+		&self,
+		txn: &mut AdminTransaction,
+		table: TableId,
+		primary_key: PrimaryKey,
+	) -> Result<(), ValueError> {
+		CatalogStore::drop_table_primary_key(txn, table, primary_key)
 	}
 
 	#[instrument(name = "catalog::primary_key::find", level = "trace", skip(self, txn, object))]

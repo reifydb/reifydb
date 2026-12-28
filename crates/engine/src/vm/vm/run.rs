@@ -401,6 +401,7 @@ impl Vm {
 				| Instruction::DropTest(_)
 				| Instruction::DropBinding(_)
 				| Instruction::DropRelationship(_)
+				| Instruction::DropPrimaryKey(_)
 				| Instruction::DropIdentity(_)
 				| Instruction::DropIdentityAttribute(_)
 				| Instruction::DropRole(_)

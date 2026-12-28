@@ -181,6 +181,10 @@ impl InstructionCompiler {
 				self.emit(Instruction::DropRelationship(node));
 				self.emit_output();
 			}
+			PhysicalPlan::DropPrimaryKey(node) => {
+				self.emit(Instruction::DropPrimaryKey(node));
+				self.emit_output();
+			}
 			PhysicalPlan::CreateIdentity(node) => {
 				self.emit(Instruction::CreateIdentity(node));
 				self.emit_output();

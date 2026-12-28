@@ -95,4 +95,5 @@ impl_token_for_enum!(
 	Test(AstDropTest),
 	Binding(AstDropBinding),
 	Relationship(AstDropRelationship),
+	PrimaryKey(AstDropPrimaryKey),
 );

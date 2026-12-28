@@ -12,6 +12,7 @@ pub mod identity;
 pub mod identity_attribute;
 pub mod namespace;
 pub mod policy;
+pub mod primary_key;
 pub mod procedure;
 pub mod queue;
 pub mod relationship;

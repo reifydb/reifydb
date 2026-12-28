@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod create;
+pub mod drop;
 pub mod find;
 pub mod list;
 pub(crate) mod shape;

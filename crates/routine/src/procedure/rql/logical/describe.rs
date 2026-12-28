@@ -52,6 +52,7 @@ pub(crate) fn describe(plan: &LogicalPlan) -> (&'static str, String) {
 		LogicalPlan::DropDurableSubscription(_) => ("DropDurableSubscription", String::new()),
 		LogicalPlan::DropBinding(_) => ("DropBinding", String::new()),
 		LogicalPlan::DropRelationship(_) => ("DropRelationship", String::new()),
+		LogicalPlan::DropPrimaryKey(_) => ("DropPrimaryKey", String::new()),
 		LogicalPlan::CreateIdentity(n) => ("CreateIdentity", format!("name={}", n.name.text())),
 		LogicalPlan::AlterIdentity(n) => ("AlterIdentity", format!("name={}", n.name.text())),
 		LogicalPlan::CreateIdentityAttribute(n) => {

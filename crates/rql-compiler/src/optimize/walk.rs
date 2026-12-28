@@ -283,6 +283,7 @@ pub fn walk_expressions_mut(
 		| PhysicalPlan::DropDurableSubscription(_)
 		| PhysicalPlan::DropProcedure(_)
 		| PhysicalPlan::DropRelationship(_)
+		| PhysicalPlan::DropPrimaryKey(_)
 		| PhysicalPlan::DropHandler(_)
 		| PhysicalPlan::DropTest(_)
 		| PhysicalPlan::DropBinding(_)

@@ -202,6 +202,21 @@ pub enum CatalogError {
 		fragment: Fragment,
 	},
 
+	#[error("table `{namespace}::{table}` already has a primary key")]
+	PrimaryKeyAlreadyExists {
+		namespace: String,
+		table: String,
+		columns: Vec<String>,
+		fragment: Fragment,
+	},
+
+	#[error("table `{namespace}::{table}` has no primary key")]
+	PrimaryKeyNotFound {
+		namespace: String,
+		table: String,
+		fragment: Fragment,
+	},
+
 	#[error("column with ID {column_id} not found for primary key")]
 	PrimaryKeyColumnNotFound {
 		fragment: Fragment,

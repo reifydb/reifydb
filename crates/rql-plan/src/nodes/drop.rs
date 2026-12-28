@@ -61,6 +61,13 @@ pub struct DropRelationshipNode {
 }
 
 #[derive(Debug, Clone)]
+pub struct DropPrimaryKeyNode {
+	pub namespace: Namespace,
+	pub table: Fragment,
+	pub if_exists: bool,
+}
+
+#[derive(Debug, Clone)]
 pub struct DropProcedureNode {
 	pub namespace_name: Fragment,
 	pub procedure_name: Fragment,

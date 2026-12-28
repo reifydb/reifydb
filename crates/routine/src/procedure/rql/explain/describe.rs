@@ -55,6 +55,7 @@ pub(crate) fn describe(plan: &PhysicalPlan) -> (&'static str, String) {
 		PhysicalPlan::DropDurableSubscription(_) => ("DropDurableSubscription", String::new()),
 		PhysicalPlan::DropBinding(_) => ("DropBinding", String::new()),
 		PhysicalPlan::DropRelationship(_) => ("DropRelationship", String::new()),
+		PhysicalPlan::DropPrimaryKey(_) => ("DropPrimaryKey", String::new()),
 		PhysicalPlan::CreateIdentity(n) => ("CreateIdentity", format!("name={}", n.name.text())),
 		PhysicalPlan::AlterIdentity(n) => ("AlterIdentity", format!("name={}", n.name.text())),
 		PhysicalPlan::CreateIdentityAttribute(n) => {

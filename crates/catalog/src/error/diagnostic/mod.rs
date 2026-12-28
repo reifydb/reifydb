@@ -20,8 +20,8 @@ use crate::error::{
 			column_property_already_exists, dictionary_column_unsupported, dictionary_id_type_optional,
 			dictionary_id_type_unsupported, dictionary_type_mismatch, dictionary_type_unsupported,
 			dictionary_value_type_optional, partition_column_type_unsupported, partition_columns_mismatch,
-			primary_key_column_not_found, primary_key_empty, required_column_on_rows, table_alter_in_use,
-			table_not_partitioned,
+			primary_key_already_exists, primary_key_column_not_found, primary_key_empty,
+			primary_key_not_found, required_column_on_rows, table_alter_in_use, table_not_partitioned,
 		},
 		config::{
 			config_invalid_value, config_storage_key_not_found, config_type_mismatch, config_value_invalid,
@@ -185,6 +185,17 @@ impl IntoDiagnostic for CatalogError {
 			CatalogError::PrimaryKeyEmpty {
 				fragment,
 			} => primary_key_empty(fragment),
+			CatalogError::PrimaryKeyAlreadyExists {
+				namespace,
+				table,
+				columns,
+				fragment,
+			} => primary_key_already_exists(namespace, table, columns, fragment),
+			CatalogError::PrimaryKeyNotFound {
+				namespace,
+				table,
+				fragment,
+			} => primary_key_not_found(namespace, table, fragment),
 			CatalogError::PrimaryKeyColumnNotFound {
 				fragment,
 				column_id,

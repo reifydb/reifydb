@@ -9,9 +9,9 @@ use crate::plan::logical::{
 	Compiler, LogicalPlan,
 	drop::node::{
 		DropBindingNode, DropDictionaryNode, DropDurableSubscriptionNode, DropHandlerNode, DropNamespaceNode,
-		DropProcedureNode, DropQueueNode, DropRelationshipNode, DropRingBufferNode, DropSeriesNode,
-		DropSinkNode, DropSourceNode, DropSumTypeNode, DropTableNode, DropTestNode, DropViewNode,
-		DropWindowedViewGroupNode,
+		DropPrimaryKeyNode, DropProcedureNode, DropQueueNode, DropRelationshipNode, DropRingBufferNode,
+		DropSeriesNode, DropSinkNode, DropSourceNode, DropSumTypeNode, DropTableNode, DropTestNode,
+		DropViewNode, DropWindowedViewGroupNode,
 	},
 	security::{DropAuthenticationNode, DropIdentityAttributeNode, DropIdentityNode, DropPolicyNode, DropRoleNode},
 };
@@ -126,6 +126,10 @@ impl Compiler {
 			AstDrop::Relationship(node) => Ok(LogicalPlan::DropRelationship(DropRelationshipNode {
 				name: node.name.to_owned(),
 				source: node.source,
+				if_exists: node.if_exists,
+			})),
+			AstDrop::PrimaryKey(node) => Ok(LogicalPlan::DropPrimaryKey(DropPrimaryKeyNode {
+				table: node.table,
 				if_exists: node.if_exists,
 			})),
 		}

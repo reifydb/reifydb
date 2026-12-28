@@ -142,6 +142,46 @@ pub(crate) fn primary_key_empty(fragment: Fragment) -> Diagnostic {
 	}
 }
 
+pub(crate) fn primary_key_already_exists(
+	namespace: String,
+	table: String,
+	columns: Vec<String>,
+	fragment: Fragment,
+) -> Diagnostic {
+	Diagnostic {
+		code: "CA_156".to_string(),
+		rql: None,
+		message: format!(
+			"table `{}::{}` already has the primary key `{}`",
+			namespace,
+			table,
+			columns.join("`, `")
+		),
+		fragment,
+		label: Some("this table has a primary key".to_string()),
+		help: Some(format!("drop it first with `drop primary key on {}::{}`", namespace, table)),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn primary_key_not_found(namespace: String, table: String, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_157".to_string(),
+		rql: None,
+		message: format!("table `{}::{}` has no primary key", namespace, table),
+		fragment,
+		label: Some("no primary key to drop".to_string()),
+		help: Some("use `drop primary key if exists on` when the key may be missing".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
 pub(crate) fn primary_key_column_not_found(fragment: Fragment, column_id: u64) -> Diagnostic {
 	Diagnostic {
 		code: "CA_021".to_string(),

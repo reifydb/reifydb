@@ -35,6 +35,7 @@ use crate::{
 };
 
 mod durable_subscription;
+mod primary_key;
 
 impl Parser {
 	pub(crate) fn parse_drop(&mut self) -> Result<AstDrop, ValueError> {
@@ -152,6 +153,9 @@ impl Parser {
 		}
 		if (self.consume_if(TokenKind::Keyword(Keyword::Relationship))?).is_some() {
 			return self.parse_drop_relationship(token);
+		}
+		if (self.consume_if(TokenKind::Keyword(Keyword::Primary))?).is_some() {
+			return self.parse_drop_primary_key(token);
 		}
 
 		let fragment = self.current().map(|t| self.tokens.fragment(&t))?;

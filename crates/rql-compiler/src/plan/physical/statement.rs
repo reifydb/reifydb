@@ -109,6 +109,7 @@ impl Compiler {
 			LogicalPlan::DropTest(drop) => self.compile_drop_test(rx, drop),
 			LogicalPlan::DropBinding(drop) => self.compile_drop_binding(rx, drop),
 			LogicalPlan::DropRelationship(drop) => self.compile_drop_relationship(rx, drop),
+			LogicalPlan::DropPrimaryKey(drop) => self.compile_drop_primary_key(rx, drop),
 
 			LogicalPlan::CreateIdentity(node) => self.compile_create_identity(node),
 			LogicalPlan::AlterIdentity(node) => self.compile_alter_identity(node),

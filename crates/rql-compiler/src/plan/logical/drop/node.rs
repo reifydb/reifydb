@@ -122,3 +122,9 @@ pub struct DropRelationshipNode {
 	pub source: MaybeQualifiedTableIdentifier,
 	pub if_exists: bool,
 }
+
+#[derive(Debug)]
+pub struct DropPrimaryKeyNode {
+	pub table: MaybeQualifiedTableIdentifier,
+	pub if_exists: bool,
+}
