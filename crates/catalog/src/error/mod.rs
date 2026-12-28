@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::interface::catalog::{
-	authentication::AuthenticationId,
-	config::{AcceptError, ConfigKey},
-};
+use reifydb_model::interface::catalog::authentication::AuthenticationId;
 use reifydb_value::{
-	error::{IntoDiagnostic, ValueError},
 	fragment::Fragment,
 	util::hash::Hash128,
 	value::{sumtype::SumTypeId, value_type::ValueType},
@@ -14,6 +10,7 @@ use reifydb_value::{
 
 use crate::error::kind::{CatalogObjectKind, NameKind};
 
+mod convert;
 mod diagnostic;
 pub mod kind;
 
@@ -474,29 +471,4 @@ pub enum CatalogError {
 	UnknownPolicyTargetType {
 		text: String,
 	},
-}
-
-impl From<(ConfigKey, AcceptError)> for CatalogError {
-	fn from((key, err): (ConfigKey, AcceptError)) -> Self {
-		match err {
-			AcceptError::TypeMismatch {
-				expected,
-				actual,
-			} => CatalogError::ConfigTypeMismatch {
-				key: key.to_string(),
-				expected,
-				actual,
-			},
-			AcceptError::InvalidValue(reason) => CatalogError::ConfigInvalidValue {
-				key: key.to_string(),
-				reason,
-			},
-		}
-	}
-}
-
-impl From<CatalogError> for ValueError {
-	fn from(err: CatalogError) -> Self {
-		ValueError(Box::new(err.into_diagnostic()))
-	}
 }
