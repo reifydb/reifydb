@@ -13,6 +13,29 @@ use super::dependent::{
 };
 use crate::vm::{instruction::result::result_rows, services::Services};
 
+pub(crate) fn refuse_subscription_queue(
+	services: &Services,
+	txn: &mut AdminTransaction,
+	plan: &DropViewNode,
+) -> Result<(), ValueError> {
+	let Some(view_id) = plan.view_id else {
+		return Ok(());
+	};
+	if let Some(subscription) =
+		services.catalog.find_durable_subscription_by_view(&mut Transaction::Admin(txn), view_id)?
+	{
+		let subscription_namespace =
+			services.catalog.get_namespace(&mut Transaction::Admin(txn), subscription.namespace)?;
+		return Err(CatalogError::DurableSubscriptionQueueView {
+			view: plan.view_name.text().to_string(),
+			subscription: format!("{}::{}", subscription_namespace.name(), subscription.name),
+			fragment: plan.view_name.clone(),
+		}
+		.into());
+	}
+	Ok(())
+}
+
 pub(crate) fn drop_view(
 	services: &Services,
 	txn: &mut AdminTransaction,
@@ -41,19 +64,6 @@ pub(crate) fn drop_view(
 		return Err(CatalogError::WindowedViewGroupMember {
 			view: plan.view_name.text().to_string(),
 			group: format!("{}::{}", group_namespace.name(), group.name),
-			fragment: plan.view_name.clone(),
-		}
-		.into());
-	}
-
-	if let Some(subscription) =
-		services.catalog.find_durable_subscription_by_view(&mut Transaction::Admin(txn), view_id)?
-	{
-		let subscription_namespace =
-			services.catalog.get_namespace(&mut Transaction::Admin(txn), subscription.namespace)?;
-		return Err(CatalogError::DurableSubscriptionQueueView {
-			view: plan.view_name.text().to_string(),
-			subscription: format!("{}::{}", subscription_namespace.name(), subscription.name),
 			fragment: plan.view_name.clone(),
 		}
 		.into());

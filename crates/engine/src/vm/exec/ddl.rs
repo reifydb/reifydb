@@ -7,7 +7,7 @@ use reifydb_model::{error::diagnostic::engine::admin_session_required, internal_
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::instruction::Instruction;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
-use reifydb_value::{error::ValueError, params::Params};
+use reifydb_value::{error::ValueError, fragment::Fragment, params::Params};
 
 use crate::vm::{
 	instruction::ddl::{
@@ -30,14 +30,28 @@ use crate::vm::{
 			windowed_view_group::create_deferred_windowed_view_group,
 		},
 		drop::{
-			authentication::drop_authentication, authentication_method::drop_authentication_method,
-			binding::drop_binding, dictionary::drop_dictionary,
-			durable_subscription::drop_durable_subscription, handler::drop_handler,
-			identity::drop_identity, identity_attribute::drop_identity_attribute,
-			namespace::drop_namespace, policy::drop_policy, procedure::drop_procedure, queue::drop_queue,
-			relationship::drop_relationship, ringbuffer::drop_ringbuffer, role::drop_role,
-			series::drop_series, sink::drop_sink, source::drop_source, sumtype::drop_sumtype,
-			table::drop_table, test::drop_test, view::drop_view,
+			authentication::drop_authentication,
+			authentication_method::drop_authentication_method,
+			binding::drop_binding,
+			dictionary::drop_dictionary,
+			durable_subscription::drop_durable_subscription,
+			handler::drop_handler,
+			identity::drop_identity,
+			identity_attribute::drop_identity_attribute,
+			namespace::drop_namespace,
+			policy::drop_policy,
+			procedure::drop_procedure,
+			queue::drop_queue,
+			relationship::drop_relationship,
+			ringbuffer::drop_ringbuffer,
+			role::drop_role,
+			series::drop_series,
+			sink::drop_sink,
+			source::drop_source,
+			sumtype::drop_sumtype,
+			table::drop_table,
+			test::drop_test,
+			view::{drop_view, refuse_subscription_queue},
 			windowed_view_group::drop_windowed_view_group,
 		},
 		grant::grant,
@@ -64,6 +78,19 @@ pub(crate) fn ddl_requires_admin_txn() -> ValueError {
 	ValueError(Box::new(admin_session_required("DDL operations require an admin transaction")))
 }
 
+fn refuse_system_object(
+	services: &Services,
+	txn: &mut AdminTransaction,
+	namespace: &str,
+	name: &Fragment,
+) -> Result<(), ValueError> {
+	let mut txn = Transaction::Admin(txn);
+	match services.catalog.find_namespace_by_name(&mut txn, namespace)? {
+		Some(found) => services.catalog.reject_system_namespace(&mut txn, found.id(), name),
+		None => Ok(()),
+	}
+}
+
 impl Vm {
 	pub(crate) fn exec_ddl<F>(
 		&mut self,
@@ -78,6 +105,23 @@ impl Vm {
 		let result = handler(services, txn)?;
 		self.stack.push(result);
 		Ok(())
+	}
+
+	fn exec_ddl_on<F>(
+		&mut self,
+		services: &Arc<Services>,
+		tx: &mut Transaction<'_>,
+		namespace: &str,
+		name: &Fragment,
+		handler: F,
+	) -> Result<(), ValueError>
+	where
+		F: FnOnce(&Services, &mut AdminTransaction) -> Result<Variable, ValueError>,
+	{
+		self.exec_ddl(services, tx, |s, t| {
+			refuse_system_object(s, t, namespace, name)?;
+			handler(s, t)
+		})
 	}
 
 	pub(crate) fn exec_ddl_with_symbols<F>(
@@ -196,14 +240,22 @@ impl Vm {
 			Instruction::Revoke(n) => self.exec_ddl(services, tx, |s, t| revoke(s, t, n.clone()))?,
 
 			Instruction::AlterTable(n) => {
-				self.exec_ddl(services, tx, |s, t| execute_alter_table(s, t, n.clone()))?
+				self.exec_ddl_on(services, tx, n.namespace.name(), &n.table, |s, t| {
+					execute_alter_table(s, t, n.clone())
+				})?
 			}
 			Instruction::AlterRemoteNamespace(n) => {
-				self.exec_ddl(services, tx, |s, t| alter_remote_namespace(s, t, n.clone()))?
+				self.exec_ddl_on(services, tx, n.namespace.text(), &n.namespace, |s, t| {
+					alter_remote_namespace(s, t, n.clone())
+				})?
 			}
-			Instruction::AlterSequence(n) => {
-				self.exec_ddl(services, tx, |s, t| alter_table_sequence(s, t, n.clone()))?
-			}
+			Instruction::AlterSequence(n) => self.exec_ddl_on(
+				services,
+				tx,
+				n.sequence.namespace().name(),
+				n.sequence.identifier(),
+				|s, t| alter_table_sequence(s, t, n.clone()),
+			)?,
 			Instruction::AlterIdentity(n) => {
 				self.exec_ddl(services, tx, |s, t| alter_identity(s, t, n.clone(), params))?
 			}
@@ -214,44 +266,85 @@ impl Vm {
 			Instruction::DropNamespace(n) => {
 				self.exec_ddl(services, tx, |s, t| drop_namespace(s, t, n.clone()))?
 			}
-			Instruction::DropTable(n) => self.exec_ddl(services, tx, |s, t| drop_table(s, t, n.clone()))?,
-			Instruction::DropView(n) => self.exec_ddl(services, tx, |s, t| drop_view(s, t, n.clone()))?,
-			Instruction::DropRingBuffer(n) => {
-				self.exec_ddl(services, tx, |s, t| drop_ringbuffer(s, t, n.clone()))?
+			Instruction::DropTable(n) => {
+				self.exec_ddl_on(services, tx, n.namespace_name.text(), &n.table_name, |s, t| {
+					drop_table(s, t, n.clone())
+				})?
 			}
-			Instruction::DropQueue(n) => self.exec_ddl(services, tx, |s, t| drop_queue(s, t, n.clone()))?,
+			Instruction::DropView(n) => self.exec_ddl(services, tx, |s, t| {
+				refuse_subscription_queue(s, t, n)?;
+				refuse_system_object(s, t, n.namespace_name.text(), &n.view_name)?;
+				drop_view(s, t, n.clone())
+			})?,
+			Instruction::DropRingBuffer(n) => {
+				self.exec_ddl_on(services, tx, n.namespace_name.text(), &n.ringbuffer_name, |s, t| {
+					drop_ringbuffer(s, t, n.clone())
+				})?
+			}
+			Instruction::DropQueue(n) => {
+				self.exec_ddl_on(services, tx, n.namespace_name.text(), &n.queue_name, |s, t| {
+					drop_queue(s, t, n.clone())
+				})?
+			}
 			Instruction::DropSeries(n) => {
-				self.exec_ddl(services, tx, |s, t| drop_series(s, t, n.clone()))?
+				self.exec_ddl_on(services, tx, n.namespace_name.text(), &n.series_name, |s, t| {
+					drop_series(s, t, n.clone())
+				})?
 			}
 			Instruction::DropDictionary(n) => {
-				self.exec_ddl(services, tx, |s, t| drop_dictionary(s, t, n.clone()))?
+				self.exec_ddl_on(services, tx, n.namespace_name.text(), &n.dictionary_name, |s, t| {
+					drop_dictionary(s, t, n.clone())
+				})?
 			}
 			Instruction::DropSumType(n) => {
-				self.exec_ddl(services, tx, |s, t| drop_sumtype(s, t, n.clone()))?
+				self.exec_ddl_on(services, tx, n.namespace_name.text(), &n.sumtype_name, |s, t| {
+					drop_sumtype(s, t, n.clone())
+				})?
 			}
 			Instruction::DropSource(n) => {
-				self.exec_ddl(services, tx, |s, t| drop_source(s, t, n.clone()))?
+				self.exec_ddl_on(services, tx, n.namespace.name(), &n.name, |s, t| {
+					drop_source(s, t, n.clone())
+				})?
 			}
-			Instruction::DropSink(n) => self.exec_ddl(services, tx, |s, t| drop_sink(s, t, n.clone()))?,
+			Instruction::DropSink(n) => {
+				self.exec_ddl_on(services, tx, n.namespace.name(), &n.name, |s, t| {
+					drop_sink(s, t, n.clone())
+				})?
+			}
 			Instruction::DropWindowedViewGroup(n) => {
-				self.exec_ddl(services, tx, |s, t| drop_windowed_view_group(s, t, n.clone()))?
+				self.exec_ddl_on(services, tx, n.namespace.name(), &n.group, |s, t| {
+					drop_windowed_view_group(s, t, n.clone())
+				})?
 			}
 			Instruction::DropDurableSubscription(n) => {
-				self.exec_ddl(services, tx, |s, t| drop_durable_subscription(s, t, n.clone()))?
+				self.exec_ddl_on(services, tx, n.namespace.name(), &n.subscription, |s, t| {
+					drop_durable_subscription(s, t, n.clone())
+				})?
 			}
 			Instruction::DropProcedure(n) => {
-				self.exec_ddl(services, tx, |s, t| drop_procedure(s, t, n.clone()))?
+				self.exec_ddl_on(services, tx, n.namespace_name.text(), &n.procedure_name, |s, t| {
+					drop_procedure(s, t, n.clone())
+				})?
 			}
 			Instruction::DropHandler(n) => {
-				self.exec_ddl(services, tx, |s, t| drop_handler(s, t, n.clone()))?
+				self.exec_ddl_on(services, tx, n.namespace_name.text(), &n.handler_name, |s, t| {
+					drop_handler(s, t, n.clone())
+				})?
 			}
-			Instruction::DropTest(n) => self.exec_ddl(services, tx, |s, t| drop_test(s, t, n.clone()))?,
+			Instruction::DropTest(n) => {
+				self.exec_ddl_on(services, tx, n.namespace_name.text(), &n.test_name, |s, t| {
+					drop_test(s, t, n.clone())
+				})?
+			}
 			Instruction::DropBinding(n) => {
-				self.exec_ddl(services, tx, |s, t| drop_binding(s, t, n.clone()))?
+				self.exec_ddl_on(services, tx, n.namespace.name(), &n.name, |s, t| {
+					drop_binding(s, t, n.clone())
+				})?
 			}
-			Instruction::DropRelationship(n) => {
-				self.exec_ddl(services, tx, |s, t| drop_relationship(s, t, n.clone()))?
-			}
+			Instruction::DropRelationship(n) => self.exec_ddl(services, tx, |s, t| {
+				s.catalog.reject_system_namespace(&mut Transaction::Admin(t), n.namespace, &n.name)?;
+				drop_relationship(s, t, n.clone())
+			})?,
 			Instruction::DropIdentity(n) => {
 				self.exec_ddl(services, tx, |s, t| drop_identity(s, t, n.clone()))?
 			}
