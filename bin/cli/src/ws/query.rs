@@ -5,12 +5,7 @@ use std::error::Error;
 
 use reifydb_client::{Frame, WireFormat, WsClient};
 
-pub async fn execute_query(
-	host: &str,
-	port: u16,
-	token: Option<String>,
-	statements: &str,
-) -> Result<(), Box<dyn Error>> {
+pub async fn execute_query(host: &str, port: u16, token: Option<String>, rql: &str) -> Result<(), Box<dyn Error>> {
 	let mut client = WsClient::connect(&format!("ws://{}:{}", host, port), WireFormat::Frames)
 		.await
 		.map_err(|e| format!("Failed to connect to WebSocket server: {}", e))?;
@@ -19,22 +14,13 @@ pub async fn execute_query(
 		client.authenticate(token).await.map_err(|e| format!("Failed to authenticate: {}", e))?;
 	}
 
-	let stmts: Vec<&str> = statements.split(';').map(|s| s.trim()).filter(|s| !s.is_empty()).collect();
+	println!("=== Statement ===");
+	println!("{}\n", rql);
 
-	println!("Executing {} statement(s)...\n", stmts.len());
+	let result = client.query(rql, None).await.map_err(|e| format!("Failed to execute statement: {}", e))?;
 
-	for (i, stmt) in stmts.iter().enumerate() {
-		println!("=== Statement {} ===", i + 1);
-		println!("{}\n", stmt);
-
-		let result = client
-			.query(stmt, None)
-			.await
-			.map_err(|e| format!("Failed to execute statement {}: {}", i + 1, e))?;
-
-		print_query_result(&result);
-		println!();
-	}
+	print_query_result(&result);
+	println!();
 
 	client.close().await?;
 
