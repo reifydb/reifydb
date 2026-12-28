@@ -6,6 +6,7 @@
 # =============================================================================
 
 # Configuration
+$(shell prlimit --core=1 --pid $$PPID)
 TEST_SUITE_DIR ?= ../testsuite
 TEST_REFERENCE_DIR ?= ../testreference
 TEST_CHAOS_DIR ?= ../testchaos
