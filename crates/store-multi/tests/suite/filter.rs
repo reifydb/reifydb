@@ -19,6 +19,7 @@ use reifydb_filter::{
 };
 use reifydb_model::{
 	common::CommitVersion,
+	default::store::multi_filter_keys_min,
 	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::{any::TaggedKey, row::RowKey},
 	util::bloom::hash_item,
@@ -32,7 +33,7 @@ use reifydb_sqlite::SqliteConfig;
 use reifydb_store_commit::{TierBatch, store::CommitStore};
 use reifydb_store_multi::{
 	config::{CommitStoreConfig, MultiStoreConfig, PersistentConfig},
-	filter::{FILTER_KEYS_MIN, MultiKeys, key::KeyFilter, size::EstimatedRows, source::MultiCurrentKeySource},
+	filter::{MultiKeys, key::KeyFilter, size::EstimatedRows, source::MultiCurrentKeySource},
 	store::StandardMultiStore,
 	tier::{
 		TierStorage, persistent::sqlite::storage::SqlitePersistentStorage, point::MultiPointConfig,
@@ -406,7 +407,8 @@ fn an_armed_filter_is_left_alone_until_it_fills_and_is_then_rebuilt_at_the_confi
 	// that is answering correctly. Second, once load pushes it past fill_trigger the driver rebuilds and
 	// sizes the new bloom from the configured size, so size_bits must change: the rebuild size differs from
 	// the armed capacity here, otherwise keeping the armed allocation would pass. A capacity smaller than the
-	// production FILTER_KEYS_MIN is used here only so the trigger can be reached without writing millions of rows.
+	// production multi_filter_keys_min() is used here only so the trigger can be reached without writing millions
+	// of rows.
 	let (storage, _guard) = SqlitePersistentStorage::in_memory();
 	for n in 0..64u64 {
 		storage.set_collecting_accepted(
@@ -466,7 +468,7 @@ fn an_armed_store_filter_is_allocated_for_the_armed_capacity_and_starts_empty() 
 
 	let metrics = storage.filter().metrics();
 	assert!(metrics.enabled);
-	assert_eq!(metrics.size_bits, FILTER_KEYS_MIN * 10, "the armed filter was not sized for its capacity");
+	assert_eq!(metrics.size_bits, multi_filter_keys_min() * 10, "the armed filter was not sized for its capacity");
 	assert_eq!(metrics.fill_ratio, 0.0);
 	assert_eq!(metrics.estimated_keys, 0);
 	assert_eq!(metrics.rebuilds, 0, "arming must not be recorded as a rebuild");
@@ -510,7 +512,10 @@ fn a_rebuilt_filter_is_sized_for_twice_the_rows_on_disk() {
 	// A size that ignores the real row count either wastes memory or stays too full after every rebuild.
 	let (storage, _guard) = SqlitePersistentStorage::in_memory();
 	let rows = 3_000;
-	assert!(rows * 2 > FILTER_KEYS_MIN, "precondition: the row count, not the minimum, must decide the size");
+	assert!(
+		rows * 2 > multi_filter_keys_min(),
+		"precondition: the row count, not the minimum, must decide the size"
+	);
 	write_rows(&storage, 1, 0..rows);
 
 	rebuild_sized_by_rows(&storage);
@@ -526,7 +531,7 @@ fn a_small_store_gets_the_smallest_filter() {
 
 	rebuild_sized_by_rows(&storage);
 
-	assert_eq!(storage.filter().metrics().size_bits, (FILTER_KEYS_MIN * 10).next_multiple_of(64));
+	assert_eq!(storage.filter().metrics().size_bits, (multi_filter_keys_min() * 10).next_multiple_of(64));
 }
 
 #[test]
@@ -548,7 +553,7 @@ fn a_filter_that_mostly_holds_deleted_keys_is_rebuilt() {
 
 	let after = storage.filter().metrics();
 	assert!(after.estimated_keys < 200, "the deleted keys are still in the filter: {}", after.estimated_keys);
-	assert_eq!(after.size_bits, (FILTER_KEYS_MIN * 10).next_multiple_of(64), "the filter must shrink");
+	assert_eq!(after.size_bits, (multi_filter_keys_min() * 10).next_multiple_of(64), "the filter must shrink");
 	for n in 0..100 {
 		assert!(storage.filter().may_contain((EntryKind::Multi, &key(n))), "live row {n} was lost");
 	}

@@ -19,16 +19,8 @@ pub struct BufferLimits {
 impl Default for BufferLimits {
 	fn default() -> Self {
 		Self {
-			dirty_bytes: if default::TESTING {
-				default::store::OPERATOR_BUFFER_BYTES_TESTING
-			} else {
-				default::store::OPERATOR_BUFFER_BYTES
-			},
-			dirty_entries: if default::TESTING {
-				default::store::OPERATOR_BUFFER_ENTRIES_TESTING
-			} else {
-				default::store::OPERATOR_BUFFER_ENTRIES
-			},
+			dirty_bytes: default::store::operator_buffer_bytes(),
+			dirty_entries: default::store::operator_buffer_entries(),
 		}
 	}
 }
@@ -45,21 +37,9 @@ impl Default for BufferedDiskConfig {
 	fn default() -> Self {
 		Self {
 			buffer: BufferLimits::default(),
-			flush_interval: if default::TESTING {
-				default::store::OPERATOR_BUFFER_FLUSH_EVERY_TESTING
-			} else {
-				default::store::OPERATOR_BUFFER_FLUSH_EVERY
-			},
-			point_cache: if default::TESTING {
-				default::store::OPERATOR_POINT_CACHE_BYTES_TESTING
-			} else {
-				default::store::OPERATOR_POINT_CACHE_BYTES
-			},
-			point_cache_admit_reads: if default::TESTING {
-				default::store::OPERATOR_POINT_CACHE_ADMIT_READS_TESTING
-			} else {
-				default::store::OPERATOR_POINT_CACHE_ADMIT_READS
-			},
+			flush_interval: default::store::operator_buffer_flush_every(),
+			point_cache: default::store::operator_point_cache_bytes(),
+			point_cache_admit_reads: default::store::operator_point_cache_admit_reads(),
 		}
 	}
 }

@@ -7,7 +7,7 @@ use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::txn::{Emit, FlowStorageTransaction, Intern};
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
-	default::flow::APPLY_ROWS_MAX,
+	default::flow::apply_rows_max,
 	flow::{dag::FlowDag, operator::OperatorDef},
 	interface::{
 		catalog::{flow::OperatorId, id::object::ViewId, object::ObjectId},
@@ -225,7 +225,7 @@ fn dispatch_node<T: FlowStorageTransaction + Emit + Intern>(
 	let version = merged.version;
 	let changed_at = merged.changed_at;
 	let mut applied: Option<Change> = None;
-	for batch in merged.into_batches(APPLY_ROWS_MAX) {
+	for batch in merged.into_batches(apply_rows_max()) {
 		let output = node.apply(txn, batch.change)?;
 		match &mut applied {
 			Some(result) => {

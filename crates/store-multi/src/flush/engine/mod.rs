@@ -37,13 +37,6 @@ use tracing::{debug, instrument};
 
 use crate::tier::{persistent::MultiPersistentTier, point::MultiPointTier, range::MultiRangeTier};
 
-#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-pub const FLUSH_BYTE_BUDGET: ByteSize = if default::TESTING {
-	default::store::MULTI_FLUSH_BUDGET_TESTING
-} else {
-	default::store::MULTI_FLUSH_BUDGET
-};
-
 #[derive(Default)]
 pub struct FlushEngineState {
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
@@ -151,7 +144,7 @@ impl FlushEngine {
 		guard.resume_keys.clear();
 		if let Some(cutoff) = self.eviction_cutoff() {
 			while self
-				.sweep_once(&mut guard, cutoff, FLUSH_BYTE_BUDGET)
+				.sweep_once(&mut guard, cutoff, default::store::multi_flush_budget())
 				.expect("flush sweep: persist failed on a live persistent tier")
 				.0
 				.is_yielded()
@@ -167,7 +160,7 @@ impl FlushEngine {
 		let mut guard = self.sweep_lock.lock();
 		guard.resume_keys.clear();
 		while self
-			.sweep_once(&mut guard, cutoff, FLUSH_BYTE_BUDGET)
+			.sweep_once(&mut guard, cutoff, default::store::multi_flush_budget())
 			.expect("flush sweep: persist failed on a live persistent tier")
 			.0
 			.is_yielded()

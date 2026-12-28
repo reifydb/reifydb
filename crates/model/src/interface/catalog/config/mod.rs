@@ -5,7 +5,8 @@ use std::{fmt, str::FromStr};
 
 use reifydb_value::value::{Value, duration::Duration, value_type::ValueType};
 
-use crate::common::CommitVersion;
+use crate::{common::CommitVersion, default};
+
 mod description;
 mod metadata;
 mod validate;
@@ -42,7 +43,7 @@ pub enum ConfigProfile {
 }
 
 pub fn active_config_profile() -> ConfigProfile {
-	if cfg!(feature = "testing") {
+	if default::testing() {
 		ConfigProfile::Testing
 	} else {
 		ConfigProfile::Production

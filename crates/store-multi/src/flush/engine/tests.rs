@@ -14,6 +14,7 @@ use std::{
 
 use reifydb_core::interface::store::{EntryLayout, storage_key};
 use reifydb_model::{
+	default::store::multi_flush_budget,
 	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::row::RowKey,
 };
@@ -173,7 +174,7 @@ fn a_pinned_cutoff_reports_the_entries_it_could_not_release() {
 		write(&actor.commit, kind, &ek(&format!("k{i}")), 10 + i, "v");
 	}
 
-	let outcome = actor.sweep_slice(FLUSH_BYTE_BUDGET);
+	let outcome = actor.sweep_slice(multi_flush_budget());
 
 	assert_eq!(outcome.reclaimed, 0, "nothing is below the pinned cutoff, so nothing can be reclaimed");
 	assert_eq!(
@@ -196,7 +197,7 @@ fn a_cutoff_that_can_release_reports_what_it_reclaimed() {
 		write(&actor.commit, kind, &ek(&format!("k{i}")), 10 + i, "v");
 	}
 
-	let outcome = actor.sweep_slice(FLUSH_BYTE_BUDGET);
+	let outcome = actor.sweep_slice(multi_flush_budget());
 
 	assert!(outcome.reclaimed > 0, "entries below the cutoff must count as work done");
 	assert_eq!(outcome.backlog, 0, "a drained buffer reports no backlog");
@@ -1025,7 +1026,7 @@ impl FlushEngine {
 		let mut guard = self.sweep_lock.lock();
 		guard.resume_keys.clear();
 		while self
-			.sweep_once(&mut guard, cutoff, FLUSH_BYTE_BUDGET)
+			.sweep_once(&mut guard, cutoff, multi_flush_budget())
 			.expect("flush sweep: persist failed on a live persistent tier")
 			.0
 			.is_yielded()

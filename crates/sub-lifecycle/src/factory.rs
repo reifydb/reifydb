@@ -190,7 +190,7 @@ impl SubsystemFactory for LifecycleSubsystemFactory {
 			registry.register(Box::new(Measured::new(
 				CommitLogCheckpointTask::new(
 					checkpoint,
-					default::store::COMMIT_LOG_CHECKPOINT_INTERVAL,
+					default::store::commit_log_checkpoint_interval(),
 				),
 				plane.clone(),
 			)));

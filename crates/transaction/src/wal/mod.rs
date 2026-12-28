@@ -17,7 +17,7 @@ use reifydb_core::{
 };
 use reifydb_model::{
 	common::CommitVersion,
-	default::{query::ORACLE_LSN_STEP, wal::SEGMENT_BYTES},
+	default::{query::oracle_lsn_step, wal::segment_bytes},
 	delta::Delta,
 	interface::catalog::{flow::OperatorId, id::durability::Durability},
 	key::operator::state::GroupStateKey,
@@ -176,7 +176,7 @@ impl Default for WalConfigurator {
 	fn default() -> Self {
 		Self {
 			mode: WalMode::default(),
-			segment_bytes: SEGMENT_BYTES,
+			segment_bytes: segment_bytes(),
 		}
 	}
 }
@@ -316,7 +316,7 @@ pub fn replay(
 		if version > saved_through {
 			let persistent = record.deltas.into_iter().filter(is_persistent).collect();
 			store.set(version, classify_deltas(&CowVec::new(persistent)));
-			note_lsn(&mut lsns, version, replayed.lsn, ORACLE_LSN_STEP);
+			note_lsn(&mut lsns, version, replayed.lsn, oracle_lsn_step());
 		}
 	}
 	Recovery {

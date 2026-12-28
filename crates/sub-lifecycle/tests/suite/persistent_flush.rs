@@ -14,6 +14,7 @@ use reifydb_core::interface::store::{MultiVersionCommit, WalCheckpoint};
 use reifydb_model::{
 	common::CommitVersion,
 	default,
+	default::store::multi_flush_budget,
 	delta::{Delta, SetPre},
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},
@@ -23,7 +24,7 @@ use reifydb_model::{
 	lifecycle::{floor::FlushFloor, progress::Progress, task::LifecycleTask},
 };
 use reifydb_runtime::{context::clock::Clock, version_epoch::VersionEpoch};
-use reifydb_store_multi::{flush::engine::FLUSH_BYTE_BUDGET, store::StandardMultiStore};
+use reifydb_store_multi::store::StandardMultiStore;
 use reifydb_sub_lifecycle::{
 	plane::{LifecyclePlane, resolver::FloorSource},
 	store::flush::PersistentFlushTask,
@@ -149,7 +150,7 @@ fn the_catalog_default_budget_matches_the_engine_compiled_fallback() {
 	// silently different sizes.
 	assert_eq!(
 		ConfigKey::MultiFlushSliceBytes.value_default(),
-		Value::Uint64(FLUSH_BYTE_BUDGET.as_bytes()),
+		Value::Uint64(multi_flush_budget().as_bytes()),
 		"the catalog default and the engine fallback must be the same number of bytes"
 	);
 	assert_eq!(

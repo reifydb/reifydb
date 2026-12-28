@@ -7,7 +7,7 @@ use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::txn::Intern;
 use reifydb_model::{
 	common::ChangeVersion,
-	default::flow::APPLY_ROWS_MAX,
+	default::flow::apply_rows_max,
 	flow::{dag::FlowDag, operator::FlowNode},
 	interface::{
 		catalog::flow::{FlowId, OperatorId},
@@ -180,7 +180,7 @@ impl FlowEngineInner {
 		for ChangeBatch {
 			place,
 			change: batch,
-		} in change.into_batches(APPLY_ROWS_MAX)
+		} in change.into_batches(apply_rows_max())
 		{
 			let output = match &mut node {
 				Node::Operator(operator) => {

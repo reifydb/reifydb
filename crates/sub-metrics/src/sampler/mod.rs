@@ -54,12 +54,6 @@ use crate::{
 mod engine_rows;
 mod store_rows;
 
-const SMAPS_INTERVAL: Duration = if default::TESTING {
-	default::metrics::SMAPS_INTERVAL_TESTING
-} else {
-	default::metrics::SMAPS_INTERVAL
-};
-
 pub enum SamplerMessage {
 	Tick {
 		ack: Option<Reply<()>>,
@@ -90,7 +84,8 @@ fn smaps_due(last: Option<DateTime>, now: DateTime) -> bool {
 		None => true,
 		Some(last) => {
 			now.to_nanos().saturating_sub(last.to_nanos())
-				>= i64::try_from(SMAPS_INTERVAL.to_std().as_nanos()).unwrap_or(i64::MAX)
+				>= i64::try_from(default::metrics::smaps_interval().to_std().as_nanos())
+					.unwrap_or(i64::MAX)
 		}
 	}
 }

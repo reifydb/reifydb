@@ -33,7 +33,7 @@ pub fn query_budget(services: &Services) -> Arc<MemoryBudget> {
 
 pub fn held_memory(services: &Services) -> HeldMemory {
 	let limit = ByteSize::from_bytes(services.catalog.get_config_uint64(ConfigKey::QueryBytes));
-	HeldMemory::limited(limit.max(default::query::HELD_MEMORY_LIMIT_MIN))
+	HeldMemory::limited(limit.max(default::query::held_memory_limit_min()))
 }
 
 pub(crate) fn charge_query_memory_bytes(

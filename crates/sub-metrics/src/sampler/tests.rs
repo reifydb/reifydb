@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_core::marker::{LATENCY_DIGEST_ACCURACY_PPM, ViewLatency};
-use reifydb_model::interface::catalog::id::object::ViewId;
+use reifydb_model::{default::metrics::smaps_interval, interface::catalog::id::object::ViewId};
 use reifydb_value::value::{digest::Digest, value_type::scalar::ScalarType};
 
 use super::*;
@@ -12,7 +12,7 @@ use crate::sampler::engine_rows::latency_measures;
 fn smaps_is_read_on_the_first_tick_then_only_once_its_interval_has_passed() {
 	let start = DateTime::from_nanos(1_000_000_000_000);
 	let at = |seconds: i64| DateTime::from_nanos(start.to_nanos() + seconds * 1_000_000_000);
-	let interval = SMAPS_INTERVAL.to_std().as_secs() as i64;
+	let interval = smaps_interval().to_std().as_secs() as i64;
 
 	assert!(smaps_due(None, start));
 	assert!(!smaps_due(Some(start), at(10)));

@@ -4,8 +4,9 @@
 use std::fmt::{self, Debug, Formatter};
 
 use reifydb_filter::{size::FilterSize, size_keys::SizeKeys};
+use reifydb_model::default::store::multi_filter_keys_min;
 
-use crate::{filter::FILTER_KEYS_MIN, tier::persistent::sqlite::storage::SqlitePersistentStorage};
+use crate::tier::persistent::sqlite::storage::SqlitePersistentStorage;
 
 const HEADROOM: u64 = 2;
 
@@ -33,7 +34,7 @@ impl Debug for EstimatedRows {
 
 impl FilterSize for EstimatedRows {
 	fn size_keys(&self) -> SizeKeys {
-		SizeKeys::new((self.rows() * HEADROOM).max(FILTER_KEYS_MIN))
+		SizeKeys::new((self.rows() * HEADROOM).max(multi_filter_keys_min()))
 	}
 
 	fn live_keys(&self) -> Option<u64> {

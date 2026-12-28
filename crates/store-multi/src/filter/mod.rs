@@ -9,15 +9,9 @@ pub mod source;
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::interface::store::EntryKind;
-use reifydb_model::{default, util::bloom::hash_item};
+use reifydb_model::util::bloom::hash_item;
 
 use crate::filter::key::FilterDomain;
-
-pub const FILTER_KEYS_MIN: u64 = if default::TESTING {
-	default::store::MULTI_FILTER_KEYS_MIN_TESTING
-} else {
-	default::store::MULTI_FILTER_KEYS_MIN
-};
 
 pub struct MultiKeys;
 

@@ -18,8 +18,8 @@ use std::sync::{
 
 use reifydb_core::interface::store::EntryKind;
 use reifydb_model::{
-	common::CommitVersion, error::diagnostic::internal::internal, interface::catalog::storage::StorageId,
-	metrics::page_cache::PageCacheMetrics,
+	common::CommitVersion, default::store::multi_filter_keys_min, error::diagnostic::internal::internal,
+	interface::catalog::storage::StorageId, metrics::page_cache::PageCacheMetrics,
 };
 use reifydb_runtime::sync::{
 	map::Map,
@@ -35,7 +35,7 @@ use rusqlite::{Connection, Error as SqliteError, Error, Transaction};
 use tracing::{instrument, warn};
 
 use crate::{
-	filter::{FILTER_KEYS_MIN, MultiKeys, key::KeyFilter},
+	filter::{MultiKeys, key::KeyFilter},
 	tier::persistent::{
 		EstimatedTableSize,
 		sqlite::{
@@ -181,7 +181,7 @@ impl SqlitePersistentStorage {
 		let filter = if any_current_row(&conn) {
 			KeyFilter::<MultiKeys>::new()
 		} else {
-			KeyFilter::<MultiKeys>::armed(FILTER_KEYS_MIN)
+			KeyFilter::<MultiKeys>::armed(multi_filter_keys_min())
 		};
 
 		let samples = Samples::load(&conn);
