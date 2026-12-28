@@ -225,13 +225,15 @@ impl ActorSystem {
 		let rxs = mem::take(&mut *self.inner.done_rxs.lock());
 		self.shutdown();
 		let deadline = time::Instant::now() + Duration::from_secs(5);
+		let mut stopped = Ok(());
 		for rx in rxs.into_values() {
 			loop {
 				let remaining = deadline.saturating_duration_since(time::Instant::now());
 				match rx.recv_timeout(remaining) {
 					Ok(Ok(())) => {}
 					Ok(Err(name)) => {
-						return Err(JoinError::new(format!("actor {name} panicked")));
+						stopped = stopped
+							.and(Err(JoinError::new(format!("actor {name} panicked"))));
 					}
 					Err(CcRecvTimeoutError::Disconnected) => break,
 					Err(CcRecvTimeoutError::Timeout) => {
@@ -242,7 +244,7 @@ impl ActorSystem {
 				}
 			}
 		}
-		Ok(())
+		stopped
 	}
 
 	pub fn scheduler(&self) -> &SchedulerHandle {

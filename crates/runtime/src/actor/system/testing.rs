@@ -25,6 +25,10 @@ impl TestingSystem {
 		Self(Some(system))
 	}
 
+	pub fn stop(&self) -> Result<(), JoinError> {
+		stop(self)
+	}
+
 	pub fn detach(mut self) {
 		let system = self.0.take();
 		if cfg!(any(reifydb_dst, reifydb_single_threaded)) {

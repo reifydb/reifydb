@@ -505,6 +505,57 @@ fn a_dropped_testing_system_stops_its_actors_and_lets_go_of_what_they_hold() {
 }
 
 #[test]
+fn a_testing_system_with_a_panicked_actor_still_waits_for_all_the_others() {
+	// Giving up at the first panic lets the other actors outlive the test, and with them the files they hold.
+	struct SlowToGo(#[allow(dead_code)] Arc<()>);
+
+	impl Drop for SlowToGo {
+		fn drop(&mut self) {
+			thread::sleep(Duration::from_millis(20));
+		}
+	}
+
+	struct Worker {
+		#[allow(dead_code)]
+		held: SlowToGo,
+		panics: Option<sync::mpsc::Sender<()>>,
+	}
+
+	impl Actor for Worker {
+		type State = ();
+		type Message = ();
+
+		fn init(&self, _ctx: &Context<Self::Message>) -> Self::State {}
+
+		fn handle(&self, _state: &mut Self::State, _msg: (), _ctx: &Context<Self::Message>) -> Directive {
+			let Some(reached) = &self.panics else {
+				return Directive::Continue;
+			};
+			reached.send(()).unwrap();
+			panic!("this worker is told to fail");
+		}
+	}
+
+	let held = Arc::new(());
+	let worker = |panics| Worker {
+		held: SlowToGo(held.clone()),
+		panics,
+	};
+	let system = ActorSystem::testing(Clock::Real);
+	let (reached, failing_now) = sync::mpsc::channel();
+	let failing = system.spawn_signal("failing", worker(Some(reached)));
+	for _ in 0..8 {
+		system.spawn_signal("healthy", worker(None));
+	}
+	failing.actor_ref().send(()).unwrap();
+	failing_now.recv_timeout(Duration::from_secs(5)).expect("the failing worker handles its message");
+
+	let stopped = system.stop().expect_err("a panicked actor must be reported");
+	assert!(stopped.to_string().contains("failing"), "the error must name the panicked actor: {stopped}");
+	assert_eq!(Arc::strong_count(&held), 1, "every actor must have dropped what it held");
+}
+
+#[test]
 fn a_detached_testing_system_keeps_running_until_it_is_shut_down() {
 	// The parent must own a detached system, otherwise a store handed out alone dies on first use.
 	let system = ActorSystem::testing(Clock::Real);
