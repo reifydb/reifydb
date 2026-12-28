@@ -753,6 +753,7 @@ fn collect_embedded(sub: &EphemeralSubscription) -> Vec<StagedBatch> {
 				op: frame.op.unwrap_or(ChangeOp::Insert),
 				layout: frame.layout,
 				rows: frame.rows,
+				numbers: None,
 				lease: None,
 			}));
 		}

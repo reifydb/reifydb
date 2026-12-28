@@ -152,6 +152,7 @@ fn stage(id: EphemeralSubscriptionId, values: &[u8]) -> HashMap<EphemeralSubscri
 					op: ChangeOp::Insert,
 					layout,
 					rows,
+					numbers: None,
 					lease: None,
 				}]
 			})

@@ -42,6 +42,7 @@ fn deliver(
 			op,
 			layout: Arc::new(layout),
 			rows,
+			numbers: None,
 			lease: None,
 		}],
 	)

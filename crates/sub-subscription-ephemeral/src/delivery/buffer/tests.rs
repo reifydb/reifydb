@@ -330,3 +330,22 @@ fn a_larger_rows_max_leaves_room_after_the_start() {
 	assert_eq!(insert(&mut buffer, &[6, 7]), vec![(ChangeOp::Insert, vec![6, 7])]);
 	assert_eq!(buffer.held(), 3);
 }
+
+#[test]
+fn every_sent_row_carries_its_own_row_number() {
+	// Without the numbers, waiting commits cannot be merged, shifted by one, the wrong rows are.
+	let numbers = |commit: StagedCommit| -> Vec<Vec<u64>> {
+		commit.into_iter()
+			.map(|batch| batch.numbers.expect("local rows").iter().map(|number| number.0).collect())
+			.collect()
+	};
+	let events = |rows: &[u64]| rows.iter().map(|&number| RowsEvent::Appeared(row(number))).collect::<Vec<_>>();
+	let mut limited = buffer(None, Some(2));
+	assert_eq!(numbers(limited.apply(events(&[6, 7]))), [[6, 7]]);
+	assert_eq!(numbers(limited.apply(events(&[8]))), [[6], [8]]);
+	let mut unlimited = buffer(None, None);
+	assert_eq!(numbers(unlimited.apply(events(&[6, 7]))), [[6, 7]]);
+	let mut starting = buffer(Some(5), Some(5));
+	starting.apply(events(&[6, 7]));
+	assert_eq!(numbers(starting.finish_start()), [[6, 7]]);
+}

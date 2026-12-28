@@ -117,6 +117,7 @@ fn stage(id: EphemeralSubscriptionId, values: &[i64]) -> HashMap<EphemeralSubscr
 					op: ChangeOp::Insert,
 					layout: Arc::new(layout),
 					rows: vec![Row::new(Default::default(), vec![Value::Int64(value)].into())],
+					numbers: None,
 					lease: None,
 				}]
 			})

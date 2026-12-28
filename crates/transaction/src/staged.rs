@@ -7,7 +7,10 @@ use reifydb_codec::{
 	frame::Frame,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_value::{error::ValueError, value::change_op::ChangeOp};
+use reifydb_value::{
+	error::ValueError,
+	value::{change_op::ChangeOp, row_number::RowNumber},
+};
 
 use crate::multi::lease::VersionLeaseGuard;
 
@@ -16,6 +19,7 @@ pub struct StagedBatch {
 	pub op: ChangeOp,
 	pub layout: Arc<RowLayout>,
 	pub rows: Vec<Row>,
+	pub numbers: Option<Vec<RowNumber>>,
 	pub lease: Option<VersionLeaseGuard>,
 }
 
@@ -25,6 +29,7 @@ impl StagedBatch {
 			op: frame.op?,
 			layout: frame.layout,
 			rows: frame.rows,
+			numbers: None,
 			lease: None,
 		})
 	}

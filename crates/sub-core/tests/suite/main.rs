@@ -4,4 +4,5 @@
 mod cleanup;
 mod delivery;
 mod limits;
+mod merge;
 mod remote_payload;

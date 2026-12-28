@@ -318,12 +318,14 @@ fn stage(commit: &mut StagedCommit, op: ChangeOp, row: &HeldRow) {
 			if batch.op == op
 				&& (Arc::ptr_eq(&batch.layout, &row.layout) || *batch.layout == *row.layout) =>
 		{
-			batch.rows.push(row.row.clone())
+			batch.rows.push(row.row.clone());
+			batch.numbers.get_or_insert_default().push(row.age.row);
 		}
 		_ => commit.push(StagedBatch {
 			op,
 			layout: row.layout.clone(),
 			rows: vec![row.row.clone()],
+			numbers: Some(vec![row.age.row]),
 			lease: None,
 		}),
 	}

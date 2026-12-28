@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashSet, mem, sync::Arc};
+use std::{collections::HashSet, sync::Arc};
 
 use dashmap::DashMap;
 use reifydb_codec::{frame::Frame, wire::RawChangePayload};
@@ -15,11 +15,14 @@ use reifydb_value::{
 use tokio::sync::Notify;
 use tracing::{debug, warn};
 
-use crate::wire_sink::{ChangeDelivery, WireSink};
+use crate::{
+	registry::pending::{EphemeralSubscriptionPending, WarmingBuffer},
+	wire_sink::{ChangeDelivery, WireSink},
+};
 
 mod delivery;
-
-const WARMING_COMMITS_MAX: usize = 1_024;
+pub mod merge;
+mod pending;
 
 pub type ConnectionId = Uuid7;
 
@@ -51,118 +54,6 @@ struct ConnectionState<S: WireSink> {
 	sink: S,
 	dead: bool,
 	ephemeral_subscription_ids: Vec<EphemeralSubscriptionId>,
-}
-
-struct FlushGate {
-	throttle_millis: i64,
-	linger_millis: i64,
-	first_pending_at: Option<i64>,
-	last_sent_at: Option<i64>,
-}
-
-impl FlushGate {
-	fn new(throttle: Duration, linger: Duration) -> Self {
-		Self {
-			throttle_millis: throttle.to_std().as_millis() as i64,
-			linger_millis: linger.to_std().as_millis() as i64,
-			first_pending_at: None,
-			last_sent_at: None,
-		}
-	}
-
-	fn on_pending(&mut self, now: i64) {
-		if self.first_pending_at.is_none() {
-			self.first_pending_at = Some(now);
-		}
-	}
-
-	fn throttle_ok(&self, now: i64) -> bool {
-		match self.last_sent_at {
-			None => true,
-			Some(prev) => now.saturating_sub(prev) >= self.throttle_millis,
-		}
-	}
-
-	fn linger_ok(&self, now: i64) -> bool {
-		match self.first_pending_at {
-			None => false,
-			Some(first) => now.saturating_sub(first) >= self.linger_millis,
-		}
-	}
-
-	fn ready(&self, now: i64) -> bool {
-		self.linger_ok(now) && self.throttle_ok(now)
-	}
-
-	fn remaining_millis(&self, now: i64) -> i64 {
-		let linger_left = match self.first_pending_at {
-			None => i64::MAX,
-			Some(first) => self.linger_millis.saturating_sub(now.saturating_sub(first)),
-		};
-		let throttle_left = match self.last_sent_at {
-			None => 0,
-			Some(prev) => self.throttle_millis.saturating_sub(now.saturating_sub(prev)),
-		};
-		linger_left.max(throttle_left)
-	}
-
-	fn on_flush(&mut self, now: i64) {
-		self.first_pending_at = None;
-		self.last_sent_at = Some(now);
-	}
-}
-
-struct WarmingBuffer {
-	commits: Vec<StagedCommit>,
-	overflowed: bool,
-}
-
-impl WarmingBuffer {
-	fn new() -> Self {
-		Self {
-			commits: Vec::new(),
-			overflowed: false,
-		}
-	}
-
-	fn push(&mut self, commit: StagedCommit) {
-		if self.overflowed {
-			return;
-		}
-		if self.commits.len() >= WARMING_COMMITS_MAX {
-			self.overflowed = true;
-			self.commits.clear();
-			return;
-		}
-		self.commits.push(commit);
-	}
-}
-
-struct EphemeralSubscriptionPending {
-	commits: Vec<StagedCommit>,
-	gate: FlushGate,
-}
-
-impl EphemeralSubscriptionPending {
-	fn new(linger: Duration, throttle: Duration) -> Self {
-		Self {
-			commits: Vec::new(),
-			gate: FlushGate::new(throttle, linger),
-		}
-	}
-
-	fn push(&mut self, commit: StagedCommit, now: i64) {
-		self.gate.on_pending(now);
-		self.commits.push(commit);
-	}
-
-	fn ready(&self, now: i64) -> bool {
-		!self.commits.is_empty() && self.gate.ready(now)
-	}
-
-	fn remaining_millis(&self, now: i64) -> i64 {
-		self.gate.remaining_millis(now)
-	}
 }
 
 pub struct EphemeralSubscriptionRegistry<S: WireSink> {
@@ -316,7 +207,7 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 
 	#[inline]
 	fn end(&self, ephemeral_subscription_id: EphemeralSubscriptionId, cause: CloseCause) -> bool {
-		let Some((_, state)) = self.ephemeral_subscriptions.remove(&ephemeral_subscription_id) else {
+		let Some((_, mut state)) = self.ephemeral_subscriptions.remove(&ephemeral_subscription_id) else {
 			return false;
 		};
 		if !state.remote && !matches!(cause, CloseCause::Requested) {
@@ -327,7 +218,7 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 		};
 		let reason = match cause {
 			CloseCause::Requested => {
-				let commits = state.pending.commits;
+				let commits = state.pending.take();
 				if !commits.is_empty() {
 					let _ = sink
 						.send_change(state.format, vec![(ephemeral_subscription_id, commits)]);
@@ -443,7 +334,7 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 				*next_deadline = Some(next_deadline.map_or(remaining, |d| d.min(remaining)));
 				continue;
 			}
-			let commits = mem::take(&mut state.pending.commits);
+			let commits = state.pending.take();
 			state.pending.gate.on_flush(now);
 			match groups.iter_mut().find(|(connection_id, format, _)| {
 				*connection_id == state.connection_id && *format == state.format

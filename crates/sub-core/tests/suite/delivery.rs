@@ -213,6 +213,7 @@ impl Fixture {
 					op: ChangeOp::Insert,
 					layout,
 					rows,
+					numbers: None,
 					lease: None
 				}]
 			),
@@ -344,6 +345,7 @@ fn a_lagged_ephemeral_subscription_is_closed_and_forgotten() {
 				op: ChangeOp::Insert,
 				layout,
 				rows,
+				numbers: None,
 				lease: None
 			}]
 		),

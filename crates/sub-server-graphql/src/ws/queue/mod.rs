@@ -7,20 +7,21 @@ use reifydb_runtime::{
 	context::clock::{Clock, Instant},
 	sync::mutex::Mutex,
 };
+use reifydb_sub_core::registry::merge::MergedCommit;
 use reifydb_transaction::staged::StagedCommit;
 use reifydb_value::{error::Diagnostic, value::duration::Duration};
 use tokio::sync::Notify;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct QueueLimits {
-	pub commits_max: usize,
+	pub rows_max: usize,
 	pub wait_max: Duration,
 }
 
 impl Default for QueueLimits {
 	fn default() -> Self {
 		Self {
-			commits_max: 1_024,
+			rows_max: 10_000,
 			wait_max: Duration::from_seconds(30).unwrap(),
 		}
 	}
@@ -41,7 +42,7 @@ pub enum Queued {
 
 struct Waiting {
 	since: Instant,
-	commit: StagedCommit,
+	commit: MergedCommit,
 }
 
 struct QueueState {
@@ -77,14 +78,12 @@ impl ChangeQueue {
 		if state.end.is_some() {
 			return false;
 		}
-		let fits = state.waiting.len() + commits.len() <= self.limits.commits_max;
-		if fits {
-			let since = self.clock.instant();
-			state.waiting.extend(commits.into_iter().map(|commit| Waiting {
-				since: since.clone(),
-				commit,
-			}));
+		let alone = state.waiting.is_empty() && commits.len() == 1;
+		let since = self.clock.instant();
+		for commit in commits {
+			state.add(commit, since.clone());
 		}
+		let fits = alone || state.fits(self.limits.rows_max);
 		drop(state);
 		match fits {
 			true => self.ready.notify_one(),
@@ -119,7 +118,7 @@ impl ChangeQueue {
 		}
 		let next = state.waiting.pop_front()?;
 		state.in_work = Some(next.since);
-		Some(Queued::Commit(next.commit))
+		Some(Queued::Commit(next.commit.into_commit()))
 	}
 
 	pub fn sent(&self) {
@@ -130,6 +129,29 @@ impl ChangeQueue {
 		let state = self.state.lock();
 		let oldest = state.in_work.as_ref().or(state.waiting.front().map(|waiting| &waiting.since));
 		state.end.is_none() && oldest.is_some_and(|since| since.elapsed() > self.limits.wait_max.to_std())
+	}
+}
+
+impl QueueState {
+	fn add(&mut self, commit: StagedCommit, since: Instant) {
+		let refused = match self.waiting.back_mut() {
+			Some(last) => last.commit.merge(commit).err(),
+			None => Some(commit),
+		};
+		match refused {
+			Some(commit) => self.waiting.push_back(Waiting {
+				since,
+				commit: MergedCommit::new(commit),
+			}),
+			None if self.waiting.back().is_some_and(|last| last.commit.is_empty()) => {
+				self.waiting.pop_back();
+			}
+			None => {}
+		}
+	}
+
+	fn fits(&self, rows_max: usize) -> bool {
+		self.waiting.iter().map(|waiting| waiting.commit.rows()).sum::<usize>() <= rows_max
 	}
 }
 

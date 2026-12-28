@@ -63,6 +63,7 @@ fn drain_collect(sub: &EphemeralSubscription) -> Vec<StagedBatch> {
 			op: f.op.unwrap_or(ChangeOp::Insert),
 			layout: f.layout,
 			rows: f.rows,
+			numbers: None,
 			lease: None,
 		})
 		.collect()

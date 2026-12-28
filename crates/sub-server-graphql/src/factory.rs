@@ -102,8 +102,8 @@ impl GraphqlConfigurator {
 		self
 	}
 
-	pub fn waiting_commits_max(mut self, max: usize) -> Self {
-		self.limits.queue.commits_max = max;
+	pub fn waiting_rows_max(mut self, max: usize) -> Self {
+		self.limits.queue.rows_max = max;
 		self
 	}
 
