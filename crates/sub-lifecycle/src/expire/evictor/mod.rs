@@ -129,6 +129,7 @@ impl Evictor {
 		let catalog = self.engine.catalog();
 		let batch_size = catalog.get_config_uint64(ConfigKey::ExpireBatchSize) as usize;
 		let mut budget = catalog.get_config_uint64(ConfigKey::ExpireMaxBatchesPerTick);
+		let rest = catalog.get_config_bool(ConfigKey::ExpireRest);
 		let mut stats = TickStats::default();
 
 		let mut tally = ClassTally::default();
@@ -177,7 +178,7 @@ impl Evictor {
 			match self.evict_storage(state, storage, expiry_floor, batch_size, &mut budget, &mut stats) {
 				Ok(()) => {
 					state.failures.remove(&storage);
-					if budget > 0 {
+					if budget > 0 && rest {
 						state.rest(storage, ttl, now);
 					}
 				}

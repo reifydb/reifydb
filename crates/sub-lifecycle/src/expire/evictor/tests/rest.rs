@@ -12,6 +12,7 @@ fn ttl(duration: ValueDuration) -> Ttl {
 
 fn table_with_hour_ttl() -> TestEngine {
 	let test = TestEngine::new();
+	test.set_config(ConfigKey::ExpireRest, Value::Bool(true));
 	test.admin("create namespace test;");
 	test.admin("create table test::t { v: int32 } with { time: processing, row: { ttl: 1h } }");
 	test
@@ -50,6 +51,22 @@ fn a_finished_object_is_left_alone_until_its_rest_ends() {
 	test.mock_clock().advance_secs(4 * 60);
 	tick_now(&test, &mut state, LifecycleClass::RowTtl);
 	assert_eq!(row_count(&test, "from test::t"), 0, "a row that expired during the rest must go right after it");
+}
+
+#[test]
+fn a_finished_object_is_walked_on_every_tick_when_the_rest_is_switched_off() {
+	// The switch must take the whole rest away, otherwise a row can outlive its ttl by a tenth of it.
+	let test = table_with_hour_ttl();
+	test.set_config(ConfigKey::ExpireRest, Value::Bool(false));
+	test.command("INSERT test::t [{ v: 1 }]");
+	let mut state = EvictorState::default();
+	test.mock_clock().advance_secs(59 * 60);
+	tick_now(&test, &mut state, LifecycleClass::RowTtl);
+
+	test.mock_clock().advance_secs(2 * 60);
+	tick_now(&test, &mut state, LifecycleClass::RowTtl);
+
+	assert_eq!(row_count(&test, "from test::t"), 0, "the row expired between two ticks and must be gone");
 }
 
 #[test]

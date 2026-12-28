@@ -59,6 +59,7 @@ pub enum ConfigKey {
 	ExpireInterval,
 	ExpireBatchSize,
 	ExpireMaxBatchesPerTick,
+	ExpireRest,
 	EpochBucketInterval,
 	LifecycleStartupDelay,
 	MinHistoryHorizon,
@@ -126,6 +127,7 @@ impl fmt::Display for ConfigKey {
 			ConfigKey::ExpireInterval => write!(f, "EXPIRE_INTERVAL"),
 			ConfigKey::ExpireBatchSize => write!(f, "EXPIRE_BATCH_SIZE"),
 			ConfigKey::ExpireMaxBatchesPerTick => write!(f, "EXPIRE_MAX_BATCHES_PER_TICK"),
+			ConfigKey::ExpireRest => write!(f, "EXPIRE_REST"),
 			ConfigKey::EpochBucketInterval => write!(f, "EPOCH_BUCKET_INTERVAL"),
 			ConfigKey::LifecycleStartupDelay => write!(f, "LIFECYCLE_STARTUP_DELAY"),
 			ConfigKey::MinHistoryHorizon => write!(f, "MIN_HISTORY_HORIZON"),
@@ -201,6 +203,7 @@ impl FromStr for ConfigKey {
 			"EXPIRE_INTERVAL" => Ok(ConfigKey::ExpireInterval),
 			"EXPIRE_BATCH_SIZE" => Ok(ConfigKey::ExpireBatchSize),
 			"EXPIRE_MAX_BATCHES_PER_TICK" => Ok(ConfigKey::ExpireMaxBatchesPerTick),
+			"EXPIRE_REST" => Ok(ConfigKey::ExpireRest),
 			"EPOCH_BUCKET_INTERVAL" => Ok(ConfigKey::EpochBucketInterval),
 			"LIFECYCLE_STARTUP_DELAY" => Ok(ConfigKey::LifecycleStartupDelay),
 			"MIN_HISTORY_HORIZON" => Ok(ConfigKey::MinHistoryHorizon),
@@ -300,6 +303,14 @@ pub trait GetConfig: Send + Sync {
 		match val {
 			Value::Uint16(v) => v,
 			v => panic!("config key '{}' expected Uint16, got {:?}", key, v),
+		}
+	}
+
+	fn get_config_bool(&self, key: ConfigKey) -> bool {
+		let val = self.get_config(key);
+		match val {
+			Value::Bool(v) => v,
+			v => panic!("config key '{}' expected Bool, got {:?}", key, v),
 		}
 	}
 

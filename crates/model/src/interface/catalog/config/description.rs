@@ -25,6 +25,9 @@ impl ConfigKey {
 			ConfigKey::ExpireMaxBatchesPerTick => {
 				"Upper bound on eviction transactions per expire tick. Caps how long one tick can run when draining a backlog; remaining work resumes on the next tick."
 			}
+			ConfigKey::ExpireRest => {
+				"Whether the expire task leaves an object alone after a pass that walked all of it. The rest is a tenth of the object's ttl, at least five seconds and at most one hour, so a row can outlive a short ttl by up to five seconds. When false every tick walks every object again."
+			}
 			ConfigKey::EpochBucketInterval => {
 				"Wall-clock width of one durable version-epoch bucket. The epoch log persists at most one \
 				 (bucket, commit version) sample per bucket, and those samples are what let TTLs resolve a \

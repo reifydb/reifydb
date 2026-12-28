@@ -17,6 +17,7 @@ impl ConfigKey {
 			ConfigKey::ExpireInterval,
 			ConfigKey::ExpireBatchSize,
 			ConfigKey::ExpireMaxBatchesPerTick,
+			ConfigKey::ExpireRest,
 			ConfigKey::EpochBucketInterval,
 			ConfigKey::LifecycleStartupDelay,
 			ConfigKey::MinHistoryHorizon,
@@ -102,6 +103,7 @@ impl ConfigKey {
 			ConfigKey::ExpireMaxBatchesPerTick => {
 				Value::Uint64(default::lifecycle::EVICT_MAX_BATCHES_PER_TICK)
 			}
+			ConfigKey::ExpireRest => Value::Bool(default::lifecycle::EXPIRE_REST),
 			ConfigKey::EpochBucketInterval => Value::Duration(default::lifecycle::EPOCH_BUCKET_INTERVAL),
 			ConfigKey::LifecycleStartupDelay => Value::Duration(default::lifecycle::STARTUP_DELAY),
 			ConfigKey::MinHistoryHorizon => Value::Duration(default::lifecycle::HISTORY_HORIZON_MIN),
@@ -203,6 +205,7 @@ impl ConfigKey {
 			ConfigKey::ExpireMaxBatchesPerTick => {
 				Value::Uint64(default::lifecycle::EVICT_MAX_BATCHES_PER_TICK_TESTING)
 			}
+			ConfigKey::ExpireRest => Value::Bool(default::lifecycle::EXPIRE_REST_TESTING),
 			ConfigKey::EpochBucketInterval => {
 				Value::Duration(default::lifecycle::EPOCH_BUCKET_INTERVAL_TESTING)
 			}
