@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::frame::Frame;
-use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
+use reifydb_rql_evaluate::stack::{SymbolTable, Variable, callee::Callee};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_testing::{
 	engine::{TestEngine, create_test_admin_transaction},
@@ -31,22 +31,6 @@ fn column(frames: &[Frame], name: &str) -> Value {
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("column {name} missing"));
 	values[0].clone()
-}
-
-#[test]
-fn recursion_past_max_call_depth_returns_the_depth_error() {
-	// Without a frame limit this recursion overflows the Rust stack instead of failing the statement.
-	let t = TestEngine::new();
-	let err = t.command_err("UDF down($n) { if $n > 0 { down($n - 1) } else { 7 } }; down(5000)");
-	assert!(err.contains("Max call depth (1024) exceeded"), "got: {err}");
-}
-
-#[test]
-fn recursion_below_max_call_depth_still_returns_its_value() {
-	// The limit must count frames, not reject legitimate recursion well inside it.
-	let t = TestEngine::new();
-	let frames = t.command("UDF down($n) { if $n > 0 { down($n - 1) } else { 7 } }; MAP { r: down(500) }");
-	assert_eq!(column(&frames, "r"), Value::Int8(7));
 }
 
 #[test]
@@ -81,7 +65,7 @@ fn a_returning_call_whose_scope_is_already_gone_fails_instead_of_returning() {
 			time: DateTime::EPOCH,
 		},
 	};
-	vm.push_call_frame(Arc::from(Vec::new()), kind);
+	vm.push_call_frame(Arc::from(Vec::new()), kind, Callee::Local(Fragment::None), &Fragment::None).unwrap();
 	vm.symbols.truncate_scopes(1);
 	vm.control_flow = ControlFlow::Return(Some(Variable::scalar(Value::Int32(7))));
 	let Err(error) = vm.finish_call_frame(&services, &mut tx) else {

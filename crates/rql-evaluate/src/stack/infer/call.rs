@@ -6,61 +6,63 @@ use reifydb_rql_expression::{
 	identifier::{ColumnIdentifier, ColumnObject},
 	reference::{CallExpression, ColumnExpression, IdentExpression},
 };
-use reifydb_rql_plan::{instruction::Instruction, nodes::FunctionParameter};
+use reifydb_rql_plan::nodes::FunctionParameter;
 use reifydb_value::{
 	error::{FunctionErrorKind, TypeError, ValueError},
 	fragment::Fragment,
 };
 
 use crate::stack::{
+	callee::Callee,
 	infer::{
 		Body, Infer, NamedType, State, Typed,
 		captures::Captures,
 		expression::operand,
-		types::{column_of, constraint_field, layout_columns, pending},
+		types::{column_of, constraint_field, layout_columns},
 	},
 	strip_dollar_prefix,
 };
 
 impl<'c, 'a> Infer<'c, 'a> {
-	pub(crate) fn call(&mut self, body: Body<'_>, arguments: Vec<NamedType>) -> Result<NamedType, ValueError> {
-		if !body.name.is_empty() && self.active.contains(&body.name) {
-			return Ok(pending());
-		}
-		self.active.push(body.name.clone());
-		let result = self.run(&body, arguments);
-		self.active.pop();
-		result
+	fn call_known(
+		&mut self,
+		callee: Callee,
+		call: &Fragment,
+		body: Body<'_>,
+		arguments: Vec<NamedType>,
+	) -> Result<Typed, ValueError> {
+		self.typer.enter(callee, call)?;
+		let result = self.run(&body, arguments)?;
+		self.typer.exit()?;
+		Ok(Typed::Column(result))
 	}
 
 	pub(crate) fn call_named(
 		&mut self,
-		body: &Body<'_>,
 		state: &State,
 		name: &Fragment,
 		arguments: Vec<Typed>,
 		type_arguments: &[(usize, Fragment)],
 	) -> Result<Typed, ValueError> {
 		let func_name = name.text();
-		if let Some((_, at)) = state.functions.iter().rev().find(|(key, _)| key == func_name)
-			&& let Some(Instruction::DefineFunction(function)) = body.instructions.get(*at)
-		{
+		if let Some(function) = state.functions.find(func_name) {
 			if let Some(declared) = &function.return_type {
 				return Ok(Typed::Column(constraint_field(func_name, declared)));
 			}
 			let arguments =
 				self.callee_arguments(name, &function.parameters, &arguments, state, type_arguments)?;
-			return self
-				.call(
-					Body {
-						name: func_name.to_string(),
-						parameters: &function.parameters,
-						instructions: &function.body,
-						captured: Captures::none(),
-					},
-					arguments,
-				)
-				.map(Typed::Column);
+			return self.call_known(
+				Callee::Local(name.clone()),
+				name,
+				Body {
+					name: func_name.to_string(),
+					parameters: &function.parameters,
+					instructions: &function.body,
+					captured: Captures::none(),
+					functions: state.functions.clone(),
+				},
+				arguments,
+			);
 		}
 		if let Some(Typed::Closure {
 			def,
@@ -69,17 +71,18 @@ impl<'c, 'a> Infer<'c, 'a> {
 		{
 			let arguments =
 				self.callee_arguments(name, &def.parameters, &arguments, state, type_arguments)?;
-			return self
-				.call(
-					Body {
-						name: func_name.to_string(),
-						parameters: &def.parameters,
-						instructions: &def.body,
-						captured,
-					},
-					arguments,
-				)
-				.map(Typed::Column);
+			return self.call_known(
+				Callee::Local(name.clone()),
+				name,
+				Body {
+					name: func_name.to_string(),
+					parameters: &def.parameters,
+					instructions: &def.body,
+					captured,
+					functions: state.functions.clone(),
+				},
+				arguments,
+			);
 		}
 		if let Some(callable) = self.ctx.symbols.function_callable(func_name) {
 			if let Some(declared) = &callable.return_type {
@@ -87,17 +90,18 @@ impl<'c, 'a> Infer<'c, 'a> {
 			}
 			let arguments =
 				self.callee_arguments(name, &callable.parameters, &arguments, state, type_arguments)?;
-			return self
-				.call(
-					Body {
-						name: func_name.to_string(),
-						parameters: &callable.parameters,
-						instructions: &callable.body,
-						captured: Captures::none(),
-					},
-					arguments,
-				)
-				.map(Typed::Column);
+			return self.call_known(
+				self.ctx.symbols.callee(name),
+				name,
+				Body {
+					name: func_name.to_string(),
+					parameters: &callable.parameters,
+					instructions: &callable.body,
+					captured: Captures::none(),
+					functions: state.functions.clone(),
+				},
+				arguments,
+			);
 		}
 		if let Some(schema) = self.typer.procedure(name)? {
 			return Ok(Typed::Frame(layout_columns(&schema)));

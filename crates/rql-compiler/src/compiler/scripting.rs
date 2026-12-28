@@ -10,7 +10,9 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	compiler::{
-		InstructionCompiler, expression::call_arity, instruction::scan_free_variables,
+		InstructionCompiler,
+		expression::call_arity,
+		instruction::{scan_calls, scan_free_variables},
 		materialize::materialize_query_plan,
 	},
 	plan::{physical, physical::PhysicalPlan},
@@ -95,11 +97,13 @@ impl InstructionCompiler {
 			body_compiler.compile_plan(plan)?;
 		}
 		body_compiler.emit(Instruction::Halt);
+		let calls = scan_calls(&mut body_compiler.instructions)?.into();
 		let compiled_func = CompiledFunction {
 			name: node.name,
 			parameters: node.parameters,
 			return_type: node.return_type,
 			body: body_compiler.instructions.into(),
+			calls,
 		};
 		self.emit(Instruction::DefineFunction(compiled_func));
 		Ok(())

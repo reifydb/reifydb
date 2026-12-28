@@ -4,7 +4,7 @@
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_rql_evaluate::{
 	expression::{context::EvalContext, udf_extract::ExtractedUdf},
-	stack::{infer_return_type, strip_dollar_prefix},
+	stack::{BodyTyper, infer_return_type, strip_dollar_prefix},
 	tree::row::RowExpr,
 };
 use reifydb_rql_expression::Expression;
@@ -20,7 +20,7 @@ use reifydb_value::{
 
 use crate::vm::volcano::{
 	query::{QueryContext, eval_context_from_query},
-	udf::{fixpoint::typed_once, query_typer::QueryTyper},
+	udf::query_typer::QueryTyper,
 	udf_inline::{Inliner, owed::Owed},
 	udf_splice::splice_columns,
 };
@@ -148,11 +148,8 @@ impl CallBinder<'_, '_, '_> {
 			let udf = &call.udf;
 			let arguments = splice_expressions(&udf.arg_expressions, &spliced);
 			let body = match call.body {
-				Some(_) => Inliner::new(self.context, self.rx, &udf.fragment).spliced(
-					&udf.name,
-					&udf.callable,
-					arguments,
-				)?,
+				Some(_) => Inliner::new(self.context, self.rx, &udf.fragment)
+					.spliced(&udf.callable, arguments)?,
 				None => None,
 			};
 			let Some(body) = body else {
@@ -263,14 +260,9 @@ pub(crate) fn return_type_of(
 	}
 	let session = eval_context_from_query(context);
 	let eval_context = session.with_eval_empty();
-	let inferred = typed_once(&udf.name, &udf.fragment, || {
-		infer_return_type(
-			&udf.callable,
-			arg_types,
-			&eval_context,
-			&mut QueryTyper::new(context, rx, &udf.name, &udf.fragment),
-		)
-	})?;
+	let mut typer = QueryTyper::new(context, rx, &udf.name, &udf.fragment);
+	typer.enter(context.symbols.callee(&udf.fragment), &udf.fragment)?;
+	let inferred = infer_return_type(&udf.callable, arg_types, &eval_context, &mut typer)?;
 	Ok(TypeConstraint::of(inferred.value_type).optional_if(inferred.optional))
 }
 
@@ -283,14 +275,14 @@ pub(crate) fn splice(
 	if !udf.callable.captured.is_empty() || has_declared_types(udf) {
 		return Ok(None);
 	}
-	let Some(body) = Inliner::new(context, rx, &udf.fragment).body(&udf.name, &udf.callable)? else {
+	let Some(body) = Inliner::new(context, rx, &udf.fragment).body(&udf.callable)? else {
 		return Ok(None);
 	};
 	let session = eval_context_from_query(context);
 	if bind_body(&body, udf, signature, &session.with_eval_empty())?.is_none() {
 		return Ok(None);
 	}
-	Inliner::new(context, rx, &udf.fragment).spliced(&udf.name, &udf.callable, udf.arg_expressions.clone())
+	Inliner::new(context, rx, &udf.fragment).spliced(&udf.callable, udf.arg_expressions.clone())
 }
 
 pub(crate) fn compile_body(
@@ -303,7 +295,7 @@ pub(crate) fn compile_body(
 	if udf.callable.captured.is_empty() || has_declared_types(udf) {
 		return Ok(None);
 	}
-	let Some(body) = Inliner::new(context, rx, &udf.fragment).body(&udf.name, &udf.callable)? else {
+	let Some(body) = Inliner::new(context, rx, &udf.fragment).body(&udf.callable)? else {
 		return Ok(None);
 	};
 	let signature = Signature {

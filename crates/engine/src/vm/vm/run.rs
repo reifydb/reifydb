@@ -290,7 +290,7 @@ impl Vm {
 					}
 				}
 
-				Instruction::DefineFunction(node) => self.exec_define_function(node),
+				Instruction::DefineFunction(node) => self.exec_define_function(node)?,
 				Instruction::Call {
 					name,
 					arity,

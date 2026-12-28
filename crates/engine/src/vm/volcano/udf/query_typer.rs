@@ -8,8 +8,12 @@ use reifydb_codec::row::layout::RowLayout;
 use reifydb_model::{interface::catalog::procedure::Procedure, internal_error};
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
-use reifydb_rql_evaluate::stack::{BodyTyper, Callable, Variable, infer_return_type};
-use reifydb_rql_plan::{instruction::Instruction, nodes::FunctionParameter, query::QueryPlan};
+use reifydb_rql_evaluate::stack::{BodyTyper, Callable, SymbolTable, Variable, callee::Callee, infer_return_type};
+use reifydb_rql_plan::{
+	instruction::{CompiledFunction, Instruction},
+	nodes::FunctionParameter,
+	query::QueryPlan,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -25,7 +29,7 @@ use crate::{
 	vm::volcano::{
 		compile::{Typing, plan_layout},
 		query::{QueryContext, eval_context_from_query},
-		udf::{bind::constraint_field_type, fixpoint::in_fixpoint},
+		udf::{bind::constraint_field_type, enter_query_call},
 	},
 };
 
@@ -33,7 +37,7 @@ pub(crate) struct QueryTyper<'t, 'r, 'tx> {
 	context: &'t QueryContext,
 	rx: &'r mut Transaction<'tx>,
 	typing: Typing<'t>,
-	active: Vec<String>,
+	symbols: SymbolTable,
 }
 
 impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
@@ -50,7 +54,7 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 				name,
 				fragment,
 			},
-			active: Vec::new(),
+			symbols: context.symbols.clone(),
 		}
 	}
 
@@ -64,17 +68,16 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 		let Some(body) = procedure.body() else {
 			return refuse_bodiless(name);
 		};
-		if self.is_active(name) {
-			return recursive_layout(name);
-		}
+		let callee = Callee::Procedure {
+			id: procedure.id(),
+			name: name.clone(),
+		};
+		self.enter(callee, name)?;
 		let callable = self.compile_callable(procedure, body, name)?;
 		let arguments = list_argument_types(procedure);
-		let result = self.infer_result(name, &callable, &arguments)?;
+		let result = self.infer_result(&callable, &arguments)?;
+		self.exit()?;
 		inferred_layout(name, result)
-	}
-
-	fn is_active(&self, name: &Fragment) -> bool {
-		self.active.iter().any(|active| active == name.text())
 	}
 
 	fn compile_callable(
@@ -105,17 +108,9 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 		Ok(compiled)
 	}
 
-	fn infer_result(
-		&mut self,
-		name: &Fragment,
-		callable: &Callable,
-		arguments: &[TypeSpec],
-	) -> Result<TypeSpec, ValueError> {
+	fn infer_result(&mut self, callable: &Callable, arguments: &[TypeSpec]) -> Result<TypeSpec, ValueError> {
 		let session = eval_context_from_query(self.context);
-		self.active.push(name.text().to_string());
-		let result = infer_return_type(callable, arguments, &session.with_eval_empty(), self);
-		self.active.pop();
-		result
+		infer_return_type(callable, arguments, &session.with_eval_empty(), self)
 	}
 
 	fn routine_output(&mut self, name: &str) -> Result<RowLayout, ValueError> {
@@ -183,11 +178,20 @@ impl QueryTyper<'_, '_, '_> {
 }
 
 impl BodyTyper for QueryTyper<'_, '_, '_> {
-	fn query(&mut self, plan: &QueryPlan, variables: &[(String, Variable)]) -> Result<RowLayout, ValueError> {
+	fn query(
+		&mut self,
+		plan: &QueryPlan,
+		variables: &[(String, Variable)],
+		functions: &[CompiledFunction],
+	) -> Result<RowLayout, ValueError> {
 		let mut context = self.context.clone();
+		context.symbols = self.symbols.clone();
 		context.symbols.enter_call_scope();
 		for (name, variable) in variables {
 			context.symbols.set(name.clone(), variable.clone(), true)?;
+		}
+		for function in functions {
+			context.symbols.define_function(function.name.text().to_string(), function.clone())?;
 		}
 		plan_layout(plan.clone(), self.rx, Arc::new(context), &self.typing)
 	}
@@ -224,17 +228,17 @@ impl BodyTyper for QueryTyper<'_, '_, '_> {
 		self.typing.fragment.clone()
 	}
 
-	fn widens_integers(&self) -> bool {
-		self.active.is_empty() && in_fixpoint(self.typing.name)
+	fn enter(&mut self, callee: Callee, call: &Fragment) -> Result<(), ValueError> {
+		enter_query_call(&mut self.symbols, callee, call)
+	}
+
+	fn exit(&mut self) -> Result<(), ValueError> {
+		self.symbols.exit_scope()
 	}
 }
 
 fn declared_layout(name: &Fragment, declared: &TypeConstraint) -> Result<RowLayout, ValueError> {
 	RowLayout::overlay([(name.text().to_string(), constraint_field_type(declared))])
-}
-
-fn recursive_layout(name: &Fragment) -> Result<RowLayout, ValueError> {
-	RowLayout::overlay([(name.text().to_string(), FieldType::optional_any())])
 }
 
 fn inferred_layout(name: &Fragment, result: TypeSpec) -> Result<RowLayout, ValueError> {

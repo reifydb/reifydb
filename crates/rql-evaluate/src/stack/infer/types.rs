@@ -15,10 +15,7 @@ use reifydb_value::{
 
 use crate::{
 	expression::branch::BranchLayout,
-	stack::{
-		infer::{NamedType, OPERATOR, State, Typed},
-		widen_integers,
-	},
+	stack::infer::{NamedType, OPERATOR, State, Typed},
 };
 
 pub(crate) fn untyped() -> NamedType {
@@ -26,14 +23,6 @@ pub(crate) fn untyped() -> NamedType {
 		name: "value".to_string(),
 		field_type: FieldType::none_only(),
 		untyped: true,
-		pending: false,
-	}
-}
-
-pub(crate) fn pending() -> NamedType {
-	NamedType {
-		pending: true,
-		..untyped()
 	}
 }
 
@@ -45,7 +34,6 @@ pub(crate) fn spec_field(name: &str, type_spec: TypeSpec) -> NamedType {
 			..FieldType::from(type_spec.value_type)
 		},
 		untyped: false,
-		pending: false,
 	}
 }
 
@@ -64,7 +52,6 @@ pub(crate) fn typed_field(name: &str, value_type: ValueType) -> NamedType {
 		name: name.to_string(),
 		field_type: FieldType::from(value_type),
 		untyped: false,
-		pending: false,
 	}
 }
 
@@ -73,7 +60,6 @@ pub(crate) fn renamed(field: &NamedType, name: &str) -> NamedType {
 		name: name.to_string(),
 		field_type: field.field_type.clone(),
 		untyped: field.untyped,
-		pending: field.pending,
 	}
 }
 
@@ -106,7 +92,6 @@ pub(crate) fn layout_columns(layout: &RowLayout) -> Vec<NamedType> {
 			name: column.name.clone(),
 			field_type: column.field_type.clone(),
 			untyped: false,
-			pending: false,
 		})
 		.collect()
 }
@@ -227,12 +212,12 @@ pub(crate) fn across_loop_passes(ends: Vec<(usize, usize, NamedType)>) -> Result
 	Ok(results)
 }
 
-pub(crate) fn widened(results: &[NamedType]) -> Result<Option<NamedType>, ValueError> {
+fn widened(results: &[NamedType]) -> Result<Option<NamedType>, ValueError> {
 	let mut wider: Option<TypeSpec> = None;
 	let mut skipped = false;
 	for field in results {
 		if field.untyped {
-			skipped |= !field.pending;
+			skipped = true;
 			continue;
 		}
 		let type_spec = TypeSpec {
@@ -258,6 +243,41 @@ pub(crate) fn widened(results: &[NamedType]) -> Result<Option<NamedType>, ValueE
 	}))
 }
 
+fn widen_integers(left: &TypeSpec, right: &TypeSpec) -> Option<TypeSpec> {
+	let optional = left.optional || right.optional;
+	let (left, right) = (&left.value_type, &right.value_type);
+	let wider = match (integer_width(left), integer_width(right)) {
+		_ if left == right => left.clone(),
+		(Some((left_signed, left_width)), Some((right_signed, right_width))) if left_signed == right_signed => {
+			match left_width >= right_width {
+				true => left.clone(),
+				false => right.clone(),
+			}
+		}
+		_ => return None,
+	};
+	Some(TypeSpec {
+		value_type: wider,
+		optional,
+	})
+}
+
+fn integer_width(value_type: &ValueType) -> Option<(bool, u8)> {
+	match value_type {
+		ValueType::Int8 => Some((true, 1)),
+		ValueType::Int16 => Some((true, 2)),
+		ValueType::Int32 => Some((true, 4)),
+		ValueType::Int64 => Some((true, 8)),
+		ValueType::Int128 => Some((true, 16)),
+		ValueType::Uint8 => Some((false, 1)),
+		ValueType::Uint16 => Some((false, 2)),
+		ValueType::Uint32 => Some((false, 4)),
+		ValueType::Uint64 => Some((false, 8)),
+		ValueType::Uint128 => Some((false, 16)),
+		_ => None,
+	}
+}
+
 pub(crate) fn join(results: Vec<NamedType>, fragment: &Fragment) -> Result<NamedType, ValueError> {
 	let mut layout: Option<BranchLayout> = None;
 	let mut typed: Option<NamedType> = None;
@@ -265,7 +285,7 @@ pub(crate) fn join(results: Vec<NamedType>, fragment: &Fragment) -> Result<Named
 	for field in &results {
 		let fits_any = field.untyped;
 		optional |= match fits_any {
-			true => !field.pending,
+			true => true,
 			false => field.field_type.optional,
 		};
 		let value_type = field.field_type.value_type.clone();

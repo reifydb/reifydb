@@ -307,9 +307,9 @@ impl Vm {
 		Ok(())
 	}
 
-	pub(crate) fn exec_define_function(&mut self, node: &CompiledFunction) {
+	pub(crate) fn exec_define_function(&mut self, node: &CompiledFunction) -> Result<(), ValueError> {
 		let func_name = node.name.text().to_string();
-		self.symbols.define_function(func_name, node.clone());
+		self.symbols.define_function(func_name, node.clone())
 	}
 
 	pub(crate) fn exec_return_value(&mut self) -> Result<(), ValueError> {

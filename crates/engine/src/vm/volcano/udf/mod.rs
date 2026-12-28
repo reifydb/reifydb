@@ -5,40 +5,47 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_rql_evaluate::{
-	error::typing_cycle_of,
+	error::STILL_RUNNING,
 	expression::{
 		context::EvalContext,
 		udf_extract::{ExtractedUdf, extract_udf_calls},
 	},
+	stack::{SymbolTable, callee::Callee},
 	tree::row::{RowExpr, overlay_row},
 };
 use reifydb_rql_expression::{AliasExpression, Expression, name::display_label, reference::IdentExpression};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
+	fragment::Fragment,
 	value::{Value, value_type::field::FieldType},
 };
 use tracing::instrument;
 
-use crate::vm::{
-	exec::call::return_column::{cast_value_to_parameter_type, check_arity, declared_return_value},
-	vm::suspend::Outcome,
-	volcano::{
-		compile::{Mode, built},
-		query::{Next, QueryContext, QueryNode, WaitId, eval_context_from_query, pull},
-		udf::{
-			bind::{BoundCalls, BoundUdfCall, bind_calls, splice_expressions},
-			no_input::NoInputCalls,
-			run::UdfRun,
+use crate::{
+	error::EngineError,
+	vm::{
+		exec::call::return_column::{cast_value_to_parameter_type, check_arity, declared_return_value},
+		vm::suspend::Outcome,
+		volcano::{
+			compile::{Mode, built},
+			query::{Next, QueryContext, QueryNode, WaitId, eval_context_from_query, pull},
+			udf::{
+				bind::{BoundCalls, BoundUdfCall, bind_calls, splice_expressions},
+				no_input::NoInputCalls,
+				run::UdfRun,
+			},
 		},
 	},
 };
 
 mod bind;
-mod fixpoint;
 mod no_input;
 mod query_typer;
 mod run;
+
+const QUERY_DEPTH_MAX: usize = 64;
+const CALL_DEPTH_EXCEEDED: &str = "CALLABLE_005";
 
 pub(crate) struct UdfEvalNode {
 	input: Box<dyn QueryNode>,
@@ -237,8 +244,18 @@ fn keep_bound(bound: BoundCalls) -> Result<DeferredCalls, ValueError> {
 	})
 }
 
+fn enter_query_call(symbols: &mut SymbolTable, callee: Callee, call: &Fragment) -> Result<(), ValueError> {
+	if symbols.query_depth() >= QUERY_DEPTH_MAX {
+		return Err(EngineError::CallDepthExceeded {
+			max: QUERY_DEPTH_MAX,
+		}
+		.into());
+	}
+	symbols.enter_query_call(callee, call)
+}
+
 fn defer_failure(names: Vec<String>, error: ValueError) -> Result<DeferredCalls, ValueError> {
-	if typing_cycle_of(&error).is_some() {
+	if [STILL_RUNNING, CALL_DEPTH_EXCEEDED].contains(&error.0.code.as_str()) {
 		return Err(error);
 	}
 	Ok(DeferredCalls {

@@ -13,7 +13,7 @@ use reifydb_policy::inject_from_policies;
 use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
-	stack::{SymbolTable, Variable},
+	stack::{SymbolTable, Variable, callee::Callee},
 	tree::row::{eval_constant, overlay_row},
 };
 use reifydb_rql_plan::nodes::DispatchNode;
@@ -152,6 +152,15 @@ pub(crate) fn dispatch_frame(
 	})
 }
 
+fn qualified_name(
+	services: &Arc<Services>,
+	tx: &mut Transaction<'_>,
+	procedure: &Procedure,
+) -> Result<String, ValueError> {
+	let namespace = services.catalog.get_namespace(&mut tx.reborrow(), procedure.namespace())?;
+	Ok(format!("{}::{}", namespace.name(), procedure.name()))
+}
+
 impl DispatchFrame {
 	fn compile_handler(
 		&self,
@@ -159,19 +168,15 @@ impl DispatchFrame {
 		symbols: &SymbolTable,
 		tx: &mut Transaction<'_>,
 		procedure: &Procedure,
+		handler_name: &str,
 	) -> Result<Arc<Vec<Compiled>>, ValueError> {
-		let handler_namespace = {
-			let mut tx_tmp = tx.reborrow();
-			services.catalog.get_namespace(&mut tx_tmp, procedure.namespace())?.name().to_string()
-		};
-		let handler_name = format!("{}::{}", handler_namespace, procedure.name());
 		let session = tx.context().identity.session;
 		enforce_call_policy(
 			services,
 			symbols,
 			tx,
 			session,
-			&handler_name,
+			handler_name,
 			CallSite::EventHandler {
 				event: &self.event,
 				variant: &self.variant,
@@ -297,11 +302,15 @@ impl Vm {
 			let Some(procedure) = dispatch.procedures.get(dispatch.next_handler) else {
 				break;
 			};
-			let units = dispatch.compile_handler(services, &self.symbols, tx, procedure)?;
+			let handler_name = qualified_name(services, tx, procedure)?;
+			let units = dispatch.compile_handler(services, &self.symbols, tx, procedure, &handler_name)?;
 			let name = procedure.name().to_string();
 			dispatch.next_handler += 1;
 			let start = services.runtime_context.clock.instant();
-			self.symbols.enter_call_scope();
+			self.symbols.enter_handler(Callee::Procedure {
+				id: procedure.id(),
+				name: Fragment::internal(handler_name),
+			});
 			populate_symbols(&mut self.symbols, Self::visible_params(&self.params, self.params_hidden))?;
 			for (var_name, variable) in &dispatch.event_fields {
 				self.symbols.set(var_name.clone(), variable.clone(), true)?;

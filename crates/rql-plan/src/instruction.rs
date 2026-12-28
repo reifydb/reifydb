@@ -39,6 +39,8 @@ pub struct CompiledFunction {
 	pub return_type: Option<TypeConstraint>,
 
 	pub body: Arc<[Instruction]>,
+
+	pub calls: Arc<[Fragment]>,
 }
 
 #[derive(Debug, Clone)]

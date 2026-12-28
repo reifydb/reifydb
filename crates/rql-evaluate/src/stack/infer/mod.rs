@@ -20,15 +20,16 @@ use reifydb_value::{
 };
 
 use crate::{
-	error::{EvaluateError, typing_cycle_of},
+	error::EvaluateError,
 	expression::context::EvalContext,
 	stack::{
 		BodyTyper, Callable, ClosureValue, Variable,
 		infer::{
 			captures::{Captures, MadeClosures, Samples},
+			functions::Functions,
 			types::{
 				across_loop_passes, constraint_field, end_of, first_user, is_record_list, join,
-				layout_columns, renamed, spec_field, widened,
+				layout_columns, renamed, spec_field,
 			},
 		},
 		is_untyped_scalar, strip_dollar_prefix,
@@ -39,6 +40,7 @@ use crate::{
 mod call;
 mod captures;
 mod expression;
+mod functions;
 mod step;
 mod types;
 
@@ -50,7 +52,6 @@ pub(crate) struct NamedType {
 	name: String,
 	field_type: FieldType,
 	untyped: bool,
-	pending: bool,
 }
 
 #[derive(Clone)]
@@ -89,7 +90,7 @@ impl PartialEq for Typed {
 pub(crate) struct State {
 	stack: Vec<Typed>,
 	scopes: Vec<Vec<(String, Typed)>>,
-	functions: Vec<(String, usize)>,
+	functions: Functions,
 	emitted: Option<Typed>,
 }
 
@@ -144,12 +145,12 @@ pub(crate) struct Body<'b> {
 	parameters: &'b [FunctionParameter],
 	instructions: &'b [Instruction],
 	captured: Captures,
+	functions: Functions,
 }
 
 pub(crate) struct Infer<'c, 'a> {
 	ctx: &'c EvalContext<'a>,
 	typer: &'c mut dyn BodyTyper,
-	active: Vec<String>,
 	closures: MadeClosures,
 	samples: Samples,
 }
@@ -159,7 +160,6 @@ impl<'c, 'a> Infer<'c, 'a> {
 		Self {
 			ctx,
 			typer,
-			active: Vec::new(),
 			closures: MadeClosures::default(),
 			samples: Samples::default(),
 		}
@@ -180,12 +180,13 @@ impl<'c, 'a> Infer<'c, 'a> {
 		}
 		let arguments: Vec<NamedType> =
 			arguments.iter().map(|argument| spec_field("value", argument.clone())).collect();
-		let field = self.call(
-			Body {
+		let field = self.run(
+			&Body {
 				name: String::new(),
 				parameters: &callable.parameters,
 				instructions: &callable.body,
 				captured: Captures::Stored(callable.captured.clone()),
+				functions: Functions::default(),
 			},
 			arguments,
 		)?;
@@ -211,13 +212,12 @@ impl<'c, 'a> Infer<'c, 'a> {
 		let start = State {
 			stack: Vec::new(),
 			scopes: vec![scope],
-			functions: Vec::new(),
+			functions: body.functions.clone(),
 			emitted: None,
 		};
 		let mut pending = vec![(0usize, start, 0usize)];
 		let mut seen: HashMap<usize, Vec<State>> = HashMap::new();
 		let mut ends = Vec::new();
-		let mut cycle = None;
 		while let Some((pc, state, passes)) = pending.pop() {
 			let Some(instruction) = body.instructions.get(pc) else {
 				ends.push((pc, passes, end_of(&state)?));
@@ -240,26 +240,14 @@ impl<'c, 'a> Infer<'c, 'a> {
 					.into_iter()
 					.map(|(next, state)| (next, state, passes + usize::from(next <= pc)))),
 				Ok(Step::Result(field)) => ends.push((pc, passes, field)),
-				Err(error) if typing_cycle_of(&error).is_some() => cycle = Some(error),
 				Err(error) => return Err(error),
 			}
 		}
 		let results = across_loop_passes(ends)?;
-		if results.is_empty()
-			&& let Some(cycle) = cycle
-		{
-			return Err(cycle);
-		}
 		let subject = match body.name.is_empty() {
 			true => self.typer.subject(),
 			false => Fragment::internal(&body.name),
 		};
-		if body.name.is_empty()
-			&& self.typer.widens_integers()
-			&& let Some(widened) = widened(&results)?
-		{
-			return Ok(widened);
-		}
 		join(results, &subject)
 	}
 
@@ -271,7 +259,11 @@ impl<'c, 'a> Infer<'c, 'a> {
 			return Ok(Typed::Column(field));
 		}
 		let variables = self.variables(state)?;
-		let schema = layout_columns(&self.typer.query(&node.clone().into_query_plan(), &variables)?);
+		let schema = layout_columns(&self.typer.query(
+			&node.clone().into_query_plan(),
+			&variables,
+			state.functions.as_slice(),
+		)?);
 		Ok(match node {
 			ScalarNode::Expression(_) => {
 				let field = first_user(&schema)?;
@@ -332,7 +324,6 @@ impl<'c, 'a> Infer<'c, 'a> {
 			name: tree.name().to_string(),
 			field_type: tree.field_type()?,
 			untyped: tree.is_untyped(),
-			pending: false,
 		})
 	}
 }
@@ -346,7 +337,6 @@ pub(crate) fn typed_variable(variable: &Variable) -> Result<Typed, ValueError> {
 			name: "value".to_string(),
 			field_type: field_type.clone(),
 			untyped: is_untyped_scalar(value, field_type),
-			pending: false,
 		})),
 		Variable::Rows {
 			layout,

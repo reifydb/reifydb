@@ -43,7 +43,8 @@ impl Vm {
 			return_type,
 			statement,
 		};
-		self.push_call_frame(body, kind);
+		let callee = self.symbols.callee(name);
+		self.push_call_frame(body, kind, callee, name)?;
 		self.declare_captured(&captured)?;
 		self.declare_arguments(&parameters, arguments)?;
 		self.params_hidden = true;

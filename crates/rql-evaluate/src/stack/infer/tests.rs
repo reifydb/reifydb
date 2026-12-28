@@ -27,7 +27,12 @@ use crate::{
 struct NoTyper;
 
 impl BodyTyper for NoTyper {
-	fn query(&mut self, _: &QueryPlan, _: &[(String, Variable)]) -> Result<RowLayout, ValueError> {
+	fn query(
+		&mut self,
+		_: &QueryPlan,
+		_: &[(String, Variable)],
+		_: &[CompiledFunction],
+	) -> Result<RowLayout, ValueError> {
 		Err(internal_error!("no query expected"))
 	}
 
@@ -47,7 +52,12 @@ struct Catalog {
 }
 
 impl BodyTyper for Catalog {
-	fn query(&mut self, _: &QueryPlan, variables: &[(String, Variable)]) -> Result<RowLayout, ValueError> {
+	fn query(
+		&mut self,
+		_: &QueryPlan,
+		variables: &[(String, Variable)],
+		_: &[CompiledFunction],
+	) -> Result<RowLayout, ValueError> {
 		self.seen.extend(variables.iter().map(|(name, _)| name.clone()));
 		self.query.clone().map_err(|message| internal_error!("{}", message))
 	}
@@ -181,8 +191,8 @@ fn a_body_that_only_returns_none_has_no_type() {
 }
 
 #[test]
-fn a_recursive_call_takes_its_type_from_the_base_case() {
-	// Without the in-progress guard a self call would recurse forever while typing.
+fn a_call_takes_its_type_from_the_function_it_calls() {
+	// Without typing the called function the call would have no type to join with the other branch.
 	let body = vec![
 		load("$n"),
 		Instruction::PushConst(Value::int32(2)),
@@ -192,7 +202,7 @@ fn a_recursive_call_takes_its_type_from_the_base_case() {
 		Instruction::ReturnValue,
 		load("$n"),
 		Instruction::Call {
-			name: Fragment::internal("down"),
+			name: Fragment::internal("below"),
 			arity: 1,
 			is_procedure_call: false,
 			type_arguments: Vec::new(),
@@ -201,14 +211,16 @@ fn a_recursive_call_takes_its_type_from_the_base_case() {
 	];
 	let mut symbols = SymbolTable::new();
 	symbols.define_function(
-		"down".to_string(),
+		"below".to_string(),
 		CompiledFunction {
-			name: Fragment::internal("down"),
+			name: Fragment::internal("below"),
 			parameters: vec![parameter("$n")],
 			return_type: None,
-			body: body.clone().into(),
+			body: vec![load("$n"), Instruction::ReturnValue].into(),
+			calls: Vec::new().into(),
 		},
-	);
+	)
+	.unwrap();
 	let ctx = EvalContext {
 		symbols: &symbols,
 		..EvalContext::testing()

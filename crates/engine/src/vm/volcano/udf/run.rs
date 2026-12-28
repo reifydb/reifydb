@@ -16,7 +16,7 @@ use tracing::instrument;
 use crate::vm::{
 	exec::call::collect_call_result,
 	vm::{EMPTY_PARAMS, Vm, suspend::Outcome},
-	volcano::query::QueryContext,
+	volcano::{query::QueryContext, udf::enter_query_call},
 };
 
 pub(crate) struct UdfRun {
@@ -83,7 +83,7 @@ fn bind_symbols(
 	parameter_types: &[FieldType],
 ) -> Result<SymbolTable, ValueError> {
 	let mut symbols = context.symbols.clone();
-	symbols.enter_call_scope();
+	enter_query_call(&mut symbols, context.symbols.callee(&udf.fragment), &udf.fragment)?;
 	for (name, shared) in &udf.callable.captured {
 		symbols.set(name.clone(), shared.variable().clone(), true)?;
 	}

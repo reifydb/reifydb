@@ -10,7 +10,7 @@ use reifydb_rql_plan::{
 	nodes,
 	query::QueryPlan,
 };
-use reifydb_rql_syntax::token::tokenize;
+use reifydb_rql_syntax::token::{keyword::Keyword, operator::Operator, tokenize};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
 use crate::{
@@ -28,14 +28,21 @@ pub(crate) fn compile_instructions(plan: PhysicalPlan, routines: &Routines) -> R
 	Ok(compiler.instructions.into())
 }
 
-struct Reads(Vec<Fragment>);
+#[derive(Default)]
+struct Reads {
+	names: Vec<Fragment>,
+	calls: Vec<Fragment>,
+}
 
 impl PlanVisitor for Reads {
 	fn expression(&mut self, expression: &mut Expression, _folding: Folding) {
 		expression.visit(|node| match node {
-			Expression::Variable(variable) => self.0.push(variable.fragment.clone()),
-			Expression::Column(column) => self.0.push(column.0.name.clone()),
-			Expression::Call(call) => self.0.push(call.func.0.clone()),
+			Expression::Variable(variable) => self.names.push(variable.fragment.clone()),
+			Expression::Column(column) => self.names.push(column.0.name.clone()),
+			Expression::Call(call) => {
+				self.names.push(call.func.0.clone());
+				self.calls.push(call.func.0.clone());
+			}
 			_ => {}
 		});
 	}
@@ -62,7 +69,7 @@ impl PlanVisitor for Reads {
 	}
 
 	fn variable(&mut self, name: &str) {
-		self.0.push(Fragment::internal(name));
+		self.names.push(Fragment::internal(name));
 	}
 }
 
@@ -84,33 +91,76 @@ pub(crate) fn scan_free_variables(
 	body: &mut [Instruction],
 	params: &[nodes::FunctionParameter],
 ) -> Result<Vec<Fragment>, ValueError> {
-	let mut reads = Reads(Vec::new());
+	let mut reads = Reads::default();
 	for instruction in body {
 		match instruction {
-			Instruction::LoadVar(name) | Instruction::StoreVar(name) => reads.0.push(name.clone()),
+			Instruction::LoadVar(name) | Instruction::StoreVar(name) => reads.names.push(name.clone()),
 			Instruction::Append {
 				target,
-			} => reads.0.push(target.clone()),
+			} => reads.names.push(target.clone()),
 			Instruction::Call {
 				name,
 				type_arguments,
 				..
 			} => {
-				reads.0.push(name.clone());
-				reads.0.extend(type_arguments.iter().map(|(_, name)| name.clone()));
+				reads.names.push(name.clone());
+				reads.names.extend(type_arguments.iter().map(|(_, name)| name.clone()));
 			}
-			Instruction::AssertBlock(node) => reads.0.extend(names_in(&node.rql)?),
+			Instruction::AssertBlock(node) => reads.names.extend(names_in(&node.rql)?),
 			Instruction::FieldAccess {
 				object,
 				..
-			} => reads.0.push(object.clone()),
-			Instruction::DefineClosure(closure) => reads.0.extend(closure.captures.iter().cloned()),
+			} => reads.names.push(object.clone()),
+			Instruction::DefineClosure(closure) => reads.names.extend(closure.captures.iter().cloned()),
 			Instruction::DefineFunction(_) => {}
 			other => visit_instruction(other, &mut reads)?,
 		}
 	}
 	let mut seen: HashSet<String> = params.iter().map(|param| bare(&param.name).to_string()).collect();
-	Ok(reads.0.into_iter().filter(|name| seen.insert(bare(name).to_string())).collect())
+	Ok(reads.names.into_iter().filter(|name| seen.insert(bare(name).to_string())).collect())
+}
+
+fn calls_in(rql: &str) -> Result<Vec<Fragment>, ValueError> {
+	let tokens = tokenize(Arc::from(rql))?;
+	let mut calls = Vec::new();
+	let mut is_new_name = true;
+	for pair in tokens.as_slice().windows(2) {
+		if is_new_name && pair[1].is_operator(Operator::OpenParen) {
+			calls.push(tokens.fragment(&pair[0]));
+		}
+		is_new_name = !pair[0].is_operator(Operator::DoubleColon) && !pair[0].is_keyword(Keyword::Udf);
+	}
+	Ok(calls)
+}
+
+pub(crate) fn scan_calls(body: &mut [Instruction]) -> Result<Vec<Fragment>, ValueError> {
+	let mut calls = Vec::new();
+	let mut found = Reads::default();
+	let mut replaced = HashSet::new();
+	let mut depth = 0;
+	for instruction in body {
+		match instruction {
+			Instruction::EnterScope(_) => depth += 1,
+			Instruction::ExitScope => depth -= 1,
+			Instruction::Call {
+				name,
+				..
+			} => found.calls.push(name.clone()),
+			Instruction::AssertBlock(node) => found.calls.extend(calls_in(&node.rql)?),
+			Instruction::DefineClosure(closure) => {
+				found.calls.extend(scan_calls(Arc::make_mut(&mut closure.body))?)
+			}
+			Instruction::DefineFunction(function) => {
+				found.calls.extend(function.calls.iter().cloned());
+				if depth == 0 {
+					replaced.insert(function.name.text().to_string());
+				}
+			}
+			other => visit_instruction(other, &mut found)?,
+		}
+		calls.extend(found.calls.drain(..).filter(|name| !replaced.contains(name.text())));
+	}
+	Ok(calls)
 }
 
 pub(crate) fn hidden_queue_column(name: &str, expression: Expression) -> Expression {

@@ -47,7 +47,6 @@ pub(crate) struct Inliner<'c, 'r, 'tx> {
 	context: &'c QueryContext,
 	rx: &'r mut Transaction<'tx>,
 	fragment: Fragment,
-	active: Vec<String>,
 	branches: BranchCount,
 	copied: CopiedBytes,
 	captured: Option<&'c Captured>,
@@ -66,7 +65,6 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 			context,
 			rx,
 			fragment: fragment.clone(),
-			active: Vec::new(),
 			branches: BranchCount::ZERO,
 			copied: CopiedBytes::ZERO,
 			captured: None,
@@ -74,22 +72,21 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		}
 	}
 
-	pub(crate) fn body(&mut self, name: &str, callable: &'c Callable) -> Result<Option<Expression>, ValueError> {
+	pub(crate) fn body(&mut self, callable: &'c Callable) -> Result<Option<Expression>, ValueError> {
 		self.keeps_order = !callable.captured.is_empty();
 		let parameters = column_parameters(&callable.parameters);
-		let body = self.nested(name, Body::of_callable(callable), parameters)?;
+		let body = self.nested(Body::of_callable(callable), parameters)?;
 		Ok(self.keep_repeatable(body))
 	}
 
 	pub(crate) fn spliced(
 		&mut self,
-		name: &str,
 		callable: &'c Callable,
 		arguments: Vec<Expression>,
 	) -> Result<Option<Expression>, ValueError> {
 		self.keeps_order = !callable.captured.is_empty();
 		let parameters = named_parameters(&callable.parameters, arguments);
-		let body = self.nested(name, Body::of_callable(callable), parameters)?;
+		let body = self.nested(Body::of_callable(callable), parameters)?;
 		Ok(self.keep_repeatable(body))
 	}
 
@@ -112,20 +109,16 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 
 	fn nested(
 		&mut self,
-		name: &str,
 		body: Body<'c>,
 		parameters: Vec<(String, Expression)>,
 	) -> Result<Option<Expression>, ValueError> {
-		if self.active.iter().any(|active| active == name) || !self.may_copy(size_of::<Expression>()) {
+		if !self.may_copy(size_of::<Expression>()) {
 			return Ok(None);
 		}
-		let active = name.to_string();
-		self.active.push(active);
 		let start = Path::rooted(parameters, self.keeps_order);
 		let outer = replace(&mut self.captured, body.captured);
 		let end = self.walk(body.instructions, 0, None, start);
 		self.captured = outer;
-		self.active.pop();
 		let end = end?;
 		let returned = returned_expression(end);
 		Ok(returned)
@@ -146,11 +139,11 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 			if function.return_type.is_some() {
 				return Ok(None);
 			}
-			return self.call_body(text, Body::of_function(function), arguments);
+			return self.call_body(Body::of_function(function), arguments);
 		}
 		match self.captured_variable(text) {
 			Some(Variable::Closure(closure)) => {
-				return self.call_body(text, Body::of_closure(closure), arguments);
+				return self.call_body(Body::of_closure(closure), arguments);
 			}
 			Some(_) => return Ok(None),
 			None => {}
@@ -162,19 +155,14 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		Ok(call)
 	}
 
-	fn call_body(
-		&mut self,
-		name: &str,
-		body: Body<'c>,
-		arguments: Vec<Expression>,
-	) -> Result<Option<Expression>, ValueError> {
+	fn call_body(&mut self, body: Body<'c>, arguments: Vec<Expression>) -> Result<Option<Expression>, ValueError> {
 		if body.parameters.len() != arguments.len()
 			|| body.parameters.iter().any(|parameter| parameter.type_constraint.is_some())
 		{
 			return Ok(None);
 		}
 		let parameters = named_parameters(body.parameters, arguments);
-		self.nested(name, body, parameters)
+		self.nested(body, parameters)
 	}
 
 	fn variable(&mut self, path: &Path, name: &str) -> Option<Expression> {

@@ -242,9 +242,8 @@ impl<'c, 'a> Infer<'c, 'a> {
 				return Ok(Step::Next(vec![(*addr, done), (next, state)]));
 			}
 			Instruction::DefineFunction(function) => {
-				let name = function.name.text().to_string();
-				state.functions.retain(|(key, _)| *key != name);
-				state.functions.push((name, pc));
+				self.ctx.symbols.refuse_self_call(function)?;
+				state.functions.define(function.clone());
 			}
 			Instruction::DefineClosure(def) => {
 				let mut captured = Vec::new();
@@ -268,7 +267,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 					arguments.push(state.pop()?);
 				}
 				arguments.reverse();
-				let typed = self.call_named(body, &state, name, arguments, type_arguments)?;
+				let typed = self.call_named(&state, name, arguments, type_arguments)?;
 				state.stack.push(typed);
 			}
 			Instruction::ReturnValue => return Ok(Step::Result(column_of(&state.pop()?)?)),
@@ -291,7 +290,11 @@ impl<'c, 'a> Infer<'c, 'a> {
 			}
 			Instruction::Query(plan) => {
 				let variables = self.variables(&state)?;
-				let schema = layout_columns(&self.typer.query(plan, &variables)?);
+				let schema = layout_columns(&self.typer.query(
+					plan,
+					&variables,
+					state.functions.as_slice(),
+				)?);
 				state.stack.push(Typed::Frame(schema));
 			}
 			Instruction::EvalScalar(node) => {

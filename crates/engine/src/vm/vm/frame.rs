@@ -6,7 +6,10 @@ use std::sync::Arc;
 use reifydb_codec::frame::Frame;
 use reifydb_model::internal_error;
 use reifydb_rql_compiler::compiler::Compiled;
-use reifydb_rql_evaluate::{memory::Held, stack::Variable};
+use reifydb_rql_evaluate::{
+	memory::Held,
+	stack::{Variable, callee::Callee},
+};
 use reifydb_rql_plan::instruction::Instruction;
 use reifydb_runtime::context::{statement::StatementContext, transaction::TransactionContext};
 use reifydb_transaction::transaction::Transaction;
@@ -86,9 +89,15 @@ impl Vm {
 		});
 	}
 
-	pub(crate) fn push_call_frame(&mut self, body: Arc<[Instruction]>, kind: CallKind) {
+	pub(crate) fn push_call_frame(
+		&mut self,
+		body: Arc<[Instruction]>,
+		kind: CallKind,
+		callee: Callee,
+		call: &Fragment,
+	) -> Result<(), ValueError> {
 		self.push_body_frame(body, kind);
-		self.symbols.enter_call_scope();
+		self.symbols.enter_call(callee, call)
 	}
 
 	pub(crate) fn declare_request_params(&mut self) -> Result<(), ValueError> {

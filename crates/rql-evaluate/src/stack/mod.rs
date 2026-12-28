@@ -36,17 +36,21 @@ use crate::{
 	expression::context::EvalContext,
 	memory::HeldMemory,
 	stack::{
+		callee::{Callee, FunctionId},
 		captured::{Captured, CapturedVariable},
 		infer::Infer,
 		own::{own_typed, type_as_any},
 		scope::{ScopeKind, Scopes, VariableBinding},
+		self_call::refuse_self_call,
 	},
 };
 
+pub mod callee;
 pub mod captured;
 mod infer;
 pub(crate) mod own;
 mod scope;
+mod self_call;
 
 pub fn field_label(name: &str, field_type: &FieldType) -> String {
 	match is_sumtype_tag_type(field_type) {
@@ -75,7 +79,12 @@ pub struct ClosureValue {
 }
 
 pub trait BodyTyper {
-	fn query(&mut self, plan: &QueryPlan, variables: &[(String, Variable)]) -> Result<RowLayout, ValueError>;
+	fn query(
+		&mut self,
+		plan: &QueryPlan,
+		variables: &[(String, Variable)],
+		functions: &[CompiledFunction],
+	) -> Result<RowLayout, ValueError>;
 
 	fn procedure(&mut self, name: &Fragment) -> Result<Option<RowLayout>, ValueError>;
 
@@ -89,43 +98,12 @@ pub trait BodyTyper {
 		Fragment::internal("udf_infer")
 	}
 
-	fn widens_integers(&self) -> bool {
-		false
+	fn enter(&mut self, _callee: Callee, _call: &Fragment) -> Result<(), ValueError> {
+		Ok(())
 	}
-}
 
-pub fn widen_integers(left: &TypeSpec, right: &TypeSpec) -> Option<TypeSpec> {
-	let optional = left.optional || right.optional;
-	let (left, right) = (&left.value_type, &right.value_type);
-	let wider = match (integer_width(left), integer_width(right)) {
-		_ if left == right => left.clone(),
-		(Some((left_signed, left_width)), Some((right_signed, right_width))) if left_signed == right_signed => {
-			match left_width >= right_width {
-				true => left.clone(),
-				false => right.clone(),
-			}
-		}
-		_ => return None,
-	};
-	Some(TypeSpec {
-		value_type: wider,
-		optional,
-	})
-}
-
-fn integer_width(value_type: &ValueType) -> Option<(bool, u8)> {
-	match value_type {
-		ValueType::Int8 => Some((true, 1)),
-		ValueType::Int16 => Some((true, 2)),
-		ValueType::Int32 => Some((true, 4)),
-		ValueType::Int64 => Some((true, 8)),
-		ValueType::Int128 => Some((true, 16)),
-		ValueType::Uint8 => Some((false, 1)),
-		ValueType::Uint16 => Some((false, 2)),
-		ValueType::Uint32 => Some((false, 4)),
-		ValueType::Uint64 => Some((false, 8)),
-		ValueType::Uint128 => Some((false, 16)),
-		_ => None,
+	fn exit(&mut self) -> Result<(), ValueError> {
+		Ok(())
 	}
 }
 
@@ -247,9 +225,16 @@ struct SymbolTableInner {
 
 	system: HashMap<String, Variable>,
 
-	functions: HashMap<String, CompiledFunction>,
+	functions: HashMap<String, DefinedFunction>,
+	next_function: usize,
 
 	enums: HashMap<SumTypeId, EnumNames>,
+}
+
+#[derive(Debug, Clone)]
+struct DefinedFunction {
+	id: FunctionId,
+	function: CompiledFunction,
 }
 
 #[derive(Debug, Clone)]
@@ -285,6 +270,7 @@ impl SymbolTable {
 				scopes: Scopes::new(),
 				system: HashMap::new(),
 				functions: HashMap::new(),
+				next_function: 0,
 				enums: HashMap::new(),
 			}),
 			memory,
@@ -300,7 +286,33 @@ impl SymbolTable {
 	}
 
 	pub fn enter_call_scope(&mut self) {
-		Arc::make_mut(&mut self.inner).scopes.enter(ScopeKind::Call);
+		Arc::make_mut(&mut self.inner).scopes.enter(ScopeKind::Call(None));
+	}
+
+	pub fn enter_call(&mut self, callee: Callee, call: &Fragment) -> Result<(), ValueError> {
+		Arc::make_mut(&mut self.inner).scopes.enter_call(callee, call)
+	}
+
+	pub fn enter_query_call(&mut self, callee: Callee, call: &Fragment) -> Result<(), ValueError> {
+		Arc::make_mut(&mut self.inner).scopes.enter_query_call(callee, call)
+	}
+
+	pub fn enter_handler(&mut self, handler: Callee) {
+		Arc::make_mut(&mut self.inner).scopes.enter(ScopeKind::Call(Some(handler)));
+	}
+
+	pub fn query_depth(&self) -> usize {
+		self.inner.scopes.query_depth()
+	}
+
+	pub fn callee(&self, name: &Fragment) -> Callee {
+		match self.inner.functions.get(name.text()) {
+			Some(defined) => Callee::Function {
+				id: defined.id,
+				name: name.clone(),
+			},
+			None => Callee::Local(name.clone()),
+		}
 	}
 
 	pub fn exit_scope(&mut self) -> Result<(), ValueError> {
@@ -429,12 +441,24 @@ impl SymbolTable {
 		names.variant(tag, column).map(Some)
 	}
 
-	pub fn define_function(&mut self, name: String, func: CompiledFunction) {
-		Arc::make_mut(&mut self.inner).functions.insert(name, func);
+	pub fn define_function(&mut self, name: String, func: CompiledFunction) -> Result<(), ValueError> {
+		self.refuse_self_call(&func)?;
+		let inner = Arc::make_mut(&mut self.inner);
+		let defined = DefinedFunction {
+			id: FunctionId(inner.next_function),
+			function: func,
+		};
+		inner.next_function += 1;
+		inner.functions.insert(name, defined);
+		Ok(())
+	}
+
+	pub(crate) fn refuse_self_call(&self, func: &CompiledFunction) -> Result<(), ValueError> {
+		refuse_self_call(func, |name| self.get_function(name))
 	}
 
 	pub fn get_function(&self, name: &str) -> Option<&CompiledFunction> {
-		self.inner.functions.get(name)
+		self.inner.functions.get(name).map(|defined| &defined.function)
 	}
 
 	pub fn function_callable(&self, name: &str) -> Option<Callable> {

@@ -3,12 +3,19 @@
 
 use std::collections::HashMap;
 
-use crate::{memory::Held, stack::Variable};
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+use crate::{
+	error::EvaluateError,
+	memory::Held,
+	stack::{Variable, callee::Callee},
+};
+
+#[derive(Debug, Clone)]
 pub(crate) enum ScopeKind {
 	Block,
-	Call,
+	Call(Option<Callee>),
+	InQuery(Callee),
 }
 
 #[derive(Debug, Clone)]
@@ -24,13 +31,23 @@ struct Scope {
 	variables: HashMap<String, VariableBinding>,
 }
 
+impl Scope {
+	fn callee(&self) -> Option<&Callee> {
+		match &self.kind {
+			ScopeKind::Call(callee) => callee.as_ref(),
+			ScopeKind::InQuery(callee) => Some(callee),
+			ScopeKind::Block => None,
+		}
+	}
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Scopes(Vec<Scope>);
 
 impl Scopes {
 	pub(crate) fn new() -> Self {
 		let mut scopes = Self(Vec::new());
-		scopes.enter(ScopeKind::Call);
+		scopes.enter(ScopeKind::Call(None));
 		scopes
 	}
 
@@ -39,6 +56,38 @@ impl Scopes {
 			kind,
 			variables: HashMap::new(),
 		});
+	}
+
+	pub(crate) fn enter_call(&mut self, callee: Callee, call: &Fragment) -> Result<(), ValueError> {
+		self.refuse_running(&callee, call)?;
+		self.enter(ScopeKind::Call(Some(callee)));
+		Ok(())
+	}
+
+	pub(crate) fn enter_query_call(&mut self, callee: Callee, call: &Fragment) -> Result<(), ValueError> {
+		self.refuse_running(&callee, call)?;
+		self.enter(ScopeKind::InQuery(callee));
+		Ok(())
+	}
+
+	fn refuse_running(&self, callee: &Callee, call: &Fragment) -> Result<(), ValueError> {
+		let running = self.0.iter().filter_map(Scope::callee).skip_while(|running| !running.is_same(callee));
+		let mut path: Vec<String> = running.map(|running| running.name().to_string()).collect();
+		if path.is_empty() {
+			return Ok(());
+		}
+		path.push(callee.name().to_string());
+		Err(EvaluateError::StillRunning {
+			kind: callee.kind(),
+			name: callee.name().to_string(),
+			path,
+			fragment: call.clone(),
+		}
+		.into())
+	}
+
+	pub(crate) fn query_depth(&self) -> usize {
+		self.0.iter().filter(|scope| matches!(scope.kind, ScopeKind::InQuery(_))).count()
 	}
 
 	pub(crate) fn exit(&mut self) -> bool {
@@ -82,6 +131,8 @@ impl Scopes {
 	}
 
 	fn first_visible(&self) -> usize {
-		self.0.iter().rposition(|scope| scope.kind == ScopeKind::Call).unwrap_or(0)
+		self.0.iter()
+			.rposition(|scope| matches!(scope.kind, ScopeKind::Call(_) | ScopeKind::InQuery(_)))
+			.unwrap_or(0)
 	}
 }

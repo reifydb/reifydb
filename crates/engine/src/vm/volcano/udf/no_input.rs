@@ -109,7 +109,7 @@ impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
 		arguments: &BoundArguments,
 	) -> Result<Option<TypeConstraint>, ValueError> {
 		let mut inliner = Inliner::new(self.context, self.rx, &udf.fragment);
-		let body = inliner.body(&udf.name, &udf.callable)?;
+		let body = inliner.body(&udf.callable)?;
 		if body.is_none() {
 			return Ok(None);
 		}

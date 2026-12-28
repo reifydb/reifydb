@@ -420,7 +420,7 @@ impl IntoDiagnostic for EngineError {
 				fragment: Fragment::None,
 				label: Some("call depth exceeded".to_string()),
 				help: Some(format!(
-					"a function or procedure called itself more than {} levels deep; check its stop condition",
+					"more than {} calls wait for each other; make the chain of functions and procedures shorter",
 					max
 				)),
 				notes: vec![],

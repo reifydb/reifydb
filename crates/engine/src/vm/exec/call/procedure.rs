@@ -10,7 +10,7 @@ use reifydb_model::{
 use reifydb_policy::inject_from_policies;
 use reifydb_routine_abi::context::ProcedureContext as RoutineProcedureContext;
 use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
-use reifydb_rql_evaluate::stack::{Variable, strip_dollar_prefix};
+use reifydb_rql_evaluate::stack::{Variable, callee::Callee, strip_dollar_prefix};
 use reifydb_rql_plan::instruction::Instruction;
 use reifydb_runtime::context::{statement::StatementContext, transaction::TransactionContext};
 use reifydb_transaction::transaction::Transaction;
@@ -174,7 +174,7 @@ impl Vm {
 					return Err(error);
 				}
 			};
-		self.enter_procedure_body(context.tx, procedure, units, args, previous)
+		self.enter_procedure_body(context.tx, procedure, name, units, args, previous)
 	}
 
 	fn body_identity(&self, run_as: RunAs) -> IdentityId {
@@ -204,6 +204,7 @@ impl Vm {
 		&mut self,
 		tx: &Transaction<'_>,
 		procedure: &Procedure,
+		name: &Fragment,
 		units: Arc<Vec<Compiled>>,
 		args: Vec<Value>,
 		previous: Arc<TransactionContext>,
@@ -214,7 +215,11 @@ impl Vm {
 			unit: 0,
 			previous,
 		};
-		self.push_call_frame(body, kind);
+		let callee = Callee::Procedure {
+			id: procedure.id(),
+			name: name.clone(),
+		};
+		self.push_call_frame(body, kind, callee, name)?;
 		self.declare_request_params()?;
 		let statement = statement_context(tx);
 		self.declare_params(procedure.params(), args, &statement)
