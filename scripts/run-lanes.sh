@@ -4,28 +4,30 @@
 
 set -u
 
-make_command=${1:?usage: run-lanes.sh <make command>}
+usage="usage: run-lanes.sh <make command> <lane> <lane>..."
+make_command=${1:?$usage}
+shift
+lanes=("$@")
+[ ${#lanes[@]} -ge 2 ] || { echo "$usage"; exit 1; }
 
 export SWEEP_SKIP=1
 
 logs=target/lanes
 mkdir -p "$logs"
-log_one=$logs/lane-one.log
-log_two=$logs/lane-two.log
-one=""
-two=""
+declare -A lane_of=()
 
 stop() {
-	[ -n "$one" ] && kill -- -"$one" 2>/dev/null
-	[ -n "$two" ] && kill -- -"$two" 2>/dev/null
+	for pid in "${!lane_of[@]}"; do
+		kill -- -"$pid" 2>/dev/null
+	done
 }
 trap stop EXIT
 trap 'exit 130' INT TERM
 
-print_lane_two() {
+print_lane() {
 	echo ""
-	echo "==> lane two output"
-	cat "$log_two"
+	echo "==> $1 output"
+	cat "$logs/$1.log"
 }
 
 print_digest() {
@@ -45,55 +47,39 @@ print_digest() {
 }
 
 print_logs() {
-	echo "==> full logs: $log_one  $log_two"
+	echo "==> full logs: ${lanes[*]/%/.log} in $logs"
 }
 
-setsid bash -o pipefail -c "$make_command --no-print-directory lane-one 2>&1 | tee $log_one" &
-one=$!
-setsid $make_command --no-print-directory lane-two > "$log_two" 2>&1 &
-two=$!
+live=${lanes[0]}
+setsid bash -o pipefail -c "$make_command --no-print-directory $live 2>&1 | tee $logs/$live.log" &
+lane_of[$!]=$live
+for lane in "${lanes[@]:1}"; do
+	setsid $make_command --no-print-directory "$lane" > "$logs/$lane.log" 2>&1 &
+	lane_of[$!]=$lane
+done
 
-wait -n -p first "$one" "$two"
-status=$?
+while [ ${#lane_of[@]} -gt 0 ]; do
+	wait -n -p done_pid "${!lane_of[@]}"
+	status=$?
+	lane=${lane_of[$done_pid]}
+	unset "lane_of[$done_pid]"
 
-if [ "$first" = "$one" ]; then
-	finished="lane one"
-	finished_log=$log_one
-	other=$two
-	other_name="lane two"
-else
-	finished="lane two"
-	finished_log=$log_two
-	other=$one
-	other_name="lane one"
-fi
-
-if [ $status -ne 0 ]; then
-	kill -- -"$other" 2>/dev/null
-	wait "$other" 2>/dev/null
-	[ "$finished" = "lane two" ] && print_lane_two
-	print_digest "$finished" "$finished_log"
-	echo ""
-	echo "==> FAILED: $finished (exit=$status), $other_name stopped"
-	print_logs
-	exit 1
-fi
-
-wait "$other"
-status=$?
-print_lane_two
-
-if [ $status -ne 0 ]; then
-	if [ "$other_name" = "lane one" ]; then
-		print_digest "$other_name" "$log_one"
-	else
-		print_digest "$other_name" "$log_two"
+	if [ $status -ne 0 ]; then
+		stopped="${lane_of[*]}"
+		stop
+		wait "${!lane_of[@]}" 2>/dev/null
+		[ "$lane" != "$live" ] && print_lane "$lane"
+		print_digest "$lane" "$logs/$lane.log"
+		echo ""
+		echo "==> FAILED: $lane (exit=$status)${stopped:+, stopped: $stopped}"
+		print_logs
+		exit 1
 	fi
-	echo ""
-	echo "==> FAILED: $other_name (exit=$status)"
-	print_logs
-	exit 1
-fi
+done
+
+for lane in "${lanes[@]:1}"; do
+	print_lane "$lane"
+done
 
 echo ""
-echo "==> both lanes passed"
+echo "==> all lanes passed: ${lanes[*]}"

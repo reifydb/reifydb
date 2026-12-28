@@ -168,7 +168,7 @@ ifeq ($(LANES),1)
 all: pull-siblings precheck precheck-all build test-full-local test-chaos-ci test-crate-loom all-siblings push
 else ifeq ($(LANES),2)
 all: pull-siblings format-check check-workspace check-code-quality precheck-all build
-	@./scripts/run-lanes.sh $(MAKE)
+	@./scripts/run-lanes.sh $(MAKE) lane-one lane-two
 	@$(MAKE) --no-print-directory sweep-auto
 	@$(MAKE) --no-print-directory push-siblings
 	@$(MAKE) --no-print-directory push
@@ -322,7 +322,23 @@ push: check-workspace
 # =============================================================================
 
 .PHONY: test test-full test-dev
+ifeq ($(LANES),1)
 test: test-full
+else
+test: build
+	@./scripts/run-lanes.sh $(MAKE) test-lane-one test-lane-two test-lane-three
+	@$(MAKE) --no-print-directory sweep-auto
+	@echo "✅ All tests completed successfully!"
+endif
+
+.PHONY: test-lane-one
+test-lane-one: test-workspace test-sim test-pkg-rust test-examples test-suite test-crate
+
+.PHONY: test-lane-two
+test-lane-two: test-regression test-query test-graphql
+
+.PHONY: test-lane-three
+test-lane-three: test-chaos test-external test-pkg-typescript-run test-projects test-fuzz
 
 test-full: test-workspace test-sim test-pkg-rust test-examples test-suite test-crate test-regression test-query test-graphql test-chaos test-external test-pkg-typescript test-projects test-fuzz
 	@echo "✅ All tests completed successfully!"
