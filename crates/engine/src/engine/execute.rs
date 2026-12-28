@@ -48,7 +48,7 @@ impl StandardEngine {
 		stop: &StopSignal,
 	) -> ExecutionResult {
 		RetryStrategy::default().execute(self.rng(), rql, || {
-			self.begin_admin_run(identity, rql, params.clone()).with_stop(stop.clone()).run_to_end()
+			self.begin_admin_run(identity, rql, params.clone()).with_stop(stop.new_attempt()).run_to_end()
 		})
 	}
 
@@ -65,7 +65,7 @@ impl StandardEngine {
 		stop: &StopSignal,
 	) -> ExecutionResult {
 		RetryStrategy::default().execute(self.rng(), rql, || {
-			self.begin_command_run(identity, rql, params.clone()).with_stop(stop.clone()).run_to_end()
+			self.begin_command_run(identity, rql, params.clone()).with_stop(stop.new_attempt()).run_to_end()
 		})
 	}
 

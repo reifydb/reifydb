@@ -107,6 +107,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for QueueReplay {
 			return Err(unknown());
 		};
 
+		ctx.tx.start_lasting_save()?;
 		let state = match apply_replay_transition(&context, &single, queue.id, partition, row, key_hash)? {
 			ReplayOutcome::Ready => "ready",
 			ReplayOutcome::Parked => "parked",

@@ -72,6 +72,8 @@ pub enum AskError {
 	SendFailed,
 
 	ResponseClosed,
+
+	TimedOut,
 }
 
 impl fmt::Display for AskError {
@@ -79,6 +81,7 @@ impl fmt::Display for AskError {
 		match self {
 			AskError::SendFailed => write!(f, "failed to send ask request"),
 			AskError::ResponseClosed => write!(f, "response channel closed"),
+			AskError::TimedOut => write!(f, "no response within the limit"),
 		}
 	}
 }

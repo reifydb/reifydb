@@ -5,10 +5,12 @@
 use std::cell::RefCell;
 #[cfg(reifydb_single_threaded)]
 use std::rc::Rc;
+#[cfg(not(reifydb_single_threaded))]
+use std::time::Duration;
 
 use cfg_if::cfg_if;
 #[cfg(not(reifydb_single_threaded))]
-use tokio::sync::oneshot;
+use tokio::{sync::oneshot, time::timeout};
 
 #[cfg(not(reifydb_single_threaded))]
 use super::mailbox::AskError;
@@ -84,6 +86,22 @@ cfg_if! {
 			pub async fn recv(self) -> Result<T, AskError> {
 				let Self(receiver, _stop) = self;
 				receiver.await.map_err(|_| AskError::ResponseClosed)
+			}
+
+			pub async fn recv_within(self, limit: Duration) -> Result<T, AskError> {
+				let Self(mut receiver, StopOnDrop(ref stop)) = self;
+				let answer = match timeout(limit, &mut receiver).await {
+					Ok(answer) => answer,
+					Err(_) if stop.stop() => return Err(AskError::TimedOut),
+					Err(_) => {
+						let answer = receiver.await;
+						if stop.is_stopped() {
+							return Err(AskError::TimedOut);
+						}
+						answer
+					}
+				};
+				answer.map_err(|_| AskError::ResponseClosed)
 			}
 
 			pub fn blocking_recv(self) -> Result<T, AskError> {

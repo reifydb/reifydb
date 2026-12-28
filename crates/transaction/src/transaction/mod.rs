@@ -253,6 +253,20 @@ impl<'a> Transaction<'a> {
 		Ok(())
 	}
 
+	pub fn start_saving(&self) -> Result<(), ValueError> {
+		if !self.context().stop.start_saving() {
+			return Err(ValueError(Box::new(stopped())));
+		}
+		Ok(())
+	}
+
+	pub fn start_lasting_save(&self) -> Result<(), ValueError> {
+		if !self.context().stop.start_lasting_save() {
+			return Err(ValueError(Box::new(stopped())));
+		}
+		Ok(())
+	}
+
 	pub fn set_context(&mut self, context: Arc<TransactionContext>) {
 		match self {
 			Transaction::Command(txn) => txn.set_context(context),

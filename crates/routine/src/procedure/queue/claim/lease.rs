@@ -102,7 +102,7 @@ fn lease_from_partition(
 			return Ok(Vec::new());
 		}
 
-		let leases = lease_candidates(&context, single, queue, partition.clone(), &readable, lease_ttl, now)?;
+		let leases = lease_candidates(tx, single, queue, partition.clone(), &readable, lease_ttl, now)?;
 		if !leases.is_empty() {
 			return Ok(leases);
 		}
@@ -160,7 +160,7 @@ fn due_candidates(
 }
 
 fn lease_candidates(
-	context: &Arc<TransactionContext>,
+	request: &Transaction<'_>,
 	single: &SingleTransaction,
 	queue: &Queue,
 	partition: Partition,
@@ -170,7 +170,7 @@ fn lease_candidates(
 ) -> Result<Vec<Lease>, RoutineError> {
 	let lock_key = QueuePartitionKey::new(queue.id, partition.clone());
 	let mut tx = single.begin_command_ranged(
-		context,
+		request.context(),
 		[&lock_key.encode()],
 		vec![
 			QueueItemStateKey::partition_scan(queue.id, &partition).encode(),
@@ -223,6 +223,7 @@ fn lease_candidates(
 		counters.depth = lower_counter(queue.id, partition, "depth", counters.depth, leases.len() as u64)?;
 		counters.in_flight += leases.len() as u64;
 		tx.set(vec![(lock_key.clone(), encode_queue_partition_counters(&counters))])?;
+		request.start_lasting_save()?;
 	}
 
 	tx.commit()?;

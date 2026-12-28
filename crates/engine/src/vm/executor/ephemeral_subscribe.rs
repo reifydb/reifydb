@@ -107,6 +107,7 @@ impl Executor {
 			partitions,
 			rows: options.rows,
 		};
+		tx.start_saving()?;
 		sub_service.register_ephemeral_subscription(flow_dag, ctx, &mut tx)?;
 		Ok(EphemeralSubscribeOutcome::Local {
 			id,

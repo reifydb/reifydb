@@ -8,9 +8,7 @@ use reifydb_runtime::context::stop::StopSignal;
 use reifydb_transaction::transaction::{
 	Transaction, admin::AdminTransaction, command::CommandTransaction, query::QueryTransaction,
 };
-#[cfg(feature = "column")]
-use reifydb_value::error::ValueError;
-use reifydb_value::{params::Params, reifydb_assertions};
+use reifydb_value::{error::ValueError, params::Params, reifydb_assertions};
 #[cfg(feature = "column")]
 use vortex_buffer::ByteBuffer;
 
@@ -42,6 +40,13 @@ impl RunTransaction {
 			RunTransaction::Query(_) => SessionOp::Query,
 			RunTransaction::Command(_) => SessionOp::Command,
 			RunTransaction::Admin(_) => SessionOp::Admin,
+		}
+	}
+
+	fn start_end(&mut self) -> Result<(), ValueError> {
+		match self {
+			RunTransaction::Query(_) => self.borrow().refuse_if_stopped(),
+			RunTransaction::Command(_) | RunTransaction::Admin(_) => self.borrow().start_saving(),
 		}
 	}
 
@@ -178,7 +183,7 @@ impl QueryRun {
 	fn end(&self, mut transaction: RunTransaction, mut outcome: ExecutionResult) -> ExecutionResult {
 		strip_unnamed_system_columns(&mut outcome);
 		if outcome.is_ok()
-			&& let Err(stopped) = transaction.borrow().refuse_if_stopped()
+			&& let Err(stopped) = transaction.start_end()
 		{
 			outcome = ExecutionResult::from_error(stopped);
 		}

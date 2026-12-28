@@ -116,14 +116,14 @@ pub fn extend_leases(
 	};
 
 	let lock_key = QueuePartitionKey::new(token.queue, token.partition.clone());
-	let mut tx = single.begin_command_ranged(
+	let mut lease = single.begin_command_ranged(
 		&context,
 		[&lock_key.encode()],
 		vec![QueueItemStateKey::partition_scan(token.queue, &token.partition).encode()],
 	)?;
 
 	let state_key = QueueItemStateKey::new(token.queue, token.partition.clone(), token.row);
-	let Some(stored) = tx.get(from_ref(&state_key))?.remove(0) else {
+	let Some(stored) = lease.get(from_ref(&state_key))?.remove(0) else {
 		return Err(stale("the item has no scheduling state"));
 	};
 	let Some(mut state) = decode_queue_item_state(EncodedPodRow::view(&stored.bytes)) else {
@@ -144,8 +144,9 @@ pub fn extend_leases(
 	};
 	state.lease_deadline = Some(deadline);
 
-	tx.set(vec![(state_key.clone(), encode_queue_item_state(&state))])?;
-	tx.commit()?;
+	lease.set(vec![(state_key.clone(), encode_queue_item_state(&state))])?;
+	tx.start_lasting_save()?;
+	lease.commit()?;
 
 	Ok(single_row_output([
 		("item", Value::Uint64(token.row.0)),

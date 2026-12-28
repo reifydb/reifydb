@@ -17,14 +17,16 @@ mod host {
 		metrics::execution::ExecutionMetrics,
 	};
 	use reifydb_runtime::{
-		actor::reply::{Reply, reply_channel},
+		actor::{
+			mailbox::AskError,
+			reply::{Reply, reply_channel},
+		},
 		context::clock::Instant,
 	};
 	use reifydb_value::{
 		error::{IntoDiagnostic, TypeError},
 		value::duration::Duration,
 	};
-	use tokio::time::timeout;
 	use tracing::instrument;
 
 	use crate::{
@@ -51,10 +53,7 @@ mod host {
 		let start = state.clock().instant();
 		let (reply, receiver) = reply_channel();
 		let _handle = send(&ctx, reply)?;
-		let response = timeout(state.query_timeout().to_std(), receiver.recv())
-			.await
-			.map_err(|_| ExecuteError::Timeout)?
-			.map_err(|_| ExecuteError::Disconnected)?;
+		let response = receiver.recv_within(state.query_timeout().to_std()).await.map_err(unanswered)?;
 		let measured = finish(response, start)?;
 		run_post_execute(state, &ctx, &measured.metrics, measured.rows).await;
 		Ok(measured)
@@ -209,6 +208,13 @@ mod host {
 			..Default::default()
 		};
 		Ok((outcome, metrics))
+	}
+
+	fn unanswered(error: AskError) -> ExecuteError {
+		match error {
+			AskError::TimedOut => ExecuteError::Timeout,
+			AskError::SendFailed | AskError::ResponseClosed => ExecuteError::Disconnected,
+		}
 	}
 
 	fn duration_error(error: TypeError) -> ExecuteError {
