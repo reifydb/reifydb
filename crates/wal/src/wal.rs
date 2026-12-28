@@ -5,7 +5,10 @@ use std::{collections::BTreeSet, marker::PhantomData};
 
 use reifydb_codec::log::{LogIndex, RecordKind, Term, record::Record};
 use reifydb_runtime::{
-	actor::system::{ActorHandle, ActorSpawner},
+	actor::{
+		mailbox::{ActorRef, SendError},
+		system::{ActorHandle, ActorSpawner},
+	},
 	sync::{Arc, mutex::Mutex},
 };
 use reifydb_store_log::{error::StoreLogError, segment::Scan};
@@ -14,12 +17,13 @@ use reifydb_value::{reifydb_assertions, value::datetime::DateTime};
 use crate::{
 	body::Body,
 	cursors::Cursors,
-	device::{Append, Flush, Mark, ReadFrom, Reclaim},
+	device::{Append, Flush, Mark, ReadFrom, Reclaim, Roll},
 	error::WalError,
 	log_floor::LogFloor,
 	lsn::Lsn,
 	recovered::Recovered,
 	replay::Replay,
+	roll::{RollActor, RollMessage},
 	sync::{SyncActor, SyncMessage, WalMode},
 };
 
@@ -30,6 +34,7 @@ struct Inner<T, L> {
 	appender: Mutex<Appender>,
 	progress: Mutex<Progress>,
 	held: Mutex<BTreeSet<String>>,
+	roll: Mutex<Option<(ActorRef<RollMessage>, ActorSpawner)>>,
 	mode: WalMode,
 	body: PhantomData<T>,
 }
@@ -78,6 +83,7 @@ impl<T: Body, L: Append + Flush + ReadFrom + Reclaim + Mark> Wal<T, L> {
 				failed: None,
 			}),
 			held: Mutex::new(BTreeSet::new()),
+			roll: Mutex::new(None),
 			mode,
 			body: PhantomData,
 		}));
@@ -206,7 +212,7 @@ impl<T: Body, L: ReadFrom + Reclaim> Wal<T, L> {
 	}
 }
 
-impl<T: Body, L: Append + Flush> Wal<T, L> {
+impl<T: Body, L: Append + Flush + Roll> Wal<T, L> {
 	pub fn append(&self, at: DateTime, body: &T) -> Result<Lsn, WalError> {
 		let mut payload = Vec::new();
 		body.encode(&mut payload);
@@ -238,9 +244,33 @@ impl<T: Body, L: Append + Flush> Wal<T, L> {
 			appender.last = Some(lsn);
 			lsn
 		};
+		if self.0.device.take_switched()? {
+			self.switched();
+		}
 		Ok(lsn)
 	}
 
+	fn switched(&self) {
+		let roll = self.0.roll.lock();
+		let Some((actor, spawner)) = roll.as_ref() else {
+			return;
+		};
+		match actor.send(RollMessage::Switched) {
+			Ok(()) | Err(SendError::Full(_)) => {}
+			Err(SendError::Closed(_)) => {
+				let shutting_down =
+					spawner.cancellation_token().is_none_or(|token| token.is_cancelled());
+				assert!(
+					shutting_down,
+					"the wal roll actor is gone while the system is running, so no log file gets a spare \
+					 and every file switch syncs to disk while all commits wait"
+				);
+			}
+		}
+	}
+}
+
+impl<T: Body, L: Append + Flush> Wal<T, L> {
 	pub fn sync(&self) -> Result<Option<Lsn>, WalError> {
 		if let Some(failed) = &self.0.progress.lock().failed {
 			return Err(failed.clone());
@@ -278,6 +308,22 @@ impl<T: Body + Send + Sync + 'static, L: Append + Flush> Wal<T, L> {
 				interval,
 			} => Some(spawner.spawn_wal("wal-sync", SyncActor::new(self.clone(), interval))),
 			WalMode::Sync | WalMode::CheckpointSync | WalMode::Off => None,
+		}
+	}
+}
+
+impl<T: Body + Send + Sync + 'static, L: Append + Flush + Roll> Wal<T, L> {
+	pub fn spawn_roll(&self, spawner: &ActorSpawner) -> Option<ActorHandle<RollMessage>> {
+		match self.mode() {
+			WalMode::Async {
+				..
+			}
+			| WalMode::Sync => {
+				let handle = spawner.spawn_wal("wal-roll", RollActor::new(self.clone()));
+				*self.0.roll.lock() = Some((handle.actor_ref().clone(), spawner.clone()));
+				Some(handle)
+			}
+			WalMode::CheckpointSync | WalMode::Off => None,
 		}
 	}
 }

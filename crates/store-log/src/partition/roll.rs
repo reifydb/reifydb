@@ -1,21 +1,27 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::log::{LogIndex, LogOffset, LogVersion, Term, record::Record};
+use reifydb_codec::log::{LogIndex, LogOffset, LogVersion, Term, index::TimestampRange, record::Record};
 use reifydb_runtime::io::fs::{Create, Filesystem, Mkdir, Open, OpenMut, ReadDir, Rename, SyncDir, Unlink};
-use reifydb_value::clock::ClockNow;
+use reifydb_value::{byte_size::ByteSize, clock::ClockNow};
 
 use crate::{
 	error::StoreLogError,
 	index::Index,
 	partition::{
 		Partition,
-		files::{after, before, new_pair, remove},
+		files::{after, before, finish_file, new_pair, remove},
 		index_name, log_name,
 	},
 	reader::clamp,
-	segment::{Scan, Segment, scan},
+	segment::{Scan, Segment, Spare, scan},
 };
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Unfinished {
+	pub base: LogVersion,
+	pub timestamps: Option<TimestampRange>,
+}
 
 impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDir + Unlink, C: ClockNow>
 	Partition<F, C>
@@ -88,6 +94,7 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 		}
 		self.bases.truncate(1);
 		self.base_indexes.truncate(1);
+		self.unfinished = None;
 		let base = self.bases[0];
 		let log = self.dir.join(log_name(base));
 		let (mut segment, _) = Segment::recover(&self.fs, &log)?;
@@ -131,8 +138,37 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 	}
 
 	pub(crate) fn roll(&mut self, base: LogVersion, base_index: LogIndex) -> Result<(), StoreLogError> {
-		self.seal()?;
-		let (segment, index) = new_pair(&self.fs, &self.dir, self.config, base, base_index)?;
+		let ready = if self.unfinished.is_none() {
+			self.spare.take()
+		} else {
+			None
+		};
+		let (segment, index) = match ready {
+			Some(spare) => {
+				let old = Unfinished {
+					base: self.base(),
+					timestamps: self.timestamps,
+				};
+				self.segment.cut()?;
+				let segment = spare.adopt(&self.fs, &self.dir.join(log_name(base)))?;
+				let index = Index::create_unsynced(
+					&self.fs,
+					&self.dir.join(index_name(base)),
+					base,
+					base_index,
+					self.config.index_interval,
+				)?;
+				self.unfinished = Some(old);
+				(segment, index)
+			}
+			None => {
+				if let Some(old) = self.unfinished.take() {
+					finish_file(&self.fs, &self.dir, old)?;
+				}
+				self.seal()?;
+				new_pair(&self.fs, &self.dir, self.config, base, base_index)?
+			}
+		};
 		self.segment = segment;
 		self.index = index;
 		self.bases.push(base);
@@ -140,5 +176,32 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 		self.timestamps = None;
 		self.opened_at = self.clock.now();
 		Ok(())
+	}
+
+	pub fn segment_bytes(&self) -> ByteSize {
+		self.config.segment_bytes
+	}
+
+	pub fn wants_spare(&self) -> bool {
+		self.spare.is_none()
+	}
+
+	pub fn accept_spare(&mut self, spare: Spare<F>) {
+		self.spare = Some(spare);
+	}
+
+	pub fn unfinished(&self) -> Option<Unfinished> {
+		self.unfinished
+	}
+
+	pub fn finished(&mut self, base: LogVersion) {
+		if self.unfinished.is_some_and(|old| old.base == base) {
+			self.unfinished = None;
+		}
+	}
+
+	pub(crate) fn forget_unfinished(&mut self) {
+		let sealed = &self.bases[..self.bases.len() - 1];
+		self.unfinished = self.unfinished.filter(|old| sealed.contains(&old.base));
 	}
 }

@@ -70,7 +70,7 @@ use reifydb_transaction::{
 	wal::CommitLogMetrics,
 };
 use reifydb_value::{byte_size::ByteSize, error::ValueError, value::identity::IdentityId};
-use reifydb_wal::sync::WalMode;
+use reifydb_wal::{device::Roll, sync::WalMode};
 
 #[cfg(not(reifydb_single_threaded))]
 use crate::system::tasks::create_system_tasks;
@@ -129,6 +129,11 @@ impl DatabaseBuilder {
 		let rng = runtime.rng().clone();
 		let runtime_handle = runtime.handle();
 		multi.wal().spawn_sync(&spawner);
+		if multi.wal().spawn_roll(&spawner).is_some() {
+			multi.wal().device().prepare().unwrap_or_else(|err| {
+				panic!("the commit log failed to prepare its first spare file: {err}")
+			});
+		}
 		#[cfg(not(reifydb_single_threaded))]
 		let tokio_handle = runtime.tokio();
 

@@ -11,12 +11,16 @@ use reifydb_codec::log::{
 use reifydb_runtime::io::fs::{
 	Create, Filesystem, FsError, Len, Mkdir, Open, OpenMut, Pread, ReadDir, Rename, SyncData, SyncDir, Unlink,
 };
-use reifydb_value::{byte_size::ByteSize, clock::ClockNow, value::duration::Duration};
+use reifydb_value::{byte_size::ByteSize, clock::ClockNow};
 
 use crate::{
 	cursor::Cursor,
 	error::StoreLogError,
-	partition::{Config, Partition, bases_in, files::last_of, log_name, sync},
+	partition::{
+		Config, Partition, bases_in,
+		files::{delete_bases, last_of},
+		log_name, sync,
+	},
 	reader::{readers, record, register, unregister, version_of},
 	segment::{Scan, discard, parent, scan_tail, staging, write_all},
 	writer::Writer,
@@ -151,18 +155,28 @@ where
 	}
 
 	pub fn drop_below(&self, partition: u32, index: LogIndex) -> Result<Vec<LogVersion>, StoreLogError> {
-		self.maintain(partition, |found| {
+		let dropped = self.maintain(partition, |found| {
 			if index < found.commit_index() {
 				return Ok(Vec::new());
 			}
 			found.commit(index)?;
 			found.compact_to(index)?;
-			found.drop_below(index)
-		})?
+			found.detach_below(index)
+		})??;
+		delete_bases(&self.fs, &self.dir_of(partition)?, &dropped)?;
+		Ok(dropped)
 	}
 
 	pub fn flush(&self, partition: u32) -> Result<(), StoreLogError> {
 		self.writer(partition)?.flush()
+	}
+
+	pub fn take_switched(&self, partition: u32) -> Result<bool, StoreLogError> {
+		Ok(self.writer(partition)?.take_switched())
+	}
+
+	pub fn prepare(&self, partition: u32) -> Result<(), StoreLogError> {
+		self.writer(partition)?.prepare()
 	}
 
 	pub fn rebase(&self, partition: u32, index: LogIndex, term: Term) -> Result<(), StoreLogError> {
@@ -179,14 +193,6 @@ where
 			sync(&self.fs, &dir, base)?;
 		}
 		Ok(())
-	}
-
-	pub fn purge(&self, ttl: Duration) -> Result<Vec<(u32, Vec<LogVersion>)>, StoreLogError> {
-		let mut dropped = Vec::with_capacity(self.writers.len());
-		for (at, writer) in self.writers.iter().enumerate() {
-			dropped.push((at as u32, writer.maintain(|partition| partition.purge(ttl))?));
-		}
-		Ok(dropped)
 	}
 
 	pub fn register(&self, partition: u32, id: &str) -> Result<(), StoreLogError> {

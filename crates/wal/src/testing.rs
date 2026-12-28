@@ -15,7 +15,7 @@ use reifydb_store_log::{cursor::Cursor, log::Log, partition::Partition};
 use reifydb_value::{byte_size::ByteSize, clock::ClockNow};
 
 use crate::{
-	device::{Append, Device, Flush, Mark, ReadFrom, Reclaim},
+	device::{Append, Device, Flush, Mark, ReadFrom, Reclaim, Roll},
 	error::WalError,
 	lsn::Lsn,
 };
@@ -154,6 +154,34 @@ where
 
 	fn head(&self) -> Result<Option<LogVersion>, WalError> {
 		Append::head(&self.0.log)
+	}
+}
+
+impl<F, C> Roll for TestingLog<F, C>
+where
+	F: Filesystem
+		+ Create
+		+ Mkdir
+		+ Open
+		+ OpenMut
+		+ ReadDir
+		+ Rename
+		+ SyncDir
+		+ Unlink
+		+ Clone
+		+ Send
+		+ Sync
+		+ 'static,
+	C: ClockNow + Clone + Send + 'static,
+	Partition<F, C>: Send,
+{
+	fn take_switched(&self) -> Result<bool, WalError> {
+		Roll::take_switched(&self.0.log)
+	}
+
+	fn prepare(&self) -> Result<(), WalError> {
+		self.call();
+		Roll::prepare(&self.0.log)
 	}
 }
 

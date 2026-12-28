@@ -16,6 +16,7 @@ pub mod lsn;
 pub mod nop;
 pub mod recovered;
 pub mod replay;
+pub mod roll;
 pub mod sync;
 #[cfg(feature = "testing")]
 pub mod testing;

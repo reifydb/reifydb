@@ -20,16 +20,20 @@ use crate::{
 	cursor::Cursor,
 	error::StoreLogError,
 	index::{Index, find_at, read},
-	partition::files::{
-		after, base_indexes_of, discard, expired, last_of, new_pair, rebuild, rebuildable, remove, sweep, widen,
+	partition::{
+		files::{
+			after, base_indexes_of, discard, follows, last_of, new_pair, rebuild, rebuildable, remove,
+			sweep, widen,
+		},
+		roll::Unfinished,
 	},
 	reader::{clamp, log_floor, record, register, unregister, version_of},
-	segment::{Scan, Segment, Torn, parent, scan, sync_path},
+	segment::{Scan, Segment, Spare, Torn, parent, scan, sync_path},
 	vote::Vote,
 };
 
-pub(crate) mod files;
-mod roll;
+pub mod files;
+pub mod roll;
 
 pub const NAME_DIGITS: usize = 20;
 pub const LOG_SUFFIX: &str = ".log";
@@ -66,6 +70,8 @@ pub struct Partition<F: Filesystem, C: ClockNow> {
 	head: Option<LogVersion>,
 	last: Option<(LogIndex, Term)>,
 	opened_at: DateTime,
+	spare: Option<Spare<F>>,
+	unfinished: Option<Unfinished>,
 }
 
 impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDir + Unlink, C: ClockNow>
@@ -98,6 +104,8 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 			head: None,
 			last: None,
 			opened_at,
+			spare: None,
+			unfinished: None,
 		})
 	}
 
@@ -110,6 +118,14 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 				return Err(StoreLogError::NotFound(dir.to_path_buf()));
 			};
 			let (mut segment, scan) = Segment::recover(&fs, &dir.join(log_name(base)))?;
+			if bases.len() > 1 && !follows(&fs, dir, config, bases[bases.len() - 2], scan.records.first())?
+			{
+				drop(segment);
+				discard(&fs, dir, base)?;
+				fs.sync_dir(dir)?;
+				bases.pop();
+				continue;
+			}
 			if scan.records.is_empty() && segment.capacity() < config.segment_bytes {
 				segment.regrow_on_append(config.segment_bytes);
 			}
@@ -145,6 +161,8 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 				head,
 				last,
 				opened_at,
+				spare: None,
+				unfinished: None,
 			};
 			if partition.behind_snapshot()? {
 				let scan = partition.empty_to(after(partition.vote.state().snapshot_index))?;
@@ -203,6 +221,7 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 		}
 		self.bases.truncate(at + 1);
 		self.base_indexes.truncate(at + 1);
+		self.forget_unfinished();
 		let base = self.bases[at];
 		let log = self.dir.join(log_name(base));
 		let entries = self.dir.join(index_name(base));
@@ -238,18 +257,6 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 		self.segment.seal()
 	}
 
-	pub fn purge(&mut self, ttl: Duration) -> Result<Vec<LogVersion>, StoreLogError> {
-		let Some(deadline) = self.clock.now().checked_sub(ttl) else {
-			return Ok(Vec::new());
-		};
-		let snapshot = self.vote.state().snapshot_index;
-		self.drop_bases(snapshot, Some(deadline))
-	}
-
-	pub fn drop_below(&mut self, index: LogIndex) -> Result<Vec<LogVersion>, StoreLogError> {
-		self.drop_bases(index, None)
-	}
-
 	pub fn bytes(&self) -> Result<ByteSize, StoreLogError> {
 		let mut total = ByteSize::from_bytes(self.segment.head().as_u64());
 		for base in &self.bases[..self.bases.len() - 1] {
@@ -259,11 +266,7 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 		Ok(total)
 	}
 
-	fn drop_bases(
-		&mut self,
-		ceiling: LogIndex,
-		deadline: Option<DateTime>,
-	) -> Result<Vec<LogVersion>, StoreLogError> {
+	pub fn detach_below(&mut self, ceiling: LogIndex) -> Result<Vec<LogVersion>, StoreLogError> {
 		if self.bases.len() <= 1 {
 			return Ok(Vec::new());
 		}
@@ -274,22 +277,15 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 			if self.base_indexes[1] > after(ceiling) {
 				break;
 			}
-			if let Some(deadline) = deadline
-				&& !expired(&self.fs, &self.dir, base, deadline)?
-			{
-				break;
-			}
 			if pinned.is_some_and(|low| self.bases[1] > low) {
 				break;
 			}
-			remove(&self.fs, &self.dir.join(log_name(base)))?;
-			remove(&self.fs, &self.dir.join(index_name(base)))?;
+			if self.unfinished.is_some_and(|old| old.base == base) {
+				break;
+			}
 			self.bases.remove(0);
 			self.base_indexes.remove(0);
 			dropped.push(base);
-		}
-		if !dropped.is_empty() {
-			self.fs.sync_dir(&self.dir)?;
 		}
 		Ok(dropped)
 	}

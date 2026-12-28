@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::log::{NodeId, RecordKind, Term, index::Header};
+use reifydb_codec::log::{NodeId, RecordKind, Term};
 use reifydb_runtime::{
 	context::clock::{Clock, MockClock},
 	io::fs::{
@@ -19,9 +19,6 @@ use crate::{cursor::tests::drain as drain_cursor, index::read, partition::files:
 const DIR: &str = "/log/p0";
 const BASE: LogVersion = LogVersion::new(500);
 const BASE_INDEX: LogIndex = LogIndex::new(1);
-
-const RECENT: Duration = Duration::from_seconds_const(1);
-const EXPIRED: Duration = Duration::from_milliseconds_const(1);
 
 fn config() -> Config {
 	Config {
@@ -249,11 +246,6 @@ fn rolled() -> (MemoryFs, MockClock, Partition<MemoryFs, Clock>) {
 	(fs, mock, partition)
 }
 
-fn clobber(fs: &MemoryFs, base: LogVersion, bytes: &[u8]) {
-	let path = PathBuf::from(DIR).join(index_name(base));
-	fs.open_mut(&path).unwrap().pwrite(0, bytes).unwrap();
-}
-
 #[test]
 fn the_base_index_map_holds_one_entry_per_segment_and_ascends() {
 	let (_, _, partition) = rolled();
@@ -306,7 +298,7 @@ fn an_index_below_the_oldest_segment_is_absent_rather_than_misrouted() {
 	let tail = partition.last_index().unwrap();
 	partition.commit(tail).unwrap();
 	partition.compact_to(tail).unwrap();
-	partition.purge(EXPIRED).unwrap();
+	drop_compacted(&mut partition).unwrap();
 
 	assert_eq!(partition.base_indexes(), [LogIndex::new(7)]);
 	assert!(partition.record_at(LogIndex::new(3)).unwrap().is_none());
@@ -326,8 +318,8 @@ fn dropping_from_a_single_segment_partition_costs_no_syscall_at_all() {
 	assert_eq!(partition.bases(), [BASE]);
 	let before = fs.calls();
 
-	assert_eq!(partition.drop_below(tail).unwrap(), []);
-	assert_eq!(partition.purge(EXPIRED).unwrap(), []);
+	assert_eq!(partition.detach_below(tail).unwrap(), []);
+	assert_eq!(drop_compacted(&mut partition).unwrap(), []);
 
 	assert_eq!(fs.calls(), before, "a drop with nothing to drop reached the filesystem");
 }
@@ -346,7 +338,7 @@ fn an_index_below_the_oldest_segment_costs_no_syscall_at_all() {
 	let tail = partition.last_index().unwrap();
 	partition.commit(tail).unwrap();
 	partition.compact_to(tail).unwrap();
-	partition.purge(EXPIRED).unwrap();
+	drop_compacted(&mut partition).unwrap();
 	let before = fs.calls();
 
 	assert!(partition.record_at(LogIndex::new(3)).unwrap().is_none());
@@ -425,13 +417,13 @@ fn a_stored_commit_index_above_the_recovered_tail_is_clamped_when_read() {
 }
 
 #[test]
-fn purge_unlinks_a_sealed_pair_older_than_the_ttl() {
+fn dropping_unlinks_every_sealed_pair_below_the_compaction_point() {
 	let (fs, _, mut partition) = rolled();
 
 	let tail = partition.last_index().unwrap();
 	partition.commit(tail).unwrap();
 	partition.compact_to(tail).unwrap();
-	let dropped = partition.purge(EXPIRED).unwrap();
+	let dropped = drop_compacted(&mut partition).unwrap();
 
 	assert_eq!(dropped, [BASE, LogVersion::new(502), LogVersion::new(504)]);
 	assert_eq!(partition.bases(), [LogVersion::new(506)]);
@@ -446,7 +438,7 @@ fn purge_never_unlinks_the_active_segment() {
 	let (_, _, mut partition) = fixture();
 	partition.append(&record(500, b"only")).unwrap();
 
-	assert_eq!(partition.purge(EXPIRED).unwrap(), []);
+	assert_eq!(drop_compacted(&mut partition).unwrap(), []);
 	assert_eq!(partition.bases(), [BASE]);
 }
 
@@ -458,20 +450,9 @@ fn a_sealed_segment_that_is_still_the_active_one_is_never_purged() {
 	drop(partition);
 	let (mut reopened, _) = Partition::open(fs.clone(), Clock::Mock(mock), Path::new(DIR), config()).unwrap();
 
-	assert_eq!(reopened.purge(EXPIRED).unwrap(), []);
+	assert_eq!(drop_compacted(&mut reopened).unwrap(), []);
 	assert_eq!(reopened.bases(), [BASE]);
 	assert_eq!(drain(&reopened).unwrap().len(), 1);
-}
-
-#[test]
-fn a_segment_inside_the_ttl_is_kept() {
-	let (_, _, mut partition) = rolled();
-
-	let tail = partition.last_index().unwrap();
-	partition.commit(tail).unwrap();
-	partition.compact_to(tail).unwrap();
-	assert_eq!(partition.purge(RECENT).unwrap(), []);
-	assert_eq!(partition.bases().len(), 4);
 }
 
 #[test]
@@ -483,7 +464,7 @@ fn purge_stops_at_the_first_segment_a_reader_still_needs() {
 	let tail = partition.last_index().unwrap();
 	partition.commit(tail).unwrap();
 	partition.compact_to(tail).unwrap();
-	let dropped = partition.purge(EXPIRED).unwrap();
+	let dropped = drop_compacted(&mut partition).unwrap();
 
 	assert_eq!(dropped, [BASE]);
 	assert_eq!(partition.bases(), [LogVersion::new(502), LogVersion::new(504), LogVersion::new(506)]);
@@ -497,31 +478,7 @@ fn a_reader_that_has_recorded_nothing_holds_every_segment() {
 	let tail = partition.last_index().unwrap();
 	partition.commit(tail).unwrap();
 	partition.compact_to(tail).unwrap();
-	assert_eq!(partition.purge(EXPIRED).unwrap(), []);
-	assert_eq!(partition.bases().len(), 4);
-}
-
-#[test]
-fn a_sealed_index_with_no_timestamp_range_is_never_purged() {
-	let (fs, _, mut partition) = rolled();
-	clobber(&fs, BASE, &Header::new(BASE, BASE_INDEX).encode());
-
-	let tail = partition.last_index().unwrap();
-	partition.commit(tail).unwrap();
-	partition.compact_to(tail).unwrap();
-	assert_eq!(partition.purge(EXPIRED).unwrap(), []);
-	assert_eq!(partition.bases().len(), 4);
-}
-
-#[test]
-fn a_sealed_index_that_cannot_be_read_is_never_purged() {
-	let (fs, _, mut partition) = rolled();
-	clobber(&fs, BASE, &[0u8; 4]);
-
-	let tail = partition.last_index().unwrap();
-	partition.commit(tail).unwrap();
-	partition.compact_to(tail).unwrap();
-	assert_eq!(partition.purge(EXPIRED).unwrap(), []);
+	assert_eq!(drop_compacted(&mut partition).unwrap(), []);
 	assert_eq!(partition.bases().len(), 4);
 }
 
@@ -531,9 +488,9 @@ fn purging_twice_drops_nothing_the_second_time() {
 	let tail = partition.last_index().unwrap();
 	partition.commit(tail).unwrap();
 	partition.compact_to(tail).unwrap();
-	partition.purge(EXPIRED).unwrap();
+	drop_compacted(&mut partition).unwrap();
 
-	assert_eq!(partition.purge(EXPIRED).unwrap(), []);
+	assert_eq!(drop_compacted(&mut partition).unwrap(), []);
 	assert_eq!(partition.bases(), [LogVersion::new(506)]);
 }
 
@@ -593,7 +550,7 @@ fn a_truncation_below_the_oldest_surviving_index_is_refused() {
 	let tail = partition.last_index().unwrap();
 	partition.commit(tail).unwrap();
 	partition.compact_to(tail).unwrap();
-	partition.purge(EXPIRED).unwrap();
+	drop_compacted(&mut partition).unwrap();
 
 	let error = partition.truncate_from(LogIndex::new(6)).unwrap_err();
 
@@ -800,7 +757,7 @@ fn purge_drops_nothing_until_a_compaction_point_exists() {
 	let (_, _, mut partition) = rolled();
 	partition.commit(LogIndex::new(8)).unwrap();
 
-	assert_eq!(partition.purge(EXPIRED).unwrap(), []);
+	assert_eq!(drop_compacted(&mut partition).unwrap(), []);
 	assert_eq!(partition.bases().len(), 4);
 }
 
@@ -810,14 +767,14 @@ fn purge_drops_only_the_segments_wholly_below_the_compaction_point() {
 	partition.commit(LogIndex::new(8)).unwrap();
 	partition.compact_to(LogIndex::new(4)).unwrap();
 
-	assert_eq!(partition.purge(EXPIRED).unwrap(), [BASE, LogVersion::new(502)]);
+	assert_eq!(drop_compacted(&mut partition).unwrap(), [BASE, LogVersion::new(502)]);
 	assert_eq!(partition.base_indexes(), [LogIndex::new(5), LogIndex::new(7)]);
 
 	partition.compact_to(LogIndex::new(5)).unwrap();
-	assert_eq!(partition.purge(EXPIRED).unwrap(), []);
+	assert_eq!(drop_compacted(&mut partition).unwrap(), []);
 
 	partition.compact_to(LogIndex::new(6)).unwrap();
-	assert_eq!(partition.purge(EXPIRED).unwrap(), [LogVersion::new(504)]);
+	assert_eq!(drop_compacted(&mut partition).unwrap(), [LogVersion::new(504)]);
 	assert_eq!(partition.base_indexes(), [LogIndex::new(7)]);
 }
 
@@ -826,7 +783,7 @@ fn an_emptied_log_answers_its_tail_from_the_compaction_point() {
 	let (_, _, mut partition) = rolled();
 	partition.commit(LogIndex::new(4)).unwrap();
 	partition.compact_to(LogIndex::new(4)).unwrap();
-	partition.purge(EXPIRED).unwrap();
+	drop_compacted(&mut partition).unwrap();
 	partition.truncate_from(LogIndex::new(5)).unwrap();
 
 	assert_eq!(versions(&partition), Vec::<u64>::new());
@@ -966,4 +923,17 @@ pub(crate) fn drain<F: Filesystem + Open + ReadDir, C: ClockNow>(
 	partition: &Partition<F, C>,
 ) -> Result<Vec<Record>, StoreLogError> {
 	drain_cursor(&partition.fs, &partition.dir)
+}
+
+pub(crate) fn drop_compacted<F, C>(partition: &mut Partition<F, C>) -> Result<Vec<LogVersion>, StoreLogError>
+where
+	F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDir + Unlink,
+	C: ClockNow,
+{
+	// Detaching forgets the files and deleting unlinks them; a caller that skips the second half leaks them on
+	// disk.
+	let point = partition.vote().state().snapshot_index;
+	let bases = partition.detach_below(point)?;
+	files::delete_bases(&partition.fs, &partition.dir, &bases)?;
+	Ok(bases)
 }

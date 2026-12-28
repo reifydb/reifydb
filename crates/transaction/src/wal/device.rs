@@ -4,7 +4,7 @@
 use reifydb_codec::log::{LogIndex, LogOffset, LogVersion, record::Record};
 use reifydb_value::byte_size::ByteSize;
 use reifydb_wal::{
-	device::{Append, Device, Flush, Mark, ReadFrom, Reclaim, RecordCursor},
+	device::{Append, Device, Flush, Mark, ReadFrom, Reclaim, RecordCursor, Roll},
 	error::WalError,
 };
 
@@ -58,6 +58,22 @@ impl Flush for CommitDevice {
 		match self {
 			CommitDevice::Log(log) => Flush::durable(log),
 			CommitDevice::Nop(nop, _) => nop.durable(),
+		}
+	}
+}
+
+impl Roll for CommitDevice {
+	fn take_switched(&self) -> Result<bool, WalError> {
+		match self {
+			CommitDevice::Log(log) => Roll::take_switched(log),
+			CommitDevice::Nop(nop, _) => nop.take_switched(),
+		}
+	}
+
+	fn prepare(&self) -> Result<(), WalError> {
+		match self {
+			CommitDevice::Log(log) => Roll::prepare(log),
+			CommitDevice::Nop(nop, _) => nop.prepare(),
 		}
 	}
 }

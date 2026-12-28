@@ -70,6 +70,33 @@ impl<F: Filesystem> Index<F> {
 		})
 	}
 
+	pub fn create_unsynced(
+		fs: &F,
+		path: &Path,
+		base_version: LogVersion,
+		base_index: LogIndex,
+		interval: ByteSize,
+	) -> Result<Self, StoreLogError>
+	where
+		F: Create + Open + Unlink,
+	{
+		match fs.open(path) {
+			Ok(_) => return Err(StoreLogError::AlreadyExists(path.to_path_buf())),
+			Err(FsError::NotFound(_)) => {}
+			Err(error) => return Err(error.into()),
+		}
+		let header = Header::new(base_version, base_index);
+		let file = fs.create(path, HEADER_BYTES as u64)?;
+		write_all(&file, path, 0, &header.encode())?;
+		Ok(Self {
+			path: path.to_path_buf(),
+			file,
+			header,
+			interval,
+			entries: Vec::new(),
+		})
+	}
+
 	pub fn recover(fs: &F, path: &Path, interval: ByteSize, log: &Scan) -> Result<(Self, Recovery), StoreLogError>
 	where
 		F: OpenMut,
@@ -167,6 +194,18 @@ impl<F: Filesystem> Index<F> {
 	fn end(&self) -> u64 {
 		HEADER_BYTES as u64 + (self.entries.len() * ENTRY_BYTES) as u64
 	}
+}
+
+pub fn finish<F: Filesystem + OpenMut>(
+	fs: &F,
+	path: &Path,
+	timestamps: Option<TimestampRange>,
+) -> Result<(), StoreLogError> {
+	let file = fs.open_mut(path)?;
+	let mut header = head(&file, path, file.len()?)?;
+	header.timestamps = timestamps;
+	write_all(&file, path, 0, &header.encode())?;
+	Ok(file.sync_data()?)
 }
 
 pub fn read<F: Open>(fs: &F, path: &Path) -> Result<(Header, Vec<Entry>), StoreLogError> {

@@ -12,6 +12,7 @@ use reifydb_runtime::{
 	io::fs::{Create, Filesystem, Mkdir, Open, OpenMut, ReadDir, Rename, SyncDir, Unlink},
 	sync::{
 		Arc,
+		atomic::{AtomicBool, Ordering},
 		mutex::{Mutex, MutexGuard},
 	},
 };
@@ -19,8 +20,8 @@ use reifydb_value::clock::ClockNow;
 
 use crate::{
 	error::StoreLogError,
-	partition::{Partition, log_name},
-	segment::sync_path,
+	partition::{Partition, files::finish_file, index_name, log_name},
+	segment::{Spare, sync_path},
 };
 
 struct State<F: Filesystem, C: ClockNow> {
@@ -37,6 +38,7 @@ struct State<F: Filesystem, C: ClockNow> {
 struct Inner<F: Filesystem, C: ClockNow> {
 	fs: F,
 	state: Mutex<State<F, C>>,
+	switched: AtomicBool,
 }
 
 pub struct Writer<F: Filesystem, C: ClockNow> {
@@ -78,6 +80,7 @@ where
 					writes: 1,
 					synced: 0,
 				}),
+				switched: AtomicBool::new(false),
 			}),
 		}
 	}
@@ -99,25 +102,61 @@ where
 		state.writes += 1;
 		let offset = state.partition.append(record)?;
 		state.written = Some(record.version);
+		if state.partition.base() != state.active_base {
+			self.inner.switched.store(true, Ordering::Release);
+		}
 		refresh_active(&mut state);
 		Ok(offset)
 	}
 
 	pub fn flush(&self) -> Result<(), StoreLogError> {
-		let (path, mark, writes) = {
+		let (path, mark, writes, owed, dir, index) = {
 			let state = self.inner.state.lock();
-			if state.synced == state.writes && !state.stopped {
+			let owed = state.partition.unfinished();
+			if state.synced == state.writes && !state.stopped && owed.is_none() {
 				return Ok(());
 			}
-			(state.active.clone(), state.written, state.writes)
+			let dir = state.partition.dir().to_path_buf();
+			let index = dir.join(index_name(state.partition.base()));
+			(state.active.clone(), state.written, state.writes, owed, dir, index)
 		};
-		if let Err(error) = sync_path(&self.inner.fs, &path) {
+		let synced = match owed {
+			Some(old) => finish_file(&self.inner.fs, &dir, old)
+				.and_then(|()| sync_path(&self.inner.fs, &index))
+				.and_then(|()| Ok(self.inner.fs.sync_dir(&dir)?))
+				.and_then(|()| sync_path(&self.inner.fs, &path)),
+			None => sync_path(&self.inner.fs, &path),
+		};
+		if let Err(error) = synced {
 			terminate(&self.inner, &path, error);
 			return Err(stopped_error(&self.inner.state.lock()));
 		}
 		let mut state = self.inner.state.lock();
 		state.synced = state.synced.max(writes);
 		state.durable = state.durable.max(mark);
+		if let Some(old) = owed {
+			state.partition.finished(old.base);
+		}
+		Ok(())
+	}
+
+	pub fn take_switched(&self) -> bool {
+		self.inner.switched.swap(false, Ordering::AcqRel)
+	}
+
+	pub fn prepare(&self) -> Result<(), StoreLogError> {
+		let (dir, capacity) = {
+			let state = self.inner.state.lock();
+			if state.stopped {
+				return Err(stopped_error(&state));
+			}
+			if !state.partition.wants_spare() {
+				return Ok(());
+			}
+			(state.partition.dir().to_path_buf(), state.partition.segment_bytes())
+		};
+		let spare = Spare::create(&self.inner.fs, &dir, capacity)?;
+		self.inner.state.lock().partition.accept_spare(spare);
 		Ok(())
 	}
 

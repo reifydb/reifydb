@@ -15,6 +15,7 @@ use reifydb_value::byte_size::ByteSize;
 use crate::error::StoreLogError;
 
 pub const STAGING_SUFFIX: &str = ".staging";
+pub const SPARE_NAME: &str = "spare.log.staging";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stop {
@@ -141,9 +142,14 @@ impl<F: Filesystem> Segment<F> {
 		Ok(())
 	}
 
-	pub fn seal(&mut self) -> Result<(), StoreLogError> {
+	pub fn cut(&mut self) -> Result<(), StoreLogError> {
 		self.capacity = ByteSize::from_bytes(self.head.as_u64());
 		self.file.truncate(self.head.as_u64())?;
+		Ok(())
+	}
+
+	pub fn seal(&mut self) -> Result<(), StoreLogError> {
+		self.cut()?;
 		Ok(self.file.sync_data()?)
 	}
 
@@ -161,6 +167,43 @@ impl<F: Filesystem> Segment<F> {
 
 	pub fn capacity(&self) -> ByteSize {
 		self.capacity
+	}
+}
+
+pub struct Spare<F: Filesystem> {
+	path: PathBuf,
+	file: F::FileMut,
+	capacity: ByteSize,
+}
+
+impl<F: Filesystem> Spare<F> {
+	pub fn create(fs: &F, dir: &Path, capacity: ByteSize) -> Result<Self, StoreLogError>
+	where
+		F: Create + Unlink,
+	{
+		let path = dir.join(SPARE_NAME);
+		let file = fs.create(&path, capacity.as_bytes())?;
+		file.sync_data()?;
+		Ok(Self {
+			path,
+			file,
+			capacity,
+		})
+	}
+
+	pub fn adopt(self, fs: &F, path: &Path) -> Result<Segment<F>, StoreLogError>
+	where
+		F: Rename,
+	{
+		fs.rename(&self.path, path)?;
+		Ok(Segment {
+			path: path.to_path_buf(),
+			file: self.file,
+			capacity: self.capacity,
+			head: LogOffset::ZERO,
+			torn: false,
+			regrow: None,
+		})
 	}
 }
 

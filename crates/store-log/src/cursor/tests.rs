@@ -12,7 +12,7 @@ use reifydb_value::{
 };
 
 use super::*;
-use crate::partition::{Config, Partition, sync};
+use crate::partition::{Config, Partition, sync, tests::drop_compacted};
 
 const DIR: &str = "/log/p0";
 const BASE: LogVersion = LogVersion::new(500);
@@ -186,7 +186,7 @@ fn a_version_below_the_oldest_surviving_segment_is_refused() {
 	let tail = partition.last_index().unwrap();
 	partition.commit(tail).unwrap();
 	partition.compact_to(tail).unwrap();
-	partition.purge(Duration::from_seconds_const(0)).unwrap();
+	drop_compacted(&mut partition).unwrap();
 	assert_eq!(partition.bases(), [LogVersion::new(600)]);
 
 	let error = Cursor::open(&fs, Path::new(DIR), Some(LogVersion::new(502)), None).err().unwrap();

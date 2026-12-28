@@ -4,14 +4,14 @@
 use std::{collections::HashSet, path::Path};
 
 use reifydb_codec::log::{LogIndex, LogOffset, LogVersion, Term, index::TimestampRange, record::Record};
-use reifydb_runtime::io::fs::{Create, Filesystem, FsError, Open, ReadDir, Rename, SyncDir, Unlink};
+use reifydb_runtime::io::fs::{Create, Filesystem, FsError, Len, Open, OpenMut, ReadDir, Rename, SyncDir, Unlink};
 use reifydb_value::value::datetime::DateTime;
 
 use crate::{
 	error::StoreLogError,
-	index::{Index, header},
-	partition::{Config, base_of, index_base_of, index_name, log_name, name_of},
-	segment::{STAGING_SUFFIX, Scan, Segment, scan},
+	index::{Index, finish, header},
+	partition::{Config, base_of, index_base_of, index_name, log_name, name_of, roll::Unfinished},
+	segment::{STAGING_SUFFIX, Scan, Segment, Stop, scan, scan_tail, sync_path},
 };
 
 pub(crate) fn base_indexes_of<F: Filesystem + Open>(
@@ -63,19 +63,6 @@ pub(crate) fn sweep<F: ReadDir + Unlink>(fs: &F, dir: &Path) -> Result<(), Store
 		}
 	}
 	Ok(())
-}
-
-pub(crate) fn expired<F: Filesystem + Open>(
-	fs: &F,
-	dir: &Path,
-	base: LogVersion,
-	deadline: DateTime,
-) -> Result<bool, StoreLogError> {
-	match header(fs, &dir.join(index_name(base))) {
-		Ok(found) => Ok(found.timestamps.is_some_and(|range| range.max <= deadline)),
-		Err(error) if rebuildable(&error) => Ok(false),
-		Err(error) => Err(error),
-	}
 }
 
 pub(crate) fn rebuildable(error: &StoreLogError) -> bool {
@@ -130,6 +117,62 @@ pub(crate) fn new_pair<F: Filesystem + Create + Open + Rename + SyncDir + Unlink
 	let segment = Segment::create(fs, &dir.join(log_name(base)), config.segment_bytes)?;
 	let index = Index::create(fs, &dir.join(index_name(base)), base, base_index, config.index_interval)?;
 	Ok((segment, index))
+}
+
+pub fn delete_bases<F: Unlink + SyncDir>(fs: &F, dir: &Path, bases: &[LogVersion]) -> Result<(), StoreLogError> {
+	for base in bases {
+		remove(fs, &dir.join(log_name(*base)))?;
+		remove(fs, &dir.join(index_name(*base)))?;
+	}
+	if !bases.is_empty() {
+		fs.sync_dir(dir)?;
+	}
+	Ok(())
+}
+
+pub fn finish_file<F: Filesystem + OpenMut>(fs: &F, dir: &Path, old: Unfinished) -> Result<(), StoreLogError> {
+	sync_path(fs, &dir.join(log_name(old.base)))?;
+	finish(fs, &dir.join(index_name(old.base)), old.timestamps)
+}
+
+pub(crate) fn follows<F: Filesystem + Create + Open + OpenMut + Rename + SyncDir + Unlink>(
+	fs: &F,
+	dir: &Path,
+	config: Config,
+	previous: LogVersion,
+	next: Option<&Record>,
+) -> Result<bool, StoreLogError> {
+	let marked = match header(fs, &dir.join(index_name(previous))) {
+		Ok(found) => Some(found.timestamps.is_some()),
+		Err(error) if rebuildable(&error) => None,
+		Err(error) => return Err(error),
+	};
+	if marked == Some(true) {
+		return Ok(true);
+	}
+	let path = dir.join(log_name(previous));
+	let scanned = scan_tail(fs, &path)?;
+	let whole = scanned.stop == Stop::Eof && scanned.end.as_u64() == fs.open(&path)?.len()?;
+	let Some(last) = scanned.records.last() else {
+		return Ok(false);
+	};
+	if !whole || next.is_some_and(|next| next.index != after(last.index)) {
+		return Ok(false);
+	}
+	if marked.is_none() {
+		drop(rebuild(fs, dir, config, previous, &scanned)?);
+	}
+	let timestamps = scanned.records.iter().fold(None, |range, record| widen(range, record.timestamp));
+	finish_file(
+		fs,
+		dir,
+		Unfinished {
+			base: previous,
+			timestamps,
+		},
+	)?;
+	fs.sync_dir(dir)?;
+	Ok(true)
 }
 
 pub(crate) fn last_of<F: Filesystem + Open>(

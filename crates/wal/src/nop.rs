@@ -7,7 +7,7 @@ use reifydb_codec::log::{LogIndex, LogOffset, LogVersion, record::Record};
 use reifydb_value::byte_size::ByteSize;
 
 use crate::{
-	device::{Append, Device, Flush, Mark, ReadFrom, Reclaim, RecordCursor},
+	device::{Append, Device, Flush, Mark, ReadFrom, Reclaim, RecordCursor, Roll},
 	error::WalError,
 };
 
@@ -57,6 +57,16 @@ impl Flush for NopDevice {
 
 	fn durable(&self) -> Result<Option<LogVersion>, WalError> {
 		Ok(self.last())
+	}
+}
+
+impl Roll for NopDevice {
+	fn take_switched(&self) -> Result<bool, WalError> {
+		Ok(false)
+	}
+
+	fn prepare(&self) -> Result<(), WalError> {
+		Ok(())
 	}
 }
 

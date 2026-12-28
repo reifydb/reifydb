@@ -20,6 +20,12 @@ pub trait Flush: Device {
 	fn durable(&self) -> Result<Option<LogVersion>, WalError>;
 }
 
+pub trait Roll: Device {
+	fn take_switched(&self) -> Result<bool, WalError>;
+
+	fn prepare(&self) -> Result<(), WalError>;
+}
+
 pub trait RecordCursor {
 	fn next_batch(&mut self, max: usize) -> Result<Vec<Record>, WalError>;
 }
