@@ -40,6 +40,7 @@ fn setup() -> TestDb {
 		2,
 		"the flow must fill the queue"
 	);
+	db.await_all_flows_advancing(TIMEOUT);
 	db
 }
 
