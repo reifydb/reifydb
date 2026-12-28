@@ -411,6 +411,12 @@ impl FlowProgress {
 		readers.iter().filter_map(|reader| self.wakers.get(reader).cloned()).collect()
 	}
 
+	fn forget_unread_history(&mut self, flow_id: FlowId) {
+		if !self.positions.contains_key(&flow_id) && !self.readers.contains_key(&flow_id) {
+			self.completions.remove(&flow_id);
+		}
+	}
+
 	fn link_reader(&mut self, reader: FlowId, upstreams: FlowUpstreams) {
 		for producer in upstreams.keys() {
 			self.readers.entry(*producer).or_default().insert(reader);

@@ -193,8 +193,12 @@ impl FlowPositionTracker {
 
 	pub fn set_upstreams(&self, flow_id: FlowId, upstreams: FlowUpstreams) {
 		let mut progress = self.inner.write();
+		let previous = progress.upstreams.get(&flow_id).cloned().unwrap_or_default();
 		progress.unlink_reader(flow_id);
 		progress.link_reader(flow_id, upstreams);
+		for producer in previous.keys() {
+			progress.forget_unread_history(*producer);
+		}
 	}
 
 	pub fn upstreams(&self, flow_id: FlowId) -> Arc<FlowUpstreams> {
@@ -293,6 +297,7 @@ impl FlowPositionTracker {
 
 	pub fn remove(&self, flow_id: FlowId) {
 		let mut progress = self.inner.write();
+		let upstreams = progress.upstreams.get(&flow_id).cloned().unwrap_or_default();
 		progress.positions.remove(&flow_id);
 		progress.last_commits.remove(&flow_id);
 		progress.tick_outputs.remove(&flow_id);
@@ -306,6 +311,10 @@ impl FlowPositionTracker {
 		progress.ticks.remove(&flow_id);
 		progress.fold_shapes.remove(&flow_id);
 		progress.folds.remove(&flow_id);
+		progress.forget_unread_history(flow_id);
+		for producer in upstreams.keys() {
+			progress.forget_unread_history(*producer);
+		}
 	}
 
 	pub fn all(&self) -> HashMap<FlowId, CommitVersion> {

@@ -388,6 +388,43 @@ fn a_flow_has_readers_only_while_another_flow_lists_it_upstream() {
 	assert!(!tracker.has_readers(PRODUCER), "removing the last reader must clear it");
 }
 
+#[test]
+fn a_removed_flow_nobody_reads_leaves_no_history_behind() {
+	// Without this every dropped view keeps its history in memory until a restart.
+	let tracker = FlowPositionTracker::new();
+	tracker.update_committed(PRODUCER, cv(5), cv(10), sv(5));
+	assert_eq!(sources(&tracker, PRODUCER), [5], "precondition: the flow must have a history");
+
+	tracker.remove(PRODUCER);
+	assert!(sources(&tracker, PRODUCER).is_empty(), "the removed flow still has a history");
+}
+
+#[test]
+fn a_removed_flow_keeps_its_history_until_its_last_reader_is_gone() {
+	// A lookup that still runs panics without this history, so it must never go before its last reader.
+	let tracker = FlowPositionTracker::new();
+	tracker.set_upstreams(READER, FxHashMap::from_iter([(PRODUCER, FxHashSet::default())]));
+	tracker.update_committed(PRODUCER, cv(5), cv(10), sv(5));
+
+	tracker.remove(PRODUCER);
+	assert_eq!(sources(&tracker, PRODUCER), [5], "a running reader lost the history it reads");
+
+	tracker.remove(READER);
+	assert!(sources(&tracker, PRODUCER).is_empty(), "the last reader is gone, but the history stayed");
+}
+
+#[test]
+fn a_removed_flow_loses_its_history_when_its_last_reader_switches_away() {
+	// A rebuilt unit drops a source without being removed, otherwise that history stays until a restart.
+	let tracker = FlowPositionTracker::new();
+	tracker.set_upstreams(READER, FxHashMap::from_iter([(PRODUCER, FxHashSet::default())]));
+	tracker.update_committed(PRODUCER, cv(5), cv(10), sv(5));
+	tracker.remove(PRODUCER);
+
+	tracker.set_upstreams(READER, FxHashMap::default());
+	assert!(sources(&tracker, PRODUCER).is_empty(), "nobody reads the removed flow, but its history stayed");
+}
+
 use std::collections::BTreeMap;
 
 use reifydb_flow_async::transaction::LookupVersions;
