@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{
+	collections::{HashMap, HashSet},
+	sync::Arc,
+};
 
 use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout},
+	layout::{LayoutColumn, RowLayout, names::NameLookup},
 	view::{RowOverlayIndex, RowSlot},
 };
 use reifydb_model::{interface::resolved::object::ResolvedObject, internal_error};
@@ -84,10 +87,11 @@ fn expand_sumtypes(
 	let Some(target) = context.source.as_ref().or(source) else {
 		return Ok((expressions, tag_marks));
 	};
+	let target = target.lookup();
 	let (flat, mut fields) = take_flat_fields(
 		context,
 		rx,
-		Some(target),
+		Some(&target),
 		expressions,
 		|expr: &Expression| match expr {
 			Expression::Alias(alias_expr) => Some(alias_expr),
@@ -99,7 +103,7 @@ fn expand_sumtypes(
 		},
 	)?;
 	let (expanded, _) = expand_aliases(flat, |alias_expr, expanded| {
-		expand_sumtype_assignment(context, rx, target, alias_expr, expanded, &mut tag_marks, &mut fields)
+		expand_sumtype_assignment(context, rx, &target, alias_expr, expanded, &mut tag_marks, &mut fields)
 	})?;
 	Ok((expanded, tag_marks))
 }
@@ -122,12 +126,13 @@ fn bind_patches(
 	context: &QueryContext,
 ) -> Result<BoundPatches, ValueError> {
 	let kept = overlay_len(layout);
+	let target = context.source.as_ref().map(ResolvedObject::lookup);
 	let mut binder = ProjectionBinder::default();
 	let mut patched = Vec::with_capacity(expressions.len());
 	for (index, expression) in expressions.iter().enumerate() {
 		let label = display_label(expression).text().to_string();
 		let slot = RowSlot::Overlay(RowOverlayIndex::try_from(kept + index)?);
-		let (name, field_type) = binder.bind(expression, layout, context);
+		let (name, field_type) = binder.bind(expression, layout, target.as_ref(), context);
 		patched.push((
 			label,
 			LayoutColumn {
@@ -153,15 +158,19 @@ impl BoundPatches {
 	}
 
 	fn merge_columns(&self, input: &RowLayout, udf_names: &[String]) -> Vec<LayoutColumn> {
+		let udf_names = NameLookup::new(udf_names.iter().map(String::as_str));
+		let patches = NameLookup::new(self.patched.iter().map(|(label, _)| label.as_str()));
 		let mut columns: Vec<LayoutColumn> = Vec::new();
 		for column in input.user_columns().filter(|column| !udf_names.contains(&column.name)) {
-			match self.patched.iter().find(|(label, _)| *label == column.name) {
+			match patches.first(&column.name).map(|index| &self.patched[index]) {
 				Some((_, patch)) => columns.push(patch.clone()),
 				None => columns.push(column.clone()),
 			}
 		}
+		let mut taken: HashSet<String> = columns.iter().map(|column| column.name.clone()).collect();
 		for (label, patch) in &self.patched {
-			if !columns.iter().any(|column| column.name == *label) {
+			if !taken.contains(label) {
+				taken.insert(patch.name.clone());
 				columns.push(patch.clone());
 			}
 		}

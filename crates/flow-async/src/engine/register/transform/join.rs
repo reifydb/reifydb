@@ -436,8 +436,11 @@ fn lookup_key_types_compatible(left: &ValueType, right: &ValueType) -> bool {
 }
 
 fn common_column_names(left: &RowLayout, right: &RowLayout) -> Vec<String> {
-	let right_names: Vec<String> = right.columns().iter().map(|column| column.name.clone()).collect();
-	left.columns().iter().map(|column| column.name.clone()).filter(|name| right_names.contains(name)).collect()
+	left.columns()
+		.iter()
+		.filter(|column| right.position(&column.name).is_some())
+		.map(|column| column.name.clone())
+		.collect()
 }
 
 fn natural_key_expr(name: &str) -> Expression {

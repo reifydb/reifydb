@@ -2,10 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{
-	layout::RowLayout,
+	layout::{RowLayout, names::NameLookup},
 	view::{Row, RowSlot},
 };
-use reifydb_model::internal_error;
+use reifydb_model::{interface::catalog::column::Column, internal_error};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -43,8 +43,13 @@ impl DmlInput {
 	}
 }
 
-pub(crate) fn unknown_column<'l>(layout: &'l RowLayout, known: impl Fn(&str) -> bool) -> Option<&'l str> {
-	layout.user_columns().map(|column| column.name.as_str()).find(|name| !known(name))
+pub(crate) fn unknown_column<'l>(
+	layout: &'l RowLayout,
+	columns: &[Column],
+	is_extra: impl Fn(&str) -> bool,
+) -> Option<&'l str> {
+	let known = NameLookup::new(columns.iter().map(|column| column.name.as_str()));
+	layout.user_columns().map(|column| column.name.as_str()).find(|name| !known.contains(name) && !is_extra(name))
 }
 
 pub(crate) struct RowAddress {

@@ -43,7 +43,7 @@ pub(crate) fn load_tables(rx: &mut Transaction<'_>, catalog: &CatalogCache) -> R
 	drop(stream);
 
 	for (mut table, version) in tables {
-		table.columns = CatalogStore::list_columns(rx, table.id)?;
+		table.columns = CatalogStore::load_columns(rx, table.id)?;
 		catalog.set_table(table.id, version, Some(table));
 	}
 

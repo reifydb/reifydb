@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout},
+	layout::{LayoutColumn, RowLayout, names::NameLookup},
 	view::RowSlot,
 };
 use reifydb_flow::aggregate::{enum_is_not_a_number, synthetic_aggregate_column_name};
@@ -113,7 +113,7 @@ struct Binder<'a> {
 }
 
 struct GroupColumns<'a> {
-	keys: &'a [String],
+	keys: NameLookup<'a>,
 	layout: &'a RowLayout,
 }
 
@@ -175,7 +175,7 @@ impl<'a> Binder<'a> {
 		slot_layout: &RowLayout,
 	) -> Result<(Vec<Output>, RowLayout), ValueError> {
 		let groups = GroupColumns {
-			keys,
+			keys: NameLookup::new(keys.iter().map(String::as_str)),
 			layout: self.layout,
 		};
 		let mut bound = BoundOutputs::default();
@@ -221,8 +221,7 @@ impl GroupColumns<'_> {
 	fn resolve(&self, column: &str) -> Result<(usize, FieldType), ValueError> {
 		let index = self
 			.keys
-			.iter()
-			.position(|key| key == column)
+			.first(column)
 			.ok_or_else(|| internal_error!("group column {} is not a key", column))?;
 		let field_type = match self.layout.resolve(column) {
 			Some(position) => self.layout.columns()[position].field_type.clone(),

@@ -372,7 +372,7 @@ impl InsertInput<'_> {
 
 	fn refuse_unknown_columns(&self) -> Result<(), ValueError> {
 		let columns = &self.target.table.columns;
-		if let Some(unknown) = unknown_column(self.layout, |name| columns.iter().any(|c| c.name == name)) {
+		if let Some(unknown) = unknown_column(self.layout, columns, |_| false) {
 			return_error!(column_not_found(self.fragments.column(unknown)));
 		}
 		Ok(())

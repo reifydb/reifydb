@@ -159,9 +159,8 @@ impl QueueInput<'_> {
 	}
 
 	fn refuse_unknown_columns(&self) -> Result<(), ValueError> {
-		if let Some(unknown) = unknown_column(self.layout, |name| {
-			self.target.queue.columns.iter().any(|column| column.name == name)
-				|| (self.has_deduplication && name == QUEUE_DEDUPLICATION_KEY_FIELD)
+		if let Some(unknown) = unknown_column(self.layout, &self.target.queue.columns, |name| {
+			(self.has_deduplication && name == QUEUE_DEDUPLICATION_KEY_FIELD)
 				|| (self.has_not_before && name == QUEUE_NOT_BEFORE_FIELD)
 		}) {
 			return_error!(column_not_found(self.fragments.column(unknown)));
@@ -441,5 +440,5 @@ fn build_pending_items(
 }
 
 fn named_slot(layout: &RowLayout, name: &str) -> Option<RowSlot> {
-	layout.user_columns().filter(|column| column.name == name).last().map(|column| column.slot)
+	layout.last_user_column(name).map(|column| column.slot)
 }

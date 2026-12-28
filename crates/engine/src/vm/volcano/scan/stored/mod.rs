@@ -430,12 +430,9 @@ pub(crate) fn split_against(
 					slots.iter()
 						.enumerate()
 						.map(|(index, slot)| {
-							match adopted
-								.iter()
-								.find(|(adopted_index, _)| *adopted_index == index)
-							{
-								Some((_, expected)) => row.value(*slot).adopt(expected),
-								None => Ok(row.value(*slot)),
+							match adopted.binary_search_by_key(&index, |(at, _)| *at) {
+								Ok(at) => row.value(*slot).adopt(&adopted[at].1),
+								Err(_) => Ok(row.value(*slot)),
 							}
 						})
 						.collect::<Result<Vec<_>, ValueError>>()?,

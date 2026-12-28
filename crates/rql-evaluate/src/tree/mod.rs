@@ -10,10 +10,7 @@ pub mod typed;
 use std::{collections::HashSet, sync::Arc};
 
 use ethnum::I256;
-use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout},
-	view::RowSlot,
-};
+use reifydb_codec::row::{layout::RowLayout, view::RowSlot};
 use reifydb_model::{
 	error::diagnostic::query::column_not_found, interface::evaluate::TargetColumn,
 	value::arith::context::ArithContext,
@@ -47,13 +44,13 @@ use crate::{
 };
 
 pub enum Layout<'a> {
-	Row(&'a [LayoutColumn]),
+	Row(&'a RowLayout),
 	Operands(Vec<(String, FieldType, bool)>),
 }
 
 impl<'a> Layout<'a> {
 	pub fn of(layout: &'a RowLayout) -> Self {
-		Layout::Row(layout.columns())
+		Layout::Row(layout)
 	}
 
 	pub fn of_operands(operands: Vec<(String, FieldType, bool)>) -> Self {
@@ -62,22 +59,24 @@ impl<'a> Layout<'a> {
 
 	pub(crate) fn is_untyped(&self, index: usize) -> bool {
 		match self {
-			Layout::Row(columns) => columns.get(index).is_some_and(|column| column.field_type.none_only),
+			Layout::Row(layout) => {
+				layout.columns().get(index).is_some_and(|column| column.field_type.none_only)
+			}
 			Layout::Operands(columns) => columns.get(index).is_some_and(|(_, _, untyped)| *untyped),
 		}
 	}
 
 	fn column(&self, index: usize) -> (&str, &FieldType) {
 		match self {
-			Layout::Row(columns) => (&columns[index].name, &columns[index].field_type),
+			Layout::Row(layout) => (&layout.columns()[index].name, &layout.columns()[index].field_type),
 			Layout::Operands(columns) => (&columns[index].0, &columns[index].1),
 		}
 	}
 
-	fn position(&self, is_wanted: impl Fn(&str) -> bool) -> Option<usize> {
+	fn position(&self, wanted: &str) -> Option<usize> {
 		match self {
-			Layout::Row(columns) => columns.iter().position(|column| is_wanted(&column.name)),
-			Layout::Operands(columns) => columns.iter().position(|(name, _, _)| is_wanted(name)),
+			Layout::Row(layout) => layout.position(wanted),
+			Layout::Operands(columns) => columns.iter().position(|(name, _, _)| name == wanted),
 		}
 	}
 
@@ -86,21 +85,18 @@ impl<'a> Layout<'a> {
 		(name.to_string(), field_type.clone())
 	}
 
-	fn enum_position(&self, is_wanted: impl Fn(&str) -> bool) -> Option<usize> {
+	fn tag_position(&self, wanted: &str) -> Option<usize> {
 		match self {
-			Layout::Row(columns) => enum_position(
-				columns.iter().map(|column| (column.name.as_str(), &column.field_type)),
-				is_wanted,
-			),
+			Layout::Row(layout) => layout.tag_position(wanted),
 			Layout::Operands(columns) => enum_position(
 				columns.iter().map(|(name, field_type, _)| (name.as_str(), field_type)),
-				is_wanted,
+				|name| name == wanted,
 			),
 		}
 	}
 
 	pub fn resolve(&self, name: &str) -> Option<usize> {
-		self.position(|column| column == name).or_else(|| self.enum_position(|column| column == name))
+		self.position(name).or_else(|| self.tag_position(name))
 	}
 
 	pub(crate) fn is_sumtype_tag(&self, index: usize) -> bool {
@@ -118,11 +114,15 @@ impl<'a> Layout<'a> {
 		let column = expr.column.name.text();
 		let qualified_name = format!("{}.{}", source.text(), column);
 		let qualified = matches!(&expr.column.object, ColumnObject::Qualified { .. });
-		let is_wanted = |name: &str| {
-			!name.starts_with('#')
-				&& (name == qualified_name || (qualified && name == column && !name.contains('.')))
+		let is_plain = qualified && !column.starts_with('#') && !column.contains('.');
+		let wanted = [
+			(!qualified_name.starts_with('#')).then_some(qualified_name.as_str()),
+			is_plain.then_some(column),
+		];
+		let first = |find: &dyn Fn(&str) -> Option<usize>| {
+			wanted.iter().flatten().filter_map(|name| find(name)).min()
 		};
-		self.position(is_wanted).or_else(|| self.enum_position(is_wanted)).ok_or_else(|| {
+		first(&|name| self.position(name)).or_else(|| first(&|name| self.tag_position(name))).ok_or_else(|| {
 			error!(column_not_found(Fragment::derived(qualified_name.as_str(), &expr.column.name)))
 		})
 	}

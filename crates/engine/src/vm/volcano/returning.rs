@@ -87,11 +87,10 @@ impl ReturningNode {
 	pub(crate) fn new(post: Box<dyn QueryNode>, pre: Box<dyn QueryNode>) -> Result<Self, ValueError> {
 		let post_row_number = row_number_slot(post.layout());
 		let pre_row_number = row_number_slot(pre.layout());
-		let taken = |name: &str| post.layout().columns().iter().any(|column| column.name == name);
 		let kept: Vec<LayoutColumn> = pre
 			.layout()
 			.user_columns()
-			.filter(|column| !taken(&format!("pre_{}", column.name)))
+			.filter(|column| post.layout().position(&format!("pre_{}", column.name)).is_none())
 			.cloned()
 			.collect();
 		let columns = post

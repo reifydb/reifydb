@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::layout::names::NameLookup;
 use reifydb_model::interface::catalog::column::Column;
 use reifydb_value::{error::ValueError, fragment::Fragment, params::Params, value::Value};
 
@@ -75,10 +76,11 @@ fn coerce_params(segment: &Segment<'_>, rows: &[Params], coerced: &mut CoercedRo
 		.into());
 	}
 
+	let known = NameLookup::new(columns.iter().map(|column| column.name.as_str()));
 	for params in rows {
 		if let Params::Named(map) = params {
 			for name in map.keys() {
-				if !(columns.iter().any(|c| &c.name == name) || (segment.tagged && name == TAG)) {
+				if !(known.contains(name) || (segment.tagged && name == TAG)) {
 					return Err(EngineError::BulkInsertColumnNotFound {
 						fragment: Fragment::None,
 						table_name: segment.source_name.to_string(),

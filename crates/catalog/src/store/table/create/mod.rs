@@ -27,7 +27,10 @@ use crate::{
 	error::{CatalogError, kind::CatalogObjectKind},
 	store::{
 		column::create::ColumnToCreate,
-		definition::{reject_invalid_partition_by, reject_invalid_time, reject_too_many_columns},
+		definition::{
+			namespace_name, reject_columns_named_twice, reject_invalid_partition_by, reject_invalid_time,
+			reject_too_many_columns,
+		},
 		sequence::system::SystemSequence,
 		table::shape::{table, table_namespace},
 	},
@@ -160,11 +163,14 @@ impl CatalogStore {
 		table: TableId,
 		to_create: TableToCreate,
 	) -> Result<Vec<Column>, ValueError> {
-		let namespace_name = Self::find_namespace(&mut Transaction::Admin(&mut *txn), to_create.namespace)?
-			.map(|s| s.name().to_string())
-			.unwrap_or_else(|| format!("namespace_{}", to_create.namespace));
-
+		let namespace_name = namespace_name(txn, to_create.namespace)?;
 		reject_too_many_columns(CatalogObjectKind::Table, &to_create.name, to_create.columns.len())?;
+		reject_columns_named_twice(
+			CatalogObjectKind::Table,
+			&namespace_name,
+			&to_create.name,
+			to_create.columns.iter().map(|column| (&column.name, &column.constraint)),
+		)?;
 		let mut columns = Vec::with_capacity(to_create.columns.len());
 		for column_to_create in to_create.columns.into_iter() {
 			columns.push(Self::create_column(

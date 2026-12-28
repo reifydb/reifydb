@@ -5,6 +5,7 @@ use reifydb_codec::{
 	constraint::decode_type_constraint_info,
 	reader::Reader,
 	row::{
+		bytes::EncodedBytes,
 		pod::EncodedPodRow,
 		shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape},
 	},
@@ -35,7 +36,8 @@ pub(crate) fn find_row_shape_by_id(txn: &mut Transaction<'_>, id: RowShapeId) ->
 		return Ok(None);
 	};
 	let (family, field_count, columns) = shape_header::decode(EncodedPodRow::view(&header_entry.bytes))?;
-	let shape = read_shape(txn, id, family, field_count as usize, columns)?;
+	let fields = read_fields(txn, id, field_count as usize)?;
+	let shape = build_shape(family, fields, columns);
 	Span::current().record("found", true);
 	Span::current().record("field_count", shape.field_count());
 	Ok(Some(shape))
@@ -72,7 +74,8 @@ pub fn load_all_row_shapes(rx: &mut Transaction<'_>) -> Result<Vec<RegisteredRow
 
 	let mut shapes = Vec::with_capacity(shape_headers.len());
 	for (id, family, field_count, columns) in shape_headers {
-		shapes.push(RegisteredRowShape::new(read_shape(rx, id, family, field_count, columns)?, id));
+		let fields = load_fields(rx, id, field_count)?;
+		shapes.push(RegisteredRowShape::new(build_shape(family, fields, columns), id));
 	}
 
 	let total_fields: usize = shapes.iter().map(|s| s.field_count()).sum();
@@ -82,40 +85,54 @@ pub fn load_all_row_shapes(rx: &mut Transaction<'_>) -> Result<Vec<RegisteredRow
 	Ok(shapes)
 }
 
-fn read_shape(
-	txn: &mut Transaction<'_>,
-	id: RowShapeId,
-	family: RowFamily,
-	field_count: usize,
-	columns: Vec<u64>,
-) -> Result<RowShape, ValueError> {
-	let mut fields = Vec::with_capacity(field_count);
-	for i in 0..field_count {
-		let field_key = RowShapeFieldKey::new(id, i as u16);
-		let field_entry = txn.get(&[field_key.into()])?.pop().flatten().ok_or_else(|| {
-			ValueError(Box::new(internal(format!("RowShape field {} missing for shape id {}", i, id))))
-		})?;
+fn read_fields(txn: &mut Transaction<'_>, id: RowShapeId, count: usize) -> Result<Vec<RowShapeField>, ValueError> {
+	(0..count)
+		.map(|index| {
+			let key = RowShapeFieldKey::new(id, index as u16);
+			let entry = txn.get(&[key.into()])?.pop().flatten().ok_or_else(|| missing_field(id, index))?;
+			Ok(read_field(&entry.bytes))
+		})
+		.collect()
+}
 
-		let name = shape_field::SHAPE.get_utf8(&field_entry.bytes, shape_field::NAME).to_string();
-		let constraint = decode_type_constraint_info(&mut Reader::new(
-			shape_field::SHAPE.get_blob_slice(&field_entry.bytes, shape_field::TYPE_CONSTRAINT),
-		))
-		.unwrap_or_else(|error| panic!("invalid persisted type of row shape field {name}: {error}"));
-		let offset = shape_field::SHAPE.get::<u32>(&field_entry.bytes, shape_field::OFFSET);
-		let size = shape_field::SHAPE.get::<u32>(&field_entry.bytes, shape_field::SIZE);
-
-		fields.push(RowShapeField {
-			name,
-			constraint,
-			offset,
-			size,
-		});
+fn load_fields(txn: &mut Transaction<'_>, id: RowShapeId, count: usize) -> Result<Vec<RowShapeField>, ValueError> {
+	let mut stored = vec![None; count];
+	for entry in txn.range(RowShapeFieldKey::full_scan(id), RangeScope::All, 1024)? {
+		let entry = entry?;
+		let TaggedKey::RowShapeField(key) = &entry.key else {
+			return Err(ValueError(Box::new(internal("Failed to decode shape field key"))));
+		};
+		if let Some(field) = stored.get_mut(key.field_index as usize) {
+			*field = Some(read_field(&entry.bytes));
+		}
 	}
+	stored.into_iter().enumerate().map(|(index, field)| field.ok_or_else(|| missing_field(id, index))).collect()
+}
+
+fn missing_field(id: RowShapeId, index: usize) -> ValueError {
+	ValueError(Box::new(internal(format!("RowShape field {index} missing for shape id {id}"))))
+}
+
+fn build_shape(family: RowFamily, fields: Vec<RowShapeField>, columns: Vec<u64>) -> RowShape {
 	let shape = RowShape::from_layout(family, fields);
-	Ok(match columns.is_empty() {
+	match columns.is_empty() {
 		true => shape,
 		false => shape.with_columns(columns),
-	})
+	}
+}
+
+fn read_field(bytes: &EncodedBytes) -> RowShapeField {
+	let name = shape_field::SHAPE.get_utf8(bytes, shape_field::NAME).to_string();
+	let constraint = decode_type_constraint_info(&mut Reader::new(
+		shape_field::SHAPE.get_blob_slice(bytes, shape_field::TYPE_CONSTRAINT),
+	))
+	.unwrap_or_else(|error| panic!("invalid persisted type of row shape field {name}: {error}"));
+	RowShapeField {
+		name,
+		constraint,
+		offset: shape_field::SHAPE.get::<u32>(bytes, shape_field::OFFSET),
+		size: shape_field::SHAPE.get::<u32>(bytes, shape_field::SIZE),
+	}
 }
 
 #[cfg(test)]

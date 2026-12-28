@@ -44,7 +44,7 @@ pub(crate) fn load_series(rx: &mut Transaction<'_>, catalog: &CatalogCache) -> R
 	drop(stream);
 
 	for (mut series, version) in series_list {
-		series.columns = CatalogStore::list_columns(rx, series.id)?;
+		series.columns = CatalogStore::load_columns(rx, series.id)?;
 		catalog.set_series(series.id, version, Some(series));
 	}
 

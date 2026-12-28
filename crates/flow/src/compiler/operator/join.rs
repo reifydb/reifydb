@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::layout::names::NameLookup;
 use reifydb_model::{
 	common::JoinType, error::diagnostic::operation::natural_join_no_shared_column, flow::operator::OperatorDef,
 	interface::catalog::flow::OperatorId, operator_with::JoinWith,
@@ -131,7 +132,8 @@ fn ensure_natural_join_shares_a_column(
 	let (Some(left_names), Some(right_names)) = (output_column_names(left), output_column_names(right)) else {
 		return Ok(());
 	};
-	if left_names.iter().any(|name| right_names.contains(name)) {
+	let shared = NameLookup::new(right_names.iter().map(String::as_str));
+	if left_names.iter().any(|name| shared.contains(name)) {
 		return Ok(());
 	}
 	let left_name = extract_source_name(left);

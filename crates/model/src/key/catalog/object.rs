@@ -221,4 +221,8 @@ impl ColumnPropertyKey {
 	pub fn full_scan(column: ColumnId) -> TaggedKeyBoundRange {
 		TaggedKeyBoundRange::prefix(Self::TAG, [Field::UDesc(Width::U64, column.0 as u128)])
 	}
+
+	pub fn between(first: ColumnId, last: ColumnId) -> TaggedKeyBoundRange {
+		TaggedKeyBoundRange::numbers(Self::TAG, first.0, last.0)
+	}
 }

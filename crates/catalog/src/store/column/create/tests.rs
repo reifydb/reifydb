@@ -183,7 +183,7 @@ fn test_column_already_exists() {
 	)
 	.unwrap();
 
-	let err = CatalogStore::create_column(
+	let err = CatalogStore::add_column(
 		&mut txn,
 		TableId::persistent(1),
 		ColumnToCreate {

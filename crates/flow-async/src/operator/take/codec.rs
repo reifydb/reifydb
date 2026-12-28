@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	envelope::{Envelope, EnvelopeBuilder},
-	layout::RowLayout,
+	layout::{RowLayout, names::NameLookup},
 	pod::EncodedPodRow,
 	shape::{RowFamily, RowShape, RowShapeField},
 	view::{Row, RowSlot},
@@ -102,6 +102,7 @@ pub(crate) fn decode_take_row(
 ) -> Result<Row, ValueError> {
 	let envelope = Envelope::try_view(EncodedPodRow::view(encoded))?;
 	let body = envelope.body();
+	let names = NameLookup::new(shape.field_names());
 	let values = output
 		.columns()
 		.iter()
@@ -113,7 +114,7 @@ pub(crate) fn decode_take_row(
 					None => return internal_err!("a stored take row carries no {}", column.name),
 				},
 				Some(_) => none_of(column),
-				None => match shape.fields().iter().position(|field| field.name == column.name) {
+				None => match names.first(&column.name) {
 					Some(index) => enum_value(
 						match shape.get_value(body, index) {
 							Value::None {

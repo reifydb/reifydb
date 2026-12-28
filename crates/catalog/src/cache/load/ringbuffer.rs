@@ -44,7 +44,7 @@ pub(crate) fn load_ringbuffers(rx: &mut Transaction<'_>, catalog: &CatalogCache)
 	drop(stream);
 
 	for (mut ringbuffer, version) in ringbuffers {
-		ringbuffer.columns = CatalogStore::list_columns(rx, ringbuffer.id)?;
+		ringbuffer.columns = CatalogStore::load_columns(rx, ringbuffer.id)?;
 		catalog.set_ringbuffer(ringbuffer.id, version, Some(ringbuffer));
 	}
 

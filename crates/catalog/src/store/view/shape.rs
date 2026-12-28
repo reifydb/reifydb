@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::HashMap;
+
+use reifydb_codec::row::layout::names::NameLookup;
 use reifydb_macro::catalog_shape;
 use reifydb_model::{
-	interface::catalog::{column::Column, view::ViewSortKey},
+	interface::catalog::{column::Column, id::column::ColumnId, view::ViewSortKey},
 	internal_err,
 	sort::SortDirection,
 };
@@ -59,13 +62,14 @@ pub(crate) fn parse_view_sort(encoded: &str, columns: &[Column]) -> Result<Vec<V
 	if encoded.is_empty() {
 		return Ok(Vec::new());
 	}
-	encoded.split(',').map(|part| parse_view_sort_key(part, columns)).collect()
+	let ids: HashMap<u64, ColumnId> = columns.iter().map(|column| (column.id.0, column.id)).collect();
+	encoded.split(',').map(|part| parse_view_sort_key(part, &ids)).collect()
 }
 
-fn parse_view_sort_key(part: &str, columns: &[Column]) -> Result<ViewSortKey, ValueError> {
+fn parse_view_sort_key(part: &str, columns: &HashMap<u64, ColumnId>) -> Result<ViewSortKey, ValueError> {
 	let key = part.split_once(':').and_then(|(id, direction)| {
 		let id = id.parse::<u64>().ok()?;
-		let column = columns.iter().find(|column| column.id.0 == id)?.id;
+		let column = *columns.get(&id)?;
 		let direction = match direction {
 			"a" => SortDirection::Asc,
 			"d" => SortDirection::Desc,
@@ -83,10 +87,11 @@ fn parse_view_sort_key(part: &str, columns: &[Column]) -> Result<ViewSortKey, Va
 }
 
 pub(crate) fn resolve_view_sort(sort: &[ViewSortToCreate], columns: &[Column]) -> Result<Vec<ViewSortKey>, ValueError> {
+	let names = NameLookup::new(columns.iter().map(|column| column.name.as_str()));
 	sort.iter()
-		.map(|key| match columns.iter().find(|column| column.name == key.column) {
-			Some(column) => Ok(ViewSortKey {
-				column: column.id,
+		.map(|key| match names.first(&key.column) {
+			Some(index) => Ok(ViewSortKey {
+				column: columns[index].id,
 				direction: key.direction.clone(),
 			}),
 			None => internal_err!(

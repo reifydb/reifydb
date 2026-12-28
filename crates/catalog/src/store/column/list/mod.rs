@@ -1,19 +1,31 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::HashMap;
+
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_model::{
 	interface::catalog::{
 		column::Column,
 		id::{column::ColumnId, object::NamespaceId},
 		object::ObjectId,
+		property::ColumnProperty,
 	},
-	key::column::ColumnKey,
+	internal_err,
+	key::{
+		catalog::object::ColumnPropertyKey,
+		column::{ColumnKey, ColumnsKey},
+	},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
-use crate::{CatalogStore, store::column::shape::object_column};
+use crate::{
+	CatalogStore,
+	store::column::shape::{column, object_column},
+};
+
+const LOADED_PER_COLUMN_MAX: usize = 4;
 
 pub struct ColumnInfo {
 	pub column: Column,
@@ -30,26 +42,47 @@ impl CatalogStore {
 		rx: &mut Transaction<'_>,
 		object: impl Into<ObjectId>,
 	) -> Result<Vec<Column>, ValueError> {
-		let object = object.into();
-		let mut result = vec![];
+		let ids = Self::list_column_ids(rx, object.into())?;
+		ids.into_iter().map(|id| Self::get_column(rx, id)).collect()
+	}
 
-		let mut ids = Vec::new();
-		{
-			let stream = rx.range(ColumnKey::full_scan(object), RangeScope::All, 1024)?;
-			for entry in stream {
-				let multi = entry?;
-				let bytes = EncodedCatalogRow::from(multi.bytes);
-				ids.push(ColumnId(object_column::get_id(&bytes)));
+	pub(crate) fn load_columns(
+		rx: &mut Transaction<'_>,
+		object: impl Into<ObjectId>,
+	) -> Result<Vec<Column>, ValueError> {
+		let ids = Self::list_column_ids(rx, object.into())?;
+		let (Some(first), Some(last)) = (ids.first().copied(), ids.last().copied()) else {
+			return Ok(Vec::new());
+		};
+		if (last.0 - first.0) as usize / LOADED_PER_COLUMN_MAX >= ids.len() {
+			return ids.into_iter().map(|id| Self::get_column(rx, id)).collect();
+		}
+		let mut properties: HashMap<ColumnId, Vec<ColumnProperty>> = HashMap::new();
+		for property in Self::read_column_properties(rx, ColumnPropertyKey::between(first, last))? {
+			properties.entry(property.column).or_default().push(property);
+		}
+		let mut columns = Vec::with_capacity(ids.len());
+		for entry in rx.range(ColumnsKey::between(first, last), RangeScope::All, 1024)? {
+			let bytes = EncodedCatalogRow::from(entry?.bytes);
+			let id = ColumnId(column::get_id(&bytes));
+			if ids.binary_search(&id).is_ok() {
+				columns.push(Self::read_column(&bytes, properties.remove(&id).unwrap_or_default()));
 			}
 		}
-
-		for id in ids {
-			result.push(Self::get_column(rx, id)?);
+		if columns.len() != ids.len() {
+			return internal_err!("the catalog lists {} columns but holds {}", ids.len(), columns.len());
 		}
+		columns.sort_by_key(|column| column.id);
+		Ok(columns)
+	}
 
-		result.sort_by_key(|c| c.id);
-
-		Ok(result)
+	fn list_column_ids(rx: &mut Transaction<'_>, object: ObjectId) -> Result<Vec<ColumnId>, ValueError> {
+		let mut ids = Vec::new();
+		for entry in rx.range(ColumnKey::full_scan(object), RangeScope::All, 1024)? {
+			ids.push(ColumnId(object_column::get_id(&EncodedCatalogRow::from(entry?.bytes))));
+		}
+		ids.sort();
+		Ok(ids)
 	}
 
 	pub(crate) fn list_columns_all(rx: &mut Transaction<'_>) -> Result<Vec<ColumnInfo>, ValueError> {

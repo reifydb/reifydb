@@ -4,7 +4,10 @@
 use reifydb_catalog::catalog::Catalog;
 use reifydb_model::{
 	error::diagnostic::catalog::{enum_value_expected, sumtype_variant_not_found},
-	interface::{catalog::sumtype::SumType, resolved::object::ResolvedObject},
+	interface::{
+		catalog::sumtype::SumType,
+		resolved::object::{ObjectColumns, ResolvedObject},
+	},
 };
 use reifydb_rql_expression::{
 	Expression,
@@ -54,14 +57,14 @@ pub fn check_enum(
 	return_error!(enum_value_expected(fragment.clone(), col_name, &qualified, ValueType::enum_named(r#enum)))
 }
 
-pub fn declared_sumtype_id(source: &ResolvedObject, col_name: &str) -> Option<SumTypeId> {
-	if let ResolvedObject::Series(series) = source
+pub fn declared_sumtype_id(source: &ObjectColumns<'_>, col_name: &str) -> Option<SumTypeId> {
+	if let ResolvedObject::Series(series) = source.object()
 		&& col_name == "tag"
 	{
 		return series.def().tag;
 	}
 	let tag_col_name = format!("{}_tag", col_name);
-	let tag_col = source.columns().iter().find(|c| c.name == tag_col_name)?;
+	let tag_col = source.find(&tag_col_name)?;
 	match tag_col.constraint.constraint() {
 		Some(Constraint::SumType(id)) => Some(*id),
 		_ => None,
@@ -77,7 +80,7 @@ pub fn variant_by_name(sumtype: &SumType, name: &Fragment) -> Result<usize, Valu
 
 pub fn resolve_enum_equality(
 	expr: &mut Expression,
-	source: &ResolvedObject,
+	source: &ObjectColumns<'_>,
 	catalog: &Catalog,
 	rx: &mut Transaction<'_>,
 	operand: &mut dyn FnMut(&Expression) -> Result<EnumOperand, ValueError>,

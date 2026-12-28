@@ -99,4 +99,8 @@ impl RowShapeFieldKey {
 	pub fn encoded(shape_id: RowShapeId, field_index: u16) -> EncodedKey {
 		Self::new(shape_id, field_index).encode()
 	}
+
+	pub fn full_scan(shape_id: RowShapeId) -> TaggedKeyBoundRange {
+		TaggedKeyBoundRange::prefix(Self::TAG, [Field::UDesc(Width::U32, shape_id.0 as u128)])
+	}
 }

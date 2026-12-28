@@ -15,7 +15,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
 		bytes::{SHAPE_HEADER_SIZE, read_storage_time},
-		layout::RowLayout,
+		layout::{RowLayout, names::NameLookup},
 		view::{Row, RowSlot},
 	},
 };
@@ -172,15 +172,14 @@ impl<'r> SinkRows<'r> {
 	}
 
 	pub fn emitted(&self, columns: &[CatalogColumn], layout: &RowLayout) -> Vec<Row> {
+		let names = NameLookup::new(columns.iter().map(|column| column.name.as_str()));
 		let picks: Vec<(Option<&SinkColumn>, ValueType)> = layout
 			.columns()
 			.iter()
 			.map(|column| match SystemColumn::from_name(&column.name) {
 				Some(system) => (self.stamps[stamp_index(system)].as_ref(), system.ty()),
 				None => (
-					columns.iter()
-						.position(|found| found.name == column.name)
-						.map(|index| &self.columns[index]),
+					names.first(&column.name).map(|index| &self.columns[index]),
 					column.field_type.value_type.clone(),
 				),
 			})
@@ -252,12 +251,7 @@ impl SinkPlan {
 	fn new(layout: RowLayout, columns: &[CatalogColumn]) -> Self {
 		let sources = columns
 			.iter()
-			.map(|column| {
-				layout.user_columns()
-					.filter(|input| input.name == column.name)
-					.last()
-					.map(|input| input.slot)
-			})
+			.map(|column| layout.last_user_column(&column.name).map(|input| input.slot))
 			.collect();
 		let stamps = SystemColumn::ALL
 			.iter()

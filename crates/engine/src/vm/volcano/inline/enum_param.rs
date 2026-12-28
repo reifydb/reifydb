@@ -7,7 +7,7 @@ use reifydb_model::{
 	error::diagnostic::catalog::{enum_field_missing, enum_field_of_other_variant},
 	interface::{
 		catalog::sumtype::{SumType, Variant},
-		resolved::object::ResolvedObject,
+		resolved::object::ObjectColumns,
 	},
 };
 use reifydb_rql_compiler::expression::variant::{EnumOperand, check_enum, declared_sumtype_id, variant_by_name};
@@ -149,7 +149,7 @@ fn variant_name(expression: &Expression, value: Option<Value>) -> Option<Fragmen
 
 pub(crate) fn enum_name_write(
 	ctx: &QueryContext,
-	source: Option<&ResolvedObject>,
+	source: Option<&ObjectColumns<'_>>,
 	alias_expr: &AliasExpression,
 ) -> Result<Option<(SumTypeId, Fragment)>, ValueError> {
 	let column = alias_expr.alias.0.text();
@@ -161,7 +161,7 @@ pub(crate) fn enum_name_write(
 	Ok(write)
 }
 
-fn declared_id(source: Option<&ResolvedObject>, column: &str) -> Option<SumTypeId> {
+fn declared_id(source: Option<&ObjectColumns<'_>>, column: &str) -> Option<SumTypeId> {
 	declared_sumtype_id(source?, column)
 }
 
@@ -172,7 +172,7 @@ fn named_write(id: SumTypeId, name: Option<Fragment>) -> Option<(SumTypeId, Frag
 pub(crate) fn take_flat_fields<T>(
 	ctx: &QueryContext,
 	txn: &mut Transaction<'_>,
-	source: Option<&ResolvedObject>,
+	source: Option<&ObjectColumns<'_>>,
 	items: Vec<T>,
 	alias: impl Fn(&T) -> Option<&AliasExpression>,
 	into_alias: impl Fn(T) -> AliasExpression,
@@ -199,12 +199,12 @@ fn keep_items<T>(items: Vec<T>) -> Result<(Vec<T>, FlatFields), ValueError> {
 
 struct FieldOwners<'a> {
 	context: &'a QueryContext,
-	source: Option<&'a ResolvedObject>,
+	source: Option<&'a ObjectColumns<'a>>,
 	columns: HashMap<String, String>,
 }
 
 impl<'a> FieldOwners<'a> {
-	fn new(context: &'a QueryContext, source: Option<&'a ResolvedObject>) -> Self {
+	fn new(context: &'a QueryContext, source: Option<&'a ObjectColumns<'a>>) -> Self {
 		Self {
 			context,
 			source,
@@ -266,7 +266,7 @@ impl<'a> FieldOwners<'a> {
 pub(crate) fn expand_enum_name(
 	ctx: &QueryContext,
 	txn: &mut Transaction<'_>,
-	source: &ResolvedObject,
+	source: &ObjectColumns<'_>,
 	id: SumTypeId,
 	name: Fragment,
 	alias_expr: AliasExpression,
@@ -301,7 +301,7 @@ pub(crate) fn expand_enum_name(
 	Ok(())
 }
 
-fn stored_types<'a>(context: &QueryContext, source: &'a ResolvedObject) -> Option<&'a ResolvedObject> {
+fn stored_types<'a>(context: &QueryContext, source: &'a ObjectColumns<'a>) -> Option<&'a ObjectColumns<'a>> {
 	context.source.is_none().then_some(source)
 }
 

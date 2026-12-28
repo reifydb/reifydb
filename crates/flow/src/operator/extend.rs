@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::{
@@ -92,13 +92,13 @@ impl ExtendOperator {
 			time: self.runtime_context.clock.now(),
 		};
 		let ctx = layout_context(&self.routines, &self.runtime_context, &self.ctx, &statement);
-		let mut names: Vec<String> = parent.columns().iter().map(|column| column.name.clone()).collect();
+		let mut names: HashSet<String> = parent.columns().iter().map(|column| column.name.clone()).collect();
 		for expression in self.expressions.expressions() {
 			let (name, _) = layout_column(Some(parent), typing.as_ref(), expression, &ctx)?;
 			if names.contains(&name) {
 				return Err(error!(extend_duplicate_column(display_label(expression), &name)));
 			}
-			names.push(name);
+			names.insert(name);
 		}
 		Ok(())
 	}

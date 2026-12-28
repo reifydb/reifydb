@@ -6,6 +6,7 @@ pub mod registry;
 
 use std::ops::Range;
 
+use reifydb_codec::row::layout::names::NameLookup;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, value_type::field::FieldType},
@@ -70,12 +71,6 @@ pub fn select_stored(
 	if fields.len() != arrays.len() {
 		return Err(differ());
 	}
-	needs.iter()
-		.map(|need| {
-			fields.iter()
-				.position(|field| field.name == *need)
-				.map(|index| arrays[index].clone())
-				.ok_or_else(differ)
-		})
-		.collect()
+	let names = NameLookup::new(fields.iter().map(|field| field.name.as_str()));
+	needs.iter().map(|need| names.first(need).map(|index| arrays[index].clone()).ok_or_else(differ)).collect()
 }

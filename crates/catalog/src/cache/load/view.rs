@@ -35,7 +35,7 @@ pub(crate) fn load_views(rx: &mut Transaction<'_>, catalog: &CatalogCache) -> Re
 	for (multi, pk_id, primary_key) in rows {
 		let bytes = EncodedCatalogRow::view(&multi.bytes);
 		let id = ViewId(view::get_id(bytes));
-		let columns = CatalogStore::list_columns(rx, id)?;
+		let columns = CatalogStore::load_columns(rx, id)?;
 		let view = decode_view(rx, bytes, columns, primary_key)?;
 		if let Some(pk) = pk_id {
 			catalog.set_primary_key_object(ObjectId::View(view.id()), pk);

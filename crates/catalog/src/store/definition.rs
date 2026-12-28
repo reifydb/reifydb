@@ -1,16 +1,30 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::HashSet;
+
 use reifydb_model::{
 	common::TimeSource,
-	interface::catalog::{partition::PartitionColumn, series::SeriesEncoding},
+	interface::catalog::{
+		column::shown_name, id::object::NamespaceId, partition::PartitionColumn, series::SeriesEncoding,
+	},
 };
-use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
+use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_value::{
+	error::ValueError,
+	fragment::Fragment,
+	value::{
+		column_count::ColumnCount, constraint::TypeConstraint, sumtype::SumTypeId, system_columns::SystemColumn,
+	},
+};
 
-use crate::error::{CatalogError, kind::CatalogObjectKind};
+use crate::{
+	CatalogStore,
+	error::{CatalogError, kind::CatalogObjectKind},
+};
 
 const PARTITION_BY_FIELD: &str = "partition_by";
-const COLUMNS_MAX: usize = 256;
+const COLUMNS_MAX: usize = ColumnCount::MAX.columns() - SystemColumn::ALL.len();
 
 fn invalid(kind: CatalogObjectKind, name: &Fragment, field: &'static str, reason: &str) -> CatalogError {
 	CatalogError::InvalidDefinition {
@@ -24,9 +38,40 @@ fn invalid(kind: CatalogObjectKind, name: &Fragment, field: &'static str, reason
 
 pub fn reject_too_many_columns(kind: CatalogObjectKind, name: &Fragment, count: usize) -> Result<(), ValueError> {
 	if count > COLUMNS_MAX {
-		return Err(invalid(kind, name, "columns", "must be at most 256").into());
+		return Err(invalid(kind, name, "columns", &format!("must be at most {COLUMNS_MAX}")).into());
 	}
 	Ok(())
+}
+
+pub(crate) fn reject_columns_named_twice<'a>(
+	kind: CatalogObjectKind,
+	namespace: &str,
+	object: &Fragment,
+	columns: impl IntoIterator<Item = (&'a Fragment, &'a TypeConstraint)>,
+) -> Result<(), ValueError> {
+	let mut taken = HashSet::new();
+	for (name, constraint) in columns {
+		let name = name.text();
+		let shown = shown_name(name, constraint);
+		if taken.contains(name) || taken.contains(shown) {
+			return Err(CatalogError::ColumnAlreadyExists {
+				kind,
+				namespace: namespace.to_string(),
+				name: object.text().to_string(),
+				column: shown.to_string(),
+				fragment: Fragment::None,
+			}
+			.into());
+		}
+		taken.extend([name, shown]);
+	}
+	Ok(())
+}
+
+pub(crate) fn namespace_name(txn: &mut AdminTransaction, namespace: NamespaceId) -> Result<String, ValueError> {
+	Ok(CatalogStore::find_namespace(&mut Transaction::Admin(txn), namespace)?
+		.map(|found| found.name().to_string())
+		.unwrap_or_else(|| format!("namespace_{namespace}")))
 }
 
 pub(crate) fn reject_invalid_column_list(

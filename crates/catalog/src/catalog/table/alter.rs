@@ -30,7 +30,7 @@ impl Catalog {
 				&column.name.with_text(&pre.name),
 				pre.columns.len() + 1,
 			)?;
-			CatalogStore::create_column(
+			CatalogStore::add_column(
 				txn,
 				table_id,
 				ColumnToCreate {

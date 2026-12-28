@@ -10,7 +10,7 @@ use std::{
 };
 
 use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout},
+	layout::{LayoutColumn, RowLayout, names::NameLookup},
 	shape::RowFamily,
 	view::{Row, RowSlot},
 };
@@ -364,11 +364,12 @@ impl Scan for TransactionScan<'_> {
 				.iter()
 				.filter(|column| SystemColumn::from_name(&column.name).is_some()))
 			.collect();
+		let names = NameLookup::new(user.iter().map(|column| column.name.as_str()));
 		let sources: Vec<Option<RowSlot>> = opened
 			.source
 			.columns()
 			.iter()
-			.map(|column| user.iter().find(|found| found.name == column.name).map(|found| found.slot))
+			.map(|column| names.first(&column.name).map(|index| user[index].slot))
 			.collect();
 		let rows = scanned
 			.iter()

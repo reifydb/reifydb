@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
@@ -25,7 +25,7 @@ use reifydb_value::{
 use crate::{
 	error::FlowSinkError,
 	operator::{
-		dictionary::binder::{Binder, id_name, literal_name, mentions},
+		dictionary::binder::{Binder, collect_mentions, id_name, literal_name},
 		source::{decode_ids, decoded_type, dictionary_column},
 	},
 	txn::{Find, Resolve},
@@ -175,13 +175,16 @@ impl DictionaryBinding {
 		let expressions: Vec<Expression> =
 			expressions.iter().map(|expression| binder.top(expression, passing)).collect();
 		let (ids, literals) = (binder.ids, binder.literals);
+		let mut mentioned = HashSet::new();
+		if !dictionary_columns.is_empty() {
+			for expression in &expressions {
+				collect_mentions(expression, &mut mentioned);
+			}
+		}
 		let mut decoded: Vec<usize> = dictionary_columns
 			.keys()
 			.copied()
-			.filter(|index| {
-				let name = &layout.columns()[*index].name;
-				expressions.iter().any(|expression| mentions(expression, name))
-			})
+			.filter(|index| mentioned.contains(layout.columns()[*index].name.as_str()))
 			.collect();
 		decoded.sort_unstable();
 		Ok(Self {

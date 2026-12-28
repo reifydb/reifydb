@@ -9,7 +9,7 @@ use std::{collections::HashMap, sync::Arc};
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
-		layout::{LayoutColumn, RowLayout},
+		layout::{LayoutColumn, RowLayout, names::NameLookup},
 		view::Row,
 	},
 };
@@ -65,11 +65,11 @@ impl<'a> KeySide<'a> {
 
 	fn bind(layout: &'a RowLayout, names: &'a [(String, Fragment)]) -> Result<Self, ValueError> {
 		let user = user_columns(layout);
+		let known = NameLookup::new(user.iter().map(|column| column.name.as_str()));
 		let indices = names
 			.iter()
 			.map(|(name, fragment)| {
-				user.iter()
-					.position(|column| &column.name == name)
+				known.first(name)
 					.or_else(|| enum_position(user_fields(&user), |column| column == name))
 					.ok_or_else(|| error!(column_not_found(fragment.clone())))
 			})

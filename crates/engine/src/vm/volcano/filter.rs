@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::{RowLayout, names::NameLookup},
+	view::Row,
+};
 use reifydb_model::{error::diagnostic::query::condition_not_boolean, interface::resolved::object::ResolvedObject};
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_rql_expression::Expression;
@@ -71,6 +74,7 @@ impl FilterNode {
 			Ok(conditions) => (conditions, None),
 			Err(error) => (Vec::new(), Some(error)),
 		};
+		let udf_names = NameLookup::new(udf_names.iter().map(String::as_str));
 		let layout = RowLayout::new(
 			input.layout()
 				.columns()

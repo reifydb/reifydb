@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashSet, ops::Bound, slice::from_ref};
+use std::{
+	collections::{HashMap, HashSet},
+	ops::Bound,
+	slice::from_ref,
+};
 
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
@@ -36,19 +40,19 @@ pub(crate) fn body_bytes(row: &EncodedPodRow) -> EncodedBytes {
 
 pub(crate) struct Store {
 	side: JoinSide,
-	enums: Vec<(String, ValueType)>,
+	enums: HashMap<String, ValueType>,
 }
 
 impl Store {
 	pub(crate) fn new(side: JoinSide, enums: Vec<(String, ValueType)>) -> Self {
 		Self {
 			side,
-			enums,
+			enums: enums.into_iter().collect(),
 		}
 	}
 
 	pub(crate) fn enum_type(&self, name: &str) -> Option<&ValueType> {
-		self.enums.iter().find(|(column, _)| column == name).map(|(_, value_type)| value_type)
+		self.enums.get(name)
 	}
 
 	pub(crate) fn side(&self) -> JoinSide {

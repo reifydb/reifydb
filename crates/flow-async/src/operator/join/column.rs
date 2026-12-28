@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cell::RefCell, iter::repeat_n, sync::Arc};
+use std::{cell::RefCell, collections::HashSet, iter::repeat_n, sync::Arc};
 
 use reifydb_codec::row::{
-	layout::RowLayout,
+	layout::{RowLayout, names::NameLookup},
 	view::{Row, RowSlot},
 };
 use reifydb_flow::time_domain::JoinTime;
@@ -26,10 +26,11 @@ use crate::operator::{
 
 fn right_names(left: &[&str], right: &[&str], alias: &Option<String>, natural: bool) -> Vec<(usize, String)> {
 	let alias = alias.as_deref().unwrap_or("other");
-	let mut all_names: Vec<String> = left.iter().map(|name| name.to_string()).collect();
+	let left_names = NameLookup::new(left.iter().copied());
+	let mut all_names: HashSet<String> = left.iter().map(|name| name.to_string()).collect();
 	let mut named = Vec::with_capacity(right.len());
 	for (idx, name) in right.iter().enumerate() {
-		if natural && left.contains(name) {
+		if natural && left_names.contains(name) {
 			continue;
 		}
 		let prefixed = format!("{}_{}", alias, name);
@@ -45,7 +46,7 @@ fn right_names(left: &[&str], right: &[&str], alias: &Option<String>, natural: b
 				counter += 1;
 			}
 		}
-		all_names.push(final_name.clone());
+		all_names.insert(final_name.clone());
 		named.push((idx, final_name));
 	}
 	named
@@ -161,6 +162,7 @@ impl JoinedRowsBuilder {
 		let right_columns: Vec<_> = right.map(|right| right.user_columns().collect()).unwrap_or_default();
 		let right_names_of: Vec<&str> = right_columns.iter().map(|column| column.name.as_str()).collect();
 		let named = right_names(&left_names, &right_names_of, alias, natural);
+		let named_right = NameLookup::new(named.iter().map(|(_, name)| name.as_str()));
 		let picks = output
 			.columns()
 			.iter()
@@ -174,10 +176,10 @@ impl JoinedRowsBuilder {
 					Some(slot) => Pick::Left(slot),
 					None => Pick::None,
 				},
-				None => match left.user_columns().find(|found| found.name == column.name) {
-					Some(found) => Pick::Left(found.slot),
-					None => match named.iter().find(|(_, name)| *name == column.name) {
-						Some((idx, _)) => Pick::Right(right_columns[*idx].slot),
+				None => match left.position(&column.name) {
+					Some(index) => Pick::Left(left.columns()[index].slot),
+					None => match named_right.first(&column.name) {
+						Some(at) => Pick::Right(right_columns[named[at].0].slot),
 						None => Pick::None,
 					},
 				},

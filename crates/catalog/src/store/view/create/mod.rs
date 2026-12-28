@@ -38,7 +38,8 @@ use crate::{
 	store::{
 		column::create::ColumnToCreate,
 		definition::{
-			reject_invalid_partition_by, reject_too_many_columns, reject_zero_capacity, reject_zero_tag,
+			reject_columns_named_twice, reject_invalid_partition_by, reject_too_many_columns,
+			reject_zero_capacity, reject_zero_tag,
 		},
 		sequence::system::SystemSequence,
 		view::shape::{encode_view_sort, resolve_view_sort, view, view_namespace, view_queue, view_ringbuffer},
@@ -427,6 +428,12 @@ impl CatalogStore {
 		reject_too_many_columns(CatalogObjectKind::View, &to_create.name, to_create.columns.len())?;
 		let mut columns = Vec::new();
 		let namespace = Self::get_namespace(&mut Transaction::Admin(&mut *txn), to_create.namespace)?;
+		reject_columns_named_twice(
+			CatalogObjectKind::View,
+			namespace.name(),
+			&to_create.name,
+			to_create.columns.iter().map(|column| (&column.name, &column.constraint)),
+		)?;
 
 		for column_to_create in to_create.columns.into_iter() {
 			columns.push(Self::create_column(

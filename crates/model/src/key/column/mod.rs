@@ -145,6 +145,10 @@ impl ColumnsKey {
 	pub fn full_scan() -> TaggedKeyBoundRange {
 		TaggedKeyBoundRange::kind(Self::TAG)
 	}
+
+	pub fn between(first: ColumnId, last: ColumnId) -> TaggedKeyBoundRange {
+		TaggedKeyBoundRange::numbers(Self::TAG, first.0, last.0)
+	}
 }
 
 #[cfg(test)]

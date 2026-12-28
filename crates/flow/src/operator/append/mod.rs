@@ -49,7 +49,7 @@ pub struct AppendOperator {
 
 fn check_lanes(first: &RowLayout, second: &RowLayout) -> Result<(), ValueError> {
 	for column in first.user_columns() {
-		let Some(other) = second.user_columns().find(|other| other.name == column.name) else {
+		let Some(other) = second.position(&column.name).map(|index| &second.columns()[index]) else {
 			continue;
 		};
 		if let (Some(expected), Some(found)) = (lane_type(&column.field_type), lane_type(&other.field_type))
@@ -183,11 +183,7 @@ impl AppendOperator {
 			.iter()
 			.map(|column| match column.name == SystemColumn::RowNumbers.name() {
 				true => None,
-				false => input
-					.columns()
-					.iter()
-					.find(|found| found.name == column.name)
-					.map(|found| found.slot),
+				false => input.position(&column.name).map(|index| input.columns()[index].slot),
 			})
 			.collect();
 		rows.iter()

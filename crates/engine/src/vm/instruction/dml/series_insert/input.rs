@@ -136,9 +136,8 @@ impl SeriesInput<'_> {
 
 	fn refuse_unknown_columns(&self) -> Result<(), ValueError> {
 		let columns = self.pipeline.columns;
-		if let Some(unknown) = unknown_column(self.layout, |name| {
-			columns.iter().any(|column| column.name == name) || (self.tag.is_some() && name == "tag")
-		}) {
+		if let Some(unknown) = unknown_column(self.layout, columns, |name| self.tag.is_some() && name == "tag")
+		{
 			return_error!(column_not_found(self.pipeline.fragments.column(unknown)));
 		}
 		Ok(())
@@ -149,7 +148,7 @@ impl SeriesInput<'_> {
 			let Some(slot) = slot else {
 				continue;
 			};
-			let Some(input_column) = self.layout.columns().iter().find(|input| input.slot == *slot) else {
+			let Some(input_column) = self.layout.last_user_column(&column.name) else {
 				continue;
 			};
 			if self.rows.iter().any(|row| !matches!(row.value(*slot), Value::None { .. })) {

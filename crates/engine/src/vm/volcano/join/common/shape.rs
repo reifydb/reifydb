@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::HashSet;
+
 use reifydb_codec::row::{
 	layout::{LayoutColumn, RowLayout},
 	view::{RowHeader, RowOverlayIndex, RowSlot},
@@ -22,7 +24,7 @@ pub(crate) struct JoinSides<'a> {
 	pub left: &'a RowLayout,
 	pub right: &'a RowLayout,
 	pub alias: &'a Option<Fragment>,
-	pub excluded_right: &'a [usize],
+	pub excluded_right: HashSet<usize>,
 	pub mode: JoinMode,
 	pub time: JoinTime,
 }
@@ -43,6 +45,7 @@ struct BoundColumns {
 struct QualifiedNames<'a> {
 	prefix: &'a str,
 	names: Vec<String>,
+	taken: HashSet<String>,
 }
 
 impl JoinSides<'_> {
@@ -114,6 +117,7 @@ impl JoinSides<'_> {
 		let mut qualified = QualifiedNames {
 			prefix: self.alias.as_ref().map(|alias| alias.text()).unwrap_or("other"),
 			names: left_user.iter().map(|column| column.name.clone()).collect(),
+			taken: left_user.iter().map(|column| column.name.clone()).collect(),
 		};
 		for (index, column) in right_user.iter().enumerate() {
 			if self.excluded_right.contains(&index) {
@@ -288,10 +292,11 @@ impl QualifiedNames<'_> {
 		let prefixed = format!("{}_{}", self.prefix, column.name);
 		let mut name = prefixed.clone();
 		let mut counter = 2;
-		while self.names.contains(&name) {
+		while self.taken.contains(&name) {
 			name = format!("{}_{}", prefixed, counter);
 			counter += 1;
 		}
+		self.taken.insert(name.clone());
 		self.names.push(name);
 	}
 }

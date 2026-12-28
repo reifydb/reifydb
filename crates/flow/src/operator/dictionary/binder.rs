@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, slice};
+use std::{
+	collections::{HashMap, HashSet},
+	slice,
+};
 
 use reifydb_rql_evaluate::tree::Layout;
 use reifydb_rql_expression::{
@@ -210,52 +213,60 @@ pub(crate) fn literal_name(slot: usize) -> String {
 	format!("__dictionary_literal_{slot}")
 }
 
-pub(crate) fn mentions(expression: &Expression, name: &str) -> bool {
+pub(crate) fn collect_mentions<'e>(expression: &'e Expression, names: &mut HashSet<&'e str>) {
 	match expression {
-		Expression::Column(column) => column.0.name.text() == name,
-		Expression::AccessSource(access) => access.column.name.text() == name,
+		Expression::Column(column) => {
+			names.insert(column.0.name.text());
+		}
+		Expression::AccessSource(access) => {
+			names.insert(access.column.name.text());
+		}
 		Expression::LiftedLiteral(_) => {
 			panic!("a lifted literal reached a flow before the copy step restored it")
 		}
 		Expression::Constant(_)
 		| Expression::Parameter(_)
 		| Expression::Variable(_)
-		| Expression::IsVariant(_) => false,
-		Expression::Call(e) => e.args.iter().any(|arg| mentions(arg, name)),
-		Expression::Add(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::Sub(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::Mul(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::Div(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::Rem(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::GreaterThan(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::GreaterThanEqual(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::LessThan(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::LessThanEqual(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::Equal(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::NotEqual(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::And(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::Or(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::Xor(e) => mentions(&e.left, name) || mentions(&e.right, name),
-		Expression::Between(e) => {
-			mentions(&e.value, name) || mentions(&e.lower, name) || mentions(&e.upper, name)
-		}
-		Expression::In(e) => mentions(&e.value, name) || mentions(&e.list, name),
-		Expression::Contains(e) => mentions(&e.value, name) || mentions(&e.list, name),
-		Expression::Cast(e) => mentions(&e.expression, name),
-		Expression::Prefix(e) => mentions(&e.expression, name),
-		Expression::Alias(e) => mentions(&e.expression, name),
-		Expression::FieldAccess(e) => mentions(&e.object, name),
+		| Expression::IsVariant(_) => {}
+		Expression::Call(e) => collect_all(&e.args, names),
+		Expression::Add(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::Sub(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::Mul(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::Div(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::Rem(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::GreaterThan(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::GreaterThanEqual(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::LessThan(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::LessThanEqual(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::Equal(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::NotEqual(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::And(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::Or(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::Xor(e) => collect_all([&*e.left, &*e.right], names),
+		Expression::Between(e) => collect_all([&*e.value, &*e.lower, &*e.upper], names),
+		Expression::In(e) => collect_all([&*e.value, &*e.list], names),
+		Expression::Contains(e) => collect_all([&*e.value, &*e.list], names),
+		Expression::Cast(e) => collect_mentions(&e.expression, names),
+		Expression::Prefix(e) => collect_mentions(&e.expression, names),
+		Expression::Alias(e) => collect_mentions(&e.expression, names),
+		Expression::FieldAccess(e) => collect_mentions(&e.object, names),
 		Expression::If(e) => {
-			mentions(&e.condition, name)
-				|| mentions(&e.then_expr, name)
-				|| e.else_ifs.iter().any(|branch| {
-					mentions(&branch.condition, name) || mentions(&branch.then_expr, name)
-				}) || e.else_expr.as_ref().is_some_and(|branch| mentions(branch, name))
+			collect_all([&*e.condition, &*e.then_expr], names);
+			for branch in &e.else_ifs {
+				collect_all([&*branch.condition, &*branch.then_expr], names);
+			}
+			collect_all(e.else_expr.as_deref(), names);
 		}
-		Expression::Tuple(e) => e.expressions.iter().any(|item| mentions(item, name)),
-		Expression::List(e) => e.expressions.items().iter().any(|item| mentions(item, name)),
-		Expression::Map(e) => e.expressions.iter().any(|item| mentions(item, name)),
-		Expression::Extend(e) => e.expressions.iter().any(|item| mentions(item, name)),
-		Expression::Record(e) => e.fields.iter().any(|(_, item)| mentions(item, name)),
+		Expression::Tuple(e) => collect_all(&e.expressions, names),
+		Expression::List(e) => collect_all(e.expressions.items(), names),
+		Expression::Map(e) => collect_all(&e.expressions, names),
+		Expression::Extend(e) => collect_all(&e.expressions, names),
+		Expression::Record(e) => collect_all(e.fields.iter().map(|(_, item)| item), names),
+	}
+}
+
+fn collect_all<'e>(expressions: impl IntoIterator<Item = &'e Expression>, names: &mut HashSet<&'e str>) {
+	for expression in expressions {
+		collect_mentions(expression, names);
 	}
 }

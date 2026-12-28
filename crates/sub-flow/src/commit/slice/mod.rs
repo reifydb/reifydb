@@ -8,7 +8,7 @@ use std::{collections::BTreeSet, iter::once, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
-	layout::RowLayout,
+	layout::{RowLayout, names::NameLookup},
 	view::{Row, RowSlot},
 };
 use reifydb_core::interface::{commit::CommitEntry, operator::FlowCheckpoint};
@@ -269,13 +269,9 @@ fn as_dictionary_ids(
 			.columns()
 			.iter()
 			.map(|column| {
-				border.columns()
-					.iter()
-					.find(|found| found.name == column.name)
-					.map(|found| found.slot)
-					.ok_or_else(|| {
-						internal_error!("view column {} is not in its layout", column.name)
-					})
+				border.position(&column.name).map(|index| border.columns()[index].slot).ok_or_else(
+					|| internal_error!("view column {} is not in its layout", column.name),
+				)
 			})
 			.collect::<Result<Vec<RowSlot>, ValueError>>()?;
 		let named = SinkRows::of(rows, slots);
@@ -294,11 +290,9 @@ fn as_dictionary_ids(
 			return Ok(rows.to_vec());
 		}
 		let encoded = dictionary_lookup_view_columns(txn, view.columns(), &named)?;
-		let picks: Vec<Option<usize>> = border
-			.columns()
-			.iter()
-			.map(|column| view.columns().iter().position(|found| found.name == column.name))
-			.collect();
+		let names = NameLookup::new(view.columns().iter().map(|column| column.name.as_str()));
+		let picks: Vec<Option<usize>> =
+			border.columns().iter().map(|column| names.first(&column.name)).collect();
 		Ok(rows.iter()
 			.enumerate()
 			.map(|(row_idx, row)| {

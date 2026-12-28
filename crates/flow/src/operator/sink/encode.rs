@@ -3,6 +3,7 @@
 
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, SourceRowBuilder},
+	layout::names::NameLookup,
 	shape::{RowFamily, field_writer::FieldWriter, registered::RegisteredRowShape},
 	view::RowSlot,
 };
@@ -17,12 +18,12 @@ pub fn encode_rows(
 	columns: &[CatalogColumn],
 	rows: &SinkRows<'_>,
 ) -> Result<Vec<EncodedBytes>, ValueError> {
+	let picks = NameLookup::new(columns.iter().map(|column| column.name.as_str()));
 	let fields = shape
 		.field_names()
 		.enumerate()
 		.map(|(index, name)| {
-			columns.iter()
-				.position(|column| column.name == name)
+			picks.first(name)
 				.map(|pick| (shape.field_writer(index), &rows.columns[pick]))
 				.ok_or_else(|| internal_error!("shape field {} is not a sink column", name))
 		})

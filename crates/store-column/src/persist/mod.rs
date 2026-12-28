@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, ops::Range, path::Path, sync::Arc};
+use std::{
+	collections::HashMap,
+	ops::Range,
+	path::Path,
+	sync::{Arc, OnceLock},
+};
 
 use postcard::{from_bytes, to_stdvec};
+use reifydb_codec::row::layout::names::NameLookup;
 use reifydb_model::value::stats::ValueRange;
 use reifydb_runtime::io::fs::{FsError, Len, Pread, Pwrite};
 use reifydb_value::{
@@ -156,6 +162,7 @@ pub struct BlockHandle<R: Pread + Len> {
 	header: BlockFileHeader,
 	data_start: u64,
 	session: VortexSession,
+	positions: OnceLock<HashMap<String, usize>>,
 }
 
 impl<R: Pread + Len> BlockHandle<R> {
@@ -210,6 +217,7 @@ impl<R: Pread + Len> BlockHandle<R> {
 			header,
 			data_start,
 			session,
+			positions: OnceLock::new(),
 		})
 	}
 
@@ -237,7 +245,11 @@ impl<R: Pread + Len> BlockHandle<R> {
 	}
 
 	pub fn find_chunk_stats(&self, column: &str) -> Option<Vec<ChunkStats<'_>>> {
-		let column = self.header.columns.iter().find(|stored| stored.name == column)?;
+		let positions = self.positions.get_or_init(|| {
+			let columns = self.header.columns.iter().enumerate();
+			columns.rev().map(|(index, stored)| (stored.name.clone(), index)).collect()
+		});
+		let column = &self.header.columns[*positions.get(column)?];
 		let mut first_row = 0usize;
 		let mut stats = Vec::with_capacity(column.chunks.len());
 		for chunk in &column.chunks {
@@ -343,9 +355,8 @@ impl<R: Pread + Len> BlockHandle<R> {
 				}
 			};
 			let position = selected
-				.iter()
-				.position(|index| *index == read.column)
-				.ok_or_else(|| corrupt("a planned chunk belongs to an unselected column"))?;
+				.binary_search(&read.column)
+				.map_err(|_| corrupt("a planned chunk belongs to an unselected column"))?;
 			out[position].chunks.push(array);
 		}
 		if !fetched.is_empty() {
@@ -366,10 +377,10 @@ impl<R: Pread + Len> BlockHandle<R> {
 	}
 
 	fn select(&self, columns: Option<&[&str]>) -> Result<Vec<usize>, ValueError> {
+		let stored = NameLookup::new(self.header.columns.iter().map(|column| column.name.as_str()));
+		let wanted = columns.map(|names| NameLookup::new(names.iter().copied()));
 		if let Some(names) = columns
-			&& let Some(missing) = names
-				.iter()
-				.find(|name| !self.header.columns.iter().any(|column| column.name == **name))
+			&& let Some(missing) = names.iter().find(|name| !stored.contains(name))
 		{
 			return Err(StoreColumnError::ColumnNotInSchema {
 				operation: "read",
@@ -381,7 +392,7 @@ impl<R: Pread + Len> BlockHandle<R> {
 			.columns
 			.iter()
 			.enumerate()
-			.filter(|(_, column)| columns.is_none_or(|names| names.contains(&column.name.as_str())))
+			.filter(|(_, column)| wanted.as_ref().is_none_or(|names| names.contains(&column.name)))
 			.map(|(index, _)| index)
 			.collect())
 	}

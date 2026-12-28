@@ -6,10 +6,17 @@ use std::{
 	mem,
 };
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::{RowLayout, names::NameLookup},
+	view::Row,
+};
 use reifydb_model::{
 	error::diagnostic::query::{column_not_found, memory_limit_exceeded},
-	interface::{catalog::sumtype::SumType, evaluate::TargetColumn, resolved::object::ResolvedObject},
+	interface::{
+		catalog::sumtype::SumType,
+		evaluate::TargetColumn,
+		resolved::object::{ObjectColumns, ResolvedObject},
+	},
 	internal_error,
 	value::{
 		cast::cast_scalar,
@@ -103,7 +110,7 @@ impl Widening {
 
 struct SourceColumns<'a> {
 	session: EvalContext<'a>,
-	source: &'a ResolvedObject,
+	source: ObjectColumns<'a>,
 	series_tag: Option<&'a SumType>,
 	rows: Vec<HashMap<String, &'a AliasExpression>>,
 	columns: Vec<NamedColumn>,
@@ -114,7 +121,7 @@ impl SourceColumns<'_> {
 	fn push(&mut self, column_name: &Fragment) -> Result<(), ValueError> {
 		let (field_type, values) = InlineRows::build_source_column(
 			&self.session,
-			self.source,
+			&self.source,
 			self.series_tag,
 			&self.rows,
 			column_name,
@@ -376,7 +383,7 @@ impl InlineRows {
 		let columns = Vec::new();
 		let mut source_columns = SourceColumns {
 			session,
-			source,
+			source: source.lookup(),
 			series_tag,
 			rows,
 			columns,
@@ -395,12 +402,8 @@ impl InlineRows {
 	}
 
 	fn refuse_unknown_columns(&self, headers: &[Fragment]) -> Result<(), ValueError> {
-		if let Some(unknown) = self
-			.rows
-			.iter()
-			.flatten()
-			.find(|alias| !headers.iter().any(|c| c.text() == alias.alias.0.text()))
-		{
+		let known = NameLookup::new(headers.iter().map(Fragment::text));
+		if let Some(unknown) = self.rows.iter().flatten().find(|alias| !known.contains(alias.alias.0.text())) {
 			return_error!(column_not_found(unknown.fragment.clone()));
 		}
 		Ok(())
@@ -409,13 +412,13 @@ impl InlineRows {
 	#[instrument(level = "trace", skip_all, name = "volcano::inline::source_column")]
 	fn build_source_column(
 		session: &EvalContext<'_>,
-		source: &ResolvedObject,
+		source: &ObjectColumns<'_>,
 		series_tag: Option<&SumType>,
 		rows_data: &[HashMap<String, &AliasExpression>],
 		column_name: &Fragment,
 		growing: &mut GrowingRow<'_>,
 	) -> Result<TypedColumn, ValueError> {
-		let table_column = source.columns().iter().find(|col| col.name == column_name.text());
+		let table_column = source.find(column_name.text());
 		let column_type = table_column.map_or(TypeSpec::bare(ValueType::Uint8), |tc| TypeSpec {
 			value_type: tc.constraint.get_type(),
 			optional: tc.constraint.is_optional(),
@@ -426,7 +429,10 @@ impl InlineRows {
 			if let Some(alias_expr) = row_data.get(column_name.text()) {
 				let mut eval_ctx = session.with_eval_empty();
 				eval_ctx.target = table_column.map(|tc| {
-					TargetColumn::of_column(Some(source.identifier().text().to_string()), tc)
+					TargetColumn::of_column(
+						Some(source.object().identifier().text().to_string()),
+						tc,
+					)
 				});
 
 				if table_column.is_some() {

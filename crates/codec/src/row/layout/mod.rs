@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::slice::Iter;
+pub mod names;
+
+use std::{
+	fmt::{self, Debug, Formatter},
+	slice::Iter,
+	sync::OnceLock,
+};
 
 #[cfg(reifydb_assertions)]
 use reifydb_value::value::value_type::ValueType;
@@ -15,7 +21,12 @@ use reifydb_value::{
 };
 use smallvec::SmallVec;
 
-use crate::row::view::{OVERLAY_INLINE_CAP, Row, RowOverlayIndex, RowSlot};
+use crate::row::{
+	layout::names::{is_sorted, named, sort_by_name},
+	view::{OVERLAY_INLINE_CAP, Row, RowOverlayIndex, RowSlot},
+};
+
+const UNSORTED_MAX: usize = 512;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LayoutColumn {
@@ -24,21 +35,36 @@ pub struct LayoutColumn {
 	pub slot: RowSlot,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default)]
 pub struct RowLayout {
 	columns: Vec<LayoutColumn>,
+	sorted: OnceLock<Box<[u32]>>,
+}
+
+impl Debug for RowLayout {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		f.debug_struct("RowLayout").field("columns", &self.columns).finish()
+	}
+}
+
+impl PartialEq for RowLayout {
+	fn eq(&self, other: &Self) -> bool {
+		self.columns == other.columns
+	}
 }
 
 impl RowLayout {
 	pub const fn empty() -> Self {
 		Self {
 			columns: Vec::new(),
+			sorted: OnceLock::new(),
 		}
 	}
 
 	pub fn new(columns: Vec<LayoutColumn>) -> Self {
 		Self {
 			columns,
+			sorted: OnceLock::new(),
 		}
 	}
 
@@ -54,9 +80,7 @@ impl RowLayout {
 				})
 			})
 			.collect::<Result<Vec<_>, ValueError>>()?;
-		Ok(Self {
-			columns,
-		})
+		Ok(Self::new(columns))
 	}
 
 	pub fn columns(&self) -> &[LayoutColumn] {
@@ -65,6 +89,12 @@ impl RowLayout {
 
 	pub fn insert(&mut self, index: usize, column: LayoutColumn) {
 		self.columns.insert(index, column);
+		let is_scanned = self.sorted.get().is_some_and(|sorted| {
+			index >= sorted.len() && self.columns.len() - sorted.len() <= UNSORTED_MAX
+		});
+		if !is_scanned {
+			self.sorted = OnceLock::new();
+		}
 	}
 
 	pub fn is_empty(&self) -> bool {
@@ -72,7 +102,51 @@ impl RowLayout {
 	}
 
 	pub fn position(&self, name: &str) -> Option<usize> {
-		self.columns.iter().position(|column| column.name == name)
+		let (sorted, unsorted) = self.split_sorted();
+		let start = self.columns.len() - unsorted.len();
+		self.named(sorted, name)
+			.first()
+			.map(|index| *index as usize)
+			.or_else(|| unsorted.iter().position(|column| column.name == name).map(|index| start + index))
+	}
+
+	pub fn last_user_column(&self, name: &str) -> Option<&LayoutColumn> {
+		if SystemColumn::from_name(name).is_some() {
+			return None;
+		}
+		let (sorted, unsorted) = self.split_sorted();
+		unsorted.iter()
+			.rfind(|column| column.name == name)
+			.or_else(|| self.named(sorted, name).last().map(|index| &self.columns[*index as usize]))
+	}
+
+	pub fn tag_position(&self, name: &str) -> Option<usize> {
+		let (sorted, unsorted) = self.split_sorted();
+		let start = self.columns.len() - unsorted.len();
+		let tag = match sorted.is_empty() {
+			true => None,
+			false => self
+				.named(sorted, &format!("{name}_tag"))
+				.iter()
+				.map(|index| *index as usize)
+				.find(|index| is_sumtype_tag_type(&self.columns[*index].field_type)),
+		};
+		let columns = unsorted.iter().map(|column| (column.name.as_str(), &column.field_type));
+		tag.or_else(|| enum_position(columns, |found| found == name).map(|index| start + index))
+	}
+
+	fn split_sorted(&self) -> (&[u32], &[LayoutColumn]) {
+		if !is_sorted(self.columns.len()) {
+			return (&[], &self.columns);
+		}
+		let sorted = self
+			.sorted
+			.get_or_init(|| sort_by_name(self.columns.len(), |index| self.columns[index].name.as_str()));
+		(sorted, &self.columns[sorted.len()..])
+	}
+
+	fn named<'s>(&self, sorted: &'s [u32], name: &str) -> &'s [u32] {
+		named(sorted, |index| self.columns[index].name.as_str(), name)
 	}
 
 	pub fn resolve(&self, name: &str) -> Option<usize> {
@@ -83,8 +157,7 @@ impl RowLayout {
 		if self.position(name).is_some() {
 			return None;
 		}
-		let columns = self.columns.iter().map(|column| (column.name.as_str(), &column.field_type));
-		enum_position(columns, |found| found == name)
+		self.tag_position(name)
 	}
 
 	pub fn enum_column(&self, name: &str) -> Option<&LayoutColumn> {
@@ -119,18 +192,21 @@ impl RowLayout {
 	) -> Result<Self, ValueError> {
 		let mut next = self.columns.iter().filter(|column| matches!(column.slot, RowSlot::Overlay(_))).count();
 		for column in system {
-			self.columns.push(LayoutColumn {
-				name: column.name().to_string(),
-				field_type: FieldType {
-					value_type: column.ty(),
-					optional: false,
-					bytes_max: None,
-					dictionary_id: None,
-					sumtype: None,
-					none_only: false,
+			self.insert(
+				self.columns.len(),
+				LayoutColumn {
+					name: column.name().to_string(),
+					field_type: FieldType {
+						value_type: column.ty(),
+						optional: false,
+						bytes_max: None,
+						dictionary_id: None,
+						sumtype: None,
+						none_only: false,
+					},
+					slot: RowSlot::Overlay(RowOverlayIndex::try_from(next)?),
 				},
-				slot: RowSlot::Overlay(RowOverlayIndex::try_from(next)?),
-			});
+			);
 			next += 1;
 		}
 		Ok(self)

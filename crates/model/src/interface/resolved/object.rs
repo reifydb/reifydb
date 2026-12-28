@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::layout::names::NameLookup;
 use reifydb_value::fragment::Fragment;
 
 use crate::interface::{
@@ -94,6 +95,13 @@ impl ResolvedObject {
 		self.columns().iter().find(|c| c.name == name)
 	}
 
+	pub fn lookup(&self) -> ObjectColumns<'_> {
+		ObjectColumns {
+			object: self,
+			names: NameLookup::new(self.columns().iter().map(|column| column.name.as_str())),
+		}
+	}
+
 	pub fn kind_name(&self) -> &'static str {
 		match self {
 			ResolvedObject::Table(_) => "table",
@@ -162,5 +170,20 @@ impl ResolvedObject {
 			ResolvedObject::Queue(q) => Some(q),
 			_ => None,
 		}
+	}
+}
+
+pub struct ObjectColumns<'a> {
+	object: &'a ResolvedObject,
+	names: NameLookup<'a>,
+}
+
+impl<'a> ObjectColumns<'a> {
+	pub fn object(&self) -> &'a ResolvedObject {
+		self.object
+	}
+
+	pub fn find(&self, name: &str) -> Option<&'a Column> {
+		self.names.first(name).map(|index| &self.object.columns()[index])
 	}
 }

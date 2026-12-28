@@ -66,6 +66,17 @@ pub(crate) struct ColumnToCreate {
 }
 
 impl CatalogStore {
+	pub(crate) fn add_column(
+		txn: &mut AdminTransaction,
+		object: impl Into<ObjectId>,
+		column_to_create: ColumnToCreate,
+	) -> Result<Column, ValueError> {
+		let object = object.into();
+
+		Self::reject_existing_column(txn, object, &column_to_create)?;
+		Self::create_column(txn, object, column_to_create)
+	}
+
 	pub(crate) fn create_column(
 		txn: &mut AdminTransaction,
 		object: impl Into<ObjectId>,
@@ -74,7 +85,6 @@ impl CatalogStore {
 		let object = object.into();
 
 		Transaction::Admin(&mut *txn).refuse_if_stopped()?;
-		Self::reject_existing_column(txn, object, &column_to_create)?;
 		column_to_create.constraint = Self::stored_constraint(txn, &column_to_create)?;
 		Self::rely_on_column_type(txn, &column_to_create)?;
 		if let Some(ty) = Self::invalid_auto_increment_type(&column_to_create) {

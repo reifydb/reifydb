@@ -5,7 +5,7 @@ use std::{borrow::Cow, collections::HashMap, mem::size_of, sync::Arc};
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::{
-	aggregate::{DigestSlots, SlotKind, synthetic_aggregate_column_name},
+	aggregate::{DigestSlots, SlotKind, synthetic_aggregate_index},
 	context::FlowContext,
 	operator::map::bind_without_layout,
 };
@@ -114,8 +114,7 @@ fn bare_slot(output: &Expression, slot_count: usize) -> Option<usize> {
 	match output {
 		Expression::Alias(alias) => bare_slot(&alias.expression, slot_count),
 		Expression::Column(column) => {
-			let name = column.0.name.text();
-			(0..slot_count).find(|slot| synthetic_aggregate_column_name(*slot) == name)
+			synthetic_aggregate_index(column.0.name.text()).filter(|slot| *slot < slot_count)
 		}
 		_ => None,
 	}
@@ -260,7 +259,9 @@ fn slot_input_type(
 ) -> Result<Option<ValueType>, ValueError> {
 	Ok(match input {
 		SlotInput::Column(name) => parent_layout
-			.and_then(|parent_layout| parent_layout.columns().iter().find(|column| column.name == *name))
+			.and_then(|parent_layout| {
+				parent_layout.position(name).map(|index| &parent_layout.columns()[index])
+			})
 			.and_then(|column| known_inner_type(&column.field_type)),
 		SlotInput::Expr(index) => {
 			let Some(arg) = args.get(*index) else {

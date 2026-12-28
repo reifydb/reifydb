@@ -7,7 +7,10 @@ use std::{
 };
 
 use indexmap::{IndexMap, IndexSet};
-use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
+use reifydb_codec::row::{
+	layout::names::NameLookup,
+	shape::{RowFamily, RowShape, RowShapeField},
+};
 use reifydb_macro::operator_state;
 use reifydb_model::{key::operator::state::group::GroupId, metrics::heap::HeapSize};
 use reifydb_value::{
@@ -102,8 +105,8 @@ impl DistinctLayout {
 			.collect()
 	}
 
-	pub(crate) fn position(&self, name: &str) -> Option<usize> {
-		self.names.iter().position(|known| known == name)
+	pub(crate) fn lookup(&self) -> NameLookup<'_> {
+		NameLookup::new(self.names.iter().map(String::as_str))
 	}
 
 	pub(crate) fn update_from_columns(&mut self, columns: &[(String, TypeSpec)]) -> bool {

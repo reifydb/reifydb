@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::{RowLayout, names::NameLookup},
+	view::Row,
+};
 use reifydb_model::value::rows::{typed_column, typed_rows};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
@@ -19,20 +22,20 @@ pub(crate) fn records_rows(param: &str, records: &[Value]) -> Result<(RowLayout,
 	let names: Vec<String> = first_fields.iter().map(|(name, _)| name.clone()).collect();
 
 	let mut columns: Vec<Vec<Value>> = names.iter().map(|_| Vec::with_capacity(records.len())).collect();
+	let known = NameLookup::new(names.iter().map(String::as_str));
 	for (row, record) in records.iter().enumerate() {
 		let Value::Record(fields, _) = record else {
 			return Err(parameter.shape_error(row, "is not a record"));
 		};
-		if let Some((extra, _)) = fields.iter().find(|(name, _)| !names.contains(name)) {
+		if let Some((extra, _)) = fields.iter().find(|(name, _)| !known.contains(name)) {
 			return Err(parameter.shape_error(row, &format!("has unexpected field `{extra}`")));
 		}
+		let given = NameLookup::new(fields.iter().map(|(name, _)| name.as_str()));
 		for (name, column) in names.iter().zip(columns.iter_mut()) {
-			let value = fields
-				.iter()
-				.find(|(field_name, _)| field_name == name)
-				.ok_or_else(|| parameter.shape_error(row, &format!("is missing field `{name}`")))?
-				.1
-				.clone();
+			let index = given
+				.first(name)
+				.ok_or_else(|| parameter.shape_error(row, &format!("is missing field `{name}`")))?;
+			let value = fields[index].1.clone();
 			column.push(value);
 		}
 	}

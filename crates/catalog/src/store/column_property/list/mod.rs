@@ -7,7 +7,7 @@ use reifydb_model::{
 		id::column::{ColumnId, ColumnPropertyId},
 		property::{ColumnProperty, ColumnPropertyKind},
 	},
-	key::catalog::object::ColumnPropertyKey,
+	key::{bound::TaggedKeyBoundRange, catalog::object::ColumnPropertyKey},
 };
 use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
@@ -19,7 +19,14 @@ impl CatalogStore {
 		rx: &mut Transaction<'_>,
 		column: ColumnId,
 	) -> Result<Vec<ColumnProperty>, ValueError> {
-		let stream = rx.range(ColumnPropertyKey::full_scan(column), RangeScope::All, 1024)?;
+		Self::read_column_properties(rx, ColumnPropertyKey::full_scan(column))
+	}
+
+	pub(crate) fn read_column_properties(
+		rx: &mut Transaction<'_>,
+		range: TaggedKeyBoundRange,
+	) -> Result<Vec<ColumnProperty>, ValueError> {
+		let stream = rx.range(range, RangeScope::All, 1024)?;
 		let mut result = Vec::new();
 
 		for entry in stream {

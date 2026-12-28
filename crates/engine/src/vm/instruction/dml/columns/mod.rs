@@ -3,12 +3,15 @@
 
 pub(crate) mod cast;
 
-use std::{collections::HashMap, slice::Iter};
+use std::{
+	collections::{BTreeMap, HashMap},
+	slice::Iter,
+};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
-	layout::RowLayout,
+	layout::{RowLayout, names::NameLookup},
 	shape::RowShape,
 	view::{Row, RowSlot},
 };
@@ -70,7 +73,7 @@ pub(crate) fn sumtype_variant_tags(
 #[derive(Default)]
 pub(crate) struct CastRows {
 	rows: Vec<Vec<Value>>,
-	fills: Vec<(usize, Vec<usize>)>,
+	fills: BTreeMap<usize, Vec<usize>>,
 }
 
 impl CastRows {
@@ -99,10 +102,7 @@ impl CastRows {
 	pub(crate) fn push(&mut self, values: Vec<Value>, filled: impl IntoIterator<Item = usize>) {
 		let row = self.rows.len();
 		for column in filled {
-			match self.fills.iter_mut().find(|(index, _)| *index == column) {
-				Some((_, rows)) => rows.push(row),
-				None => self.fills.push((column, vec![row])),
-			}
+			self.fills.entry(column).or_default().push(row);
 		}
 		self.rows.push(values);
 	}
@@ -129,6 +129,7 @@ pub(crate) fn keep_stored_values<'s>(
 		return Ok(());
 	}
 	let mut stored = stored.into_iter();
+	let mut found: Option<(&RowShape, Vec<Option<usize>>)> = None;
 	for row in cast.rows.iter_mut() {
 		let Some((bytes, shape)) = stored.next().ok_or_else(|| {
 			internal_error!("an updated row has no stored row to keep hidden columns from")
@@ -136,10 +137,17 @@ pub(crate) fn keep_stored_values<'s>(
 		else {
 			continue;
 		};
-		for &index in &missing {
-			let name = &columns[index].name;
-			row[index] = match shape.fields().iter().position(|field| &field.name == name) {
-				Some(field) => shape.get_value(bytes, field),
+		let fields = match &found {
+			Some((last, fields)) if *last == shape => fields,
+			_ => {
+				let names = NameLookup::new(shape.field_names());
+				let fields = missing.iter().map(|index| names.first(&columns[*index].name)).collect();
+				&found.insert((shape, fields)).1
+			}
+		};
+		for (&index, field) in missing.iter().zip(fields) {
+			row[index] = match field {
+				Some(field) => shape.get_value(bytes, *field),
 				None => Value::none(),
 			};
 		}
@@ -148,11 +156,7 @@ pub(crate) fn keep_stored_values<'s>(
 }
 
 pub(crate) fn input_slots(layout: &RowLayout, columns: &[Column]) -> Vec<Option<RowSlot>> {
-	columns.iter()
-		.map(|column| {
-			layout.user_columns().filter(|input| input.name == column.name).last().map(|input| input.slot)
-		})
-		.collect()
+	columns.iter().map(|column| layout.last_user_column(&column.name).map(|input| input.slot)).collect()
 }
 
 pub(crate) fn input_value(row: &Row, slot: Option<RowSlot>) -> Option<Value> {
@@ -166,9 +170,7 @@ pub(crate) fn fill_sequences(
 	object: ObjectId,
 	cast: &mut CastRows,
 ) -> Result<(), ValueError> {
-	let mut fills = cast.fills.clone();
-	fills.sort_unstable_by_key(|(index, _)| *index);
-	for (index, rows) in fills {
+	for (index, rows) in cast.fills.clone() {
 		let column = &columns[index];
 		let drawn = catalog.column_sequence_next_values(txn, object, column.id, rows.len() as u64)?;
 		for (next, row) in rows.into_iter().enumerate() {

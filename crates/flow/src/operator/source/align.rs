@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::HashMap;
+
 use reifydb_codec::row::{
 	bytes::{RowBuilder, read_shape_id},
 	shape::{RowShape, RowShapeField, registered::RegisteredRowShape},
@@ -84,7 +86,9 @@ impl<'a> Aligner<'a> {
 
 	fn alignment(&self, base: &RowBase) -> Alignment {
 		let stored = base.shape().clone();
-		let fields: Vec<Option<usize>> = self.columns.iter().map(|column| field_of(&stored, column)).collect();
+		let positions = field_positions(&stored);
+		let fields: Vec<Option<usize>> =
+			self.columns.iter().map(|column| positions.get(&column.id.0).copied()).collect();
 		let aligned = self
 			.columns
 			.iter()
@@ -132,10 +136,11 @@ impl<'a> Aligner<'a> {
 			return false;
 		};
 		let (before, after) = (before.shape(), after.shape());
-		if before.columns() == after.columns()
-			|| after.columns().is_empty()
-			|| before.columns().iter().all(|column| after.columns().contains(column))
-		{
+		if before.columns() == after.columns() || after.columns().is_empty() {
+			return false;
+		}
+		let (was_at, is_at) = (field_positions(before), field_positions(after));
+		if before.columns().iter().all(|column| is_at.contains_key(column)) {
 			return false;
 		}
 		let time = RowSlot::Header {
@@ -143,20 +148,22 @@ impl<'a> Aligner<'a> {
 			value: RowHeader::Time,
 		};
 		pre.value(time) == post.value(time)
-			&& self.columns.iter().all(|column| match (field_of(before, column), field_of(after, column)) {
-				(_, None) => true,
-				(None, Some(field)) => !post.is_defined(base_slot(field)),
-				(Some(was), Some(is)) => {
-					let (was, is) = (base_slot(was), base_slot(is));
-					pre.is_defined(was) == post.is_defined(is)
-						&& (!pre.is_defined(was) || pre.value(was) == post.value(is))
+			&& self.columns.iter().all(|column| {
+				match (was_at.get(&column.id.0).copied(), is_at.get(&column.id.0).copied()) {
+					(_, None) => true,
+					(None, Some(field)) => !post.is_defined(base_slot(field)),
+					(Some(was), Some(is)) => {
+						let (was, is) = (base_slot(was), base_slot(is));
+						pre.is_defined(was) == post.is_defined(is)
+							&& (!pre.is_defined(was) || pre.value(was) == post.value(is))
+					}
 				}
 			})
 	}
 }
 
-fn field_of(shape: &RowShape, column: &Column) -> Option<usize> {
-	shape.columns().iter().position(|stored| *stored == column.id.0)
+fn field_positions(shape: &RowShape) -> HashMap<u64, usize> {
+	shape.columns().iter().enumerate().map(|(index, column)| (*column, index)).collect()
 }
 
 fn base_slot(field: usize) -> RowSlot {

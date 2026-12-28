@@ -32,8 +32,9 @@ impl CompileOperator for GateCompiler {
 		let mut conditions = self.conditions;
 		if let Some(source) = extract_resolved_source(&self.input) {
 			let mut tx = txn.reborrow();
+			let columns = source.lookup();
 			for expr in &mut conditions {
-				resolve_enum_equality(expr, &source, &compiler.catalog, &mut tx, &mut text_literal)?;
+				resolve_enum_equality(expr, &columns, &compiler.catalog, &mut tx, &mut text_literal)?;
 			}
 		}
 

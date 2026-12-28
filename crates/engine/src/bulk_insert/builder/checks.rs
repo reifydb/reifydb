@@ -151,7 +151,7 @@ impl<'a> RowChecker<'a> {
 
 	fn check_constraint(&self, row: &UncheckedRow<'_>, column: &Column, index: usize) -> Result<(), ValueError> {
 		let value = &row.values[index];
-		let filled = row.filled.contains(&index);
+		let filled = row.filled.binary_search(&index).is_ok();
 		if violates_constraint(column, value, filled) {
 			return refuse_value(self.checks, column, value, row.index);
 		}

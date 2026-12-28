@@ -3,7 +3,7 @@
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
-	layout::LayoutColumn,
+	layout::{LayoutColumn, names::NameLookup},
 	shape::RowShape,
 	view::{RowHeader, RowOverlayIndex, RowSlot},
 };
@@ -69,8 +69,9 @@ pub(crate) fn read_image_fields(
 	columns: &[Column],
 ) -> Result<Vec<ImageField>, ValueError> {
 	let mut fields = Vec::with_capacity(columns.len());
+	let names = NameLookup::new(columns.iter().map(|column| column.name.as_str()));
 	for field in shape.fields().iter().take(columns.len()) {
-		let column = columns.iter().find(|column| column.name == field.name);
+		let column = names.first(&field.name).map(|index| &columns[index]);
 		let dictionary = match column.and_then(|column| column.dictionary_id) {
 			Some(id) => catalog.find_dictionary(transaction, id)?,
 			None => None,

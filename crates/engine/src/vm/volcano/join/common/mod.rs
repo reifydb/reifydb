@@ -65,7 +65,7 @@ impl JoinShape {
 			left,
 			right,
 			alias,
-			excluded_right,
+			excluded_right: excluded_right.iter().copied().collect(),
 			mode,
 			time,
 		}

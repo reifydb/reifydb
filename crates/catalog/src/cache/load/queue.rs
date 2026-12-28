@@ -35,7 +35,7 @@ pub(crate) fn load_queues(rx: &mut Transaction<'_>, catalog: &CatalogCache) -> R
 	drop(stream);
 
 	for (mut loaded, version) in queues {
-		loaded.columns = CatalogStore::list_columns(rx, loaded.id)?;
+		loaded.columns = CatalogStore::load_columns(rx, loaded.id)?;
 		catalog.set_queue(loaded.id, version, Some(loaded));
 	}
 

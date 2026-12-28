@@ -12,15 +12,10 @@ pub(crate) fn column_already_exists(
 	column: String,
 	fragment: Fragment,
 ) -> Diagnostic {
-	let kind_str = match kind {
-		CatalogObjectKind::Table => "table",
-		CatalogObjectKind::View => "view",
-		_ => "object",
-	};
 	Diagnostic {
 		code: "CA_107".to_string(),
 		rql: None,
-		message: format!("column `{}` already exists in {} `{}::{}`", column, kind_str, namespace, name),
+		message: format!("column `{}` already exists in {} `{}::{}`", column, kind, namespace, name),
 		fragment,
 		label: Some("duplicate column definition".to_string()),
 		help: Some("choose a different column name or drop the existing one first".to_string()),

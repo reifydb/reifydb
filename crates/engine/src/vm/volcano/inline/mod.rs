@@ -131,11 +131,12 @@ impl InlineRows {
 		if !rows_need_sumtype_expansion(&self.rows) {
 			return Ok(());
 		}
+		let source = ctx.source.as_ref().map(ResolvedObject::lookup);
 		for row in &mut self.rows {
 			let (original, mut fields) = take_flat_fields(
 				&ctx,
 				txn,
-				ctx.source.as_ref(),
+				source.as_ref(),
 				mem::take(row),
 				|alias: &AliasExpression| Some(alias),
 				|alias| alias,
@@ -151,13 +152,12 @@ impl InlineRows {
 					written.push(name);
 					continue;
 				}
-				if let Some((id, enum_name)) = enum_name_write(&ctx, ctx.source.as_ref(), &alias_expr)?
-				{
+				if let Some((id, enum_name)) = enum_name_write(&ctx, source.as_ref(), &alias_expr)? {
 					let fields = fields.remove(name.text()).unwrap_or_default();
 					expand_enum_name(
 						&ctx,
 						txn,
-						ctx.source.as_ref().expect("an enum column has a source"),
+						source.as_ref().expect("an enum column has a source"),
 						id,
 						enum_name,
 						alias_expr,
@@ -172,7 +172,7 @@ impl InlineRows {
 				if let Some(alias_expr) = expand_enum_param(
 					&ctx,
 					txn,
-					ctx.source.as_ref(),
+					source.as_ref(),
 					alias_expr,
 					&mut expanded,
 					&mut marks,
@@ -180,7 +180,7 @@ impl InlineRows {
 					expand_sumtype_none(
 						&ctx,
 						txn,
-						ctx.source.as_ref(),
+						source.as_ref(),
 						alias_expr,
 						&mut expanded,
 						&mut marks,

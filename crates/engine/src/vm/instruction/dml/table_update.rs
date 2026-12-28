@@ -248,7 +248,7 @@ fn run_table_update(
 		DataOp::Update,
 		PolicyTargetType::Table,
 	)?;
-	if let Some(unknown) = unknown_column(layout, |name| target.table.columns.iter().any(|c| c.name == name)) {
+	if let Some(unknown) = unknown_column(layout, &target.table.columns, |_| false) {
 		return_error!(column_not_found(fragments.column(unknown)));
 	}
 	let address = RowAddress::of(layout);

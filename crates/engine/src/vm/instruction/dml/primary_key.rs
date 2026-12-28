@@ -12,7 +12,11 @@ use reifydb_codec::row::{
 };
 use reifydb_model::{
 	error::{CoreError, diagnostic::index::primary_key_violation},
-	interface::catalog::{id::index::IndexId, key::PrimaryKey, table::Table},
+	interface::catalog::{
+		id::{column::ColumnId, index::IndexId},
+		key::PrimaryKey,
+		table::Table,
+	},
 	key::{any::TaggedKey, catalog::index::IndexEntryKey},
 	return_internal_error,
 	sort::SortDirection,
@@ -56,14 +60,15 @@ impl PrimaryKeyEncoder {
 		let types: Vec<ValueType> = pk_def.columns.iter().map(|c| c.constraint.get_type()).collect();
 		let directions = vec![SortDirection::Asc; types.len()];
 		let shape = IndexShape::new(&types, &directions)?;
+		let positions: HashMap<ColumnId, usize> =
+			table.columns.iter().enumerate().map(|(index, column)| (column.id, index)).collect();
 		let columns = pk_def
 			.columns
 			.iter()
 			.map(|pk_column| {
-				let table_idx = table
-					.columns
-					.iter()
-					.position(|c| c.id == pk_column.id)
+				let table_idx = positions
+					.get(&pk_column.id)
+					.copied()
 					.expect("Primary key column not found in table");
 				(table_idx, pk_column.constraint.get_type())
 			})

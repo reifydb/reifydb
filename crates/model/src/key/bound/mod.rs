@@ -161,6 +161,14 @@ impl TaggedKeyBoundRange {
 		}
 	}
 
+	pub fn numbers(kind: KeyTag, first: u64, last: u64) -> Self {
+		let field = |number: u64| [Field::UDesc(Width::U64, number as u128)];
+		Self {
+			start: Bound::Included(TaggedKeyBound::prefix(kind, field(last))),
+			end: Bound::Excluded(TaggedKeyBound::prefix_end(kind, field(first))),
+		}
+	}
+
 	pub fn kind(kind: KeyTag) -> Self {
 		Self::start_end(TaggedKeyBound::Kind(kind), TaggedKeyBound::KindEnd(kind))
 	}

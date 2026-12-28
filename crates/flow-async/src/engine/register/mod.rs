@@ -395,7 +395,7 @@ impl FlowEngineInner {
 		let columns = layout
 			.columns()
 			.iter()
-			.map(|column| match decoded.columns().iter().find(|decoded| decoded.name == column.name) {
+			.map(|column| match decoded.position(&column.name).map(|index| &decoded.columns()[index]) {
 				Some(decoded) => Ok(LayoutColumn {
 					field_type: decoded.field_type.clone(),
 					..column.clone()

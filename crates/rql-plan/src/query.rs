@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::HashMap;
+
 use reifydb_model::interface::resolved::object::ResolvedObject;
 use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_value::value::constraint::Constraint;
@@ -143,13 +145,16 @@ pub fn extract_resolved_source(plan: &QueryPlan) -> Option<ResolvedObject> {
 }
 
 fn keeps_enum_columns(map: &[Expression], source: &ResolvedObject) -> bool {
+	let mut kept: HashMap<String, bool> = HashMap::new();
+	for expr in map {
+		let label = display_label(expr);
+		let reads = reads_column(expr, label.text());
+		*kept.entry(label.text().to_string()).or_insert(true) &= reads;
+	}
 	source.columns()
 		.iter()
 		.filter(|column| matches!(column.constraint.constraint(), Some(Constraint::SumType(_))))
-		.all(|tag| {
-			let mut outputs = map.iter().filter(|expr| display_label(expr).text() == tag.name).peekable();
-			outputs.peek().is_some() && outputs.all(|expr| reads_column(expr, &tag.name))
-		})
+		.all(|tag| kept.get(tag.name.as_str()) == Some(&true))
 }
 
 fn reads_column(expr: &Expression, name: &str) -> bool {

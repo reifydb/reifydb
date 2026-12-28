@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use reifydb_codec::{
 	key::serializer::KeySerializer,
@@ -140,12 +140,13 @@ pub(crate) fn decode_side(
 	rows: Arc<[Row]>,
 	kept: &[(String, DictionaryId)],
 ) -> Result<SideRows, ValueError> {
+	let kept: HashSet<(&str, DictionaryId)> = kept.iter().map(|(name, id)| (name.as_str(), *id)).collect();
 	let mut decoded: Vec<(usize, Dictionary)> = Vec::new();
 	for (index, column) in layout.columns().iter().enumerate() {
 		let Some(id) = dictionary_column(&column.field_type) else {
 			continue;
 		};
-		if kept.iter().any(|(name, kept)| *name == column.name && *kept == id) {
+		if kept.contains(&(column.name.as_str(), id)) {
 			continue;
 		}
 		let dictionary = host.dictionary(id)?.ok_or_else(|| {
@@ -172,7 +173,7 @@ pub(crate) fn decode_side(
 		.iter()
 		.enumerate()
 		.map(|(index, column)| {
-			let field_type = match decoded.iter().any(|(at, _)| *at == index) {
+			let field_type = match decoded.binary_search_by_key(&index, |(at, _)| *at).is_ok() {
 				true => FieldType {
 					value_type: decoded_type(column)?.spec().value_type,
 					optional: column.field_type.optional,

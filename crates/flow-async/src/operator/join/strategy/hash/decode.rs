@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{collections::HashSet, sync::Arc};
 
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
@@ -152,9 +152,10 @@ fn assert_all_or_none(column: SystemColumn, stamps: usize, rows: usize) {
 #[instrument(name = "flow::operator::join::merge_runs", level = "trace", skip_all, fields(runs = runs.len()))]
 pub(crate) fn merge_runs(runs: Vec<SideRows>, side: JoinSide) -> Result<SideRows, ValueError> {
 	let mut columns: Vec<(String, FieldType)> = Vec::new();
+	let mut taken: HashSet<&str> = HashSet::new();
 	for run in &runs {
 		for column in run.layout().user_columns() {
-			if !columns.iter().any(|(name, _)| *name == column.name) {
+			if taken.insert(&column.name) {
 				columns.push((column.name.clone(), column.field_type.clone()));
 			}
 		}
@@ -184,11 +185,7 @@ pub(crate) fn merge_runs(runs: Vec<SideRows>, side: JoinSide) -> Result<SideRows
 			.columns()
 			.iter()
 			.map(|column| {
-				run.layout()
-					.columns()
-					.iter()
-					.find(|found| found.name == column.name)
-					.map(|found| found.slot)
+				run.layout().position(&column.name).map(|index| run.layout().columns()[index].slot)
 			})
 			.collect();
 		for row in run.rows() {

@@ -32,8 +32,9 @@ impl CompileOperator for ExtendCompiler {
 		let mut expressions = self.expressions;
 		if let Some(source) = self.input.as_deref().and_then(extract_resolved_source) {
 			let mut tx = txn.reborrow();
+			let columns = source.lookup();
 			for expr in &mut expressions {
-				resolve_enum_equality(expr, &source, &compiler.catalog, &mut tx, &mut text_literal)?;
+				resolve_enum_equality(expr, &columns, &compiler.catalog, &mut tx, &mut text_literal)?;
 			}
 		}
 		let input_node = if let Some(input) = self.input {

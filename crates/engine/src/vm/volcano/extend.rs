@@ -4,11 +4,13 @@
 use std::{collections::HashSet, sync::Arc};
 
 use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout},
+	layout::{LayoutColumn, RowLayout, names::NameLookup},
 	view::{Row, RowOverlayIndex, RowSlot},
 };
 use reifydb_model::{
-	error::diagnostic::query::extend_duplicate_column, interface::resolved::object::ResolvedObject, internal_error,
+	error::diagnostic::query::extend_duplicate_column,
+	interface::resolved::object::{ObjectColumns, ResolvedObject},
+	internal_error,
 };
 use reifydb_rql_evaluate::tree::row::{RowExpr, overlay_row};
 use reifydb_rql_expression::{Expression, name::display_label};
@@ -66,10 +68,11 @@ impl ExtendNode {
 
 struct ExtendBinder<'a> {
 	context: &'a QueryContext,
+	target: Option<ObjectColumns<'a>>,
 	kept: usize,
 	readable: RowLayout,
-	visible_count: usize,
 	input_count: usize,
+	readable_count: usize,
 	binder: ProjectionBinder,
 }
 
@@ -86,13 +89,15 @@ impl<'a> ExtendBinder<'a> {
 		let mut readable = list_user_columns(input);
 		let input_count = readable.len();
 		readable.extend(input.columns().iter().filter(|column| column.name.starts_with('#')).cloned());
+		let readable_count = readable.len();
 		let binder = ProjectionBinder::default();
 		Self {
 			context,
+			target: context.source.as_ref().map(ResolvedObject::lookup),
 			kept,
 			readable: RowLayout::new(readable),
-			visible_count: input_count,
 			input_count,
+			readable_count,
 			binder,
 		}
 	}
@@ -112,13 +117,12 @@ impl<'a> ExtendBinder<'a> {
 			field_type,
 			slot,
 		};
-		self.readable.insert(self.visible_count, column);
-		self.visible_count += 1;
+		self.readable.insert(self.readable.columns().len(), column);
 		Ok(())
 	}
 
 	fn next_slot(&self) -> Result<RowSlot, ValueError> {
-		let index = self.kept + self.visible_count - self.input_count;
+		let index = self.kept + self.readable.columns().len() - self.readable_count;
 		Ok(RowSlot::Overlay(RowOverlayIndex::try_from(index)?))
 	}
 
@@ -126,7 +130,7 @@ impl<'a> ExtendBinder<'a> {
 		if self.binder.unbound.is_some() {
 			return unbound_column(expression);
 		}
-		self.binder.bind(expression, &self.readable, self.context)
+		self.binder.bind(expression, &self.readable, self.target.as_ref(), self.context)
 	}
 
 	fn refuse_duplicates(&mut self, expressions: &[Expression], written: &[Fragment]) {
@@ -151,13 +155,15 @@ impl<'a> ExtendBinder<'a> {
 	}
 
 	fn finish(self, udf_names: &[String]) -> BoundExtend {
-		let columns = self
-			.readable
-			.columns()
+		let (readable, added) = self.readable.columns().split_at(self.readable_count);
+		let (input, hidden) = readable.split_at(self.input_count);
+		let udf_names = NameLookup::new(udf_names.iter().map(String::as_str));
+		let columns = input
 			.iter()
-			.enumerate()
-			.filter(|(index, column)| *index >= self.input_count || !udf_names.contains(&column.name))
-			.map(|(_, column)| column.clone())
+			.filter(|column| !udf_names.contains(&column.name))
+			.chain(added)
+			.chain(hidden)
+			.cloned()
 			.collect();
 		BoundExtend {
 			projections: self.binder.projections,

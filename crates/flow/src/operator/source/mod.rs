@@ -4,7 +4,7 @@
 use std::{collections::HashMap, iter::once, mem};
 
 use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout},
+	layout::{LayoutColumn, RowLayout, names::NameLookup},
 	shape::RowFamily,
 	view::{Row, RowSlot},
 };
@@ -158,8 +158,9 @@ pub fn decode_change_keeping<T: Resolve + ?Sized>(
 	change: Change,
 	kept: &[Column],
 ) -> Result<(RowLayout, Change), ValueError> {
+	let names = NameLookup::new(kept.iter().map(|column| column.name.as_str()));
 	decode_change_where(txn, layout, change, |name, id| {
-		kept.iter().any(|column| column.name == name && column.dictionary_id != Some(id))
+		names.first(name).is_some_and(|index| kept[index].dictionary_id != Some(id))
 	})
 }
 
@@ -193,7 +194,7 @@ fn decode_change_where<T: Resolve + ?Sized>(
 		.iter()
 		.enumerate()
 		.map(|(index, column)| {
-			let field_type = match decoded.iter().any(|(at, _)| *at == index) {
+			let field_type = match decoded.binary_search_by_key(&index, |(at, _)| *at).is_ok() {
 				true => FieldType {
 					value_type: decoded_type(column)?.spec().value_type,
 					optional: column.field_type.optional,

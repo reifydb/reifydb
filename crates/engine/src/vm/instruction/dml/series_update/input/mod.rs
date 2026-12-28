@@ -181,10 +181,9 @@ impl UpdateInput<'_> {
 
 	fn refuse_unknown_columns(&self) -> Result<(), ValueError> {
 		let series = self.target.series;
-		if let Some(unknown) = unknown_column(self.layout, |name| {
-			series.columns.iter().any(|column| column.name == name)
-				|| (series.tag.is_some() && name == "tag")
-		}) {
+		if let Some(unknown) =
+			unknown_column(self.layout, &series.columns, |name| series.tag.is_some() && name == "tag")
+		{
 			return_error!(column_not_found(self.fragments.column(unknown)));
 		}
 		Ok(())

@@ -3,7 +3,10 @@
 
 use std::{collections::VecDeque, ops::Range, sync::Arc};
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::{RowLayout, names::NameLookup},
+	view::Row,
+};
 use reifydb_extension::block_encoding::Lookback;
 use reifydb_model::{
 	error::diagnostic::internal::internal, interface::catalog::column_block::ColumnBlock, value::stats::ColumnBound,
@@ -101,7 +104,15 @@ impl BlockStream {
 
 	pub(crate) fn prune(&mut self, bounds: &[ColumnBound], passthrough: &[&str]) {
 		let mut rows: Vec<Range<usize>> = self.remaining.iter().cloned().collect();
-		for bound in bounds.iter().filter(|bound| self.has_stored_values(&bound.column, passthrough)) {
+		let handle = self.handle.clone();
+		let encoded = handle
+			.block_encoding()
+			.map(|encoding| NameLookup::new(encoding.user.iter().map(|user| user.name.as_str())));
+		let has_stored_values = |column: &str| {
+			passthrough.contains(&column)
+				|| encoded.as_ref().is_none_or(|encoded| !encoded.contains(column))
+		};
+		for bound in bounds.iter().filter(|bound| has_stored_values(&bound.column)) {
 			let Some(chunks) = self.handle.find_chunk_stats(&bound.column) else {
 				continue;
 			};
@@ -115,15 +126,6 @@ impl BlockStream {
 			rows = intersect_rows(&rows, &kept);
 		}
 		self.remaining = rows.into_iter().filter(|rows| !rows.is_empty()).collect();
-	}
-
-	fn has_stored_values(&self, column: &str, passthrough: &[&str]) -> bool {
-		match self.handle.block_encoding() {
-			None => true,
-			Some(encoding) => {
-				passthrough.contains(&column) || !encoding.user.iter().any(|user| user.name == column)
-			}
-		}
 	}
 
 	pub(crate) fn next_front(&mut self) -> Result<Window, ValueError> {

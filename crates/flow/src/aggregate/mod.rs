@@ -141,6 +141,11 @@ pub fn synthetic_aggregate_column_name(idx: usize) -> String {
 	format!("__aggregate{idx}")
 }
 
+pub fn synthetic_aggregate_index(name: &str) -> Option<usize> {
+	let index = name.strip_prefix("__aggregate")?.parse().ok()?;
+	(synthetic_aggregate_column_name(index) == name).then_some(index)
+}
+
 pub fn synthetic_aggregate_column(idx: usize) -> Expression {
 	let name = synthetic_aggregate_column_name(idx);
 	Expression::Column(ColumnExpression(ColumnIdentifier {

@@ -137,7 +137,7 @@ impl Vm {
 }
 
 fn widened_type(column: &LayoutColumn, other: &RowLayout) -> Option<FieldType> {
-	let theirs = other.columns().iter().find(|theirs| theirs.name == column.name)?;
+	let theirs = &other.columns()[other.position(&column.name)?];
 	let mine_type = column.field_type.value_type.clone();
 	let theirs_type = theirs.field_type.value_type.clone();
 	if mine_type == theirs_type || !mine_type.is_number() || !theirs_type.is_number() {

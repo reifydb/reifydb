@@ -10,7 +10,10 @@ use reifydb_codec::row::{
 use reifydb_model::{
 	interface::{
 		evaluate::TargetColumn,
-		resolved::{column::ResolvedColumn, object::ResolvedObject},
+		resolved::{
+			column::ResolvedColumn,
+			object::{ObjectColumns, ResolvedObject},
+		},
 	},
 	value::write::check_digest_write_type,
 };
@@ -133,15 +136,15 @@ fn cast_written(
 	cast_value_for_write(&session, value, &from, target_type, fragment)
 }
 
-fn write_target(expression: &Expression, source: Option<&ResolvedObject>) -> Option<TargetColumn> {
+fn write_target(expression: &Expression, source: Option<&ObjectColumns<'_>>) -> Option<TargetColumn> {
 	let (Expression::Alias(alias), Some(source)) = (expression, source) else {
 		return None;
 	};
 	let name = alias.alias.name();
-	source.columns().iter().find(|column| column.name == name).map(|column| {
+	source.find(name).map(|column| {
 		TargetColumn::Resolved(ResolvedColumn::new(
 			Fragment::internal(&column.name),
-			source.clone(),
+			source.object().clone(),
 			column.clone(),
 		))
 	})
@@ -154,8 +157,9 @@ pub(crate) fn resolve_enums(
 	rx: &mut Transaction<'_>,
 ) -> Result<(), ValueError> {
 	if let Some(source) = source {
+		let columns = source.lookup();
 		for expression in expressions {
-			resolve_enum_equality(expression, source, &context.services.catalog, rx, &mut |e| {
+			resolve_enum_equality(expression, &columns, &context.services.catalog, rx, &mut |e| {
 				enum_operand(context, e)
 			})?;
 		}
@@ -188,12 +192,13 @@ impl ProjectionBinder {
 		&mut self,
 		expression: &Expression,
 		layout: &RowLayout,
+		target: Option<&ObjectColumns<'_>>,
 		context: &QueryContext,
 	) -> (String, FieldType) {
 		if self.unbound.is_some() {
 			return unbound_column(expression);
 		}
-		match bind_projection(expression, layout, context) {
+		match bind_projection(expression, layout, target, context) {
 			Ok(projection) => self.keep(projection),
 			Err(error) => self.refuse(expression, error),
 		}
@@ -214,10 +219,10 @@ impl ProjectionBinder {
 fn bind_projection(
 	expression: &Expression,
 	layout: &RowLayout,
+	target: Option<&ObjectColumns<'_>>,
 	context: &QueryContext,
 ) -> Result<Projection, ValueError> {
-	let source = context.source.as_ref();
-	let target = write_target(expression, source);
+	let target = write_target(expression, target);
 	Projection::bind(expression, layout, target, context)
 }
 
@@ -318,8 +323,12 @@ fn bind_projections(
 	layout: &RowLayout,
 	context: &QueryContext,
 ) -> (ProjectionBinder, Vec<(String, FieldType)>) {
+	let target = context.source.as_ref().map(ResolvedObject::lookup);
 	let mut binder = ProjectionBinder::default();
-	let columns = expressions.iter().map(|expression| binder.bind(expression, layout, context)).collect();
+	let columns = expressions
+		.iter()
+		.map(|expression| binder.bind(expression, layout, target.as_ref(), context))
+		.collect();
 	(binder, columns)
 }
 

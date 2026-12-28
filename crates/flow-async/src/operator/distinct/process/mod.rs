@@ -144,9 +144,8 @@ impl<'a> Side<'a> {
 				.iter()
 				.map(|column| match SystemColumn::from_name(&column.name) {
 					Some(SystemColumn::RowNumbers) => Value::Uint64(number.0),
-					_ => match self.layout.columns().iter().find(|found| found.name == column.name)
-					{
-						Some(found) => row.value(found.slot),
+					_ => match self.layout.position(&column.name) {
+						Some(index) => row.value(self.layout.columns()[index].slot),
 						None => none_of(column),
 					},
 				})
@@ -157,6 +156,7 @@ impl<'a> Side<'a> {
 
 fn emit_stored(layout: &DistinctLayout, output: &RowLayout, row: &SerializedRow, number: RowNumber) -> Row {
 	let values = layout.decode(row);
+	let names = layout.lookup();
 	let time = row.time();
 	Row::new(
 		Default::default(),
@@ -166,7 +166,7 @@ fn emit_stored(layout: &DistinctLayout, output: &RowLayout, row: &SerializedRow,
 				Some(SystemColumn::RowNumbers) => Value::Uint64(number.0),
 				Some(SystemColumn::Time) => time.clone(),
 				Some(_) => none_of(column),
-				None => match layout.position(&column.name) {
+				None => match names.first(&column.name) {
 					Some(index) => {
 						enum_value(values[index].clone(), Some(&column.field_type.value_type))
 					}

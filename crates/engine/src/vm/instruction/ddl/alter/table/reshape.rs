@@ -9,7 +9,7 @@ use reifydb_codec::row::{
 	table::EncodedTableRow,
 };
 use reifydb_model::{
-	interface::catalog::table::Table,
+	interface::catalog::{id::column::ColumnId, table::Table},
 	key::{
 		any::TaggedKey,
 		row::{RowKey, partitioned::PartitionedRowKey},
@@ -32,11 +32,9 @@ pub(crate) fn reshape_rows(
 	post: &Table,
 ) -> Result<(), ValueError> {
 	let shape = services.catalog.get_or_create_table_shape(&mut Transaction::Admin(txn), post)?;
-	let sources = post
-		.columns
-		.iter()
-		.map(|column| pre.columns.iter().position(|before| before.id == column.id))
-		.collect::<Vec<Option<usize>>>();
+	let before: HashMap<ColumnId, usize> =
+		pre.columns.iter().enumerate().map(|(index, column)| (column.id, index)).collect();
+	let sources: Vec<Option<usize>> = post.columns.iter().map(|column| before.get(&column.id).copied()).collect();
 
 	let mut stored: HashMap<RowShapeId, RowShape> = HashMap::new();
 	let mut last: Option<TaggedKey> = None;
