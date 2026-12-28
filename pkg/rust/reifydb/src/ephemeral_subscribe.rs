@@ -4,9 +4,14 @@
 use std::{mem, sync::Arc};
 
 use reifydb_codec::frame::Frame;
-use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
+use reifydb_model::{
+	error::diagnostic::ephemeral_subscription::ephemeral_subscription_lagged,
+	interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
+};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_subscription_ephemeral::store::{EphemeralSubscriptionStore, commits::Commits};
+use reifydb_transaction::staged::StagedBatch;
+use reifydb_value::error::Diagnostic;
 
 /// A handle obtained before `Database::stop()` is stale afterwards; re-attach to the same id with
 /// `Database::ephemeral_subscription`. Hydration-snapshot batches drain ahead of any forward commit log the store
@@ -39,6 +44,16 @@ impl EphemeralSubscription {
 		self.store.overrun(&self.id)
 	}
 
+	/// Why the server ended this subscription, `None` while it runs. Nothing more arrives after an end: release it
+	/// with `cleanup_ephemeral_subscription_sync` and subscribe again.
+	pub fn ended(&self) -> Option<Diagnostic> {
+		self.store.failure(&self.id).or_else(|| {
+			self.store.overrun(&self.id).map(|overrun| {
+				ephemeral_subscription_lagged(self.id.0, self.store.capacity(&self.id), overrun)
+			})
+		})
+	}
+
 	/// Each frame carries its op on `Frame::op` (Insert=1, Update=2, Remove=3, Enter=4, Leave=5).
 	/// `max` counts commits. Frames come back in delivery order and are removed from the buffer, hydration-snapshot
 	/// ones ahead of forward commit log ones.
@@ -52,7 +67,12 @@ impl EphemeralSubscription {
 			false => max - 1,
 		};
 		out.extend(self.store.drain(&self.id, Commits::new(remaining)).into_iter().flatten().map(
-			|(op, layout, rows)| {
+			|StagedBatch {
+			         op,
+			         layout,
+			         rows,
+			         ..
+			 }| {
 				let frame = Frame::new(&layout, rows).unwrap_or_else(|error| {
 					panic!(
 						"subscription {} staged rows do not collect into a frame: {error}",

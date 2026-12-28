@@ -4,7 +4,11 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_model::interface::catalog::relationship::RelationshipCardinality;
-use reifydb_value::value::Value;
+use reifydb_value::value::{
+	Value,
+	duration::Duration,
+	ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax},
+};
 
 use crate::document::position::Pos;
 
@@ -31,6 +35,56 @@ pub type EnumNames = Arc<HashMap<String, String>>;
 pub struct ReadPlan {
 	pub fields: Vec<PlanField>,
 	pub reads: Vec<Read>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum OperationPlan {
+	Query(ReadPlan),
+	Subscription(SubscriptionPlan),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SubscriptionPlan {
+	pub fields: Vec<SubscriptionField>,
+	pub options: SubscriptionOptions,
+	pub reads: Vec<Read>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct SubscriptionOptions {
+	pub hydrate: Option<HydrateRows>,
+	pub rows_max: Option<RowsMax>,
+	pub throttle: Option<Duration>,
+	pub linger: Option<Duration>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct SubscriptionField {
+	pub key: String,
+	pub pos: Pos,
+	pub source: SubscriptionSource,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum SubscriptionSource {
+	Namespace(Vec<SubscriptionField>),
+	Changes(Vec<ChangeField>),
+	TypeName(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChangeField {
+	pub key: String,
+	pub pos: Pos,
+	pub source: ChangeSource,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum ChangeSource {
+	Op,
+	Id,
+	Row(Vec<PlanField>),
+	TypeName(String),
 }
 
 #[derive(Debug, Clone, PartialEq)]

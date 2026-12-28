@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_transaction::staged::{StagedBatch, StagedCommit};
 use reifydb_value::value::{
 	Value,
 	change_op::ChangeOp,
@@ -46,22 +47,29 @@ fn buffer(hydrate: Option<u64>, rows_max: Option<u64>) -> SubscriptionBuffer {
 
 fn sent(commit: StagedCommit) -> Sent {
 	commit.into_iter()
-		.map(|(op, layout, rows)| {
-			let slot = layout
-				.columns()
-				.iter()
-				.find(|column| column.name == SystemColumn::RowNumbers.name())
-				.unwrap()
-				.slot;
-			let numbers = rows
-				.iter()
-				.map(|row| match row.value(slot) {
-					Value::Uint64(number) => number,
-					other => panic!("a row number holds {other:?}"),
-				})
-				.collect();
-			(op, numbers)
-		})
+		.map(
+			|StagedBatch {
+			         op,
+			         layout,
+			         rows,
+			         ..
+			 }| {
+				let slot = layout
+					.columns()
+					.iter()
+					.find(|column| column.name == SystemColumn::RowNumbers.name())
+					.unwrap()
+					.slot;
+				let numbers = rows
+					.iter()
+					.map(|row| match row.value(slot) {
+						Value::Uint64(number) => number,
+						other => panic!("a row number holds {other:?}"),
+					})
+					.collect();
+				(op, numbers)
+			},
+		)
 		.collect()
 }
 
@@ -192,7 +200,11 @@ fn a_row_removed_and_added_again_in_one_commit_stays_held() {
 			deleted: HashSet::from([RowNumber(1)]),
 		});
 		let staged = buffer.apply(events);
-		let (_, layout, rows) = staged.last().unwrap();
+		let StagedBatch {
+			layout,
+			rows,
+			..
+		} = staged.last().unwrap();
 		assert_eq!(rows[0].value(layout.columns()[0].slot), Value::Int32(7));
 		assert_eq!(sent(staged), vec![(ChangeOp::Remove, vec![1]), (ChangeOp::Insert, vec![1])]);
 		assert_eq!(buffer.held(), 1);
@@ -210,7 +222,12 @@ fn a_leave_carries_the_values_last_sent() {
 		deleted: HashSet::new(),
 	});
 	let commit = buffer.apply(vec![RowsEvent::Appeared(row(3))]);
-	let (op, layout, rows) = &commit[0];
+	let StagedBatch {
+		op,
+		layout,
+		rows,
+		..
+	} = &commit[0];
 	assert_eq!(*op, ChangeOp::Leave);
 	assert_eq!(rows[0].value(layout.columns()[0].slot), Value::Int32(20));
 }

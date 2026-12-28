@@ -5,6 +5,7 @@ use reifydb_codec::row::{
 	bytes::{EncodedBytes, SHAPE_HEADER_SIZE, write_storage_time},
 	shape::{RowFamily, RowShape},
 };
+use reifydb_core::event::catalog::AccessScope;
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
@@ -25,7 +26,7 @@ use reifydb_value::{
 	value::{datetime::DateTime, identity::IdentityId},
 };
 
-use super::{Change, EventTimeAdvance, TransactionalCatalogChanges, entry::OperationType};
+use super::{Change, EventTimeAdvance, TransactionalCatalogChanges, entry::OperationType, operation::Operation};
 
 #[test]
 fn column_block_changes_alone_are_not_a_catalog_change() {
@@ -160,4 +161,111 @@ fn savepoint_rollback_forgets_the_operations_of_a_policy_created_after_it() {
 	changes.restore_savepoint(savepoint);
 
 	assert_eq!(changes.policy_operations.iter().map(|(id, _)| *id).collect::<Vec<_>>(), [1]);
+}
+
+fn scope_of(operations: impl IntoIterator<Item = Operation>) -> Option<AccessScope> {
+	let mut changes = TransactionalCatalogChanges::default();
+	changes.log.extend(operations);
+	changes.access_scope()
+}
+
+#[test]
+fn a_change_to_a_role_or_an_attribute_that_goes_away_concerns_everyone() {
+	// Holders of a dropped role would keep its rights on every open subscription.
+	for operation in [
+		Operation::Role {
+			id: 1,
+			op: OperationType::Create,
+		},
+		Operation::Role {
+			id: 1,
+			op: OperationType::Delete,
+		},
+		Operation::IdentityAttribute {
+			id: 1,
+			op: OperationType::Delete,
+		},
+	] {
+		assert_eq!(scope_of([operation.clone()]), Some(AccessScope::Everyone), "{operation:?}");
+	}
+}
+
+#[test]
+fn a_change_to_one_user_concerns_only_that_user() {
+	let user = IdentityId::root();
+	for operation in [
+		Operation::GrantedRole {
+			identity: user,
+			role: 1,
+			op: OperationType::Create,
+		},
+		Operation::GrantedRole {
+			identity: user,
+			role: 1,
+			op: OperationType::Delete,
+		},
+		Operation::IdentityAttributeValue {
+			identity: user,
+			attribute: 1,
+			op: OperationType::Update,
+		},
+		Operation::Identity {
+			id: user,
+			op: OperationType::Update,
+		},
+		Operation::Identity {
+			id: user,
+			op: OperationType::Delete,
+		},
+	] {
+		assert_eq!(scope_of([operation.clone()]), Some(AccessScope::Identities(vec![user])), "{operation:?}");
+	}
+}
+
+#[test]
+fn a_new_user_and_the_first_login_concern_nobody() {
+	// Every signup would otherwise end the subscriptions of all clients.
+	let user = IdentityId::root();
+	let signup = [
+		Operation::Identity {
+			id: user,
+			op: OperationType::Create,
+		},
+		Operation::IdentityAttribute {
+			id: 1,
+			op: OperationType::Create,
+		},
+		Operation::IdentityAttributeValue {
+			identity: user,
+			attribute: 1,
+			op: OperationType::Create,
+		},
+		Operation::GrantedRole {
+			identity: user,
+			role: 1,
+			op: OperationType::Create,
+		},
+		Operation::Authentication {
+			id: 1,
+			op: OperationType::Create,
+		},
+	];
+	assert_eq!(scope_of(signup), None);
+	assert_eq!(scope_of([]), None);
+}
+
+#[test]
+fn everyone_wins_over_single_users_and_a_user_is_named_once() {
+	let user = IdentityId::root();
+	let grant = Operation::GrantedRole {
+		identity: user,
+		role: 1,
+		op: OperationType::Create,
+	};
+	assert_eq!(scope_of([grant.clone(), grant.clone()]), Some(AccessScope::Identities(vec![user])));
+	let role = Operation::Role {
+		id: 1,
+		op: OperationType::Create,
+	};
+	assert_eq!(scope_of([grant, role]), Some(AccessScope::Everyone));
 }

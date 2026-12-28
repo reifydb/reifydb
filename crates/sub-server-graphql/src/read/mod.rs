@@ -3,7 +3,11 @@
 
 use reifydb_model::metrics::execution::ExecutionMetrics;
 use reifydb_rql_compiler::fingerprint::request::fingerprint_request;
-use reifydb_rql_graphql::{compiler::compiler::plan::ReadPlan, document::position::Pos, schema::Schema};
+use reifydb_rql_graphql::{
+	compiler::compiler::plan::{Read, ReadPlan},
+	document::position::Pos,
+	schema::Schema,
+};
 use reifydb_runtime::context::clock::Instant;
 use reifydb_transaction::{error::TransactionError, transaction::query::QueryTransaction};
 use reifydb_value::{
@@ -17,8 +21,8 @@ use self::{
 	rows::{ReadRows, Reader},
 };
 
-mod answer;
-mod rows;
+pub(crate) mod answer;
+pub(crate) mod rows;
 
 const EXPECTED: [&str; 4] = ["QUERY_006", "SHUTDOWN", "TXN_004", TransactionError::SHUTTING_DOWN];
 
@@ -126,7 +130,13 @@ pub fn read(
 		rows: 0,
 	};
 	let mut results: Vec<Outcome> = Vec::with_capacity(plan.reads.len());
-	for read in &plan.reads {
+	run_reads(&mut reader, &plan.reads, &mut results)?;
+	let node = build_top(schema, plan, &results, &plan.fields);
+	Ok(answered(reader, node))
+}
+
+pub(crate) fn run_reads(reader: &mut Reader<'_>, reads: &[Read], results: &mut Vec<Outcome>) -> Result<(), ReadStop> {
+	for read in &reads[results.len()..] {
 		let rows = match &read.link {
 			None => reader.read_top(read),
 			Some(link) => match &results[link.parent] {
@@ -143,30 +153,34 @@ pub fn read(
 			Err(Failure::Query(stop)) => return Err(stop),
 		});
 	}
+	Ok(())
+}
+
+pub(crate) fn answered(reader: Reader<'_>, node: Node) -> Answered {
 	let fingerprints = reader.statements.iter().map(|statement| statement.fingerprint).collect::<Vec<_>>();
-	Ok(Answered {
+	Answered {
 		metrics: ExecutionMetrics {
 			fingerprint: fingerprint_request(&fingerprints),
 			statements: reader.statements,
 			..Default::default()
 		},
 		rows: reader.rows,
-		node: build_top(schema, plan, &results, &plan.fields),
-	})
+		node,
+	}
 }
 
-enum Outcome {
+pub(crate) enum Outcome {
 	Rows(ReadRows),
 	Failed(FieldFault),
 	Skipped,
 }
 
-enum FieldFault {
+pub(crate) enum FieldFault {
 	Rql(ValueError),
 	Policy,
 }
 
-enum Failure {
+pub(crate) enum Failure {
 	Field(FieldFault),
 	Query(ReadStop),
 }

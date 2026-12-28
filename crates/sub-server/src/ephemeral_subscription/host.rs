@@ -29,6 +29,8 @@ impl<'a> ServerEphemeralSubscribeHost<'a> {
 			state.ephemeral_subscribe_rows_default(),
 			state.ephemeral_subscribe_min_throttle(),
 			state.ephemeral_subscribe_min_linger(),
+			state.ephemeral_subscribe_max_throttle(),
+			state.ephemeral_subscribe_max_linger(),
 		);
 		Self {
 			state,

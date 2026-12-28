@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::{frame::Frame, wire::WireFormat as ClientWireFormat};
+use reifydb_codec::wire::WireFormat as ClientWireFormat;
 use reifydb_engine::ephemeral_subscription::HydrateError;
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_runtime::{
@@ -14,6 +14,7 @@ use reifydb_runtime::{
 	sync::mutex::Mutex,
 };
 use reifydb_subscription::delivery::DeliveryResult;
+use reifydb_transaction::staged::StagedCommit;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	value::{duration::Duration, uuid::Uuid7},
@@ -54,7 +55,11 @@ impl WireSink for ClosedSink {
 		DeliveryResult::Delivered
 	}
 
-	fn send_change(&self, _format: (), _entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>) -> ChangeDelivery {
+	fn send_change(
+		&self,
+		_format: (),
+		_entries: Vec<(EphemeralSubscriptionId, Vec<StagedCommit>)>,
+	) -> ChangeDelivery {
 		ChangeDelivery::Delivered {
 			failed: Vec::new(),
 		}

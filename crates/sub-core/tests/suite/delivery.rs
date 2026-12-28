@@ -18,9 +18,10 @@ use reifydb_runtime::{
 };
 use reifydb_sub_core::{
 	registry::{ConnectionId, EphemeralSubscriptionRegistry},
-	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink},
+	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, frames_of},
 };
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
+use reifydb_transaction::staged::{StagedBatch, StagedCommit};
 use reifydb_value::{
 	error::Diagnostic,
 	value::{
@@ -85,7 +86,11 @@ impl WireSink for RecordingSink {
 		DeliveryResult::Delivered
 	}
 
-	fn send_change(&self, _format: (), entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>) -> ChangeDelivery {
+	fn send_change(
+		&self,
+		_format: (),
+		entries: Vec<(EphemeralSubscriptionId, Vec<StagedCommit>)>,
+	) -> ChangeDelivery {
 		if !self.open {
 			return ChangeDelivery::Disconnected;
 		}
@@ -94,8 +99,14 @@ impl WireSink for RecordingSink {
 		if !sent.is_empty() {
 			self.calls.lock().push(Call::Change(
 				sent.into_iter()
-					.map(|(id, frames)| {
-						(id, frames.iter().map(|frame| first_value(frame)).collect())
+					.map(|(id, commits)| {
+						(
+							id,
+							frames_of(id, commits)
+								.iter()
+								.map(|frame| first_value(frame))
+								.collect(),
+						)
 					})
 					.collect(),
 			));
@@ -196,7 +207,15 @@ impl Fixture {
 	fn deliver(&self, id: u64, value: i64) {
 		let (layout, rows) = staged(value);
 		assert!(matches!(
-			self.registry.try_deliver(&EphemeralSubscriptionId(id), vec![(ChangeOp::Insert, layout, rows)]),
+			self.registry.try_deliver(
+				&EphemeralSubscriptionId(id),
+				vec![StagedBatch {
+					op: ChangeOp::Insert,
+					layout,
+					rows,
+					lease: None
+				}]
+			),
 			DeliveryResult::Delivered
 		));
 	}
@@ -319,7 +338,15 @@ fn a_lagged_ephemeral_subscription_is_closed_and_forgotten() {
 	assert!(!f.registry.active_ephemeral_subscriptions().contains(&EphemeralSubscriptionId(1)));
 	let (layout, rows) = staged(1);
 	assert!(matches!(
-		f.registry.try_deliver(&EphemeralSubscriptionId(1), vec![(ChangeOp::Insert, layout, rows)]),
+		f.registry.try_deliver(
+			&EphemeralSubscriptionId(1),
+			vec![StagedBatch {
+				op: ChangeOp::Insert,
+				layout,
+				rows,
+				lease: None
+			}]
+		),
 		DeliveryResult::Disconnected
 	));
 }

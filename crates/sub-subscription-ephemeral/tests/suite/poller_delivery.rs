@@ -7,11 +7,11 @@ use reifydb::{
 	Clock, MockClock,
 	codec::wire::WireFormat as ClientWireFormat,
 	engine::ephemeral_subscription::EphemeralSubscriptionServiceRef,
-	model::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedCommit},
+	model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
 	runtime::{context::rng::Rng, sync::mutex::Mutex},
 	sub_core::{
 		registry::EphemeralSubscriptionRegistry,
-		wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink},
+		wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, frames_of},
 	},
 	sub_subscription_ephemeral::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore},
 	subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery},
@@ -32,6 +32,7 @@ use reifydb_codec::{
 };
 use reifydb_sub_subscription_ephemeral::store::store_capacity::StoreCapacity;
 use reifydb_testing::db::TestDb;
+use reifydb_transaction::staged::{StagedBatch, StagedCommit};
 
 #[derive(Clone)]
 struct RecordingSink {
@@ -64,10 +65,11 @@ impl WireSink for RecordingSink {
 	fn send_change(
 		&self,
 		_format: Self::Format,
-		entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>,
+		entries: Vec<(EphemeralSubscriptionId, Vec<StagedCommit>)>,
 	) -> ChangeDelivery {
 		let mut seen = self.seen.lock();
-		for (_, frames) in entries {
+		for (id, commits) in entries {
+			let frames = frames_of(id, commits);
 			seen.extend(frames.iter().map(|frame| first_value(frame)));
 		}
 		ChangeDelivery::Delivered {
@@ -111,11 +113,12 @@ fn stage(id: EphemeralSubscriptionId, values: &[i64]) -> HashMap<EphemeralSubscr
 					},
 				)])
 				.unwrap();
-				vec![(
-					ChangeOp::Insert,
-					Arc::new(layout),
-					vec![Row::new(Default::default(), vec![Value::Int64(value)].into())],
-				)]
+				vec![StagedBatch {
+					op: ChangeOp::Insert,
+					layout: Arc::new(layout),
+					rows: vec![Row::new(Default::default(), vec![Value::Int64(value)].into())],
+					lease: None,
+				}]
 			})
 			.collect(),
 	);

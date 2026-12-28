@@ -6,8 +6,9 @@ use reifydb_codec::{
 	wire::WireFormat as ClientWireFormat,
 };
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
-use reifydb_sub_core::wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink};
+use reifydb_sub_core::wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, frames_of};
 use reifydb_subscription::delivery::DeliveryResult;
+use reifydb_transaction::staged::StagedCommit;
 use reifydb_value::{error::Diagnostic, fragment::sources::WithSources};
 use serde_json::to_string as to_json;
 use tokio::sync::mpsc;
@@ -73,12 +74,12 @@ impl WireSink for GrpcWireSink {
 	fn send_change(
 		&self,
 		format: Self::Format,
-		entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>,
+		entries: Vec<(EphemeralSubscriptionId, Vec<StagedCommit>)>,
 	) -> ChangeDelivery {
 		let mut encoded = Vec::with_capacity(entries.len());
 		let mut failed = Vec::new();
-		for (sub_id, frames) in entries {
-			match encode_change_payload(frames, format) {
+		for (sub_id, commits) in entries {
+			match encode_change_payload(frames_of(sub_id, commits), format) {
 				Ok(rbcf) => encoded.push(ChangeEntry {
 					ephemeral_subscription_id: sub_id.to_string(),
 					rbcf,

@@ -9,13 +9,14 @@ use reifydb_codec::{
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_sub_core::{
 	envelope::encode_rbcf_change_envelope,
-	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink},
+	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, frames_of},
 };
 use reifydb_sub_server::{
 	format::WireFormat,
 	response::{CONTENT_TYPE_FRAMES, CONTENT_TYPE_JSON, resolve_change_json},
 };
 use reifydb_subscription::delivery::DeliveryResult;
+use reifydb_transaction::staged::StagedCommit;
 use reifydb_value::{error::Diagnostic, value::uuid::Uuid7};
 use serde_json::{Value as JsonValue, from_str, json};
 use tokio::sync::mpsc;
@@ -87,7 +88,7 @@ impl WireSink for WsWireSink {
 	fn send_change(
 		&self,
 		format: Self::Format,
-		entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>,
+		entries: Vec<(EphemeralSubscriptionId, Vec<StagedCommit>)>,
 	) -> ChangeDelivery {
 		let (message, failed) = encode_entries(format, entries);
 		if let Some(message) = message
@@ -121,14 +122,14 @@ impl WireSink for WsWireSink {
 
 pub fn encode_entries(
 	format: WireFormat,
-	entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>,
+	entries: Vec<(EphemeralSubscriptionId, Vec<StagedCommit>)>,
 ) -> (Option<PushMessage>, Vec<EphemeralSubscriptionId>) {
 	let mut failed = Vec::new();
 	let message = match format {
 		WireFormat::Rbcf => {
 			let mut encoded = Vec::with_capacity(entries.len());
-			for (sub_id, frames) in entries {
-				match encode_frames(&frames, &EncodeOptions::fast()) {
+			for (sub_id, commits) in entries {
+				match encode_frames(&frames_of(sub_id, commits), &EncodeOptions::fast()) {
 					Ok(rbcf) => encoded.push((sub_id.to_string(), rbcf)),
 					Err(e) => {
 						warn!("Failed to RBCF-encode change for {}, closing it: {}", sub_id, e);
@@ -142,8 +143,8 @@ pub fn encode_entries(
 		}
 		WireFormat::Frames | WireFormat::Json => {
 			let mut encoded = Vec::with_capacity(entries.len());
-			for (sub_id, frames) in entries {
-				match encode_json_entry(format, sub_id, frames) {
+			for (sub_id, commits) in entries {
+				match encode_json_entry(format, sub_id, frames_of(sub_id, commits)) {
 					Ok(entry) => encoded.push(entry),
 					Err(e) => {
 						warn!("Failed to encode change for {}, closing it: {}", sub_id, e);

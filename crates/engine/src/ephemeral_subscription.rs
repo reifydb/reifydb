@@ -6,16 +6,13 @@ use std::{collections::BTreeMap, sync::Arc};
 use reifydb_model::{
 	common::CommitVersion,
 	flow::dag::FlowDag,
-	interface::{
-		catalog::{
-			ephemeral_subscription::EphemeralSubscriptionRows,
-			id::ephemeral_subscription::EphemeralSubscriptionId, object::ObjectId,
-		},
-		change::StagedCommit,
+	interface::catalog::{
+		ephemeral_subscription::EphemeralSubscriptionRows, id::ephemeral_subscription::EphemeralSubscriptionId,
+		object::ObjectId,
 	},
 };
 use reifydb_rql_evaluate::stack::SymbolTable;
-use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
+use reifydb_transaction::{multi::lease::VersionLeaseGuard, staged::StagedCommit, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,

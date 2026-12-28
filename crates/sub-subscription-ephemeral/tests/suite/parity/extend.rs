@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::interface::change::StagedBatch;
+use reifydb_transaction::staged::StagedBatch;
 use reifydb_value::value::Value;
 
 use crate::parity::common::{
@@ -38,7 +38,12 @@ fn as_i64(value: Value) -> i64 {
 fn qty_and_doubled(batches: Vec<StagedBatch>) -> Vec<(i64, i64)> {
 	// Pulls (qty, qty_x2) per row so the assertion is independent of batch and row ordering.
 	let mut out = Vec::new();
-	for (_, layout, rows) in batches {
+	for StagedBatch {
+		layout,
+		rows,
+		..
+	} in batches
+	{
 		let cols = collect_rows(&layout, &rows).unwrap();
 		let qty_col = column_values(&cols, "qty").unwrap().expect("output must carry the source qty column");
 		let x2_col =

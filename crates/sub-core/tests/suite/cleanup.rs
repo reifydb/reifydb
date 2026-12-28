@@ -3,7 +3,7 @@
 
 use std::{future::Future, sync::Arc};
 
-use reifydb_codec::{frame::Frame, wire::WireFormat as ClientWireFormat};
+use reifydb_codec::wire::WireFormat as ClientWireFormat;
 use reifydb_model::interface::catalog::{
 	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
@@ -16,6 +16,7 @@ use reifydb_sub_core::{
 };
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
 use reifydb_testing::engine::TestEngine;
+use reifydb_transaction::staged::StagedCommit;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,
@@ -54,7 +55,11 @@ impl WireSink for TestSink {
 		self.result()
 	}
 
-	fn send_change(&self, _format: (), _entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>) -> ChangeDelivery {
+	fn send_change(
+		&self,
+		_format: (),
+		_entries: Vec<(EphemeralSubscriptionId, Vec<StagedCommit>)>,
+	) -> ChangeDelivery {
 		match self.result() {
 			DeliveryResult::Delivered => ChangeDelivery::Delivered {
 				failed: Vec::new(),
@@ -88,6 +93,8 @@ impl TestHost {
 				RowsMax::new(25),
 				Duration::zero(),
 				Duration::zero(),
+				Duration::from_seconds(60).unwrap(),
+				Duration::from_seconds(60).unwrap(),
 			),
 		}
 	}

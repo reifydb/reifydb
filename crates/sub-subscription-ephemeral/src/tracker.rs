@@ -146,6 +146,16 @@ impl EphemeralSubscribedObjects {
 		}
 	}
 
+	pub fn readers_of(&self, object: &ObjectId) -> Vec<EphemeralSubscriptionId> {
+		self.inner
+			.read()
+			.by_ephemeral_subscription
+			.iter()
+			.filter(|(_, objects)| objects.contains(object))
+			.map(|(id, _)| *id)
+			.collect()
+	}
+
 	pub fn snapshot(&self) -> BTreeSet<ObjectId> {
 		self.inner.read().counts.keys().copied().collect()
 	}

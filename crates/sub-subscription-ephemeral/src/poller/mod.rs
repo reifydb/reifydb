@@ -6,10 +6,11 @@ use std::sync::Arc;
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_model::{
 	error::diagnostic::ephemeral_subscription::ephemeral_subscription_lagged,
-	interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedCommit},
+	interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
+use reifydb_transaction::staged::StagedCommit;
 use reifydb_value::{reifydb_assertions, value::duration::Duration};
 use tokio::{
 	pin, select,

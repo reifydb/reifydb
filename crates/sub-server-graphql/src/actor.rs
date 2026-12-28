@@ -110,7 +110,7 @@ impl Actor for GraphqlActor {
 	}
 }
 
-fn session_refused(error: ValueError) -> GraphqlResponse {
+pub(crate) fn session_refused(error: ValueError) -> GraphqlResponse {
 	let code = error.0.code.as_str();
 	if code == "SESSION_001" {
 		return GraphqlResponse::denied(error.0.message.clone());
@@ -122,7 +122,7 @@ fn session_refused(error: ValueError) -> GraphqlResponse {
 	GraphqlResponse::denied("the session policy failed".to_string())
 }
 
-fn without_data(error: ValueError) -> GraphqlResponse {
+pub(crate) fn without_data(error: ValueError) -> GraphqlResponse {
 	match is_expected(&error) {
 		true => GraphqlResponse::unavailable(),
 		false => panic!("graphql request failed: {error}"),

@@ -16,7 +16,11 @@ use reifydb_engine::ephemeral_subscription::{
 	EphemeralSubscriptionContext, EphemeralSubscriptionService, HydrateError, HydrateOutcome,
 };
 use reifydb_model::flow::dag::FlowDag;
-use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
+use reifydb_transaction::{
+	multi::lease::VersionLeaseGuard,
+	staged::{StagedBatch, StagedCommit},
+	transaction::Transaction,
+};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	value::{
@@ -59,9 +63,13 @@ impl EphemeralSubscriptionDelivery for RecordingDelivery {
 		if self.disconnected.load(Ordering::SeqCst) {
 			return DeliveryResult::Disconnected;
 		}
-		self.delivered
-			.lock()
-			.extend(commit.iter().map(|(_, layout, rows)| (*subscription, first_value(layout, rows))));
+		self.delivered.lock().extend(commit.iter().map(
+			|StagedBatch {
+			         layout,
+			         rows,
+			         ..
+			 }| (*subscription, first_value(layout, rows)),
+		));
 		DeliveryResult::Delivered
 	}
 
@@ -140,7 +148,12 @@ fn stage(id: EphemeralSubscriptionId, values: &[u8]) -> HashMap<EphemeralSubscri
 			.copied()
 			.map(|value| {
 				let (layout, rows) = columns(value);
-				vec![(ChangeOp::Insert, layout, rows)]
+				vec![StagedBatch {
+					op: ChangeOp::Insert,
+					layout,
+					rows,
+					lease: None,
+				}]
 			})
 			.collect(),
 	);

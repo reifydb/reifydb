@@ -4,17 +4,13 @@
 use reifydb::Params;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
-use reifydb_model::interface::{
-	catalog::{
-		ephemeral_subscription::{
-			EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows,
-		},
-		id::ephemeral_subscription::EphemeralSubscriptionId,
-	},
-	change::StagedBatch,
+use reifydb_model::interface::catalog::{
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows},
+	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_sub_subscription_ephemeral::{store::commits::Commits, subsystem::EphemeralSubscriptionSubsystem};
 use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
+use reifydb_transaction::staged::StagedBatch;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -58,7 +54,12 @@ fn make_db() -> TestDb {
 fn drain(db: &TestDb, sub_id: EphemeralSubscriptionId) -> Vec<i32> {
 	let subsystem = db.subsystem::<EphemeralSubscriptionSubsystem>().expect("subscription subsystem present");
 	let mut out = Vec::new();
-	for (_, layout, rows) in subsystem.store().drain(&sub_id, Commits::new(usize::MAX)).into_iter().flatten() {
+	for StagedBatch {
+		layout,
+		rows,
+		..
+	} in subsystem.store().drain(&sub_id, Commits::new(usize::MAX)).into_iter().flatten()
+	{
 		let batch = collect_rows(&layout, &rows).unwrap();
 		let id_col = column_values(&batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
@@ -73,7 +74,12 @@ fn drain(db: &TestDb, sub_id: EphemeralSubscriptionId) -> Vec<i32> {
 
 fn snapshot_ids(batches: &[StagedBatch]) -> Vec<i32> {
 	let mut out = Vec::new();
-	for (_, layout, rows) in batches {
+	for StagedBatch {
+		layout,
+		rows,
+		..
+	} in batches
+	{
 		let batch = &collect_rows(&layout, &rows).unwrap();
 		let id_col = column_values(batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {

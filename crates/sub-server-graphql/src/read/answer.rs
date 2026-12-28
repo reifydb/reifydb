@@ -20,7 +20,7 @@ pub(crate) fn build_top(schema: &Schema, plan: &ReadPlan, results: &[Outcome], f
 		let answer = match &field.source {
 			FieldSource::Namespace(fields) => Answer::Namespace(build_top(schema, plan, results, fields)),
 			FieldSource::Read(read) => match rows_of(results, *read) {
-				Ok(rows) => Answer::Many(build_rows(plan, results, *read, &rows.used)),
+				Ok(rows) => Answer::Many(build_rows(&plan.reads, results, *read, &rows.used)),
 				Err(error) => failed(&plan.reads[*read], error),
 			},
 			FieldSource::TypeName(name) => Answer::Value(Value::Utf8(name.clone())),
@@ -37,11 +37,11 @@ pub(crate) fn build_top(schema: &Schema, plan: &ReadPlan, results: &[Outcome], f
 	}
 }
 
-fn build_rows(plan: &ReadPlan, results: &[Outcome], read: usize, rows: &[usize]) -> Vec<Node> {
-	rows.iter().map(|row| build_row(plan, results, read, *row)).collect()
+fn build_rows(reads: &[Read], results: &[Outcome], read: usize, rows: &[usize]) -> Vec<Node> {
+	rows.iter().map(|row| build_row(reads, results, read, *row, &reads[read].fields)).collect()
 }
 
-fn build_row(plan: &ReadPlan, results: &[Outcome], read: usize, row: usize) -> Node {
+pub(crate) fn build_row(reads: &[Read], results: &[Outcome], read: usize, row: usize, fields: &[PlanField]) -> Node {
 	let table = match rows_of(results, read) {
 		Ok(rows) => &rows.table,
 		Err(_) => unreachable!("a failed read has no row"),
@@ -52,7 +52,7 @@ fn build_row(plan: &ReadPlan, results: &[Outcome], read: usize, row: usize) -> N
 				name,
 				enum_names,
 			} => {
-				let field_path = || format!("{}.{}", plan.reads[read].path.join("."), field.key);
+				let field_path = || format!("{}.{}", reads[read].path.join("."), field.key);
 				match (table.value(row, name), enum_names) {
 					(value, Some(names)) => match enum_value(value, names) {
 						Ok(value) => Answer::Value(value),
@@ -69,7 +69,7 @@ fn build_row(plan: &ReadPlan, results: &[Outcome], read: usize, row: usize) -> N
 					(value, None) => Answer::Value(value.clone()),
 				}
 			}
-			FieldSource::Read(child) => build_children(plan, results, *child, table, row),
+			FieldSource::Read(child) => build_children(reads, results, *child, table, row),
 			FieldSource::TypeName(name) => Answer::Value(Value::Utf8(name.clone())),
 			FieldSource::Namespace(_) | FieldSource::Introspection(_) => {
 				unreachable!("'{}' inside of a read", field.key)
@@ -78,12 +78,12 @@ fn build_row(plan: &ReadPlan, results: &[Outcome], read: usize, row: usize) -> N
 		(field.key.clone(), answer)
 	};
 	Node {
-		fields: plan.reads[read].fields.iter().map(build).collect(),
+		fields: fields.iter().map(build).collect(),
 	}
 }
 
-fn build_children(plan: &ReadPlan, results: &[Outcome], child: usize, parent: &Table, row: usize) -> Answer {
-	let read = &plan.reads[child];
+fn build_children(reads: &[Read], results: &[Outcome], child: usize, parent: &Table, row: usize) -> Answer {
+	let read = &reads[child];
 	let link = read.link.as_ref().expect("a nested read has a parent");
 	let key = join_key(parent.value(row, &link.parent_column));
 	let own = match rows_of(results, child) {
@@ -92,11 +92,11 @@ fn build_children(plan: &ReadPlan, results: &[Outcome], child: usize, parent: &T
 	};
 	let rows = own.by_parent.get(&key).map_or(&[][..], Vec::as_slice);
 	if link.cardinality.is_list() {
-		return Answer::Many(build_rows(plan, results, child, rows));
+		return Answer::Many(build_rows(reads, results, child, rows));
 	}
 	match rows {
 		[] => Answer::None,
-		[row] => Answer::One(build_row(plan, results, child, *row)),
+		[row] => Answer::One(build_row(reads, results, child, *row, &read.fields)),
 		_ => Answer::Failed(ReadError::SeveralRows {
 			field: read.path.join("."),
 			pos: read.pos,

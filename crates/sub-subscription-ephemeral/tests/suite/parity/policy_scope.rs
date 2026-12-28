@@ -9,8 +9,9 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb::Params;
 use reifydb_codec::frame::Frame;
-use reifydb_model::interface::{catalog::ephemeral_subscription::EphemeralSubscribeOptions, change::StagedBatch};
+use reifydb_model::interface::catalog::ephemeral_subscription::EphemeralSubscribeOptions;
 use reifydb_testing::{db::TestDb, prelude::*};
+use reifydb_transaction::staged::StagedBatch;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, identity::IdentityId},
@@ -51,7 +52,12 @@ fn insert_docs(db: &TestDb, alice: IdentityId, bob: IdentityId) {
 
 fn contents(batches: &[StagedBatch]) -> Vec<String> {
 	let mut out = Vec::new();
-	for (_, layout, rows) in batches {
+	for StagedBatch {
+		layout,
+		rows,
+		..
+	} in batches
+	{
 		let cols = &collect_rows(&layout, &rows).unwrap();
 		let Some(content) = column_values(cols, "content").unwrap() else {
 			continue;

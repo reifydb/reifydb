@@ -5,8 +5,9 @@ use std::{collections::HashSet, mem, sync::Arc};
 
 use dashmap::DashMap;
 use reifydb_codec::{frame::Frame, wire::RawChangePayload};
-use reifydb_model::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedCommit};
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
+use reifydb_transaction::staged::{StagedBatch, StagedCommit};
 use reifydb_value::{
 	error::Diagnostic,
 	value::{duration::Duration, uuid::Uuid7},
@@ -22,7 +23,7 @@ const WARMING_COMMITS_MAX: usize = 1_024;
 
 pub type ConnectionId = Uuid7;
 
-type ChangeGroup<S> = (ConnectionId, <S as WireSink>::Format, Vec<(EphemeralSubscriptionId, Vec<Frame>)>);
+type ChangeGroup<S> = (ConnectionId, <S as WireSink>::Format, Vec<(EphemeralSubscriptionId, Vec<StagedCommit>)>);
 
 enum CloseCause {
 	Requested,
@@ -138,25 +139,25 @@ impl WarmingBuffer {
 }
 
 struct EphemeralSubscriptionPending {
-	frames: Vec<Frame>,
+	commits: Vec<StagedCommit>,
 	gate: FlushGate,
 }
 
 impl EphemeralSubscriptionPending {
 	fn new(linger: Duration, throttle: Duration) -> Self {
 		Self {
-			frames: Vec::new(),
+			commits: Vec::new(),
 			gate: FlushGate::new(throttle, linger),
 		}
 	}
 
-	fn push(&mut self, frame: Frame, now: i64) {
+	fn push(&mut self, commit: StagedCommit, now: i64) {
 		self.gate.on_pending(now);
-		self.frames.push(frame);
+		self.commits.push(commit);
 	}
 
 	fn ready(&self, now: i64) -> bool {
-		!self.frames.is_empty() && self.gate.ready(now)
+		!self.commits.is_empty() && self.gate.ready(now)
 	}
 
 	fn remaining_millis(&self, now: i64) -> i64 {
@@ -267,14 +268,8 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 			}
 			let now = self.clock.now().to_millis();
 			let count = warming.commits.len();
-			for (op, layout, rows) in warming.commits.into_iter().flatten() {
-				let frame = Frame::new(&layout, rows).unwrap_or_else(|error| {
-					panic!(
-						"subscription {} warmed rows do not collect into a frame: {error}",
-						ephemeral_subscription_id.0
-					)
-				});
-				state.pending.push(frame.with_op(op), now);
+			for commit in warming.commits {
+				state.pending.push(commit, now);
 			}
 			count
 		};
@@ -283,14 +278,16 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 	}
 
 	pub fn push_frames(&self, ephemeral_subscription_id: EphemeralSubscriptionId, frames: Vec<Frame>) -> bool {
+		let Some(commit) = frames.into_iter().map(StagedBatch::from_frame).collect::<Option<StagedCommit>>()
+		else {
+			warn!("Remote change for {} has a frame without an op, closing it", ephemeral_subscription_id);
+			return false;
+		};
 		{
 			let Some(mut state) = self.ephemeral_subscriptions.get_mut(&ephemeral_subscription_id) else {
 				return false;
 			};
-			let now = self.clock.now().to_millis();
-			for frame in frames {
-				state.pending.push(frame, now);
-			}
+			state.pending.push(commit, self.clock.now().to_millis());
 		}
 		self.wake();
 		true
@@ -330,10 +327,10 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 		};
 		let reason = match cause {
 			CloseCause::Requested => {
-				let frames = state.pending.frames;
-				if !frames.is_empty() {
+				let commits = state.pending.commits;
+				if !commits.is_empty() {
 					let _ = sink
-						.send_change(state.format, vec![(ephemeral_subscription_id, frames)]);
+						.send_change(state.format, vec![(ephemeral_subscription_id, commits)]);
 				}
 				None
 			}
@@ -434,11 +431,11 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 		for mut entry in self.ephemeral_subscriptions.iter_mut() {
 			let ephemeral_subscription_id = *entry.key();
 			let state = entry.value_mut();
-			if state.warming.is_some() || state.pending.frames.is_empty() {
+			if state.warming.is_some() || state.pending.commits.is_empty() {
 				continue;
 			}
 			if dead.contains(&state.connection_id) {
-				state.pending.frames.clear();
+				state.pending.commits.clear();
 				continue;
 			}
 			if !state.pending.ready(now) {
@@ -446,16 +443,16 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 				*next_deadline = Some(next_deadline.map_or(remaining, |d| d.min(remaining)));
 				continue;
 			}
-			let frames = mem::take(&mut state.pending.frames);
+			let commits = mem::take(&mut state.pending.commits);
 			state.pending.gate.on_flush(now);
 			match groups.iter_mut().find(|(connection_id, format, _)| {
 				*connection_id == state.connection_id && *format == state.format
 			}) {
-				Some((_, _, entries)) => entries.push((ephemeral_subscription_id, frames)),
+				Some((_, _, entries)) => entries.push((ephemeral_subscription_id, commits)),
 				None => groups.push((
 					state.connection_id,
 					state.format,
-					vec![(ephemeral_subscription_id, frames)],
+					vec![(ephemeral_subscription_id, commits)],
 				)),
 			}
 		}
@@ -489,7 +486,7 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 		};
 		for ephemeral_subscription_id in ephemeral_subscription_ids {
 			if let Some(mut state) = self.ephemeral_subscriptions.get_mut(&ephemeral_subscription_id) {
-				state.pending.frames.clear();
+				state.pending.commits.clear();
 			}
 		}
 		debug!("Connection {} push channel closed; its subscriptions wait for cleanup", connection_id);

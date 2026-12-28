@@ -18,7 +18,10 @@ use reifydb_sub_server::{
 	execute::ExecuteError,
 	interceptor::{Protocol, RequestContext, RequestMetadata},
 };
-use reifydb_value::{params::Params, value::duration::Duration};
+use reifydb_value::{
+	params::Params,
+	value::{duration::Duration, identity::IdentityId},
+};
 
 use crate::{
 	actor::GraphqlMessage,
@@ -48,15 +51,24 @@ pub async fn handle_query(State(state): State<GraphqlServerState>, headers: Head
 		Ok(request) => request,
 		Err(error) => return into_http(&error.into(), media),
 	};
+	into_http(&run_query(&state, identity, request, metadata(&headers)).await, media)
+}
+
+pub async fn run_query(
+	state: &GraphqlServerState,
+	identity: IdentityId,
+	request: GraphqlRequest,
+	metadata: RequestMetadata,
+) -> GraphqlResponse {
 	if request.query.len() > state.limits.query_bytes_max {
-		return into_http(&GraphqlResponse::too_long(state.limits.query_bytes_max), media);
+		return GraphqlResponse::too_long(state.limits.query_bytes_max);
 	}
 	let ctx = RequestContext {
 		identity,
 		operation: Operation::Query,
 		rql: request.query.clone(),
 		params: Params::None,
-		metadata: metadata(&headers),
+		metadata,
 	};
 	let send = |ctx: &RequestContext, reply| {
 		let (actor, handle) = state.spawn_actor();
@@ -76,20 +88,22 @@ pub async fn handle_query(State(state): State<GraphqlServerState>, headers: Head
 		Ok(measured)
 	};
 	match dispatch_with(&state.state, ctx, send, finish).await {
-		Ok(measured) => into_http(&measured.result, media),
-		Err(ExecuteError::Timeout) => into_http(&ReadStop::TimedOut.into(), media),
-		Err(ExecuteError::Rejected {
+		Ok(measured) => measured.result,
+		Err(error) => not_executed(error),
+	}
+}
+
+pub(crate) fn not_executed(error: ExecuteError) -> GraphqlResponse {
+	match error {
+		ExecuteError::Timeout => ReadStop::TimedOut.into(),
+		ExecuteError::Rejected {
 			message,
 			..
-		}) => into_http(&GraphqlResponse::denied(message), media),
-		Err(ExecuteError::Disconnected | ExecuteError::Cancelled) => {
-			into_http(&GraphqlResponse::unavailable(), media)
-		}
-		Err(
-			error @ ExecuteError::Engine {
-				..
-			},
-		) => panic!("graphql request failed: {error}"),
+		} => GraphqlResponse::denied(message),
+		ExecuteError::Disconnected | ExecuteError::Cancelled => GraphqlResponse::unavailable(),
+		ExecuteError::Engine {
+			..
+		} => panic!("graphql request failed: {error}"),
 	}
 }
 
@@ -139,7 +153,7 @@ fn joined(headers: &HeaderMap, name: HeaderName) -> Option<String> {
 	(!values.is_empty()).then(|| values.join(","))
 }
 
-fn metadata(headers: &HeaderMap) -> RequestMetadata {
+pub(crate) fn metadata(headers: &HeaderMap) -> RequestMetadata {
 	let mut metadata = RequestMetadata::new(Protocol::Graphql);
 	for (name, value) in headers {
 		if let Ok(value) = value.to_str() {

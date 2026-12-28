@@ -7,7 +7,10 @@ use std::sync::Arc;
 #[cfg(feature = "sub_flow")]
 use reifydb_codec::frame::Frame;
 #[cfg(feature = "sub_flow")]
-use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease};
+use reifydb_engine::{
+	engine::StandardEngine,
+	ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease},
+};
 #[cfg(feature = "sub_flow")]
 use reifydb_model::{
 	error::diagnostic::subsystem::feature_disabled,
@@ -25,6 +28,8 @@ use reifydb_sub_core::cleanup::cleanup_ephemeral_subscription_sync;
 use reifydb_sub_subscription_ephemeral::{
 	store::EphemeralSubscriptionStore, subsystem::EphemeralSubscriptionSubsystem,
 };
+#[cfg(feature = "sub_flow")]
+use reifydb_transaction::staged::StagedBatch;
 #[cfg(feature = "sub_flow")]
 use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};
 
@@ -56,64 +61,7 @@ impl Database {
 		params: impl Into<Params>,
 		rows: EphemeralSubscriptionRows,
 	) -> Result<EphemeralSubscription, ValueError> {
-		let store = self.resolve_ephemeral_subscription_store()?;
-		let options = EphemeralSubscribeOptions {
-			rows,
-			..EphemeralSubscribeOptions::default()
-		};
-		let id = match self.engine.ephemeral_subscribe_as(identity, query, params.into(), options)? {
-			EphemeralSubscribeOutcome::Local {
-				id,
-			} => id,
-			EphemeralSubscribeOutcome::Remote {
-				..
-			} => {
-				return Err(ValueError(Box::new(internal!(
-					"ephemeral_subscribe_as does not support remote subscriptions"
-				))));
-			}
-		};
-		let prelude = match self.build_hydration_prelude(id, identity, &rows) {
-			Ok(prelude) => prelude,
-			Err(e) => {
-				cleanup_ephemeral_subscription_sync(&self.engine, id)?;
-				return Err(e);
-			}
-		};
-		Ok(EphemeralSubscription::new(id, store, prelude))
-	}
-
-	#[cfg(feature = "sub_flow")]
-	#[inline]
-	fn resolve_ephemeral_subscription_store(&self) -> Result<Arc<EphemeralSubscriptionStore>, ValueError> {
-		Ok(self.subsystem::<EphemeralSubscriptionSubsystem>()
-			.ok_or_else(|| ValueError(Box::new(feature_disabled("sub_flow"))))?
-			.store()
-			.clone())
-	}
-
-	#[cfg(feature = "sub_flow")]
-	#[inline]
-	fn build_hydration_prelude(
-		&self,
-		id: EphemeralSubscriptionId,
-		identity: IdentityId,
-		rows: &EphemeralSubscriptionRows,
-	) -> Result<Vec<Frame>, ValueError> {
-		if rows.hydrate.is_none() {
-			return Ok(Vec::new());
-		}
-		let service = self
-			.engine
-			.ioc()
-			.try_resolve::<EphemeralSubscriptionServiceRef>()
-			.ok_or_else(|| ValueError(Box::new(feature_disabled("sub_flow"))))?;
-		let (_, lease) = acquire_hand_off_lease(&self.engine, &[id])?;
-		let outcome = service.hydrate(id, identity, lease).map_err(hydrate_error_to_error)?;
-		outcome.batches
-			.into_iter()
-			.map(|(op, layout, rows)| Ok(Frame::new(&layout, rows)?.with_op(op)))
-			.collect()
+		ephemeral_subscribe_on(&self.engine, identity, query, params, rows)
 	}
 
 	/// Use after `stop()` + reopen: a handle from `ephemeral_subscribe_as` holds the pre-restart store and
@@ -124,6 +72,63 @@ impl Database {
 		let store = subsystem.store().clone();
 		Some(EphemeralSubscription::new(id, store, Vec::new()))
 	}
+}
+
+#[cfg(feature = "sub_flow")]
+pub fn ephemeral_subscribe_on(
+	engine: &StandardEngine,
+	identity: IdentityId,
+	query: &str,
+	params: impl Into<Params>,
+	rows: EphemeralSubscriptionRows,
+) -> Result<EphemeralSubscription, ValueError> {
+	let store = engine
+		.ioc()
+		.try_resolve::<Arc<EphemeralSubscriptionStore>>()
+		.ok_or_else(|| ValueError(Box::new(feature_disabled("sub_flow"))))?;
+	let options = EphemeralSubscribeOptions {
+		rows,
+		..EphemeralSubscribeOptions::default()
+	};
+	let id = match engine.ephemeral_subscribe_as(identity, query, params.into(), options)? {
+		EphemeralSubscribeOutcome::Local {
+			id,
+		} => id,
+		EphemeralSubscribeOutcome::Remote {
+			..
+		} => {
+			return Err(ValueError(Box::new(internal!(
+				"ephemeral_subscribe_as does not support remote subscriptions"
+			))));
+		}
+	};
+	let prelude = match build_hydration_prelude(engine, id, identity, &rows) {
+		Ok(prelude) => prelude,
+		Err(e) => {
+			cleanup_ephemeral_subscription_sync(engine, id)?;
+			return Err(e);
+		}
+	};
+	Ok(EphemeralSubscription::new(id, store, prelude))
+}
+
+#[cfg(feature = "sub_flow")]
+fn build_hydration_prelude(
+	engine: &StandardEngine,
+	id: EphemeralSubscriptionId,
+	identity: IdentityId,
+	rows: &EphemeralSubscriptionRows,
+) -> Result<Vec<Frame>, ValueError> {
+	if rows.hydrate.is_none() {
+		return Ok(Vec::new());
+	}
+	let service = engine
+		.ioc()
+		.try_resolve::<EphemeralSubscriptionServiceRef>()
+		.ok_or_else(|| ValueError(Box::new(feature_disabled("sub_flow"))))?;
+	let (_, lease) = acquire_hand_off_lease(engine, &[id])?;
+	let outcome = service.hydrate(id, identity, lease).map_err(hydrate_error_to_error)?;
+	outcome.batches.into_iter().map(StagedBatch::into_frame).collect()
 }
 
 #[cfg(feature = "sub_flow")]

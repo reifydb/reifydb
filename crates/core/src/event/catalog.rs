@@ -6,7 +6,11 @@ use std::sync::{
 	atomic::{AtomicU64, Ordering},
 };
 
-use reifydb_model::{common::CommitVersion, interface::catalog::source::Source};
+use reifydb_model::{
+	common::CommitVersion,
+	interface::catalog::{id::object::ViewId, source::Source},
+};
+use reifydb_value::value::identity::IdentityId;
 
 use crate::define_event;
 
@@ -46,11 +50,28 @@ pub enum CatalogChangedEventPayload {
 	SourceCreated {
 		source: Source,
 	},
+	FlowPoisoned {
+		view: ViewId,
+		reason: String,
+	},
 }
 
 define_event! {
 	pub struct CatalogChangedEvent {
 		pub version: CommitVersion,
 		pub payloads: Vec<CatalogChangedEventPayload>,
+	}
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AccessScope {
+	Everyone,
+	Identities(Vec<IdentityId>),
+}
+
+define_event! {
+	pub struct AccessChangedEvent {
+		pub version: CommitVersion,
+		pub scope: AccessScope,
 	}
 }

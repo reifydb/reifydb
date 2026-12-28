@@ -6,6 +6,7 @@ pub mod delivery;
 pub mod poller;
 pub mod position;
 pub mod reader;
+pub(crate) mod reset;
 pub mod store;
 pub mod subsystem;
 pub mod tracker;

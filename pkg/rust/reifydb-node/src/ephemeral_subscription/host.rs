@@ -38,6 +38,8 @@ impl NodeEphemeralSubscribeHost {
 				ROWS_DEFAULT,
 				Duration::from_milliseconds(50).unwrap(),
 				Duration::zero(),
+				Duration::from_seconds(60).unwrap(),
+				Duration::from_seconds(60).unwrap(),
 			),
 		})
 	}

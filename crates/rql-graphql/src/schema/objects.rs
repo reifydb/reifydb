@@ -25,6 +25,7 @@ use crate::{
 		build::{Candidate, ORDER_DIRECTION, unique_fields},
 		builtin::{OWN_SCALARS, type_of},
 		catalog::{LeftOut, LeftOutReason},
+		changes::{ROW_NUMBER, row_number_column},
 		names::{TypeNames, enum_value_name, field_name, type_name},
 		types::{
 			ColumnEntry, EnumEntry, EnumOrigin, FieldEntry, FieldOrigin, Filter, InputEntry, JunctionEntry,
@@ -98,7 +99,12 @@ impl Objects<'_> {
 			types.push(order_type(object, &shown, left_out));
 			entries.push(ObjectEntry {
 				rql: qualified(object)?,
-				columns: object.columns.iter().map(|column| column_entry(column, &enums)).collect(),
+				columns: object
+					.columns
+					.iter()
+					.map(|column| column_entry(column, &enums))
+					.chain([row_number_column()])
+					.collect(),
 				links,
 				partition: object.partition.clone(),
 			});
@@ -329,6 +335,15 @@ fn shown_columns(object: &Candidate, enums: &HashMap<SumTypeId, EnumType>, left_
 			ty: name,
 			is_enum,
 			required: !column.constraint.is_optional() && !may_be_empty,
+		});
+	}
+	if !shown.iter().any(|shown| shown.field == ROW_NUMBER) {
+		shown.push(Shown {
+			column: object.columns.len(),
+			field: ROW_NUMBER.to_string(),
+			ty: "BigInt".to_string(),
+			is_enum: false,
+			required: true,
 		});
 	}
 	lost.sort_by_key(|(index, _)| *index);

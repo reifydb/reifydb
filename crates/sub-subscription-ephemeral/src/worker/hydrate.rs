@@ -17,13 +17,14 @@ use reifydb_model::{
 			flow::FlowId,
 			id::ephemeral_subscription::EphemeralSubscriptionId,
 		},
-		change::{Change, StagedCommit},
+		change::Change,
 	},
 	internal_err,
 };
 use reifydb_runtime::context::{clock::Instant, transaction::TransactionContext};
 use reifydb_transaction::{
 	multi::{lease::VersionLeaseGuard, transaction::read::MultiReadTransaction},
+	staged::StagedCommit,
 	transaction::Transaction,
 };
 use reifydb_value::{
@@ -104,7 +105,13 @@ impl EphemeralSubscriptionWorkerActor {
 		backfilled.inspect_err(|_| self.discard_flow(state, sub_id, flow_id))?;
 
 		let flow_state = state.flows.get_mut(&flow_id).expect("hydrated flow registered");
-		let batches = flow_state.buffer.lock().finish_start();
+		let batches = {
+			let mut buffer = flow_state.buffer.lock();
+			buffer.hold_version(lease.clone());
+			let batches = buffer.finish_start();
+			buffer.release_version();
+			batches
+		};
 		flow_state.gate = version;
 		let held = flow_state.held.take().unwrap_or_default();
 		self.replay_held(state, flow_id, &base_query, &held)

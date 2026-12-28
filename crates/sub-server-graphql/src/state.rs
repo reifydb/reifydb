@@ -1,14 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use axum::{extract::FromRef, http::HeaderValue};
 use reifydb_rql_graphql::{compiler::compiler::plan::PlanLimits, parse::ParseLimits};
 use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorHandle};
 use reifydb_sub_server::state::AppState;
+use tokio::sync::watch;
 
 use crate::{
 	actor::{GraphqlActor, GraphqlMessage},
 	schema::SchemaCache,
+	ws::{queue::QueueLimits, sink::GraphqlSubscriptionRegistry},
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,6 +21,8 @@ pub struct GraphqlLimits {
 	pub parse: ParseLimits,
 	pub plan: PlanLimits,
 	pub rows_max: usize,
+	pub operations_max: usize,
+	pub queue: QueueLimits,
 }
 
 impl Default for GraphqlLimits {
@@ -26,6 +32,8 @@ impl Default for GraphqlLimits {
 			parse: ParseLimits::default(),
 			plan: PlanLimits::default(),
 			rows_max: 100_000,
+			operations_max: 100,
+			queue: QueueLimits::default(),
 		}
 	}
 }
@@ -37,6 +45,8 @@ pub struct GraphqlServerState {
 	pub limits: GraphqlLimits,
 	pub graphiql: bool,
 	pub origins: Vec<HeaderValue>,
+	pub registry: Arc<GraphqlSubscriptionRegistry>,
+	pub shutdown: watch::Receiver<bool>,
 }
 
 impl FromRef<GraphqlServerState> for AppState {

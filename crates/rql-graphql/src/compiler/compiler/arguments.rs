@@ -43,6 +43,17 @@ impl ParamList {
 	}
 }
 
+pub(crate) fn find_argument<'a>(
+	query: &'a Runnable<'a>,
+	field: &Positioned<Field>,
+	entry: &FieldEntry,
+	name: &str,
+) -> Option<Given<'a>> {
+	entry.arguments.iter().find(|definition| definition.name == name)?;
+	let argument = field.node.arguments.iter().find(|argument| argument.name.node.0 == name)?;
+	Given::new(query, argument.value).filter(|value| !value.is_null())
+}
+
 struct FilterReader<'a> {
 	query: &'a Runnable<'a>,
 	object: &'a ObjectEntry,
@@ -237,7 +248,7 @@ fn enum_entry<'a>(
 	values.iter().find(|entry| entry.name == *name).ok_or_else(|| wrong_value(expected, value))
 }
 
-fn read_count(value: &Given<'_>) -> Result<u64, CompilerError> {
+pub(crate) fn read_count(value: &Given<'_>) -> Result<u64, CompilerError> {
 	match value.node {
 		GivenNode::Written(GraphqlValue::Number(number)) | GivenNode::Passed(InputValue::Number(number)) => {
 			number.parse().ok()
@@ -247,7 +258,7 @@ fn read_count(value: &Given<'_>) -> Result<u64, CompilerError> {
 	.ok_or_else(|| wrong_value("a whole number from 0 to 2147483647", value))
 }
 
-fn wrong_value(expected: &str, value: &Given<'_>) -> CompilerError {
+pub(crate) fn wrong_value(expected: &str, value: &Given<'_>) -> CompilerError {
 	CompilerError::WrongValue {
 		expected: expected.to_string(),
 		pos: value.pos,

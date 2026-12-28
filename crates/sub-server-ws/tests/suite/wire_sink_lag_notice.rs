@@ -18,6 +18,7 @@ use reifydb_sub_server_ws::{
 	response::ServerPush,
 };
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
+use reifydb_transaction::staged::StagedBatch;
 use reifydb_value::value::{
 	Value,
 	change_op::ChangeOp,
@@ -35,7 +36,15 @@ fn deliver(
 	columns: (RowLayout, Vec<Row>),
 ) -> DeliveryResult {
 	let (layout, rows) = columns;
-	registry.try_deliver(id, vec![(op, Arc::new(layout), rows)])
+	registry.try_deliver(
+		id,
+		vec![StagedBatch {
+			op,
+			layout: Arc::new(layout),
+			rows,
+			lease: None,
+		}],
+	)
 }
 
 fn int64_row(name: &str, value: i64) -> (RowLayout, Vec<Row>) {

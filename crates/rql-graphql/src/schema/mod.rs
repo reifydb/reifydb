@@ -12,6 +12,7 @@ use crate::schema::{
 mod build;
 mod builtin;
 pub mod catalog;
+mod changes;
 mod names;
 mod objects;
 pub mod types;

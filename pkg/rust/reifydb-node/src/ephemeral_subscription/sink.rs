@@ -12,9 +12,10 @@ use reifydb::{
 	runtime::sync::mutex::Mutex,
 	sub_core::{
 		envelope::encode_rbcf_change_envelope,
-		wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink},
+		wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, frames_of},
 	},
 	subscription::delivery::DeliveryResult,
+	transaction::staged::StagedCommit,
 	value::error::Diagnostic,
 };
 use reifydb_codec::frame::Frame;
@@ -96,12 +97,12 @@ impl WireSink for NodeWireSink {
 	fn send_change(
 		&self,
 		_format: Self::Format,
-		entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>,
+		entries: Vec<(EphemeralSubscriptionId, Vec<StagedCommit>)>,
 	) -> ChangeDelivery {
 		let mut encoded: Vec<(String, Vec<u8>)> = Vec::with_capacity(entries.len());
 		let mut failed = Vec::new();
-		for (sub_id, frames) in entries {
-			match encode(&frames, sub_id) {
+		for (sub_id, commits) in entries {
+			match encode(&frames_of(sub_id, commits), sub_id) {
 				Some(rbcf) => encoded.push((sub_id.to_string(), rbcf)),
 				None => failed.push(sub_id),
 			}

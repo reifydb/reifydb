@@ -6,7 +6,8 @@ use std::fmt::Debug;
 use reifydb_codec::{frame::Frame, wire::WireFormat as ClientWireFormat};
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_subscription::delivery::DeliveryResult;
-use reifydb_value::error::Diagnostic;
+use reifydb_transaction::staged::{StagedBatch, StagedCommit};
+use reifydb_value::error::{Diagnostic, ValueError};
 
 #[derive(Debug, Clone)]
 pub struct EphemeralSubscribedEntry {
@@ -22,6 +23,17 @@ pub enum ChangeDelivery {
 	Disconnected,
 }
 
+pub fn frames_of(ephemeral_subscription_id: EphemeralSubscriptionId, commits: Vec<StagedCommit>) -> Vec<Frame> {
+	commits.into_iter().flatten().map(StagedBatch::into_frame).collect::<Result<_, ValueError>>().unwrap_or_else(
+		|error| {
+			panic!(
+				"subscription {} staged rows do not collect into a frame: {error}",
+				ephemeral_subscription_id.0
+			)
+		},
+	)
+}
+
 pub trait WireSink: Clone + Send + Sync + 'static {
 	type Format: Copy + PartialEq + Send + Sync + Debug + 'static;
 
@@ -32,7 +44,7 @@ pub trait WireSink: Clone + Send + Sync + 'static {
 	fn send_change(
 		&self,
 		format: Self::Format,
-		entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>,
+		entries: Vec<(EphemeralSubscriptionId, Vec<StagedCommit>)>,
 	) -> ChangeDelivery;
 
 	fn send_ephemeral_subscription_closed(

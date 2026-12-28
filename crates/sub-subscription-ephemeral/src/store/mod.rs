@@ -14,16 +14,14 @@ use std::{
 
 use commits::Commits;
 use dashmap::{DashMap, DashSet};
-use reifydb_model::interface::{
-	catalog::{
-		ephemeral_subscription::EphemeralSubscriptionStats, id::ephemeral_subscription::EphemeralSubscriptionId,
-	},
-	change::StagedCommit,
+use reifydb_model::interface::catalog::{
+	ephemeral_subscription::EphemeralSubscriptionStats, id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_runtime::sync::{
 	mutex::{Mutex, MutexGuard},
 	rwlock::{RwLock, RwLockReadGuard},
 };
+use reifydb_transaction::staged::StagedCommit;
 use reifydb_value::{error::Diagnostic, reifydb_assertions};
 use store_capacity::StoreCapacity;
 use tokio::sync::Notify;

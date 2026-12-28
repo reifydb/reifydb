@@ -2,8 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::Params;
-use reifydb_model::interface::{catalog::ephemeral_subscription::EphemeralSubscribeOptions, change::StagedBatch};
+use reifydb_model::interface::catalog::ephemeral_subscription::EphemeralSubscribeOptions;
 use reifydb_testing::{db::TestDb, prelude::*};
+use reifydb_transaction::staged::StagedBatch;
 use reifydb_value::value::{Value, change_op::ChangeOp, identity::IdentityId};
 
 use crate::parity::common::{
@@ -50,7 +51,13 @@ fn distinct_emits_most_recent_row_per_key() {
 fn ops_and_qty(batches: Vec<StagedBatch>) -> Vec<(ChangeOp, i32)> {
 	// normalize collapses the op sequence into a final state, so an insert and an update read alike there.
 	let mut out = Vec::new();
-	for (op, layout, rows) in batches {
+	for StagedBatch {
+		op,
+		layout,
+		rows,
+		..
+	} in batches
+	{
 		let cols = collect_rows(&layout, &rows).unwrap();
 		let qty_col = column_values(&cols, "qty").unwrap().expect("subscription output carries qty");
 		for i in 0..cols.num_rows() {

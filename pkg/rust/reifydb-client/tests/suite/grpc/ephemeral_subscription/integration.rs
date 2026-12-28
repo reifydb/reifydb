@@ -262,6 +262,9 @@ fn test_concurrent_5_plus_ephemeral_subscriptions() {
 		for i in 0..NUM_TABLES {
 			let table = unique_table_name(&format!("sub_conc_{}", i));
 			create_test_table(&client, &table, &[("id", "int32"), ("value", "int32")]).await.unwrap();
+			tables.push(table);
+		}
+		for table in &tables {
 			let sub = client
 				.ephemeral_subscribe(&[EphemeralSubscribeItem::new(
 					&format!("from test::{}", table),
@@ -270,7 +273,6 @@ fn test_concurrent_5_plus_ephemeral_subscriptions() {
 				.await
 				.unwrap()
 				.remove(0);
-			tables.push(table);
 			subs.push(sub);
 		}
 

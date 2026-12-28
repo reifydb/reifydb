@@ -5,6 +5,7 @@ use std::collections::HashSet;
 
 use reifydb_model::sort::SortDirection;
 use reifydb_rql_syntax::print::quote_ident;
+use reifydb_value::value::system_columns::SystemColumn;
 use thiserror::Error;
 
 use crate::{
@@ -28,6 +29,7 @@ use crate::{
 mod arguments;
 mod introspection;
 pub mod plan;
+pub mod subscription;
 
 pub const LEVELS_MAX: usize = 64;
 const TYPE_NAME: &str = "__typename";
@@ -170,7 +172,13 @@ fn walk_namespace(
 					depth: 1,
 				},
 			)?),
-			FieldOrigin::Column(_) | FieldOrigin::Link(_) | FieldOrigin::Ambiguous => {
+			FieldOrigin::Column(_)
+			| FieldOrigin::Link(_)
+			| FieldOrigin::Changes(_)
+			| FieldOrigin::ChangeOp
+			| FieldOrigin::ChangeId
+			| FieldOrigin::ChangeRow
+			| FieldOrigin::Ambiguous => {
 				unreachable!("'{name}' is no namespace, table or view")
 			}
 		};
@@ -218,44 +226,19 @@ fn add_read(
 		first: arguments.first,
 	});
 
-	let mut fields = Vec::new();
-	let mut columns = Vec::new();
-	let mut parent_columns = Vec::new();
-	for child in collect_fields(query, ty, &selections_of(field)) {
-		let name = &child.fields[0].node.name.node.0;
-		let source = match schema.field(ty, name).expect("the checks accept only known fields").origin {
-			FieldOrigin::None => FieldSource::TypeName(schema.entry(ty).name.clone()),
-			FieldOrigin::Column(column) => {
-				let column = &object.columns[column];
-				columns.push(column.read_as.clone());
-				FieldSource::Column {
-					name: column.read_as.clone(),
-					enum_names: column.enum_names.clone(),
-				}
-			}
-			FieldOrigin::Link(link) => {
-				let entry = &object.links[link];
-				let link = parent_link(schema, index, object, entry);
-				parent_columns.push(link.parent_column.clone());
-				FieldSource::Read(add_read(
-					query,
-					budget,
-					reads,
-					&child,
-					Level {
-						object: entry.target,
-						path: extend(&level.path, child.key),
-						link: Some(link),
-						depth: level.depth + 1,
-					},
-				)?)
-			}
-			FieldOrigin::Namespace | FieldOrigin::Object(_) | FieldOrigin::Ambiguous => {
-				unreachable!("'{name}' is no column or relationship")
-			}
-		};
-		fields.push(plan_field(&child, source));
-	}
+	let mut columns = ReadColumns::default();
+	let parent = Parent {
+		index,
+		object: level.object,
+		ty,
+		path: &level.path,
+		depth: level.depth,
+	};
+	let fields = row_fields(query, budget, reads, &parent, &selections_of(field), &mut columns)?;
+	let ReadColumns {
+		shown: mut columns,
+		keys: parent_columns,
+	} = columns;
 
 	let mut steps = vec![format!("from {}", object.rql)];
 	if let Some(link) = &reads[index].link {
@@ -280,6 +263,76 @@ fn add_read(
 	reads[index].rql = steps.join(" | ");
 	reads[index].fields = fields;
 	Ok(index)
+}
+
+#[derive(Default)]
+struct ReadColumns {
+	shown: Vec<String>,
+	keys: Vec<String>,
+}
+
+struct Parent<'a> {
+	index: usize,
+	object: ObjectId,
+	ty: TypeId,
+	path: &'a [String],
+	depth: usize,
+}
+
+fn row_fields(
+	query: &Runnable<'_>,
+	budget: &mut Budget,
+	reads: &mut Vec<Read>,
+	parent: &Parent<'_>,
+	selections: &[&SelectionSet],
+	columns: &mut ReadColumns,
+) -> Result<Vec<PlanField>, CompilerError> {
+	let schema = query.schema();
+	let object = schema.object(parent.object);
+	let ty = parent.ty;
+	let mut fields = Vec::new();
+	for child in collect_fields(query, ty, selections) {
+		let name = &child.fields[0].node.name.node.0;
+		let source = match schema.field(ty, name).expect("the checks accept only known fields").origin {
+			FieldOrigin::None => FieldSource::TypeName(schema.entry(ty).name.clone()),
+			FieldOrigin::Column(column) => {
+				let column = &object.columns[column];
+				columns.shown.push(column.read_as.clone());
+				FieldSource::Column {
+					name: column.read_as.clone(),
+					enum_names: column.enum_names.clone(),
+				}
+			}
+			FieldOrigin::Link(link) => {
+				let entry = &object.links[link];
+				let link = parent_link(schema, parent.index, object, entry);
+				columns.keys.push(link.parent_column.clone());
+				FieldSource::Read(add_read(
+					query,
+					budget,
+					reads,
+					&child,
+					Level {
+						object: entry.target,
+						path: extend(parent.path, child.key),
+						link: Some(link),
+						depth: parent.depth + 1,
+					},
+				)?)
+			}
+			FieldOrigin::Namespace
+			| FieldOrigin::Object(_)
+			| FieldOrigin::Changes(_)
+			| FieldOrigin::ChangeOp
+			| FieldOrigin::ChangeId
+			| FieldOrigin::ChangeRow
+			| FieldOrigin::Ambiguous => {
+				unreachable!("'{name}' is no column or relationship")
+			}
+		};
+		fields.push(plan_field(&child, source));
+	}
+	Ok(fields)
 }
 
 fn read_entry(schema: &Schema, object: ObjectId) -> &FieldEntry {
@@ -356,5 +409,8 @@ fn direction_word(direction: SortDirection) -> &'static str {
 }
 
 fn quoted(name: &str) -> String {
+	if SystemColumn::from_name(name).is_some() {
+		return name.to_string();
+	}
 	quote_ident(name).unwrap_or_else(|error| panic!("the column '{name}' has no name in RQL: {error}")).into_owned()
 }

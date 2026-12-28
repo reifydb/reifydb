@@ -10,6 +10,7 @@ use reifydb_engine::ephemeral_subscription::{
 	EphemeralSubscriptionContext, EphemeralSubscriptionService, HydrateError, HydrateOutcome,
 };
 use reifydb_model::{
+	error::diagnostic::ephemeral_subscription::ephemeral_subscription_catalog_changed,
 	flow::{dag::FlowDag, operator::OperatorDef},
 	interface::catalog::{flow::FlowId, id::ephemeral_subscription::EphemeralSubscriptionId, object::ObjectId},
 };
@@ -22,9 +23,13 @@ use reifydb_transaction::{
 	multi::{lease::VersionLeaseGuard, transaction::MultiTransaction},
 	transaction::Transaction,
 };
-use reifydb_value::{error::ValueError, value::identity::IdentityId};
+use reifydb_value::{
+	error::{Diagnostic, ValueError},
+	value::identity::IdentityId,
+};
 
 use crate::{
+	reset::Resets,
 	store::EphemeralSubscriptionStore,
 	tracker::{EphemeralSubscribedObjects, EphemeralSubscriptionPositionTracker},
 	worker::{EphemeralSubscriptionWorkerMessage, worker_name},
@@ -38,6 +43,7 @@ pub(crate) struct EphemeralSubscriptionState {
 	pub(crate) position_tracker: EphemeralSubscriptionPositionTracker,
 	pub(crate) subscribed: EphemeralSubscribedObjects,
 	pub(crate) spawner: ActorSpawner,
+	pub(crate) resets: Resets,
 }
 
 #[cfg(reifydb_dst)]
@@ -60,6 +66,37 @@ impl EphemeralSubscriptionState {
 
 	fn worker_for(&self, flow_id: FlowId) -> &ActorRef<EphemeralSubscriptionWorkerMessage> {
 		&self.workers[self.worker_index(flow_id)]
+	}
+
+	pub(crate) fn end(&self, ended: &[EphemeralSubscriptionId], reason: Diagnostic) {
+		let mut by_worker: HashMap<usize, Vec<FlowId>> = HashMap::new();
+		for id in ended {
+			if self.store.failure(id).is_some() {
+				continue;
+			}
+			self.store.fail(id, reason.clone());
+			if let Some(flow_id) = self.ephemeral_subscription_flows.read().get(id) {
+				by_worker.entry(self.worker_index(*flow_id)).or_default().push(*flow_id);
+			}
+		}
+		for (index, flow_ids) in by_worker {
+			let Some(flow_id) = flow_ids.first().copied() else {
+				continue;
+			};
+			if self.workers[index]
+				.send(EphemeralSubscriptionWorkerMessage::Discard {
+					flow_ids,
+				})
+				.is_err()
+			{
+				self.expect_shutdown(
+					"discard",
+					flow_id,
+					EphemeralSubscriptionId(flow_id.0),
+					"could not be sent its message",
+				);
+			}
+		}
 	}
 
 	#[track_caller]
@@ -161,21 +198,31 @@ impl EphemeralSubscriptionService for EphemeralSubscriptionServiceImpl {
 		&self,
 		flow_dag: FlowDag,
 		ctx: EphemeralSubscriptionContext,
-		_txn: &mut Transaction<'_>,
+		txn: &mut Transaction<'_>,
 	) -> Result<(), ValueError> {
 		let id = ctx.id;
 		let flow_id = flow_dag.id;
+		let owner = ctx.identity;
+		let objects = source_objects(&flow_dag);
 		let held = self.state.store.hold_registrations();
 		self.state.store.register(id);
-		self.state.subscribed.register(id, source_objects(&flow_dag));
+		self.state.subscribed.register(id, objects.iter().copied());
+		self.state.resets.own(id, owner);
 
 		self.register_with_worker(flow_dag, ctx, held).inspect_err(|_| {
 			self.state.store.unregister(&id);
 			self.state.position_tracker.remove(&id);
 			self.state.subscribed.unregister(&id);
+			self.state.resets.disown(&id);
 		})?;
 
 		self.state.ephemeral_subscription_flows.write().insert(id, flow_id);
+		if self.state.resets.happened_after(txn.version(), owner, &objects) {
+			let reason =
+				self.state.store.failure(&id).unwrap_or_else(ephemeral_subscription_catalog_changed);
+			self.unregister_ephemeral_subscription(&id)?;
+			return Err(ValueError(Box::new(reason)));
+		}
 		Ok(())
 	}
 
@@ -183,6 +230,7 @@ impl EphemeralSubscriptionService for EphemeralSubscriptionServiceImpl {
 		let existed = self.state.store.unregister(id);
 		self.state.position_tracker.remove(id);
 		self.state.subscribed.unregister(id);
+		self.state.resets.disown(id);
 
 		if let Some(flow_id) = self.state.ephemeral_subscription_flows.write().remove(id) {
 			let (tx, rx) = mpsc::channel();
@@ -215,6 +263,9 @@ impl EphemeralSubscriptionService for EphemeralSubscriptionServiceImpl {
 		lease: VersionLeaseGuard,
 	) -> Result<HydrateOutcome, HydrateError> {
 		let flow_id = self.resolve_flow_id(sub_id)?;
+		if let Some(reason) = self.state.store.failure(&sub_id) {
+			return Err(HydrateError::Engine(ValueError(Box::new(reason))));
+		}
 
 		let (tx, rx) = mpsc::channel();
 		let reply: Box<dyn FnOnce(Result<HydrateOutcome, HydrateError>) + Send> = Box::new(move |r| {
@@ -238,7 +289,10 @@ impl EphemeralSubscriptionService for EphemeralSubscriptionServiceImpl {
 			self.state.expect_shutdown("hydrate", flow_id, sub_id, "dropped its reply");
 			return Err(HydrateError::Engine(TransactionError::ShuttingDown.into()));
 		};
-		result
+		match self.state.store.failure(&sub_id) {
+			Some(reason) => Err(HydrateError::Engine(ValueError(Box::new(reason)))),
+			None => result,
+		}
 	}
 }
 

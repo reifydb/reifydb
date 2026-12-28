@@ -16,6 +16,7 @@ use reifydb_testing::{
 	flow::rows::{row_values, typed_columns},
 	prelude::*,
 };
+use reifydb_transaction::staged::StagedBatch;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -61,7 +62,12 @@ fn a_live_ephemeral_subscription_carries_rownum_it_never_names() {
 
 	let subsystem = db.subsystem::<EphemeralSubscriptionSubsystem>().expect("subscription subsystem present");
 	let mut seen: Vec<(i32, u64)> = Vec::new();
-	for (_, layout, rows) in subsystem.store().drain(&sub_id, Commits::new(usize::MAX)).into_iter().flatten() {
+	for StagedBatch {
+		layout,
+		rows,
+		..
+	} in subsystem.store().drain(&sub_id, Commits::new(usize::MAX)).into_iter().flatten()
+	{
 		let batch = collect_rows(&layout, &rows).unwrap();
 		assert_eq!(
 			row_numbers(&batch).unwrap().len(),
@@ -103,7 +109,12 @@ fn hydration_carries_rownum_it_never_names() {
 	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
 	let mut seen: Vec<u64> = Vec::new();
-	for (_, layout, rows) in &outcome.batches {
+	for StagedBatch {
+		layout,
+		rows,
+		..
+	} in &outcome.batches
+	{
 		let batch = &collect_rows(&layout, &rows).unwrap();
 		assert_eq!(
 			row_numbers(batch).unwrap().len(),

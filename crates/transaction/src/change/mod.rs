@@ -60,6 +60,7 @@ use crate::{
 };
 
 pub mod entry;
+pub(crate) mod events;
 pub(crate) mod history;
 pub mod operation;
 pub mod relationship;
@@ -403,22 +404,6 @@ pub struct TransactionalCatalogChanges {
 	pub primary_key: Vec<Change<(ObjectId, PrimaryKey)>>,
 
 	pub log: Vec<Operation>,
-}
-
-impl TransactionalCatalogChanges {
-	pub fn has_catalog_changes(&self) -> bool {
-		self.log.iter().any(|operation| {
-			!matches!(
-				operation,
-				Operation::ColumnBlock { .. }
-					| Operation::Test { .. } | Operation::Identity { .. }
-					| Operation::Authentication { .. } | Operation::AuthenticationMethod { .. }
-					| Operation::Role { .. } | Operation::GrantedRole { .. }
-					| Operation::IdentityAttribute { .. }
-					| Operation::IdentityAttributeValue { .. }
-			)
-		})
-	}
 }
 
 #[derive(Debug, Clone)]

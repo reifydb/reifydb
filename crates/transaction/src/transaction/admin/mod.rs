@@ -6,7 +6,7 @@ use std::{mem::take, sync::Arc};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::event::{
 	EventBus,
-	catalog::{CatalogChangedEvent, CatalogChangedEventPayload},
+	catalog::{AccessChangedEvent, CatalogChangedEvent},
 };
 use reifydb_model::{
 	common::CommitVersion,
@@ -27,7 +27,7 @@ use tracing::instrument;
 use crate::{
 	TransactionId,
 	accumulator::ChangeAccumulator,
-	change::{RowChange, TransactionalCatalogChanges, TransactionalChanges, entry::OperationType},
+	change::{RowChange, TransactionalCatalogChanges, TransactionalChanges},
 	dictionary::{DictionaryAllocatorRegistry, store::remove_dictionary_entries},
 	error::TransactionError,
 	interceptor::{
@@ -231,19 +231,12 @@ impl AdminTransaction {
 					);
 				}
 			} else if catalog_changed {
-				let payloads = filled
-					.source
-					.iter()
-					.filter_map(|change| match (change.op, &change.post) {
-						(OperationType::Create, Some(source)) => {
-							Some(CatalogChangedEventPayload::SourceCreated {
-								source: source.clone(),
-							})
-						}
-						_ => None,
-					})
-					.collect();
-				event_bus.emit(CatalogChangedEvent::new(version, payloads));
+				event_bus.emit(CatalogChangedEvent::new(version, filled.catalog_payloads()));
+			}
+			if version.0 != 0
+				&& let Some(scope) = filled.access_scope()
+			{
+				event_bus.emit(AccessChangedEvent::new(version, scope));
 			}
 		})?;
 		let changes =

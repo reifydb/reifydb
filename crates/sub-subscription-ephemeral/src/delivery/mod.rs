@@ -3,8 +3,9 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_model::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedCommit};
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_runtime::sync::mutex::Mutex;
+use reifydb_transaction::staged::StagedCommit;
 
 use crate::store::EphemeralSubscriptionStore;
 

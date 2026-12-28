@@ -169,6 +169,8 @@ pub use reifydb_wal::{error::WalError, sync::WalMode};
 #[cfg(feature = "testing")]
 pub use crate::builder::{DatabaseOptions, build_database, database_builder};
 #[cfg(feature = "sub_flow")]
+pub use crate::database::ephemeral_subscribe::ephemeral_subscribe_on;
+#[cfg(feature = "sub_flow")]
 pub use crate::durable_consume::{
 	DurableAcknowledge, DurableConsumeOptions, DurableConsumer, DurableMark, DurableRecord,
 };

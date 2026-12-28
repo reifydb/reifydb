@@ -26,6 +26,7 @@ pub struct GraphqlError {
 	pub message: String,
 	pub locations: Vec<Pos>,
 	pub path: Vec<PathPart>,
+	pub code: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,7 +50,7 @@ pub struct GraphqlResponse {
 }
 
 impl GraphqlResponse {
-	fn without_data(outcome: Outcome, message: String, locations: Vec<Pos>) -> Self {
+	pub(crate) fn without_data(outcome: Outcome, message: String, locations: Vec<Pos>) -> Self {
 		Self {
 			outcome,
 			data: None,
@@ -57,6 +58,7 @@ impl GraphqlResponse {
 				message,
 				locations,
 				path: Vec::new(),
+				code: None,
 			}],
 			errors_left_out: 0,
 		}
@@ -91,6 +93,11 @@ impl GraphqlResponse {
 
 	pub fn too_long(bytes_max: usize) -> Self {
 		Self::without_data(Outcome::Refused, format!("the query is longer than {bytes_max} bytes"), Vec::new())
+	}
+
+	pub fn too_many_operations(operations_max: usize) -> Self {
+		let message = format!("at most {operations_max} operations can run at once on one connection");
+		Self::without_data(Outcome::Refused, message, Vec::new())
 	}
 
 	pub fn unavailable() -> Self {
@@ -159,6 +166,7 @@ impl From<RqlGraphqlError> for GraphqlResponse {
 			message: fault.message,
 			locations: fault.positions,
 			path: Vec::new(),
+			code: None,
 		});
 		Self {
 			outcome: Outcome::Refused,
@@ -236,17 +244,18 @@ impl Found {
 					message: error.to_string(),
 					locations: vec![*pos],
 					path: self.path.clone(),
+					code: None,
 				});
 			}
 		}
 	}
 }
 
-fn write_text(out: &mut String, text: &str) {
+pub(crate) fn write_text(out: &mut String, text: &str) {
 	out.push_str(&to_string(text).expect("a text is always valid JSON"));
 }
 
-fn write_list<T>(out: &mut String, items: &[T], write_item: impl Fn(&mut String, &T)) {
+pub(crate) fn write_list<T>(out: &mut String, items: &[T], write_item: impl Fn(&mut String, &T)) {
 	out.push('[');
 	for (index, item) in items.iter().enumerate() {
 		if index > 0 {
@@ -292,12 +301,13 @@ fn write_value(out: &mut String, value: &Value) {
 		| Value::Uint16(_)
 		| Value::Float32(_)
 		| Value::Float64(_) => write!(out, "{value}").unwrap(),
+		Value::List(items, _) => write_list(out, items, write_value),
 		Value::Duration(duration) => write_text(out, &duration.to_iso_string()),
 		other => write_text(out, &other.to_string()),
 	}
 }
 
-fn write_error(out: &mut String, error: &GraphqlError) {
+pub(crate) fn write_error(out: &mut String, error: &GraphqlError) {
 	out.push_str("{\"message\":");
 	write_text(out, &error.message);
 	if !error.locations.is_empty() {
@@ -312,6 +322,11 @@ fn write_error(out: &mut String, error: &GraphqlError) {
 			PathPart::Key(key) => write_text(out, key),
 			PathPart::Index(index) => write!(out, "{index}").unwrap(),
 		});
+	}
+	if let Some(code) = &error.code {
+		out.push_str(",\"extensions\":{\"code\":");
+		write_text(out, code);
+		out.push('}');
 	}
 	out.push('}');
 }

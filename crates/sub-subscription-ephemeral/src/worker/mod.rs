@@ -75,6 +75,10 @@ pub enum EphemeralSubscriptionWorkerMessage {
 		done: WorkerDone,
 	},
 
+	Discard {
+		flow_ids: Vec<FlowId>,
+	},
+
 	Hydrate {
 		sub_id: EphemeralSubscriptionId,
 		flow_id: FlowId,
@@ -193,6 +197,9 @@ impl Actor for EphemeralSubscriptionWorkerActor {
 				EphemeralSubscriptionWorkerMessage::Terminate {
 					done,
 				} => self.handle_terminate(state, done),
+				EphemeralSubscriptionWorkerMessage::Discard {
+					flow_ids,
+				} => self.handle_discard(state, flow_ids),
 				EphemeralSubscriptionWorkerMessage::Hydrate {
 					sub_id,
 					flow_id,
@@ -291,6 +298,14 @@ impl EphemeralSubscriptionWorkerActor {
 		state.flows.remove(&flow_id);
 		state.flow_engine.remove_flow(flow_id);
 		reply();
+	}
+
+	fn handle_discard(&self, state: &mut EphemeralSubscriptionWorkerState, flow_ids: Vec<FlowId>) {
+		for flow_id in flow_ids {
+			if let Some(sub_id) = state.flows.get(&flow_id).map(|flow_state| flow_state.id) {
+				self.discard_flow(state, sub_id, flow_id);
+			}
+		}
 	}
 
 	fn handle_terminate(&self, state: &mut EphemeralSubscriptionWorkerState, done: WorkerDone) {

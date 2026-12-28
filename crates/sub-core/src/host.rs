@@ -30,9 +30,12 @@ pub struct EphemeralSubscribeContext {
 	rows_default: RowsMax,
 	throttle_min: Duration,
 	linger_min: Duration,
+	throttle_max: Duration,
+	linger_max: Duration,
 }
 
 impl EphemeralSubscribeContext {
+	#[allow(clippy::too_many_arguments)]
 	pub fn new(
 		engine: StandardEngine,
 		clock: Clock,
@@ -41,6 +44,8 @@ impl EphemeralSubscribeContext {
 		rows_default: RowsMax,
 		throttle_min: Duration,
 		linger_min: Duration,
+		throttle_max: Duration,
+		linger_max: Duration,
 	) -> Self {
 		Self {
 			engine,
@@ -50,6 +55,8 @@ impl EphemeralSubscribeContext {
 			rows_default,
 			throttle_min,
 			linger_min,
+			throttle_max,
+			linger_max,
 		}
 	}
 
@@ -89,14 +96,14 @@ impl EphemeralSubscribeContext {
 
 	pub fn clamp_throttle(&self, requested: Option<Duration>) -> Duration {
 		match requested {
-			Some(d) if !d.is_zero() => d.max(self.throttle_min),
+			Some(d) if !d.is_zero() => d.max(self.throttle_min).min(self.throttle_max),
 			_ => Duration::zero(),
 		}
 	}
 
 	pub fn clamp_linger(&self, requested: Option<Duration>) -> Duration {
 		match requested {
-			Some(d) if !d.is_zero() => d.max(self.linger_min),
+			Some(d) if !d.is_zero() => d.max(self.linger_min).min(self.linger_max),
 			_ => Duration::zero(),
 		}
 	}

@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{
-	collections::{HashMap, HashSet},
-	slice::from_ref,
-};
+use std::collections::{HashMap, HashSet};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_model::interface::catalog::{
@@ -19,6 +16,7 @@ use crate::schema::{
 	Schema,
 	builtin::{OWN_SCALARS, type_of},
 	catalog::{LeftOut, LeftOutReason, Visibility},
+	changes::{CHANGE_OP, SUBSCRIPTION, change_op_type, change_type, change_type_name, changes_field},
 	names::{TypeNames, field_name, type_name},
 	objects::{Objects, read_field},
 	types::{FieldEntry, FieldOrigin, ObjectId, TypeEntry, TypeShape, TypeSystem},
@@ -40,8 +38,8 @@ pub(crate) struct Candidate {
 }
 
 impl Candidate {
-	pub(crate) fn own_type_names(&self) -> [String; 3] {
-		[self.ty.clone(), format!("{}Where", self.ty), format!("{}OrderBy", self.ty)]
+	pub(crate) fn own_type_names(&self) -> [String; 4] {
+		[self.ty.clone(), format!("{}Where", self.ty), format!("{}OrderBy", self.ty), change_type_name(self)]
 	}
 }
 
@@ -49,6 +47,18 @@ struct Space {
 	namespace: Namespace,
 	field: String,
 	ty: String,
+}
+
+impl Space {
+	fn subscription_type(&self) -> String {
+		format!("{}{SUBSCRIPTION}", self.ty)
+	}
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Root {
+	Query,
+	Subscription,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
@@ -80,17 +90,23 @@ pub(crate) fn build(catalog: &Catalog, tx: &mut Transaction<'_>, visibility: Vis
 	let names = choose_type_names(&mut spaces, &mut objects, &mut left_out);
 	drop_empty(&mut spaces, &objects);
 
-	let mut types = vec![level_type(QUERY, NamespaceId::ROOT, &spaces, &objects, &ambiguous)];
-	types.extend(spaces.iter().map(|space| level_type(&space.ty, space.namespace.id(), &spaces, &objects, &[])));
+	let mut types = level_types(Root::Query, &spaces, &objects, &ambiguous);
 	let content = Objects {
 		visible: &visible,
 		objects: &objects,
 		paths: &paths,
 	};
 	let entries = content.build(catalog, tx, names, &mut types, &mut left_out)?;
+	let subscription = (!objects.is_empty()).then(|| SUBSCRIPTION.to_string());
+	if subscription.is_some() {
+		types.extend(level_types(Root::Subscription, &spaces, &objects, &ambiguous));
+		types.extend(objects.iter().map(change_type));
+		types.push(change_op_type());
+	}
 	let system = TypeSystem {
 		types,
 		query: Some(QUERY.to_string()),
+		subscription,
 		..TypeSystem::default()
 	};
 	Ok(Schema::new(system, entries, left_out))
@@ -291,16 +307,19 @@ fn drop_empty(spaces: &mut Vec<Space>, objects: &[Candidate]) {
 
 fn choose_type_names(spaces: &mut Vec<Space>, objects: &mut Vec<Candidate>, left_out: &mut Vec<LeftOut>) -> TypeNames {
 	let mut names = TypeNames::default();
-	let own = OWN_SCALARS.iter().map(|(name, _)| *name).chain([QUERY, ORDER_DIRECTION]);
+	let own = OWN_SCALARS.iter().map(|(name, _)| *name).chain([QUERY, ORDER_DIRECTION, SUBSCRIPTION, CHANGE_OP]);
 	names.take(&own.map(String::from).collect::<Vec<_>>());
 	for space in spaces.iter_mut() {
 		space.ty = type_name(space.namespace.name(), "");
-		if !names.take(from_ref(&space.ty)) {
+		let own = [space.ty.clone(), space.subscription_type()];
+		if let Some(taken) = names.find_taken(&own) {
 			space.field.clear();
 			left_out.push(LeftOut {
 				object: space.namespace.name().to_string(),
-				reason: LeftOutReason::TypeNameTaken(space.ty.clone()),
+				reason: LeftOutReason::TypeNameTaken(taken),
 			});
+		} else {
+			names.take(&own);
 		}
 	}
 	drop_unreachable(spaces, objects);
@@ -325,7 +344,27 @@ fn choose_type_names(spaces: &mut Vec<Space>, objects: &mut Vec<Candidate>, left
 	names
 }
 
+fn level_types(root: Root, spaces: &[Space], objects: &[Candidate], ambiguous: &[String]) -> Vec<TypeEntry> {
+	let name = match root {
+		Root::Query => QUERY,
+		Root::Subscription => SUBSCRIPTION,
+	};
+	let mut types = vec![level_type(root, name, NamespaceId::ROOT, spaces, objects, ambiguous)];
+	types.extend(spaces
+		.iter()
+		.map(|space| level_type(root, &space_type(root, space), space.namespace.id(), spaces, objects, &[])));
+	types
+}
+
+fn space_type(root: Root, space: &Space) -> String {
+	match root {
+		Root::Query => space.ty.clone(),
+		Root::Subscription => space.subscription_type(),
+	}
+}
+
 fn level_type(
+	root: Root,
 	name: &str,
 	level: NamespaceId,
 	spaces: &[Space],
@@ -336,7 +375,7 @@ fn level_type(
 		name: space.field.clone(),
 		description: None,
 		arguments: Vec::new(),
-		ty: type_of(&format!("{}!", space.ty)),
+		ty: type_of(&format!("{}!", space_type(root, space))),
 		deprecated: None,
 		origin: FieldOrigin::Namespace,
 	});
@@ -344,8 +383,10 @@ fn level_type(
 		NamespaceId::ROOT => NamespaceId::DEFAULT,
 		_ => level,
 	};
-	let reads = objects.iter().enumerate().filter(|(_, object)| object.namespace == own).map(|(index, object)| {
-		read_field(&object.field, &object.ty, true, FieldOrigin::Object(ObjectId(index)))
+	let own_objects = objects.iter().enumerate().filter(|(_, object)| object.namespace == own);
+	let reads = own_objects.map(|(index, object)| match root {
+		Root::Query => read_field(&object.field, &object.ty, true, FieldOrigin::Object(ObjectId(index))),
+		Root::Subscription => changes_field(object, ObjectId(index)),
 	});
 	let unclear = ambiguous.iter().map(|name| FieldEntry {
 		name: name.clone(),

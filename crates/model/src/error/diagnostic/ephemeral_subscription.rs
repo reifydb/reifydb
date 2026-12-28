@@ -115,3 +115,48 @@ pub fn single_query_required() -> Diagnostic {
 		operator_chain: None,
 	}
 }
+
+pub fn ephemeral_subscription_catalog_changed() -> Diagnostic {
+	Diagnostic {
+		code: "ESUBS_011".to_string(),
+		rql: None,
+		message: "the subscription ended because the catalog or a policy changed".to_string(),
+		fragment: Fragment::None,
+		label: None,
+		help: Some("subscribe again to continue under the new rules".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub fn ephemeral_subscription_access_changed() -> Diagnostic {
+	Diagnostic {
+		code: "ESUBS_012".to_string(),
+		rql: None,
+		message: "the subscription ended because the roles or attributes of its user changed".to_string(),
+		fragment: Fragment::None,
+		label: None,
+		help: Some("subscribe again to continue with the new rights".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub fn ephemeral_subscription_reader_lagged() -> Diagnostic {
+	Diagnostic {
+		code: "ESUBS_013".to_string(),
+		rql: None,
+		message: "the subscription ended because the server fell behind and changes were lost".to_string(),
+		fragment: Fragment::None,
+		label: None,
+		help: Some("subscribe again to start from the current rows".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}

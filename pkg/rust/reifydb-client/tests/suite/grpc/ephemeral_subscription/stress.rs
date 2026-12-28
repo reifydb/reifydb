@@ -46,6 +46,9 @@ fn test_many_ephemeral_subscriptions_single_client() {
 		for i in 0..NUM_SUBS {
 			let table = unique_table_name(&format!("stress_{}", i));
 			create_test_table(&client, &table, &[("id", "int32")]).await.unwrap();
+			tables.push(table);
+		}
+		for table in &tables {
 			let sub = client
 				.ephemeral_subscribe(&[EphemeralSubscribeItem::new(
 					&format!("from test::{}", table),
@@ -55,7 +58,6 @@ fn test_many_ephemeral_subscriptions_single_client() {
 				.unwrap()
 				.remove(0);
 			subs.push(sub);
-			tables.push(table);
 		}
 
 		for table in &tables {

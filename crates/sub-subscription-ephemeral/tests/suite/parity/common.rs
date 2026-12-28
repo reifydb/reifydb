@@ -13,14 +13,9 @@ use rand::{RngExt, SeedableRng, rngs::StdRng};
 use reifydb::Params;
 use reifydb_codec::row::{layout::RowLayout, view::Row as EncodedRow};
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
-use reifydb_model::interface::{
-	catalog::{
-		ephemeral_subscription::{
-			EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows,
-		},
-		id::ephemeral_subscription::EphemeralSubscriptionId,
-	},
-	change::StagedBatch,
+use reifydb_model::interface::catalog::{
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows},
+	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_sub_subscription_ephemeral::{store::commits::Commits, subsystem::EphemeralSubscriptionSubsystem};
 use reifydb_testing::{
@@ -28,6 +23,7 @@ use reifydb_testing::{
 	flow::rows::{row_values, typed_columns},
 	prelude::*,
 };
+use reifydb_transaction::staged::StagedBatch;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -117,7 +113,13 @@ pub fn normalize(batches: Vec<StagedBatch>) -> Vec<(i32, i32, i64)> {
 	// For subscriptions that preserve the source schema: replays each batch's op (Insert, Update, Remove)
 	// against a RowNumber-keyed map to reduce the diff sequence to the final sink state.
 	let mut state: BTreeMap<RowNumber, (i32, i32, i64)> = BTreeMap::new();
-	for (op, layout, rows) in batches {
+	for StagedBatch {
+		op,
+		layout,
+		rows,
+		..
+	} in batches
+	{
 		let cols = collect_rows(&layout, &rows).unwrap();
 		let id_col = column_values(&cols, "id").unwrap();
 		let qty_col = column_values(&cols, "qty").unwrap();
@@ -163,7 +165,12 @@ pub fn normalize_aggregated(batches: Vec<StagedBatch>) -> Vec<Vec<(String, Strin
 	// For output schemas that are not (id, qty, ts_ms): captures every column as (name, debug value) so the
 	// comparison works whatever shape the operator emits.
 	let mut out: Vec<Vec<(String, String)>> = Vec::new();
-	for (_, layout, rows) in batches {
+	for StagedBatch {
+		layout,
+		rows,
+		..
+	} in batches
+	{
 		let cols = collect_rows(&layout, &rows).unwrap();
 		let mut row_records: Vec<Vec<(String, String)>> = vec![Vec::new(); cols.num_rows()];
 		for (name, _, values) in &cols.columns {
@@ -262,7 +269,13 @@ pub fn announced_enters(batches: &[StagedBatch]) -> Vec<i32> {
 
 fn announced_ids(batches: &[StagedBatch], want_op: ChangeOp) -> Vec<i32> {
 	let mut out: Vec<i32> = Vec::new();
-	for (op, layout, rows) in batches {
+	for StagedBatch {
+		op,
+		layout,
+		rows,
+		..
+	} in batches
+	{
 		let cols = &collect_rows(&layout, &rows).unwrap();
 		if *op != want_op {
 			continue;

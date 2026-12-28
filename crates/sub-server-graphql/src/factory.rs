@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use axum::http::HeaderValue;
 use reifydb_auth::service::AuthService;
 use reifydb_core::{interface::WithEventBus, util::ioc::IocContainer};
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine::{engine::StandardEngine, ephemeral_subscription::EphemeralSubscriptionServiceRef};
 use reifydb_model::internal_error;
 use reifydb_runtime::{
 	actor::system::ActorSpawner,
@@ -15,17 +17,21 @@ use reifydb_sub_server::{
 	interceptor::RequestInterceptorChain,
 	state::{AppState, StateConfig},
 };
+use reifydb_sub_subscription_ephemeral::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore};
 use reifydb_value::{
 	error::ValueError,
 	value::{duration::Duration, server::connections::Connections},
 };
-use tokio::runtime::Handle;
+use tokio::{runtime::Handle, sync::watch};
 
 use crate::{
 	schema::SchemaCache,
 	state::{GraphqlLimits, GraphqlServerState},
 	subsystem::GraphqlSubsystem,
+	ws::sink::GraphqlSubscriptionRegistry,
 };
+
+const POLL_BATCH_SIZE: usize = 100;
 
 pub struct GraphqlConfigurator {
 	pub(crate) bind_addr: Option<String>,
@@ -34,6 +40,7 @@ pub struct GraphqlConfigurator {
 	pub(crate) limits: GraphqlLimits,
 	pub(crate) graphiql: bool,
 	pub(crate) origins: Vec<String>,
+	pub(crate) keepalive_interval: Duration,
 }
 
 impl Default for GraphqlConfigurator {
@@ -51,6 +58,7 @@ impl GraphqlConfigurator {
 			limits: GraphqlLimits::default(),
 			graphiql: false,
 			origins: Vec::new(),
+			keepalive_interval: Duration::from_seconds(30).unwrap(),
 		}
 	}
 
@@ -89,6 +97,26 @@ impl GraphqlConfigurator {
 		self
 	}
 
+	pub fn operations_max(mut self, max: usize) -> Self {
+		self.limits.operations_max = max;
+		self
+	}
+
+	pub fn waiting_commits_max(mut self, max: usize) -> Self {
+		self.limits.queue.commits_max = max;
+		self
+	}
+
+	pub fn waiting_time_max(mut self, max: Duration) -> Self {
+		self.limits.queue.wait_max = max;
+		self
+	}
+
+	pub fn keepalive_interval(mut self, interval: Duration) -> Self {
+		self.keepalive_interval = interval;
+		self
+	}
+
 	pub fn graphiql(mut self, enabled: bool) -> Self {
 		self.graphiql = enabled;
 		self
@@ -123,7 +151,18 @@ impl SubsystemFactory for GraphqlSubsystemFactory {
 		engine.event_bus().register(schemas.clone());
 		let config = StateConfig::new()
 			.query_timeout(configured.query_timeout)
-			.connections_max(configured.connections_max);
+			.connections_max(configured.connections_max)
+			.keepalive_interval(configured.keepalive_interval);
+		let clock = ioc.resolve::<Clock>()?;
+		let (shutdown_tx, shutdown) = watch::channel(false);
+		let poller = match ioc.resolve::<Arc<EphemeralSubscriptionStore>>() {
+			Ok(store) => Some(Arc::new(StoreBackedPoller::new(
+				store,
+				ioc.resolve::<EphemeralSubscriptionServiceRef>()?,
+				POLL_BATCH_SIZE,
+			))),
+			Err(_) => None,
+		};
 		let state = GraphqlServerState {
 			state: AppState::new(
 				ioc.resolve::<ActorSpawner>()?,
@@ -131,16 +170,18 @@ impl SubsystemFactory for GraphqlSubsystemFactory {
 				ioc.resolve::<AuthService>()?,
 				config,
 				ioc.resolve::<RequestInterceptorChain>().unwrap_or_default(),
-				ioc.resolve::<Clock>()?,
+				clock.clone(),
 				ioc.resolve::<Rng>()?,
 			),
 			schemas,
 			limits: configured.limits,
 			graphiql: configured.graphiql,
 			origins: parse_origins(&configured.origins)?,
+			registry: Arc::new(GraphqlSubscriptionRegistry::new(clock)),
+			shutdown,
 		};
 		let handle = ioc.resolve::<Handle>()?;
-		Ok(Box::new(GraphqlSubsystem::new(configured.bind_addr, state, handle)?))
+		Ok(Box::new(GraphqlSubsystem::new(configured.bind_addr, state, handle, shutdown_tx, poller)?))
 	}
 }
 

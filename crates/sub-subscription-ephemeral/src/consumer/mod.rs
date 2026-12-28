@@ -11,7 +11,10 @@ use reifydb_engine::{
 	engine::StandardEngine,
 	lift::{entry_lifted_objects, lift_entry_changes},
 };
-use reifydb_model::{common::CommitVersion, interface::change::Change, internal_error};
+use reifydb_model::{
+	common::CommitVersion, error::diagnostic::ephemeral_subscription::ephemeral_subscription_reader_lagged,
+	interface::change::Change, internal_error,
+};
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSpawner},
 	sync::mutex::Mutex,
@@ -173,7 +176,7 @@ impl EphemeralSubscriptionCommitLogConsumer {
 			"subscription reader fell behind the commit queue; terminating all subscriptions, clients must resubscribe"
 		);
 		for subscription in &ephemeral_subscriptions {
-			self.store.unregister(subscription);
+			self.store.fail(subscription, ephemeral_subscription_reader_lagged());
 			self.subscribed.unregister(subscription);
 		}
 

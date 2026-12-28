@@ -32,6 +32,7 @@ pub(crate) mod marker;
 pub mod multi;
 pub mod queue;
 pub mod single;
+pub mod staged;
 pub mod transaction;
 pub mod wal;
 pub mod watermark;

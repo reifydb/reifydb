@@ -3,9 +3,9 @@
 
 use std::{mem, sync::Arc};
 
-use reifydb_codec::frame::Frame;
-use reifydb_model::interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedCommit};
+use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
+use reifydb_transaction::staged::StagedCommit;
 use reifydb_value::{error::Diagnostic, value::duration::Duration};
 use tokio::sync::Notify;
 use tracing::{instrument, warn};
@@ -28,16 +28,7 @@ impl<S: WireSink> EphemeralSubscriptionDelivery for EphemeralSubscriptionRegistr
 			buffer.push(commit);
 			return DeliveryResult::Delivered;
 		}
-		let now = self.clock.now().to_millis();
-		for (op, layout, rows) in commit {
-			let frame = Frame::new(&layout, rows).unwrap_or_else(|error| {
-				panic!(
-					"subscription {} staged rows do not collect into a frame: {error}",
-					ephemeral_subscription_id.0
-				)
-			});
-			state.pending.push(frame.with_op(op), now);
-		}
+		state.pending.push(commit, self.clock.now().to_millis());
 		DeliveryResult::Delivered
 	}
 

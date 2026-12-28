@@ -7,6 +7,7 @@ use std::{
 };
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_transaction::staged::{StagedBatch, StagedCommit};
 use reifydb_value::value::{
 	Value,
 	change_op::ChangeOp,
@@ -28,7 +29,12 @@ fn stage(id: EphemeralSubscriptionId, values: &[u8]) -> HashMap<EphemeralSubscri
 			.copied()
 			.map(|v| {
 				let (layout, rows) = test_columns(v);
-				vec![(ChangeOp::Insert, layout, rows)]
+				vec![StagedBatch {
+					op: ChangeOp::Insert,
+					layout,
+					rows,
+					lease: None,
+				}]
 			})
 			.collect(),
 	);

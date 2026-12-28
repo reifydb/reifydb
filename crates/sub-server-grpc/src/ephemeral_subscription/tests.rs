@@ -13,6 +13,7 @@ use reifydb_runtime::context::{
 };
 use reifydb_sub_core::registry::PromoteResult;
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
+use reifydb_transaction::staged::StagedBatch;
 use reifydb_value::value::{
 	Value,
 	change_op::ChangeOp,
@@ -31,7 +32,15 @@ fn deliver(
 	columns: (RowLayout, Vec<Row>),
 ) -> DeliveryResult {
 	let (layout, rows) = columns;
-	registry.try_deliver(id, vec![(op, Arc::new(layout), rows)])
+	registry.try_deliver(
+		id,
+		vec![StagedBatch {
+			op,
+			layout: Arc::new(layout),
+			rows,
+			lease: None,
+		}],
+	)
 }
 
 type Events = mpsc::UnboundedReceiver<Result<EphemeralSubscriptionEvent, Status>>;
@@ -115,7 +124,7 @@ async fn test_push_frames_for_remote_ephemeral_subscription() {
 	let sub_remote = EphemeralSubscriptionId(42);
 	registry.ephemeral_subscribe_remote(sub_remote, connection_id, sink, WireFormat::Rbcf);
 
-	let frames = vec![frame_from_rows(single_int_columns("v", 99))];
+	let frames = vec![frame_from_rows(single_int_columns("v", 99)).with_op(ChangeOp::Insert)];
 	assert!(registry.push_frames(sub_remote, frames));
 
 	registry.flush();
@@ -133,7 +142,7 @@ async fn closing_a_remote_ephemeral_subscription_sends_its_pending_change_then_t
 	let (registry, connection_id, sink, mut rx) = registry_with_sink();
 	let sub = EphemeralSubscriptionId(123);
 	registry.ephemeral_subscribe_remote(sub, connection_id, sink, WireFormat::Rbcf);
-	assert!(registry.push_frames(sub, vec![frame_from_rows(single_int_columns("v", 1))]));
+	assert!(registry.push_frames(sub, vec![frame_from_rows(single_int_columns("v", 1)).with_op(ChangeOp::Insert)]));
 
 	assert!(registry.close(sub));
 

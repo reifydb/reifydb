@@ -48,6 +48,14 @@ pub(crate) struct Table {
 }
 
 impl Table {
+	#[cfg(not(reifydb_single_threaded))]
+	pub(crate) fn new(columns: HashMap<String, usize>, rows: Vec<Vec<Value>>) -> Self {
+		Self {
+			columns,
+			rows,
+		}
+	}
+
 	pub(crate) fn value(&self, row: usize, column: &str) -> &Value {
 		&self.rows[row][self.columns[column]]
 	}

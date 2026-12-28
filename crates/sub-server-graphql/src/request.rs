@@ -108,15 +108,15 @@ fn malformed(parameter: &'static str, expected: &'static str) -> BodyError {
 	}
 }
 
-fn is_null(raw: &RawValue) -> bool {
+pub(crate) fn is_null(raw: &RawValue) -> bool {
 	raw.get() == "null"
 }
 
-fn text_of(raw: &RawValue) -> Option<String> {
+pub(crate) fn text_of(raw: &RawValue) -> Option<String> {
 	from_str(raw.get()).ok()
 }
 
-fn members(raw: &RawValue) -> Option<Vec<(String, &RawValue)>> {
+pub(crate) fn members(raw: &RawValue) -> Option<Vec<(String, &RawValue)>> {
 	from_str::<Members<'_>>(raw.get()).ok().map(|members| members.0)
 }
 

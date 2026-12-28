@@ -398,6 +398,8 @@ prost = { version = "=0.14.4" }
 async-trait = { version = "=0.1.92" }
 
 axum = { version = "=0.8.9" }
+hyper = { version = "=1.11.1", features = ["server", "http1"] }
+hyper-util = { version = "=0.1.21", features = ["tokio"] }
 percent-encoding = { version = "=2.3.2" }
 reqwest = { version = "=0.13.5", default-features = false, features = ["json"] }
 rustls = { version = "=0.23.45", default-features = false, features = ["ring", "std", "tls12"] }

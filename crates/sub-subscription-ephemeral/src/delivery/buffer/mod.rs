@@ -10,7 +10,11 @@ use std::{
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::interface::{
 	catalog::ephemeral_subscription::EphemeralSubscriptionRows,
-	change::{Change, Diff, StagedCommit},
+	change::{Change, Diff},
+};
+use reifydb_transaction::{
+	multi::lease::VersionLeaseGuard,
+	staged::{StagedBatch, StagedCommit},
 };
 use reifydb_value::value::{
 	change_op::ChangeOp,
@@ -70,6 +74,7 @@ pub enum RowsEvent {
 #[derive(Debug)]
 pub struct SubscriptionBuffer {
 	commit: CommitRows,
+	version: Option<VersionLeaseGuard>,
 	held: Held,
 }
 
@@ -109,6 +114,7 @@ impl SubscriptionBuffer {
 		};
 		Self {
 			commit: CommitRows::default(),
+			version: None,
 			held,
 		}
 	}
@@ -117,15 +123,31 @@ impl SubscriptionBuffer {
 		self.commit = commit;
 	}
 
+	pub fn hold_version(&mut self, lease: VersionLeaseGuard) {
+		self.version = Some(lease);
+	}
+
+	pub fn release_version(&mut self) {
+		self.version = None;
+	}
+
 	pub fn apply(&mut self, events: Vec<RowsEvent>) -> StagedCommit {
-		match &mut self.held {
+		let staged = match &mut self.held {
 			Held::Starting(start) => {
 				start.apply(events);
 				StagedCommit::new()
 			}
 			Held::Limited(limited) => limited.apply(&self.commit, events),
 			Held::Unlimited(held) => follow(held, events),
+		};
+		self.at_version(staged)
+	}
+
+	fn at_version(&self, mut commit: StagedCommit) -> StagedCommit {
+		for batch in &mut commit {
+			batch.lease = self.version.clone();
 		}
+		commit
 	}
 
 	pub fn start_is_full(&self) -> bool {
@@ -147,7 +169,7 @@ impl SubscriptionBuffer {
 			limited.hold(row);
 		}
 		self.held = Held::Limited(limited);
-		commit
+		self.at_version(commit)
 	}
 
 	pub fn held(&self) -> usize {
@@ -292,12 +314,18 @@ fn follow(held: &mut HashSet<RowNumber>, events: Vec<RowsEvent>) -> StagedCommit
 
 fn stage(commit: &mut StagedCommit, op: ChangeOp, row: &HeldRow) {
 	match commit.last_mut() {
-		Some((last, layout, rows))
-			if *last == op && (Arc::ptr_eq(layout, &row.layout) || **layout == *row.layout) =>
+		Some(batch)
+			if batch.op == op
+				&& (Arc::ptr_eq(&batch.layout, &row.layout) || *batch.layout == *row.layout) =>
 		{
-			rows.push(row.row.clone())
+			batch.rows.push(row.row.clone())
 		}
-		_ => commit.push((op, row.layout.clone(), vec![row.row.clone()])),
+		_ => commit.push(StagedBatch {
+			op,
+			layout: row.layout.clone(),
+			rows: vec![row.row.clone()],
+			lease: None,
+		}),
 	}
 }
 

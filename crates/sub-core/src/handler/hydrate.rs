@@ -3,13 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
 use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease};
-use reifydb_model::{
-	common::CommitVersion,
-	interface::{catalog::id::ephemeral_subscription::EphemeralSubscriptionId, change::StagedCommit},
-};
-use reifydb_transaction::multi::lease::VersionLeaseGuard;
+use reifydb_model::{common::CommitVersion, interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId};
+use reifydb_transaction::{multi::lease::VersionLeaseGuard, staged::StagedCommit};
 use reifydb_value::{
 	error::ValueError,
 	value::{duration::Duration, identity::IdentityId},
@@ -131,7 +127,7 @@ async fn run_ephemeral_subscription_hydrate<S: WireSink>(
 	};
 
 	if !batches.is_empty() {
-		let row_count: usize = batches.iter().map(|(_, _, rows)| rows.len()).sum();
+		let row_count: usize = batches.iter().map(|batch| batch.rows.len()).sum();
 		debug!(
 			ephemeral_subscription_id = ephemeral_subscription_id.0,
 			version = version.0,
@@ -139,11 +135,7 @@ async fn run_ephemeral_subscription_hydrate<S: WireSink>(
 			row_count = row_count,
 			"hydrate completed"
 		);
-		let frames: Vec<Frame> = batches
-			.into_iter()
-			.map(|(op, layout, rows)| Ok(Frame::new(&layout, rows)?.with_op(op)))
-			.collect::<Result<_, ValueError>>()?;
-		match sink.send_change(format, vec![(ephemeral_subscription_id, frames)]) {
+		match sink.send_change(format, vec![(ephemeral_subscription_id, vec![batches])]) {
 			ChangeDelivery::Delivered {
 				failed,
 			} if failed.contains(&ephemeral_subscription_id) => {

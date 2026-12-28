@@ -14,6 +14,7 @@ use reifydb_runtime::context::{
 };
 use reifydb_sub_core::registry::PromoteResult;
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
+use reifydb_transaction::staged::StagedBatch;
 use reifydb_value::value::{
 	Value,
 	change_op::ChangeOp,
@@ -33,7 +34,15 @@ fn deliver(
 	columns: (RowLayout, Vec<Row>),
 ) -> DeliveryResult {
 	let (layout, rows) = columns;
-	registry.try_deliver(id, vec![(op, Arc::new(layout), rows)])
+	registry.try_deliver(
+		id,
+		vec![StagedBatch {
+			op,
+			layout: Arc::new(layout),
+			rows,
+			lease: None,
+		}],
+	)
 }
 
 fn test_clock_and_rng() -> (MockClock, Clock, Rng) {
@@ -74,7 +83,10 @@ fn encode_one(
 	columns: (RowLayout, Vec<Row>),
 	format: WireFormat,
 ) -> PushMessage {
-	let (message, failed) = encode_entries(format, vec![(sub_id, vec![frame_from_rows(columns).with_op(op)])]);
+	let (message, failed) = encode_entries(
+		format,
+		vec![(sub_id, vec![vec![StagedBatch::from_frame(frame_from_rows(columns).with_op(op)).unwrap()]])],
+	);
 	assert!(failed.is_empty(), "a well formed change must encode");
 	message.expect("one encoded entry yields one push")
 }

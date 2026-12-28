@@ -23,9 +23,10 @@ use reifydb_testing::engine::TestEngine;
 use reifydb_value::{params::Params, value::duration::Duration};
 
 use super::*;
-use crate::store::store_capacity::StoreCapacity;
+use crate::{reset::Resets, store::store_capacity::StoreCapacity};
 
 mod os_threads;
+mod overtaken;
 
 const SUBSCRIPTION: EphemeralSubscriptionId = EphemeralSubscriptionId(4242);
 const WORKER: &str = "subscription-worker-0";
@@ -59,6 +60,7 @@ fn fixture(t: &TestEngine, spawner: ActorSpawner) -> Fixture {
 		position_tracker: EphemeralSubscriptionPositionTracker::new(),
 		subscribed: EphemeralSubscribedObjects::new(),
 		spawner,
+		resets: Resets::default(),
 	});
 	Fixture {
 		service: EphemeralSubscriptionServiceImpl {

@@ -12,14 +12,9 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError};
-use reifydb_model::interface::{
-	catalog::{
-		ephemeral_subscription::{
-			EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows,
-		},
-		id::ephemeral_subscription::EphemeralSubscriptionId,
-	},
-	change::StagedBatch,
+use reifydb_model::interface::catalog::{
+	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows},
+	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_sub_subscription_ephemeral::{store::commits::Commits, subsystem::EphemeralSubscriptionSubsystem};
 use reifydb_testing::{
@@ -27,7 +22,7 @@ use reifydb_testing::{
 	flow::rows::{row_values, typed_columns},
 	prelude::*,
 };
-use reifydb_transaction::multi::lease::VersionLeaseGuard;
+use reifydb_transaction::{multi::lease::VersionLeaseGuard, staged::StagedBatch};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -109,7 +104,7 @@ fn hydrate_returns_existing_rows_at_pinned_version() {
 
 	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
-	let total_rows: usize = outcome.batches.iter().map(|(_, _, rows)| rows.len()).sum();
+	let total_rows: usize = outcome.batches.iter().map(|batch| batch.rows.len()).sum();
 	assert_eq!(total_rows, 3, "snapshot should contain 3 seeded rows");
 }
 
@@ -136,7 +131,7 @@ fn hydrate_500_rows_stages_scan_frame_batches_not_one_per_row() {
 
 	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
-	let total_rows: usize = outcome.batches.iter().map(|(_, _, rows)| rows.len()).sum();
+	let total_rows: usize = outcome.batches.iter().map(|batch| batch.rows.len()).sum();
 	assert_eq!(total_rows, ROWS_BATCHED, "batching must not drop or duplicate snapshot rows");
 
 	assert!(
@@ -162,7 +157,7 @@ fn hydrate_delivers_every_row_of_a_snapshot_larger_than_the_delivery_ring() {
 
 	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
-	let total_rows: usize = outcome.batches.iter().map(|(_, _, rows)| rows.len()).sum();
+	let total_rows: usize = outcome.batches.iter().map(|batch| batch.rows.len()).sum();
 	assert_eq!(total_rows, ROWS_RING, "snapshot must carry every row the query returned, not the ring's last 1024");
 }
 
@@ -176,7 +171,12 @@ fn seed_backdated(db: &TestDb, table: &str, rows: &[(i32, u64)]) {
 
 fn announced_ids(batches: &[StagedBatch]) -> Vec<i32> {
 	let mut out = Vec::new();
-	for (_, layout, rows) in batches {
+	for StagedBatch {
+		layout,
+		rows,
+		..
+	} in batches
+	{
 		let batch = &collect_rows(&layout, &rows).unwrap();
 		let id_col = column_values(batch, "id").unwrap().expect("id column");
 		for row_idx in 0..batch.num_rows() {
@@ -240,7 +240,11 @@ fn hydrate_snapshot_announces_enters_only() {
 
 	let outcome = sub_service.hydrate(sub_id, IdentityId::root(), lease).expect("hydrate succeeds");
 
-	for (op, _, _) in &outcome.batches {
+	for StagedBatch {
+		op,
+		..
+	} in &outcome.batches
+	{
 		assert_eq!(*op, ChangeOp::Enter, "hydration snapshot must announce enters only, saw op={:?}", op);
 	}
 }
@@ -261,7 +265,13 @@ fn hydrate_never_announces_a_remove_for_a_row_it_did_not_announce() {
 
 	let mut announced: HashSet<u64> = HashSet::new();
 	let mut seen = 0usize;
-	for (op, layout, rows) in &outcome.batches {
+	for StagedBatch {
+		op,
+		layout,
+		rows,
+		..
+	} in &outcome.batches
+	{
 		let batch = &collect_rows(&layout, &rows).unwrap();
 		let row_numbers = row_numbers(batch).unwrap();
 		assert_eq!(
@@ -369,10 +379,15 @@ fn hydrate_applies_the_filter_before_the_take() {
 		.hydrate(sub_id, IdentityId::root(), lease)
 		.expect("hydrate succeeds at cap=5 (matches TAKE 5)");
 
-	let total_rows: usize = outcome.batches.iter().map(|(_, _, rows)| rows.len()).sum();
+	let total_rows: usize = outcome.batches.iter().map(|batch| batch.rows.len()).sum();
 	assert!(total_rows > 0, "snapshot must deliver at least one filtered row");
 
-	for (_, layout, rows) in &outcome.batches {
+	for StagedBatch {
+		layout,
+		rows,
+		..
+	} in &outcome.batches
+	{
 		let cols = &collect_rows(&layout, &rows).unwrap();
 		let kind_col = column_values(cols, "kind").unwrap().expect("kind column present");
 		for i in 0..cols.num_rows() {
@@ -500,7 +515,7 @@ fn drain_live(db: &TestDb, sub_id: EphemeralSubscriptionId) -> Vec<StagedBatch> 
 }
 
 fn ids_with_op(batches: &[StagedBatch], want: ChangeOp) -> Vec<i32> {
-	let only: Vec<StagedBatch> = batches.iter().filter(|(op, _, _)| *op == want).cloned().collect();
+	let only: Vec<StagedBatch> = batches.iter().filter(|batch| batch.op == want).cloned().collect();
 	announced_ids(&only)
 }
 

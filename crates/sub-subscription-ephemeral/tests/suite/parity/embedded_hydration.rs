@@ -5,9 +5,10 @@ use std::thread;
 
 use reifydb::{EphemeralSubscription, Params};
 use reifydb_codec::frame::Frame;
-use reifydb_model::interface::{catalog::ephemeral_subscription::EphemeralSubscriptionRows, change::StagedBatch};
+use reifydb_model::interface::catalog::ephemeral_subscription::EphemeralSubscriptionRows;
 use reifydb_runtime::context::clock::Clock;
 use reifydb_testing::db::TestDb;
+use reifydb_transaction::staged::StagedBatch;
 use reifydb_value::value::{
 	change_op::ChangeOp, duration::Duration, ephemeral_subscription::hydrate_rows::HydrateRows,
 };
@@ -57,7 +58,14 @@ fn drain_collect(sub: &EphemeralSubscription) -> Vec<StagedBatch> {
 	}
 	// The op rides the frame now, so it must be carried alongside the columns or normalize cannot tell a
 	// remove from an insert.
-	acc.into_iter().map(|f| (f.op.unwrap_or(ChangeOp::Insert), f.layout, f.rows)).collect()
+	acc.into_iter()
+		.map(|f| StagedBatch {
+			op: f.op.unwrap_or(ChangeOp::Insert),
+			layout: f.layout,
+			rows: f.rows,
+			lease: None,
+		})
+		.collect()
 }
 
 fn wait_caught_up(db: &TestDb) {

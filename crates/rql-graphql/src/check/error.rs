@@ -31,6 +31,7 @@ pub enum Fault {
 	},
 	UnnamedOperation,
 	SeveralSubscriptionFields,
+	SeveralSubscribedObjects,
 	UnknownField {
 		field: String,
 	},
@@ -155,6 +156,9 @@ impl Display for CheckError {
 			}
 			Fault::SeveralSubscriptionFields => {
 				write!(f, "the subscription at {at} must have exactly one top field")
+			}
+			Fault::SeveralSubscribedObjects => {
+				write!(f, "the subscription at {at} must read exactly one table or view")
 			}
 			Fault::UnknownField {
 				field,

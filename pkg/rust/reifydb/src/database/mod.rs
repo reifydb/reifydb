@@ -53,7 +53,7 @@ use crate::{
 
 #[cfg(feature = "sub_flow")]
 mod durable_consume;
-mod ephemeral_subscribe;
+pub(crate) mod ephemeral_subscribe;
 mod shutdown;
 
 type StopHook = Box<dyn FnOnce() -> Result<(), ValueError> + Send>;

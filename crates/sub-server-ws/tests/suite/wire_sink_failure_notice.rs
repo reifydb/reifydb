@@ -16,6 +16,7 @@ use reifydb_sub_core::wire_sink::{ChangeDelivery, WireSink};
 use reifydb_sub_server::format::WireFormat;
 use reifydb_sub_server_ws::ephemeral_subscription::registry::{EphemeralSubscriptionRegistry, PushMessage, WsWireSink};
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
+use reifydb_transaction::staged::StagedBatch;
 use reifydb_value::value::{
 	Value,
 	change_op::ChangeOp,
@@ -33,7 +34,15 @@ fn deliver(
 	columns: (RowLayout, Vec<Row>),
 ) -> DeliveryResult {
 	let (layout, rows) = columns;
-	registry.try_deliver(id, vec![(op, Arc::new(layout), rows)])
+	registry.try_deliver(
+		id,
+		vec![StagedBatch {
+			op,
+			layout: Arc::new(layout),
+			rows,
+			lease: None,
+		}],
+	)
 }
 
 fn unencodable_digest() -> (RowLayout, Vec<Row>) {
@@ -60,7 +69,10 @@ fn a_change_that_fails_to_rbcf_encode_is_announced_to_the_subscriber() {
 			WireFormat::Rbcf,
 			vec![(
 				EphemeralSubscriptionId(1),
-				vec![frame_from_rows(columns.clone()).with_op(ChangeOp::Insert)]
+				vec![vec![StagedBatch::from_frame(
+					frame_from_rows(columns.clone()).with_op(ChangeOp::Insert)
+				)
+				.unwrap()]]
 			)]
 		),
 		ChangeDelivery::Delivered {

@@ -14,15 +14,12 @@ use reifydb_engine::{
 use reifydb_flow::backfill::testing::{InstalledScanHooks, NoFaults, ScanHooks};
 use reifydb_model::{
 	common::CommitVersion,
-	interface::{
-		catalog::{
-			ephemeral_subscription::{
-				EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows,
-			},
-			id::ephemeral_subscription::EphemeralSubscriptionId,
-			object::ObjectId,
+	interface::catalog::{
+		ephemeral_subscription::{
+			EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows,
 		},
-		change::StagedBatch,
+		id::ephemeral_subscription::EphemeralSubscriptionId,
+		object::ObjectId,
 	},
 };
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
@@ -35,7 +32,7 @@ use reifydb_testing::{
 	flow::rows::{row_values, typed_columns},
 	prelude::*,
 };
-use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
+use reifydb_transaction::{multi::lease::VersionLeaseGuard, staged::StagedBatch, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -259,7 +256,13 @@ fn sorted(rows: &[&str]) -> Vec<String> {
 
 fn announced(batches: &[StagedBatch]) -> Vec<(ChangeOp, i32)> {
 	let mut out = Vec::new();
-	for (op, layout, rows) in batches {
+	for StagedBatch {
+		op,
+		layout,
+		rows,
+		..
+	} in batches
+	{
 		let batch = &collect_rows(&layout, &rows).unwrap();
 		if batch.num_rows() == 0 {
 			continue;
@@ -295,7 +298,13 @@ struct Rows {
 
 impl Rows {
 	fn apply(&mut self, channel: &str, batches: &[StagedBatch]) {
-		for (op, layout, rows) in batches {
+		for StagedBatch {
+			op,
+			layout,
+			rows,
+			..
+		} in batches
+		{
 			let batch = &collect_rows(&layout, &rows).unwrap();
 			if batch.num_rows() == 0 {
 				continue;
@@ -416,7 +425,7 @@ fn late_equals_early(case: Case) {
 		db.admin(ddl);
 	}
 	let mut early = Watcher::open(&db, IdentityId::root(), case.rql);
-	assert!(early.snapshot.iter().all(|(_, _, rows)| rows.is_empty()), "nothing exists yet to backfill");
+	assert!(early.snapshot.iter().all(|batch| batch.rows.is_empty()), "nothing exists yet to backfill");
 	for rql in case.history {
 		write(&db, rql);
 	}
@@ -740,9 +749,12 @@ fn collect_embedded(sub: &EphemeralSubscription) -> Vec<StagedBatch> {
 			quiet += 1;
 		} else {
 			quiet = 0;
-			out.extend(frames
-				.into_iter()
-				.map(|frame| (frame.op.unwrap_or(ChangeOp::Insert), frame.layout, frame.rows)));
+			out.extend(frames.into_iter().map(|frame| StagedBatch {
+				op: frame.op.unwrap_or(ChangeOp::Insert),
+				layout: frame.layout,
+				rows: frame.rows,
+				lease: None,
+			}));
 		}
 		thread::sleep(Duration::from_milliseconds(20).unwrap().to_std());
 	}
@@ -1011,7 +1023,15 @@ fn writes_between_chunks_move_a_take_window_only_after_the_whole_snapshot() {
 }
 
 fn render_all(batches: &[StagedBatch]) -> Vec<String> {
-	batches.iter().flat_map(|(_, layout, rows)| render(&collect_rows(layout, rows).unwrap())).collect()
+	batches.iter()
+		.flat_map(
+			|StagedBatch {
+			         layout,
+			         rows,
+			         ..
+			 }| render(&collect_rows(layout, rows).unwrap()),
+		)
+		.collect()
 }
 
 #[test]

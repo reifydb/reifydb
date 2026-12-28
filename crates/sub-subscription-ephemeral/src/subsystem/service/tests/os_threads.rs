@@ -7,6 +7,7 @@ use super::*;
 use crate::{
 	consumer::{EphemeralSubscriptionCommitLogConsumer, tests::TERMINATE_INTERLOCK},
 	delivery::DeliveryBuffer,
+	reset::Resets,
 	tracker::EphemeralSubscriptionSourceTracker,
 };
 
@@ -32,6 +33,7 @@ fn an_ephemeral_subscribe_racing_an_overtaken_terminate_ends_live_or_terminated_
 		position_tracker: position_tracker.clone(),
 		subscribed: subscribed.clone(),
 		spawner: spawner.clone(),
+		resets: Resets::default(),
 	});
 	let consumer = EphemeralSubscriptionCommitLogConsumer::new(
 		t.inner().clone(),

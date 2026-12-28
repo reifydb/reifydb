@@ -36,6 +36,10 @@ pub struct StateConfig {
 
 	pub ephemeral_subscribe_min_linger: Duration,
 
+	pub ephemeral_subscribe_max_throttle: Duration,
+
+	pub ephemeral_subscribe_max_linger: Duration,
+
 	pub claim_wait_max: Duration,
 
 	pub claim_lease_ttl: Duration,
@@ -58,6 +62,8 @@ impl Default for StateConfig {
 			ephemeral_subscribe_rows_default: RowsMax::new(25),
 			ephemeral_subscribe_min_throttle: Duration::from_milliseconds(50).unwrap(),
 			ephemeral_subscribe_min_linger: Duration::zero(),
+			ephemeral_subscribe_max_throttle: Duration::from_seconds(60).unwrap(),
+			ephemeral_subscribe_max_linger: Duration::from_seconds(60).unwrap(),
 			claim_wait_max: Duration::from_seconds(60).unwrap(),
 			claim_lease_ttl: Duration::from_seconds(30).unwrap(),
 			claim_max_parked: 10_000,
@@ -109,6 +115,16 @@ impl StateConfig {
 
 	pub fn ephemeral_subscribe_min_linger(mut self, interval: Duration) -> Self {
 		self.ephemeral_subscribe_min_linger = interval;
+		self
+	}
+
+	pub fn ephemeral_subscribe_max_throttle(mut self, interval: Duration) -> Self {
+		self.ephemeral_subscribe_max_throttle = interval;
+		self
+	}
+
+	pub fn ephemeral_subscribe_max_linger(mut self, interval: Duration) -> Self {
+		self.ephemeral_subscribe_max_linger = interval;
 		self
 	}
 
@@ -245,6 +261,16 @@ impl AppState {
 	#[inline]
 	pub fn ephemeral_subscribe_min_throttle(&self) -> Duration {
 		self.config.ephemeral_subscribe_min_throttle
+	}
+
+	#[inline]
+	pub fn ephemeral_subscribe_max_throttle(&self) -> Duration {
+		self.config.ephemeral_subscribe_max_throttle
+	}
+
+	#[inline]
+	pub fn ephemeral_subscribe_max_linger(&self) -> Duration {
+		self.config.ephemeral_subscribe_max_linger
 	}
 
 	#[inline]

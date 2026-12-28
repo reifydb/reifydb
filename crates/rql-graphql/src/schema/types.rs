@@ -97,6 +97,10 @@ pub enum FieldOrigin {
 	Object(ObjectId),
 	Column(usize),
 	Link(usize),
+	Changes(ObjectId),
+	ChangeOp,
+	ChangeId,
+	ChangeRow,
 	Ambiguous,
 }
 

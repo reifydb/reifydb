@@ -27,3 +27,5 @@ pub mod schema;
 pub mod state;
 #[cfg(not(reifydb_single_threaded))]
 pub mod subsystem;
+#[cfg(not(reifydb_single_threaded))]
+pub mod ws;

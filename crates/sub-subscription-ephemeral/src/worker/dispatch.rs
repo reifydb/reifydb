@@ -158,7 +158,12 @@ impl EphemeralSubscriptionWorkerActor {
 			return Ok(());
 		}
 
-		flow_state.buffer.lock().begin_commit(CommitRows::of(change));
+		let version = self.engine.multi().acquire_version_lease(change.version.commit)?;
+		{
+			let mut buffer = flow_state.buffer.lock();
+			buffer.begin_commit(CommitRows::of(change));
+			buffer.hold_version(version);
+		}
 		let keyed = mem::take(&mut flow_state.keyed_state);
 
 		let mut query = base_query.clone();
@@ -178,6 +183,7 @@ impl EphemeralSubscriptionWorkerActor {
 		let flow_change =
 			Change::from_flow(operator_id, change.version, change.diffs.clone(), change.changed_at);
 		flow_engine.process(&mut txn, vec![flow_change], flow_id)?;
+		flow_state.buffer.lock().release_version();
 		txn.merge_state();
 		flow_state.operator_queues = txn.take_operator_queues();
 		flow_state.keyed_state = txn.take_state();

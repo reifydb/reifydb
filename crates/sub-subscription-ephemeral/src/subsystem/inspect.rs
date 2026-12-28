@@ -8,15 +8,13 @@ use reifydb_codec::row::{
 	view::Row,
 };
 use reifydb_model::{
-	interface::{
-		catalog::{
-			ephemeral_subscription::{EphemeralSubscriptionInspector, EphemeralSubscriptionStats},
-			id::ephemeral_subscription::EphemeralSubscriptionId,
-		},
-		change::StagedBatch,
+	interface::catalog::{
+		ephemeral_subscription::{EphemeralSubscriptionInspector, EphemeralSubscriptionStats},
+		id::ephemeral_subscription::EphemeralSubscriptionId,
 	},
 	internal_error,
 };
+use reifydb_transaction::staged::StagedBatch;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -46,7 +44,11 @@ impl EphemeralSubscriptionInspector for EphemeralSubscriptionInspectorImpl {
 	fn inspect(&self, id: EphemeralSubscriptionId) -> Result<Option<(RowLayout, Vec<Row>)>, ValueError> {
 		let staged: Vec<StagedBatch> =
 			self.store.drain(&id, Commits::new(usize::MAX)).into_iter().flatten().collect();
-		let Some((_, first, _)) = staged.first() else {
+		let Some(StagedBatch {
+			layout: first,
+			..
+		}) = staged.first()
+		else {
 			if !self.store.contains(&id) {
 				return Ok(None);
 			}
@@ -61,20 +63,26 @@ impl EphemeralSubscriptionInspector for EphemeralSubscriptionInspectorImpl {
 			.iter()
 			.filter(|column| SystemColumn::from_name(&column.name).is_some())
 			.filter(|column| {
-				staged.iter().all(|(_, _, rows)| rows.is_empty())
-					|| staged.iter().any(|(_, layout, rows)| {
-						layout.columns()
-							.iter()
-							.find(|found| found.name == column.name)
-							.is_some_and(|found| {
-								rows.iter().any(|row| {
-									!matches!(
-										row.value(found.slot),
-										Value::None { .. }
-									)
+				staged.iter().all(|batch| batch.rows.is_empty())
+					|| staged.iter().any(
+						|StagedBatch {
+						         layout,
+						         rows,
+						         ..
+						 }| {
+							layout.columns()
+								.iter()
+								.find(|found| found.name == column.name)
+								.is_some_and(|found| {
+									rows.iter().any(|row| {
+										!matches!(
+											row.value(found.slot),
+											Value::None { .. }
+										)
+									})
 								})
-							})
-					})
+						},
+					)
 			})
 			.collect();
 		let mut output: Vec<(String, FieldType)> =
@@ -82,7 +90,13 @@ impl EphemeralSubscriptionInspector for EphemeralSubscriptionInspectorImpl {
 		output.push((OP_COLUMN.to_string(), FieldType::from(ValueType::Uint8)));
 		output.extend(system.iter().map(|column| (column.name.clone(), column.field_type.clone())));
 		let mut rows = Vec::new();
-		for (op, layout, staged_rows) in &staged {
+		for StagedBatch {
+			op,
+			layout,
+			rows: staged_rows,
+			..
+		} in &staged
+		{
 			let slots = user
 				.iter()
 				.chain(system.iter())

@@ -22,11 +22,12 @@ use reifydb_runtime::{
 };
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
 use reifydb_sub_server::accept::{PermittedStream, accept_admitted};
+use reifydb_sub_subscription_ephemeral::poller::StoreBackedPoller;
 use reifydb_value::error::ValueError;
 use tokio::{
 	net::TcpListener,
 	runtime::Handle,
-	sync::{Semaphore, oneshot},
+	sync::{Semaphore, oneshot, watch},
 };
 use tracing::info;
 
@@ -38,17 +39,30 @@ pub struct GraphqlSubsystem {
 	pub(crate) shutdown_tx: Mutex<Option<oneshot::Sender<()>>>,
 	pub(crate) stopped_rx: Mutex<Option<oneshot::Receiver<io::Result<()>>>>,
 	pub(crate) handle: Handle,
+	pub(crate) sockets_tx: watch::Sender<bool>,
 }
 
 impl GraphqlSubsystem {
-	pub fn new(bind_addr: Option<String>, state: GraphqlServerState, handle: Handle) -> Result<Self, ValueError> {
+	pub fn new(
+		bind_addr: Option<String>,
+		state: GraphqlServerState,
+		handle: Handle,
+		sockets_tx: watch::Sender<bool>,
+		poller: Option<Arc<StoreBackedPoller>>,
+	) -> Result<Self, ValueError> {
 		let mut subsystem = Self {
 			local_addr: None,
 			running: Arc::new(AtomicBool::new(true)),
 			shutdown_tx: Mutex::new(None),
 			stopped_rx: Mutex::new(None),
 			handle,
+			sockets_tx,
 		};
+		if let Some(poller) = poller {
+			let registry = state.registry.clone();
+			let shutdown = state.shutdown.clone();
+			subsystem.handle.spawn(async move { poller.run_loop(registry, shutdown).await });
+		}
 		if let Some(addr) = bind_addr {
 			subsystem.start(&addr, state)?;
 		}
@@ -112,6 +126,7 @@ impl HasVersion for GraphqlSubsystem {
 impl Shutdown for GraphqlSubsystem {
 	fn shutdown(&self) -> Result<(), ValueError> {
 		let mut errors = ShutdownErrors::new("graphql");
+		let _ = self.sockets_tx.send(true);
 		if let Some(shutdown) = self.shutdown_tx.lock().take() {
 			let _ = shutdown.send(());
 		}

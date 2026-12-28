@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 mod inspect;
-mod service;
+pub(crate) mod service;
 
 pub(crate) mod registration;
 
@@ -21,6 +21,8 @@ use reifydb_core::{
 		loader::{CommitLoader, CommitLoaderHandle, CommitLoaderMetrics},
 		queue::{CommitQueue, EphemeralSubscriptionQueuePosition},
 	},
+	event::catalog::{AccessChangedEvent, CatalogChangedEvent},
+	interface::WithEventBus,
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,
 };
@@ -67,6 +69,7 @@ use crate::{
 	delivery::DeliveryBuffer,
 	position::compute_ephemeral_subscription_positions,
 	reader::{EphemeralSubscriptionReader, EphemeralSubscriptionReaderMessage},
+	reset::{ResetListener, Resets},
 	store::{EphemeralSubscriptionStore, store_capacity::StoreCapacity},
 	tracker::{
 		EphemeralSubscribedObjects, EphemeralSubscriptionPositionTracker, EphemeralSubscriptionSourceTracker,
@@ -123,7 +126,14 @@ impl EphemeralSubscriptionSubsystem {
 			position_tracker: position_tracker.clone(),
 			subscribed: subscribed.clone(),
 			spawner: spawner.clone(),
+			resets: Resets::default(),
 		});
+		let resets = ResetListener {
+			state: Arc::downgrade(&state),
+			catalog,
+		};
+		engine.event_bus().register::<CatalogChangedEvent, _>(resets.clone());
+		engine.event_bus().register::<AccessChangedEvent, _>(resets);
 
 		let commit_log_consumer = EphemeralSubscriptionCommitLogConsumer::new(
 			engine.clone(),

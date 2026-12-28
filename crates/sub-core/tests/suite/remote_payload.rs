@@ -18,6 +18,7 @@ use reifydb_sub_core::{
 	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink},
 };
 use reifydb_subscription::delivery::DeliveryResult;
+use reifydb_transaction::staged::StagedCommit;
 use reifydb_value::{
 	error::Diagnostic,
 	value::{
@@ -42,7 +43,11 @@ impl WireSink for OpenSink {
 		DeliveryResult::Delivered
 	}
 
-	fn send_change(&self, _format: (), _entries: Vec<(EphemeralSubscriptionId, Vec<Frame>)>) -> ChangeDelivery {
+	fn send_change(
+		&self,
+		_format: (),
+		_entries: Vec<(EphemeralSubscriptionId, Vec<StagedCommit>)>,
+	) -> ChangeDelivery {
 		ChangeDelivery::Delivered {
 			failed: Vec::new(),
 		}

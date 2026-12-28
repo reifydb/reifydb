@@ -9,7 +9,7 @@ pub mod parse;
 pub mod schema;
 pub mod values;
 
-use std::collections::HashMap;
+use std::{collections::HashMap, ptr};
 
 use thiserror::Error;
 
@@ -17,9 +17,10 @@ use crate::{
 	check::{check, error::CheckErrors},
 	compiler::compiler::{
 		CompilerError, compile,
-		plan::{PlanLimits, ReadPlan},
+		plan::{OperationPlan, PlanLimits, ReadPlan},
+		subscription::compile_subscription,
 	},
-	document::{Document, Type, position::Pos},
+	document::{Definition, Document, Type, executable::OperationType, position::Pos},
 	schema::Schema,
 	values::{InputValue, RequestError, Runnable},
 };
@@ -32,6 +33,10 @@ pub enum RqlGraphqlError {
 	Request(#[from] RequestError),
 	#[error(transparent)]
 	Compiler(#[from] CompilerError),
+	#[error("the subscription at {pos} needs a websocket")]
+	NeedsWebsocket {
+		pos: Pos,
+	},
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -62,8 +67,29 @@ impl RqlGraphqlError {
 				message: error.to_string(),
 				positions: vec![error.position()],
 			}],
+			RqlGraphqlError::NeedsWebsocket {
+				pos,
+			} => vec![QueryFault {
+				message: self.to_string(),
+				positions: vec![*pos],
+			}],
 		}
 	}
+}
+
+pub fn plan_operation(
+	schema: &Schema,
+	document: &Document,
+	operation: Option<&str>,
+	variables: &HashMap<String, InputValue>,
+	limits: PlanLimits,
+) -> Result<OperationPlan, RqlGraphqlError> {
+	let checked = check(schema, document)?;
+	let query = Runnable::new(&checked, operation, variables)?;
+	Ok(match query.operation().ty {
+		OperationType::Subscription => OperationPlan::Subscription(compile_subscription(&query, limits)?),
+		OperationType::Query | OperationType::Mutation => OperationPlan::Query(compile(&query, limits)?),
+	})
 }
 
 pub fn plan_query(
@@ -75,7 +101,24 @@ pub fn plan_query(
 ) -> Result<ReadPlan, RqlGraphqlError> {
 	let checked = check(schema, document)?;
 	let query = Runnable::new(&checked, operation, variables)?;
+	if query.operation().ty == OperationType::Subscription {
+		return Err(RqlGraphqlError::NeedsWebsocket {
+			pos: position_of(document, &query),
+		});
+	}
 	Ok(compile(&query, limits)?)
+}
+
+fn position_of(document: &Document, query: &Runnable<'_>) -> Pos {
+	document.definitions
+		.iter()
+		.find_map(|definition| match definition {
+			Definition::Operation(operation) if ptr::eq(&operation.node, query.operation()) => {
+				Some(operation.pos)
+			}
+			_ => None,
+		})
+		.expect("an operation belongs to its document")
 }
 
 #[derive(Debug, Clone, Copy)]

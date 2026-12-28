@@ -22,6 +22,7 @@ use reifydb_model::interface::catalog::{
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_subscription_ephemeral::{store::commits::Commits, subsystem::EphemeralSubscriptionSubsystem};
 use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
+use reifydb_transaction::staged::StagedBatch;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -89,7 +90,12 @@ fn ephemeral_subscribe(db: &TestDb, rql: &str) -> EphemeralSubscriptionId {
 
 fn drained_ids(subsystem: &EphemeralSubscriptionSubsystem, sub_id: EphemeralSubscriptionId) -> Vec<i32> {
 	let mut out = Vec::new();
-	for (_, layout, rows) in subsystem.store().drain(&sub_id, Commits::new(usize::MAX)).into_iter().flatten() {
+	for StagedBatch {
+		layout,
+		rows,
+		..
+	} in subsystem.store().drain(&sub_id, Commits::new(usize::MAX)).into_iter().flatten()
+	{
 		let batch = collect_rows(&layout, &rows).unwrap();
 		let id_col = column_values(&batch, "id").unwrap().expect("id column");
 		for i in 0..batch.num_rows() {
