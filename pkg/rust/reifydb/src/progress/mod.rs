@@ -23,7 +23,9 @@ use reifydb_value::{error::ValueError, value::duration::Duration};
 use crate::Database;
 
 #[cfg(not(reifydb_dst))]
-const POLL_EVERY: Duration = Duration::from_milliseconds_const(2);
+const POLL_MIN: Duration = Duration::from_microseconds_const(50);
+#[cfg(not(reifydb_dst))]
+const POLL_MAX: Duration = Duration::from_milliseconds_const(2);
 
 pub struct Progress<'a> {
 	db: &'a Database,
@@ -201,7 +203,8 @@ impl ReaderProgress<'_> {
 		timeout: Duration,
 		mut probe: impl FnMut(&Self) -> Result<bool, ValueError>,
 	) -> Result<bool, ValueError> {
-		let deadline = self.clock.instant() + timeout.to_std();
+		let started = self.clock.instant();
+		let deadline = started.clone() + timeout.to_std();
 		loop {
 			if probe(self)? {
 				return Ok(true);
@@ -209,7 +212,7 @@ impl ReaderProgress<'_> {
 			if self.clock.instant() >= deadline {
 				return probe(self);
 			}
-			thread::sleep(POLL_EVERY.to_std());
+			thread::sleep((started.elapsed() / 4).clamp(POLL_MIN.to_std(), POLL_MAX.to_std()));
 		}
 	}
 
