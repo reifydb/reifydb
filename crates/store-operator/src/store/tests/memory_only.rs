@@ -51,7 +51,6 @@ fn a_memory_only_store_never_flushes_its_rows_away() {
 
 	store.flush_all();
 
-	assert!(store.begin_flush_pending().wait(), "a memory only store has nothing to wait on at shutdown");
 	assert_eq!(store.saved_lsn().unwrap(), None, "a memory only store has no durable copy to claim an lsn for");
 	assert_eq!(store.buffer.lookup(OP, &[&key(1)]), vec![BufferedState::Row(row("one"))]);
 	assert_eq!(

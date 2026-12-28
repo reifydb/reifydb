@@ -288,7 +288,6 @@ impl ActorSystem {
 			id
 		};
 
-		actor_ref.set_system(self.spawner());
 		let inner = Rc::downgrade(&self.inner);
 		actor_ref.set_notify(Box::new(move || {
 			if let Some(inner) = inner.upgrade() {

@@ -137,11 +137,6 @@ impl<M: Send> ActorRef<M> {
 	}
 
 	#[cfg(not(reifydb_loom))]
-	pub fn system(&self) -> Option<ActorSystem> {
-		self.inner.system()
-	}
-
-	#[cfg(not(reifydb_loom))]
 	#[inline]
 	pub(crate) fn set_notify(&self, f: sync::Arc<dyn Fn() + Send + Sync>) {
 		self.inner.set_notify(f)
@@ -165,10 +160,6 @@ impl<M: Send> ActorRef<M> {
 
 #[cfg(reifydb_dst)]
 impl<M> ActorRef<M> {
-	pub fn system(&self) -> Option<ActorSystem> {
-		self.inner.system()
-	}
-
 	#[inline]
 	pub fn send(&self, msg: M) -> Result<(), SendError<M>> {
 		self.inner.send(msg)
@@ -192,10 +183,6 @@ impl<M> ActorRef<M> {
 	#[inline]
 	pub(crate) fn mark_stopped(&self) {
 		self.inner.mark_stopped()
-	}
-
-	pub(crate) fn set_system(&self, spawner: ActorSpawner) {
-		self.inner.set_system(spawner)
 	}
 
 	#[inline]
@@ -308,7 +295,7 @@ pub(crate) use host::create_mailbox;
 #[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
 pub(crate) use wasm::create_actor_ref;
 
-#[cfg(any(reifydb_dst, all(not(reifydb_single_threaded), not(reifydb_loom))))]
-use crate::actor::system::{ActorSpawner, ActorSystem};
+#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
+use crate::actor::system::ActorSpawner;
 #[cfg(not(reifydb_single_threaded))]
 use crate::context::clock::{Clock, Instant};

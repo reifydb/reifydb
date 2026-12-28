@@ -30,7 +30,6 @@ use reifydb_value::error::ValueError;
 use reifydb_wal::lsn::Lsn;
 
 use crate::{
-	actor::flush::PendingFlush,
 	api::{Checkpoints, Flush, Metrics, StateRead, StateWrite},
 	config::{BufferedDiskConfig, BufferedDiskWiring, MemoryOnlyConfig},
 	error::StoreOperatorError,
@@ -293,13 +292,6 @@ impl Flush for OperatorStore {
 		match self {
 			OperatorStore::BufferedDisk(store) => Flush::flush_all(store),
 			OperatorStore::MemoryOnly(store) => Flush::flush_all(store),
-		}
-	}
-
-	fn begin_flush_pending(&self) -> PendingFlush {
-		match self {
-			OperatorStore::BufferedDisk(store) => Flush::begin_flush_pending(store),
-			OperatorStore::MemoryOnly(store) => Flush::begin_flush_pending(store),
 		}
 	}
 }

@@ -20,7 +20,6 @@ use reifydb_model::{
 use reifydb_wal::lsn::Lsn;
 
 use crate::{
-	actor::flush::PendingFlush,
 	error::StoreOperatorError,
 	flush::{OperatorBufferMetrics, OperatorCommitGuard},
 	operator_queue::map::OperatorQueue,
@@ -97,8 +96,6 @@ pub trait Flush {
 	fn saved_lsn(&self) -> Result<Option<Lsn>, StoreOperatorError>;
 
 	fn flush_all(&self);
-
-	fn begin_flush_pending(&self) -> PendingFlush;
 }
 
 pub trait Metrics {

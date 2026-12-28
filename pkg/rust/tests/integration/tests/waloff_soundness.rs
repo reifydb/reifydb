@@ -107,7 +107,7 @@ fn flush(db: &TestDb, what: Flushed) {
 fn flush_every_store(db: &TestDb) {
 	db.engine().multi().store().flush_all_blocking();
 	db.engine().single().read_store().flush_pending_blocking();
-	db.engine().operator_state().begin_flush_pending().wait();
+	db.engine().operator_state().flush_all();
 }
 
 fn insert(db: &TestDb, ids: RangeInclusive<i32>) {

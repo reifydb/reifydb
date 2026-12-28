@@ -1,36 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-#[cfg(any(reifydb_dst, all(not(reifydb_single_threaded), not(reifydb_loom))))]
-use reifydb_runtime::actor::system::ActorSystem;
-use reifydb_runtime::{
-	actor::{
-		context::Context,
-		mailbox::ActorRef,
-		system::{ActorConfig, ActorSpawner},
-		timers::TimerHandle,
-		traits::{Actor, Directive},
-	},
-	sync::waiter::WaiterHandle,
+use reifydb_runtime::actor::{
+	context::Context,
+	mailbox::ActorRef,
+	system::{ActorConfig, ActorSpawner},
+	timers::TimerHandle,
+	traits::{Actor, Directive},
 };
 use reifydb_value::value::duration::Duration;
 use tracing::debug;
 
 use crate::{api::Flush, store::buffered_disk::BufferedDiskOperatorStore};
 
-#[cfg(not(reifydb_dst))]
-const FLUSH_PENDING_TIMEOUT: Duration = Duration::from_seconds_const(5);
-
 #[derive(Clone)]
 pub enum FlushMessage {
 	Pressure,
 	Tick,
 	Shutdown,
-	FlushPending {
-		waiter: Arc<WaiterHandle>,
-	},
 }
 
 pub struct FlushActor {
@@ -71,70 +58,6 @@ impl FlushActor {
 	}
 }
 
-#[cfg(not(reifydb_dst))]
-pub fn begin_flush_pending(actor_ref: &ActorRef<FlushMessage>) -> PendingFlush {
-	let waiter = Arc::new(WaiterHandle::new());
-	if actor_ref
-		.send_blocking(FlushMessage::FlushPending {
-			waiter: Arc::clone(&waiter),
-		})
-		.is_err()
-	{
-		return PendingFlush::Decided(false);
-	}
-	#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
-	if let Some(system) = actor_ref.system() {
-		return PendingFlush::Queued(waiter, system);
-	}
-	PendingFlush::Sent(waiter)
-}
-
-#[cfg(reifydb_dst)]
-pub fn begin_flush_pending(actor_ref: &ActorRef<FlushMessage>) -> PendingFlush {
-	let waiter = Arc::new(WaiterHandle::new());
-	if actor_ref
-		.send_blocking(FlushMessage::FlushPending {
-			waiter: Arc::clone(&waiter),
-		})
-		.is_err()
-	{
-		return PendingFlush::Decided(false);
-	}
-	PendingFlush::Sent(waiter, actor_ref.system())
-}
-
-pub enum PendingFlush {
-	Decided(bool),
-	#[cfg(not(reifydb_dst))]
-	Sent(Arc<WaiterHandle>),
-	#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
-	Queued(Arc<WaiterHandle>, ActorSystem),
-	#[cfg(reifydb_dst)]
-	Sent(Arc<WaiterHandle>, Option<ActorSystem>),
-}
-
-impl PendingFlush {
-	pub fn wait(self) -> bool {
-		match self {
-			PendingFlush::Decided(answer) => answer,
-			#[cfg(not(reifydb_dst))]
-			PendingFlush::Sent(waiter) => waiter.wait_timeout(FLUSH_PENDING_TIMEOUT),
-			#[cfg(all(not(reifydb_single_threaded), not(reifydb_loom)))]
-			PendingFlush::Queued(waiter, system) => {
-				system.run_until_idle();
-				waiter.wait_timeout(Duration::zero())
-			}
-			#[cfg(reifydb_dst)]
-			PendingFlush::Sent(waiter, Some(system)) => {
-				system.run_until_idle_or_panic();
-				waiter.wait_timeout(Duration::zero())
-			}
-			#[cfg(reifydb_dst)]
-			PendingFlush::Sent(_, None) => false,
-		}
-	}
-}
-
 impl Actor for FlushActor {
 	type State = Option<TimerHandle>;
 	type Message = FlushMessage;
@@ -147,12 +70,6 @@ impl Actor for FlushActor {
 	fn handle(&self, state: &mut Option<TimerHandle>, msg: FlushMessage, ctx: &Context<FlushMessage>) -> Directive {
 		if ctx.is_cancelled() {
 			self.drain();
-			if let FlushMessage::FlushPending {
-				waiter,
-			} = msg
-			{
-				waiter.notify();
-			}
 			return Directive::Stop;
 		}
 		match msg {
@@ -169,13 +86,6 @@ impl Actor for FlushActor {
 				debug!("Operator persistent flush actor shutting down");
 				self.drain();
 				return Directive::Stop;
-			}
-			FlushMessage::FlushPending {
-				waiter,
-			} => {
-				self.drain();
-				waiter.notify();
-				self.rearm(state, ctx);
 			}
 		}
 		Directive::Continue

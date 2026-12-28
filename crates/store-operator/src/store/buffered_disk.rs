@@ -34,7 +34,7 @@ use crate::{
 	actor::{
 		Waker,
 		filter::{KeyFilterActor, KeyFilterMessage},
-		flush::{FlushActor, FlushMessage, PendingFlush, begin_flush_pending},
+		flush::{FlushActor, FlushMessage},
 	},
 	api::{Checkpoints, Flush, Metrics, StateRead, StateWrite},
 	buffer::{Removal, WriteBuffer},
@@ -310,13 +310,6 @@ impl Flush for BufferedDiskOperatorStore {
 
 	fn flush_all(&self) {
 		self.flush.flush_all(&self.buffer);
-	}
-
-	fn begin_flush_pending(&self) -> PendingFlush {
-		match self.flusher.get() {
-			Some(actor) => begin_flush_pending(actor),
-			None => PendingFlush::Decided(true),
-		}
 	}
 }
 

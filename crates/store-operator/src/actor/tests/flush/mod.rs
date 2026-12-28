@@ -32,7 +32,6 @@ use reifydb_runtime::{
 	},
 	context::clock::Clock,
 	shutdown::Shutdown,
-	sync::waiter::WaiterHandle,
 };
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_testing::prelude::*;
@@ -46,11 +45,10 @@ use reifydb_wal::lsn::Lsn;
 use crate::{
 	actor::flush::{FlushActor, FlushMessage},
 	api::{Flush, Metrics, StateRead, StateWrite},
-	config::{BufferLimits, MemoryOnlyConfig, OperatorPersistentConfig},
+	config::{BufferLimits, OperatorPersistentConfig},
 	flush::FlushProbe,
 	persistent::{PersistentTier, sqlite::SqlitePersistent},
 	store::{
-		OperatorStore,
 		buffered_disk::BufferedDiskOperatorStore,
 		tests::{buffered_disk::buffered_disk_on, next_lsn},
 	},
@@ -186,7 +184,7 @@ fn a_buffered_write_becomes_durable_and_the_buffer_stops_shadowing_it() {
 		 what the write buffer exists to remove from the flow commit path"
 	);
 
-	assert!(store.begin_flush_pending().wait(), "a healthy sqlite tier must report the flush as completed");
+	store.flush_all();
 
 	assert_eq!(
 		durable(&storage, OP_A, 1).as_deref(),
@@ -219,7 +217,7 @@ fn a_buffered_tombstone_flushes_as_a_delete_so_the_row_cannot_resurrect() {
 	}]);
 
 	erase(&store, OP_A, &key(1));
-	assert!(store.begin_flush_pending().wait(), "the tombstone must reach the flusher");
+	store.flush_all();
 
 	assert!(durable(&storage, OP_A, 1).is_none(), "the tombstone must be executed as a DELETE, not skipped");
 	assert!(
@@ -247,7 +245,7 @@ fn a_drop_flushes_before_the_writes_recorded_after_it() {
 	store.drop_operator(OP_A).unwrap();
 	put(&store, OP_A, key(3), row("post-drop"));
 
-	assert!(store.begin_flush_pending().wait(), "the marker and the later write travel in one batch");
+	store.flush_all();
 
 	assert_eq!(
 		durable(&storage, OP_A, 3).as_deref(),
@@ -272,7 +270,7 @@ fn a_checkpoint_upsert_and_a_checkpoint_delete_both_reach_the_table() {
 
 	store.flush.record_checkpoint_set(FLOW, checkpoint_at(41));
 	store.flush.record_checkpoint_set(FLOW, checkpoint_at(42));
-	assert!(store.begin_flush_pending().wait(), "the checkpoint batch must reach the flusher");
+	store.flush_all();
 
 	assert_eq!(
 		storage.checkpoint_get(FLOW).unwrap(),
@@ -282,7 +280,7 @@ fn a_checkpoint_upsert_and_a_checkpoint_delete_both_reach_the_table() {
 	);
 
 	store.flush.record_checkpoint_set(FLOW, checkpoint_at(99));
-	assert!(store.begin_flush_pending().wait(), "a later checkpoint must overwrite the flushed one");
+	store.flush_all();
 	assert_eq!(
 		storage.checkpoint_get(FLOW).unwrap(),
 		Some(checkpoint_at(99)),
@@ -290,7 +288,7 @@ fn a_checkpoint_upsert_and_a_checkpoint_delete_both_reach_the_table() {
 	);
 
 	store.flush.record_checkpoint_delete(FLOW);
-	assert!(store.begin_flush_pending().wait(), "the checkpoint tombstone must reach the flusher");
+	store.flush_all();
 	assert!(
 		storage.checkpoint_get(FLOW).unwrap().is_none(),
 		"a deleted checkpoint must leave the table, otherwise a dropped flow resumes from the version \
@@ -302,49 +300,17 @@ fn a_checkpoint_upsert_and_a_checkpoint_delete_both_reach_the_table() {
 fn an_empty_flush_is_a_no_op_that_leaves_the_flusher_able_to_flush_again() {
 	let (store, storage, _guard) = store_fixture();
 
-	assert!(store.begin_flush_pending().wait(), "an empty buffer has nothing to write and must still succeed");
-	assert!(store.begin_flush_pending().wait(), "a second empty flush must behave exactly like the first");
+	store.flush_all();
+	store.flush_all();
 
 	put(&store, OP_A, key(1), row("after-the-empty-flushes"));
-	assert!(store.begin_flush_pending().wait(), "the flusher must still be usable after an empty drain");
+	store.flush_all();
 
 	assert_eq!(
 		durable(&storage, OP_A, 1).as_deref(),
 		Some("after-the-empty-flushes"),
 		"an empty tick that leaves the reentrancy flag set turns every later flush into a refused drain, \
 		 so the buffer grows without bound and nothing is ever persisted"
-	);
-}
-
-#[test]
-fn a_cancelled_flusher_answers_the_pending_flush_instead_of_eating_it() {
-	let (store, storage, _guard) = store_fixture();
-	let cancel = CancellationToken::new();
-	let (actor, ctx, _system) = actor_fixture(&store, cancel.clone());
-	let mut state = actor.init(&ctx);
-
-	put(&store, OP_A, key(1), row("pending-at-cancel"));
-	cancel.cancel();
-
-	let waiter = Arc::new(WaiterHandle::new());
-	let directive = actor.handle(
-		&mut state,
-		FlushMessage::FlushPending {
-			waiter: Arc::clone(&waiter),
-		},
-		&ctx,
-	);
-
-	assert!(matches!(directive, Directive::Stop), "a cancelled flusher must still stop");
-	assert!(
-		waiter.wait_timeout(Duration::from_milliseconds_const(1)),
-		"the waiter must be notified before the actor leaves; an unanswered caller waits out the full \
-		 timeout and then aborts the process on a flush that actually succeeded"
-	);
-	assert_eq!(
-		durable(&storage, OP_A, 1).as_deref(),
-		Some("pending-at-cancel"),
-		"the cancelled path must still drain, otherwise the reply is a lie in the other direction"
 	);
 }
 
@@ -367,10 +333,7 @@ fn a_batch_spanning_more_than_one_chunk_writes_and_removes_every_row() {
 	for &suffix in &suffixes {
 		put(&store, OP_A, key(suffix), row("chunked"));
 	}
-	assert!(
-		store.begin_flush_pending().wait(),
-		"a set batch spanning a full 100-row chunk plus a 50-row remainder must still flush in one call"
-	);
+	store.flush_all();
 	for &suffix in &suffixes {
 		assert_eq!(
 			durable(&storage, OP_A, suffix).as_deref(),
@@ -383,27 +346,13 @@ fn a_batch_spanning_more_than_one_chunk_writes_and_removes_every_row() {
 	for &suffix in &suffixes {
 		erase(&store, OP_A, &key(suffix));
 	}
-	assert!(
-		store.begin_flush_pending().wait(),
-		"a remove batch spanning a full chunk plus a remainder must also flush in one call"
-	);
+	store.flush_all();
 	for &suffix in &suffixes {
 		assert!(
 			durable(&storage, OP_A, suffix).is_none(),
 			"every row must be deleted regardless of which chunk it was batched into"
 		);
 	}
-}
-
-#[test]
-fn the_memory_only_store_reports_a_flush_as_complete_without_a_flusher() {
-	let store = OperatorStore::memory_only(MemoryOnlyConfig {});
-
-	assert!(
-		store.begin_flush_pending().wait(),
-		"a memory only store has nothing to persist, so reporting failure would abort a shutdown that is \
-		 already as durable as it can be"
-	);
 }
 
 #[test]
@@ -488,20 +437,15 @@ fn a_cancelled_flusher_also_drains_a_buffer_far_past_its_limits() {
 		put(&store, OP_A, key(index), row("at-cancel"));
 	}
 	cancel.cancel();
-	let waiter = Arc::new(WaiterHandle::new());
-	actor.handle(
-		&mut state,
-		FlushMessage::FlushPending {
-			waiter: Arc::clone(&waiter),
-		},
-		&ctx,
-	);
+	let directive = actor.handle(&mut state, FlushMessage::Tick, &ctx);
+
+	assert!(matches!(directive, Directive::Stop), "a cancelled flusher must still stop");
 
 	for index in 0..37 {
 		assert_eq!(
 			durable(&storage, OP_A, index).as_deref(),
 			Some("at-cancel"),
-			"key {index} must be durable before the cancelled flusher answers its waiter"
+			"key {index} must be durable before the cancelled flusher stops"
 		);
 	}
 }

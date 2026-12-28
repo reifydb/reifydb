@@ -87,16 +87,8 @@ impl Database {
 			errors.fail("single store", "final flush did not complete");
 		}
 
-		let operator =
-			self.engine.ioc().try_resolve::<OperatorStore>().map(|store| store.begin_flush_pending());
-
-		#[cfg(reifydb_dst)]
-		self.spawner().system().run_until_idle_or_panic();
-
-		if let Some(pending) = operator
-			&& !pending.wait()
-		{
-			errors.fail("operator store", "final flush did not complete");
+		if let Some(operator) = self.engine.ioc().try_resolve::<OperatorStore>() {
+			operator.flush_all();
 		}
 	}
 

@@ -24,7 +24,6 @@ use reifydb_wal::lsn::Lsn;
 #[cfg(reifydb_assertions)]
 use crate::store::state::verify_group_scope;
 use crate::{
-	actor::flush::PendingFlush,
 	api::{Checkpoints, Flush, Metrics, StateRead, StateWrite},
 	buffer::{Removal, WriteBuffer},
 	config::MemoryOnlyConfig,
@@ -225,10 +224,6 @@ impl Flush for MemoryOnlyOperatorStore {
 	}
 
 	fn flush_all(&self) {}
-
-	fn begin_flush_pending(&self) -> PendingFlush {
-		PendingFlush::Decided(true)
-	}
 }
 
 impl Metrics for MemoryOnlyOperatorStore {

@@ -17,6 +17,7 @@ reifydb-sub-metrics = { workspace = true }
 reifydb-store-operator = { workspace = true }
 reifydb-value = { workspace = true }
 reifydb-testing = { workspace = true, features = ["engine", "db"] }
+rusqlite = { workspace = true }
 
 [build-dependencies]
 reifydb-build = { workspace = true }
