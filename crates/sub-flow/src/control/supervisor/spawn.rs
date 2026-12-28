@@ -109,9 +109,9 @@ impl FlowSupervisor {
 		routing::units_at_start(graph, &checkpoints, &view_kind)
 	}
 
-	pub(crate) fn publish_routing(&self, state: &SupervisorState, flow_id: FlowId) {
+	pub(crate) fn publish_routing(&self, state: &SupervisorState, flow_id: FlowId, collapsing: &BTreeSet<FlowId>) {
 		let Some(unit) = state.units.get(&flow_id) else {
-			self.publish_upstreams(state, flow_id);
+			self.publish_upstreams(state, flow_id, collapsing);
 			return;
 		};
 		let graph = state.analyzer.get_dependency_graph();
@@ -119,7 +119,7 @@ impl FlowSupervisor {
 		self.flow_tracker.set_upstreams(unit.head, routing::unit_upstreams(graph, unit, &view_kind));
 		self.flow_tracker.set_lookup_producers(unit.head, routing::unit_lookup_producers(graph, unit));
 		self.flow_tracker.set_unit(unit.head, unit.head);
-		let shape = match routing::unit_collapses(&routing::collapsing_flows(graph), unit) {
+		let shape = match routing::unit_collapses(collapsing, unit) {
 			true => FoldShape::Collapsed,
 			false => FoldShape::PerSource,
 		};
@@ -221,12 +221,17 @@ impl FlowSupervisor {
 		state.flows.insert(flow_id, handle);
 	}
 
-	pub(crate) fn publish_upstreams(&self, state: &SupervisorState, flow_id: FlowId) {
+	pub(crate) fn publish_upstreams(
+		&self,
+		state: &SupervisorState,
+		flow_id: FlowId,
+		collapsing: &BTreeSet<FlowId>,
+	) {
 		let graph = state.analyzer.get_dependency_graph();
 		let view_kind = |view_id| self.engine.catalog().cache().find_view(view_id).map(|v| v.kind());
 		self.flow_tracker.set_upstreams(flow_id, routing::flow_upstreams(graph, flow_id, &view_kind));
 		self.flow_tracker.set_lookup_producers(flow_id, routing::lookup_producers(graph, flow_id));
-		let shape = match routing::collapsing_flows(graph).contains(&flow_id) {
+		let shape = match collapsing.contains(&flow_id) {
 			true => FoldShape::Collapsed,
 			false => FoldShape::PerSource,
 		};

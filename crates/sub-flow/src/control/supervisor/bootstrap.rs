@@ -28,11 +28,14 @@ use reifydb_value::value::identity::IdentityId;
 use reifydb_wal::lsn::Lsn;
 use tracing::debug;
 
-use crate::control::supervisor::{
-	FlowStart, FlowSupervisor, FlowSupervisorMessage, PreparedFlow, SupervisorState,
-	join::hold_joins_until_read,
-	orphan::{remove_orphan_checkpoints, remove_orphan_operators, remove_orphan_view_keys},
-	owned_queues_of, stored_checkpoint, wake_sets,
+use crate::{
+	control::supervisor::{
+		FlowStart, FlowSupervisor, FlowSupervisorMessage, PreparedFlow, SupervisorState,
+		join::hold_joins_until_read,
+		orphan::{remove_orphan_checkpoints, remove_orphan_operators, remove_orphan_view_keys},
+		owned_queues_of, stored_checkpoint, wake_sets,
+	},
+	discovery::routing::collapsing_flows,
 };
 
 impl FlowSupervisor {
@@ -121,6 +124,7 @@ impl FlowSupervisor {
 			to_spawn.iter().filter_map(|(flow, checkpoint)| checkpoint.map(|at| (flow.id, at))).collect();
 		let units = self.form_units(state, &to_spawn);
 		let closure = state.analyzer.get_dependency_graph().upstream_closure();
+		let collapsing = collapsing_flows(state.analyzer.get_dependency_graph());
 		let mut prepared: Vec<PreparedFlow> = Vec::with_capacity(to_spawn.len());
 		for (flow, checkpoint) in to_spawn {
 			let flow_id = flow.id;
@@ -128,7 +132,7 @@ impl FlowSupervisor {
 			let completeness_objects = self.compute_completeness_objects(state, flow_id, &closure);
 			state.sources.insert(flow_id, source_objects.clone());
 			self.flow_tracker.set_source_objects(flow_id, source_objects.clone());
-			self.publish_upstreams(state, flow_id);
+			self.publish_upstreams(state, flow_id, &collapsing);
 			let start = match checkpoint {
 				Some(checkpoint) => FlowStart::Resume(checkpoint),
 				None => FlowStart::Backfill(
@@ -158,7 +162,7 @@ impl FlowSupervisor {
 			for (member, _) in &unit.members {
 				state.sources.insert(*member, Arc::new(BTreeSet::new()));
 			}
-			self.publish_routing(state, unit.head);
+			self.publish_routing(state, unit.head, &collapsing);
 		}
 		self.restore_lookup_history(&resumed);
 		hold_joins_until_read(&self.flow_tracker, &resumed, scan_from);

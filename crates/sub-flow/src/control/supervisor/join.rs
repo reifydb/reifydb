@@ -303,7 +303,8 @@ impl FlowSupervisor {
 		let closure = state.analyzer.get_dependency_graph().upstream_closure();
 		let source_objects = state.sources.get(&flow_id).cloned().unwrap_or_default();
 		let completeness_objects = self.compute_completeness_objects(state, flow_id, &closure);
-		self.publish_routing(state, flow_id);
+		let collapsing = routing::collapsing_flows(state.analyzer.get_dependency_graph());
+		self.publish_routing(state, flow_id, &collapsing);
 		self.spawn_flow(state, flow, members, source_objects, completeness_objects, start, ctx);
 	}
 

@@ -25,7 +25,10 @@ use crate::{
 		FlowStart, FlowSupervisor, FlowSupervisorMessage, PreparedFlow, RemoveDroppedGate, SupervisorState,
 		expect_sent_unless_stopping, orphan::remove_view_keys, owned_queues_of, retire_flow, wake_sets,
 	},
-	discovery::ddl::{DroppedView, extract_deleted_flow_ids, extract_dropped_views, extract_new_flows},
+	discovery::{
+		ddl::{DroppedView, extract_deleted_flow_ids, extract_dropped_views, extract_new_flows},
+		routing::collapsing_flows,
+	},
 };
 
 impl FlowSupervisor {
@@ -160,10 +163,11 @@ impl FlowSupervisor {
 
 		let registered: BTreeSet<FlowId> =
 			state.flows.keys().copied().chain(to_spawn.iter().map(|(f, _, _, _)| f.id)).collect();
-		let closure = if changed || !to_spawn.is_empty() {
-			state.analyzer.get_dependency_graph().upstream_closure()
+		let (closure, collapsing) = if changed || !to_spawn.is_empty() {
+			let graph = state.analyzer.get_dependency_graph();
+			(graph.upstream_closure(), collapsing_flows(graph))
 		} else {
-			BTreeMap::new()
+			(BTreeMap::new(), BTreeSet::new())
 		};
 		let joined: Vec<FlowId> = to_spawn.iter().map(|(flow, _, _, _)| flow.id).collect();
 		let mut prepared: Vec<PreparedFlow> = Vec::with_capacity(to_spawn.len());
@@ -173,7 +177,7 @@ impl FlowSupervisor {
 			let completeness_objects = self.compute_completeness_objects(state, flow_id, &closure);
 			state.sources.insert(flow_id, source_objects.clone());
 			self.flow_tracker.set_source_objects(flow_id, source_objects.clone());
-			self.publish_upstreams(state, flow_id);
+			self.publish_upstreams(state, flow_id, &collapsing);
 			let pin = self.engine.operator_state().checkpoint_pin(version);
 			prepared.push((
 				flow,
@@ -199,7 +203,7 @@ impl FlowSupervisor {
 				let completeness_objects = self.compute_completeness_objects(state, flow_id, &closure);
 				state.sources.insert(flow_id, source_objects.clone());
 				self.flow_tracker.set_source_objects(flow_id, source_objects.clone());
-				self.publish_routing(state, flow_id);
+				self.publish_routing(state, flow_id, &collapsing);
 				if let Some(handle) = state.flows.get(&flow_id) {
 					let _ = handle.actor_ref().send(FlowActorMessage::UpdateSources {
 						source_objects,

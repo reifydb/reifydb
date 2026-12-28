@@ -278,17 +278,17 @@ pub fn collapsing_flows(graph: &FlowDependencyGraph) -> BTreeSet<FlowId> {
 	let mut collapsing: BTreeSet<FlowId> =
 		graph.flows.iter().filter(|flow| flow.collapsible_operators).map(|flow| flow.id).collect();
 	loop {
-		let refused: Vec<FlowId> = collapsing
+		let refused: BTreeSet<FlowId> = graph
+			.sink_views
 			.iter()
-			.copied()
-			.filter(|flow| {
-				produced_by(graph, *flow).iter().any(|view| {
-					graph.exact_lookup_views.get(view).is_some_and(|readers| !readers.is_empty())
-						|| graph.from_views.get(view).is_some_and(|readers| {
-							readers.iter().any(|reader| !collapsing.contains(reader))
-						})
-				})
+			.filter(|(_, producer)| collapsing.contains(producer))
+			.filter(|(view, _)| {
+				graph.exact_lookup_views.get(view).is_some_and(|readers| !readers.is_empty())
+					|| graph.from_views.get(view).is_some_and(|readers| {
+						readers.iter().any(|reader| !collapsing.contains(reader))
+					})
 			})
+			.map(|(_, producer)| *producer)
 			.collect();
 		if refused.is_empty() {
 			return collapsing;
