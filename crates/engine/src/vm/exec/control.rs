@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_rql_evaluate::stack::Variable;
 use reifydb_value::{
 	error::{RuntimeErrorKind, TypeError, ValueError},
 	value::Value,
@@ -61,6 +62,20 @@ impl Vm {
 		} else {
 			Ok(false)
 		}
+	}
+
+	pub(crate) fn exec_skip_right(&mut self, on: bool, addr: usize) -> Result<bool, ValueError> {
+		let is_decided = matches!(
+			self.stack.peek(),
+			Some(Variable::Scalar {
+				value: Value::Bool(left),
+				..
+			}) if *left == on
+		);
+		if is_decided {
+			self.ip = addr;
+		}
+		Ok(is_decided)
 	}
 
 	pub(crate) fn exec_enter_scope(&mut self) {

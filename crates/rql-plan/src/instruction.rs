@@ -115,6 +115,10 @@ pub enum Instruction {
 	Jump(Addr),
 	JumpIfFalsePop(Addr),
 	JumpIfTruePop(Addr),
+	SkipRight {
+		on: bool,
+		addr: Addr,
+	},
 	EnterScope(ScopeType),
 	ExitScope,
 	Break {

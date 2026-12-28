@@ -267,6 +267,16 @@ impl InstructionCompiler {
 		}
 	}
 
+	pub(crate) fn patch_skip_right(&mut self, idx: usize, addr: Addr) {
+		if let Instruction::SkipRight {
+			addr: ref mut target,
+			..
+		} = self.instructions[idx]
+		{
+			*target = addr;
+		}
+	}
+
 	pub(crate) fn patch_break_or_continue(&mut self, idx: usize, addr: Addr) {
 		match &mut self.instructions[idx] {
 			Instruction::Break {

@@ -50,7 +50,6 @@ pub(crate) struct Inliner<'c, 'r, 'tx> {
 	branches: BranchCount,
 	copied: CopiedBytes,
 	captured: Option<&'c Captured>,
-	keeps_order: bool,
 }
 
 struct Body<'c> {
@@ -68,12 +67,10 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 			branches: BranchCount::ZERO,
 			copied: CopiedBytes::ZERO,
 			captured: None,
-			keeps_order: false,
 		}
 	}
 
 	pub(crate) fn body(&mut self, callable: &'c Callable) -> Result<Option<Expression>, ValueError> {
-		self.keeps_order = !callable.captured.is_empty();
 		let parameters = column_parameters(&callable.parameters);
 		let body = self.nested(Body::of_callable(callable), parameters)?;
 		Ok(self.keep_repeatable(body))
@@ -84,7 +81,6 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		callable: &'c Callable,
 		arguments: Vec<Expression>,
 	) -> Result<Option<Expression>, ValueError> {
-		self.keeps_order = !callable.captured.is_empty();
 		let parameters = named_parameters(&callable.parameters, arguments);
 		let body = self.nested(Body::of_callable(callable), parameters)?;
 		Ok(self.keep_repeatable(body))
@@ -115,7 +111,7 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		if !self.may_copy(size_of::<Expression>()) {
 			return Ok(None);
 		}
-		let start = Path::rooted(parameters, self.keeps_order);
+		let start = Path::rooted(parameters);
 		let outer = replace(&mut self.captured, body.captured);
 		let end = self.walk(body.instructions, 0, None, start);
 		self.captured = outer;
@@ -232,8 +228,8 @@ impl<'c> Body<'c> {
 }
 
 impl Path {
-	fn rooted(parameters: Vec<(String, Expression)>, keeps_order: bool) -> Self {
-		let owed = Owed::new(keeps_order, &parameters);
+	fn rooted(parameters: Vec<(String, Expression)>) -> Self {
+		let owed = Owed::new(&parameters);
 		Self {
 			owed,
 			stack: Vec::new(),

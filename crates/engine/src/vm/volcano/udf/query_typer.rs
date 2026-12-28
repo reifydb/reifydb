@@ -296,6 +296,13 @@ fn joined(compiled: &[Compiled]) -> Vec<Instruction> {
 				Instruction::Jump(addr) => Instruction::Jump(addr + offset),
 				Instruction::JumpIfFalsePop(addr) => Instruction::JumpIfFalsePop(addr + offset),
 				Instruction::JumpIfTruePop(addr) => Instruction::JumpIfTruePop(addr + offset),
+				Instruction::SkipRight {
+					on,
+					addr,
+				} => Instruction::SkipRight {
+					on,
+					addr: addr + offset,
+				},
 				Instruction::Break {
 					exit_scopes,
 					addr,

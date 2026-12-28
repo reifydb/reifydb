@@ -258,6 +258,14 @@ impl Vm {
 						continue;
 					}
 				}
+				Instruction::SkipRight {
+					on,
+					addr,
+				} => {
+					if self.exec_skip_right(*on, *addr)? {
+						continue;
+					}
+				}
 				Instruction::EnterScope(_) => self.exec_enter_scope(),
 				Instruction::ExitScope => self.exec_exit_scope()?,
 				Instruction::Break {

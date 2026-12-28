@@ -190,6 +190,9 @@ impl<'c, 'a> Infer<'c, 'a> {
 				state.pop()?;
 				return Ok(Step::Next(vec![(*addr, state.clone()), (next, state)]));
 			}
+			Instruction::SkipRight {
+				..
+			} => {}
 			Instruction::EnterScope(_) => state.scopes.push(Vec::new()),
 			Instruction::ExitScope => {
 				if state.scopes.len() > 1 {

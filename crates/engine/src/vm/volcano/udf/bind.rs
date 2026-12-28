@@ -3,7 +3,10 @@
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_rql_evaluate::{
-	expression::{context::EvalContext, udf_extract::ExtractedUdf},
+	expression::{
+		context::EvalContext,
+		udf_extract::{ExtractedCondition, ExtractedStep, ExtractedUdf},
+	},
 	stack::{BodyTyper, infer_return_type, strip_dollar_prefix},
 	tree::row::RowExpr,
 };
@@ -20,7 +23,10 @@ use reifydb_value::{
 
 use crate::vm::volcano::{
 	query::{QueryContext, eval_context_from_query},
-	udf::query_typer::QueryTyper,
+	udf::{
+		guard::{BoundGuard, bind_guards},
+		query_typer::QueryTyper,
+	},
 	udf_inline::{Inliner, owed::Owed},
 	udf_splice::splice_columns,
 };
@@ -33,8 +39,23 @@ pub(crate) struct BoundUdfCall {
 	pub(crate) parameter_types: Vec<FieldType>,
 }
 
-pub(crate) struct BoundCalls {
-	pub(crate) calls: Vec<BoundUdfCall>,
+pub(crate) struct BoundCondition {
+	pub(crate) condition: ExtractedCondition,
+	pub(crate) value: RowExpr,
+}
+
+pub(crate) enum BoundWork {
+	Condition(BoundCondition),
+	Call(BoundUdfCall),
+}
+
+pub(crate) struct BoundStep {
+	pub(crate) work: BoundWork,
+	pub(crate) guards: Vec<BoundGuard>,
+}
+
+pub(crate) struct BoundSteps {
+	pub(crate) steps: Vec<BoundStep>,
 	pub(crate) result_types: Vec<FieldType>,
 	pub(crate) spliced: Vec<(String, Expression)>,
 }
@@ -44,45 +65,95 @@ pub(crate) struct Signature<'a> {
 	pub(crate) return_type: &'a TypeConstraint,
 }
 
-struct CallBinder<'a, 'r, 'tx> {
+struct StepBinder<'a, 'r, 'tx> {
 	context: &'a QueryContext,
 	rx: &'r mut Transaction<'tx>,
 	visible: Vec<(String, FieldType)>,
-	bound: BoundCalls,
+	bound: BoundSteps,
 }
 
-pub(crate) fn bind_calls(
-	udf_calls: Vec<ExtractedUdf>,
+pub(crate) fn bind_steps(
+	steps: Vec<ExtractedStep>,
 	rewritten: &[Expression],
 	input_columns: &[(String, FieldType)],
 	context: &QueryContext,
 	rx: &mut Transaction<'_>,
-) -> Result<BoundCalls, ValueError> {
-	let visible = input_columns.to_vec();
-	let bound = empty_calls(&udf_calls);
-	let mut binder = CallBinder {
+) -> Result<BoundSteps, ValueError> {
+	let bound = empty_steps(&steps);
+	let mut binder = StepBinder {
 		context,
 		rx,
-		visible,
+		visible: input_columns.to_vec(),
 		bound,
 	};
-	for udf in udf_calls {
-		binder.bind(udf)?;
+	for step in steps {
+		binder.bind(step)?;
 	}
 	binder.splice_bodies(rewritten, input_columns)?;
+	binder.splice_unread_conditions();
+	for step in &mut binder.bound.steps {
+		let guards = match &step.work {
+			BoundWork::Condition(bound) => &bound.condition.guards,
+			BoundWork::Call(call) => &call.udf.guards,
+		};
+		step.guards = bind_guards(guards, &binder.visible)?;
+	}
 	Ok(binder.bound)
 }
 
-fn empty_calls(udf_calls: &[ExtractedUdf]) -> BoundCalls {
-	BoundCalls {
-		calls: Vec::with_capacity(udf_calls.len()),
-		result_types: Vec::with_capacity(udf_calls.len()),
+fn empty_steps(steps: &[ExtractedStep]) -> BoundSteps {
+	BoundSteps {
+		steps: Vec::with_capacity(steps.len()),
+		result_types: Vec::with_capacity(steps.len()),
 		spliced: Vec::new(),
 	}
 }
 
-impl CallBinder<'_, '_, '_> {
-	fn bind(&mut self, mut udf: ExtractedUdf) -> Result<(), ValueError> {
+impl StepBinder<'_, '_, '_> {
+	fn bind(&mut self, step: ExtractedStep) -> Result<(), ValueError> {
+		match step {
+			ExtractedStep::Condition(condition) => self.bind_condition(condition),
+			ExtractedStep::Call(udf) => self.bind_call(udf),
+		}
+	}
+
+	fn bind_condition(&mut self, mut condition: ExtractedCondition) -> Result<(), ValueError> {
+		condition.expression = splice_columns(&condition.expression, &self.bound.spliced);
+		let session = eval_context_from_query(self.context);
+		let visible = RowLayout::overlay(self.visible.iter().cloned())?;
+		let value = RowExpr::bind(&condition.expression, &visible, &session.with_eval_empty())?;
+		let result_type = value.field_type()?;
+		self.visible.push((condition.result_column.text().to_string(), result_type.clone()));
+		self.bound.result_types.push(result_type);
+		self.bound.steps.push(BoundStep {
+			work: BoundWork::Condition(BoundCondition {
+				condition,
+				value,
+			}),
+			guards: Vec::new(),
+		});
+		Ok(())
+	}
+
+	fn splice_unread_conditions(&mut self) {
+		if self.bound.steps.iter().any(|step| matches!(step.work, BoundWork::Call(_))) {
+			return;
+		}
+		let mut conditions: Vec<(String, Expression)> = Vec::with_capacity(self.bound.steps.len());
+		for step in self.bound.steps.drain(..) {
+			if let BoundWork::Condition(bound) = step.work {
+				let expression = splice_columns(&bound.condition.expression, &conditions);
+				conditions.push((bound.condition.result_column.text().to_string(), expression));
+			}
+		}
+		self.bound.result_types.clear();
+		for (_, expression) in &mut self.bound.spliced {
+			*expression = splice_columns(expression, &conditions);
+		}
+		self.bound.spliced.extend(conditions);
+	}
+
+	fn bind_call(&mut self, mut udf: ExtractedUdf) -> Result<(), ValueError> {
 		let arg_expressions = splice_expressions(&udf.arg_expressions, &self.bound.spliced);
 		udf.arg_expressions = arg_expressions;
 		let args = self.bind_arguments(&udf)?;
@@ -136,15 +207,23 @@ impl CallBinder<'_, '_, '_> {
 		rewritten: &[Expression],
 		input_columns: &[(String, FieldType)],
 	) -> Result<(), ValueError> {
-		if self.bound.calls.is_empty() {
+		if !self.bound.steps.iter().any(|step| matches!(step.work, BoundWork::Call(_))) {
 			return Ok(());
 		}
 		let session = eval_context_from_query(self.context);
 		let eval_context = session.with_eval_empty();
 		let input = RowLayout::overlay(input_columns.iter().cloned())?;
-		let mut owed = Owed::new(true, &[]);
-		let mut spliced = Vec::with_capacity(self.bound.calls.len());
-		for call in &self.bound.calls {
+		let mut owed = Owed::new(&[]);
+		let mut spliced = Vec::with_capacity(self.bound.steps.len());
+		for step in &self.bound.steps {
+			let call = match &step.work {
+				BoundWork::Call(call) => call,
+				BoundWork::Condition(bound) => {
+					let expression = splice_columns(&bound.condition.expression, &spliced);
+					spliced.push((bound.condition.result_column.text().to_string(), expression));
+					continue;
+				}
+			};
 			let udf = &call.udf;
 			let arguments = splice_expressions(&udf.arg_expressions, &spliced);
 			let body = match call.body {
@@ -164,7 +243,7 @@ impl CallBinder<'_, '_, '_> {
 		let rewritten = splice_expressions(&splice_expressions(rewritten, &self.bound.spliced), &spliced);
 		let is_bindable = rewritten.iter().all(|e| RowExpr::bind(e, &input, &eval_context).is_ok());
 		if is_bindable && owed.settle(rewritten.iter().map(unnamed)) {
-			self.bound.calls.clear();
+			self.bound.steps.clear();
 			self.bound.result_types.clear();
 			for (_, expression) in &mut self.bound.spliced {
 				*expression = splice_columns(expression, &spliced);
@@ -183,7 +262,10 @@ impl CallBinder<'_, '_, '_> {
 		let column = result_column(&call.udf, &result_type);
 		self.visible.push(column);
 		self.bound.result_types.push(result_type);
-		self.bound.calls.push(call);
+		self.bound.steps.push(BoundStep {
+			work: BoundWork::Call(call),
+			guards: Vec::new(),
+		});
 	}
 }
 

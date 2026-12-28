@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_rql_evaluate::{
-	expression::udf_extract::ExtractedUdf,
+	expression::udf_extract::{ExtractedCondition, ExtractedStep, ExtractedUdf, Guard},
 	memory::GrowingRow,
 	tree::row::{RowExpr, overlay_row},
 };
@@ -27,13 +27,15 @@ use crate::vm::{
 				Signature, argument_spec, compile_body, constraint_field_type, parameter_type,
 				return_type_of, splice, splice_expressions,
 			},
+			guard::{are_met, bind_guards},
 			run::run_on_vm,
 		},
 		udf_inline::Inliner,
+		udf_splice::splice_columns,
 	},
 };
 
-pub(crate) struct NoInputCalls<'a, 'r, 'tx> {
+pub(crate) struct NoInputSteps<'a, 'r, 'tx> {
 	context: &'a QueryContext,
 	rx: &'r mut Transaction<'tx>,
 	columns: Vec<(String, FieldType)>,
@@ -49,7 +51,7 @@ struct BoundArguments {
 	parameter_types: Vec<FieldType>,
 }
 
-impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
+impl<'a, 'r, 'tx> NoInputSteps<'a, 'r, 'tx> {
 	pub(crate) fn new(context: &'a QueryContext, rx: &'r mut Transaction<'tx>, count: usize) -> Self {
 		Self {
 			context,
@@ -62,13 +64,52 @@ impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
 		}
 	}
 
-	pub(crate) fn evaluate(&mut self, mut udf: ExtractedUdf) -> Result<(), ValueError> {
+	pub(crate) fn evaluate(&mut self, step: ExtractedStep) -> Result<(), ValueError> {
+		self.results_before.push(self.columns.len());
+		match step {
+			ExtractedStep::Condition(condition) => self.evaluate_condition(condition),
+			ExtractedStep::Call(udf) => self.evaluate_call(udf),
+		}
+	}
+
+	fn evaluate_condition(&mut self, condition: ExtractedCondition) -> Result<(), ValueError> {
+		let first = self.results_before[self.results_before.len() - 1 - condition.nested_steps];
+		let expression = splice_columns(&condition.expression, &self.spliced);
+		let session = eval_context_from_query(self.context);
+		let layout = RowLayout::overlay(self.columns[first..].iter().cloned())?;
+		let bound = RowExpr::bind(&expression, &layout, &session.with_eval_empty())?;
+		let value = match self.is_needed(&condition.guards)? {
+			true => {
+				bound.eval(&overlay_row(self.values[first..].iter().cloned()), &self.context.statement)?
+			}
+			false => Value::none(),
+		};
+		self.growing.add(&value)?;
+		self.values.push(value);
+		self.columns.push((condition.result_column.text().to_string(), bound.field_type()?));
+		Ok(())
+	}
+
+	fn is_needed(&self, guards: &[Guard]) -> Result<bool, ValueError> {
+		Ok(are_met(&bind_guards(guards, &self.columns)?, &self.values))
+	}
+
+	fn add_skipped(&mut self, udf: &ExtractedUdf, arguments: &BoundArguments) -> Result<(), ValueError> {
+		let return_type = return_type_of(udf, &arguments.arg_types, self.context, self.rx)?;
+		self.values.push(Value::none());
+		self.columns.push((udf.result_column.text().to_string(), constraint_field_type(&return_type)));
+		Ok(())
+	}
+
+	fn evaluate_call(&mut self, mut udf: ExtractedUdf) -> Result<(), ValueError> {
 		let count = udf.arg_expressions.len();
 		check_arity(&udf.callable.parameters, count, &udf.name, &udf.fragment)?;
 		let arg_expressions = splice_expressions(&udf.arg_expressions, &self.spliced);
 		udf.arg_expressions = arg_expressions;
-		self.results_before.push(self.columns.len());
 		let arguments = self.bind_arguments(&udf)?;
+		if !self.is_needed(&udf.guards)? {
+			return self.add_skipped(&udf, &arguments);
+		}
 		if !udf.callable.captured.is_empty() {
 			return self.run_captured(&udf, &arguments);
 		}
@@ -100,7 +141,7 @@ impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
 	}
 
 	fn first_nested_result(&self, udf: &ExtractedUdf) -> usize {
-		self.results_before[self.results_before.len() - 1 - udf.nested_calls]
+		self.results_before[self.results_before.len() - 1 - udf.nested_steps]
 	}
 
 	fn infer_inlinable(

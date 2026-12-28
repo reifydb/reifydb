@@ -75,6 +75,9 @@ pub(crate) fn is_shareable(instructions: &[Instruction]) -> bool {
 		| Instruction::Jump(_)
 		| Instruction::JumpIfFalsePop(_)
 		| Instruction::JumpIfTruePop(_)
+		| Instruction::SkipRight {
+			..
+		}
 		| Instruction::EnterScope(_)
 		| Instruction::ExitScope
 		| Instruction::Break {

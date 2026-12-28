@@ -25,7 +25,10 @@ use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	operator_with::{ApplyWith, Windows},
 };
-use reifydb_rql_evaluate::{expression::udf_extract::extract_udf_calls, stack::SymbolTable};
+use reifydb_rql_evaluate::{
+	expression::udf_extract::{ExtractedStep, ExtractedUdf, extract_udf_calls},
+	stack::SymbolTable,
+};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::query::QueryPlan;
 use reifydb_transaction::transaction::Transaction;
@@ -44,12 +47,19 @@ pub(crate) fn ensure_no_script_routine_call(plan: &mut QueryPlan, symbols: &Symb
 
 fn refuse_script_routine_calls(expressions: Vec<&mut Expression>, symbols: &SymbolTable) -> Result<(), ValueError> {
 	for expression in expressions {
-		let (_, calls) = extract_udf_calls(expression, symbols, &mut 0);
-		if let Some(call) = calls.into_iter().next() {
+		let (_, steps) = extract_udf_calls(expression, symbols, &mut 0);
+		if let Some(call) = first_call(steps) {
 			return Err(error!(flow_view_calls_script_routine(&call.name, call.fragment)));
 		}
 	}
 	Ok(())
+}
+
+fn first_call(steps: Vec<ExtractedStep>) -> Option<ExtractedUdf> {
+	steps.into_iter().find_map(|step| match step {
+		ExtractedStep::Call(call) => Some(call),
+		ExtractedStep::Condition(_) => None,
+	})
 }
 
 pub(crate) fn ensure_no_lookup(plan: &mut QueryPlan) -> Result<(), ValueError> {

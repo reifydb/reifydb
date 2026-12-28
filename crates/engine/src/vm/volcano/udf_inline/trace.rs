@@ -17,6 +17,7 @@ use crate::vm::volcano::udf_inline::{
 	End, Path,
 	expression::{binary, constant, none_constant, pop_many},
 	lookup,
+	owed::never_fails,
 };
 
 enum Status {
@@ -191,6 +192,9 @@ impl Path {
 	fn apply(&mut self, instruction: &Instruction, fragment: &Fragment) -> Option<()> {
 		match instruction {
 			Instruction::Nop => Some(()),
+			Instruction::SkipRight {
+				..
+			} => Some(()),
 			Instruction::Pop => self.drop_top(),
 			Instruction::DeclareVar(name) => self.declare(name),
 			Instruction::EnterScope(_) => self.enter_scope(),
@@ -201,7 +205,7 @@ impl Path {
 
 	fn drop_top(&mut self) -> Option<()> {
 		let dropped = self.stack.pop()?;
-		self.owed.may_skip(&dropped).then_some(())
+		never_fails(&dropped).then_some(())
 	}
 
 	fn declare(&mut self, name: &Fragment) -> Option<()> {

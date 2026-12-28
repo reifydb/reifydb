@@ -9,14 +9,12 @@ use reifydb_rql_expression::{
 
 #[derive(Clone)]
 pub(crate) struct Owed {
-	is_kept: bool,
 	values: Vec<Expression>,
 }
 
 impl Owed {
-	pub(crate) fn new(is_kept: bool, bound: &[(String, Expression)]) -> Self {
+	pub(crate) fn new(bound: &[(String, Expression)]) -> Self {
 		let mut owed = Self {
-			is_kept,
 			values: Vec::new(),
 		};
 		bound.iter().for_each(|(_, value)| owed.add(value));
@@ -24,7 +22,7 @@ impl Owed {
 	}
 
 	pub(crate) fn add(&mut self, value: &Expression) {
-		if !self.may_skip(value) {
+		if !never_fails(value) {
 			self.values.push(value.clone());
 		}
 	}
@@ -33,14 +31,7 @@ impl Owed {
 		self.values.is_empty()
 	}
 
-	pub(crate) fn may_skip(&self, value: &Expression) -> bool {
-		!self.is_kept || never_fails(value)
-	}
-
 	pub(crate) fn settle<'e>(&mut self, expressions: impl IntoIterator<Item = &'e Expression>) -> bool {
-		if !self.is_kept {
-			return true;
-		}
 		let (mut owed, mut done) = (Vec::new(), Vec::new());
 		let is_ordered = list_all(&self.values, &mut owed)
 			&& list_all(expressions, &mut done)
@@ -63,7 +54,7 @@ fn starts_with(done: &[&Expression], owed: &[&Expression]) -> bool {
 	owed[met..].iter().all(|step| owed[..met].contains(step))
 }
 
-fn never_fails(expression: &Expression) -> bool {
+pub(crate) fn never_fails(expression: &Expression) -> bool {
 	let mut failing = Vec::new();
 	list_failing(expression, &mut failing) && failing.is_empty()
 }
@@ -85,8 +76,8 @@ fn list_failing<'e>(expression: &'e Expression, failing: &mut Vec<&'e Expression
 		Expression::Xor(e) => list_operands(&[&*e.left, &*e.right], failing),
 		Expression::Between(e) => list_operands(&[&*e.value, &*e.lower, &*e.upper], failing),
 		Expression::Tuple(e) => list_all(&e.expressions, failing),
-		Expression::And(e) => list_operands(&[&*e.left, &*e.right], failing) && never_fails(&e.right),
-		Expression::Or(e) => list_operands(&[&*e.left, &*e.right], failing) && never_fails(&e.right),
+		Expression::And(e) => list_logic(expression, &e.left, &e.right, failing),
+		Expression::Or(e) => list_logic(expression, &e.left, &e.right, failing),
 		Expression::In(e) => list_operands(&[&*e.value, &*e.list], failing) && never_fails(&e.list),
 		Expression::If(e) => list_branches(expression, e, failing),
 		Expression::Prefix(e) => {
@@ -137,6 +128,20 @@ fn list_branches<'e>(step: &'e Expression, branches: &'e IfExpression, failing: 
 	let is_listed = list_failing(&branches.condition, failing)
 		&& list_failing(&branches.then_expr, &mut inner)
 		&& list_all(others.chain(branches.else_expr.as_deref()), &mut inner);
+	if !inner.is_empty() {
+		failing.push(step);
+	}
+	is_listed
+}
+
+fn list_logic<'e>(
+	step: &'e Expression,
+	left: &'e Expression,
+	right: &'e Expression,
+	failing: &mut Vec<&'e Expression>,
+) -> bool {
+	let mut inner = Vec::new();
+	let is_listed = list_failing(left, failing) && list_failing(right, &mut inner);
 	if !inner.is_empty() {
 		failing.push(step);
 	}

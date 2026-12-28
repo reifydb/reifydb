@@ -11,6 +11,7 @@ use crate::vm::volcano::{
 	udf_inline::{
 		End, Inliner, Path,
 		expression::conditional,
+		owed::never_fails,
 		trace::{Fork, Merged, Trace},
 	},
 };
@@ -168,7 +169,7 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		match (then.stack.len(), otherwise.stack.len()) {
 			(then_depth, otherwise_depth)
 				if then_depth == fork.depth
-					&& otherwise_depth == fork.depth && then.owed.may_skip(&fork.condition)
+					&& otherwise_depth == fork.depth && never_fails(&fork.condition)
 					&& then.owed.is_empty() && otherwise.owed.is_empty() => {}
 			(then_depth, otherwise_depth)
 				if then_depth == fork.depth + 1 && otherwise_depth == fork.depth + 1 =>

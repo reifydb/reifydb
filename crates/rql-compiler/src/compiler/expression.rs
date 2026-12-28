@@ -22,6 +22,30 @@ use reifydb_value::{
 use crate::compiler::{InstructionCompiler, OUTPUT_COLUMN, instruction::constant_value};
 
 impl InstructionCompiler {
+	fn compile_logic(
+		&mut self,
+		left: &Expression,
+		right: &Expression,
+		skips_on: bool,
+		combine: Instruction,
+	) -> Result<(), ValueError> {
+		self.compile_expression(left)?;
+		if matches!(right, Expression::Variable(_) | Expression::Constant(_) | Expression::LiftedLiteral(_)) {
+			self.compile_expression(right)?;
+			self.emit(combine);
+			return Ok(());
+		}
+		let skip = self.emit(Instruction::SkipRight {
+			on: skips_on,
+			addr: 0,
+		});
+		self.compile_expression(right)?;
+		self.emit(combine);
+		let end = self.current_addr();
+		self.patch_skip_right(skip, end);
+		Ok(())
+	}
+
 	pub(crate) fn compile_expression(&mut self, expr: &Expression) -> Result<(), ValueError> {
 		match expr {
 			Expression::Constant(c) => {
@@ -97,14 +121,10 @@ impl InstructionCompiler {
 				self.emit(Instruction::CmpLe);
 			}
 			Expression::And(a) => {
-				self.compile_expression(&a.left)?;
-				self.compile_expression(&a.right)?;
-				self.emit(Instruction::LogicAnd);
+				self.compile_logic(&a.left, &a.right, false, Instruction::LogicAnd)?;
 			}
 			Expression::Or(o) => {
-				self.compile_expression(&o.left)?;
-				self.compile_expression(&o.right)?;
-				self.emit(Instruction::LogicOr);
+				self.compile_logic(&o.left, &o.right, true, Instruction::LogicOr)?;
 			}
 			Expression::Xor(x) => {
 				self.compile_expression(&x.left)?;

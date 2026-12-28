@@ -4,11 +4,12 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_model::internal_error;
 use reifydb_rql_evaluate::{
 	error::STILL_RUNNING,
 	expression::{
 		context::EvalContext,
-		udf_extract::{ExtractedUdf, extract_udf_calls},
+		udf_extract::{ExtractedStep, ExtractedUdf, extract_udf_calls},
 	},
 	stack::{SymbolTable, callee::Callee},
 	tree::row::{RowExpr, overlay_row},
@@ -31,8 +32,12 @@ use crate::{
 			compile::{Mode, built},
 			query::{Next, QueryContext, QueryNode, WaitId, eval_context_from_query, pull},
 			udf::{
-				bind::{BoundCalls, BoundUdfCall, bind_calls, splice_expressions},
-				no_input::NoInputCalls,
+				bind::{
+					BoundCondition, BoundStep, BoundSteps, BoundUdfCall, BoundWork, bind_steps,
+					splice_expressions,
+				},
+				guard::are_met,
+				no_input::NoInputSteps,
 				run::UdfRun,
 			},
 		},
@@ -40,6 +45,7 @@ use crate::{
 };
 
 mod bind;
+mod guard;
 mod no_input;
 mod query_typer;
 mod run;
@@ -49,7 +55,7 @@ const CALL_DEPTH_EXCEEDED: &str = "CALLABLE_005";
 
 pub(crate) struct UdfEvalNode {
 	input: Box<dyn QueryNode>,
-	calls: Vec<BoundUdfCall>,
+	steps: Vec<BoundStep>,
 	unbound: Option<ValueError>,
 	context: Arc<QueryContext>,
 	layout: RowLayout,
@@ -60,23 +66,23 @@ impl UdfEvalNode {
 	#[instrument(level = "trace", skip_all, name = "volcano::udf_eval::compile")]
 	fn new(
 		input: Box<dyn QueryNode>,
-		udf_calls: Vec<ExtractedUdf>,
+		steps: Vec<ExtractedStep>,
 		rewritten: &[Expression],
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
 	) -> Result<(Box<dyn QueryNode>, Vec<(String, Expression)>), ValueError> {
-		check_arities(&udf_calls)?;
+		check_arities(&steps)?;
 		let input_layout = input.layout();
 		let mut columns = list_columns(input_layout);
-		let bound = bind_or_defer(udf_calls, rewritten, &columns, &context, rx)?;
+		let bound = bind_or_defer(steps, rewritten, &columns, &context, rx)?;
 		columns.extend(bound.results);
-		if bound.calls.is_empty() && bound.unbound.is_none() {
+		if bound.steps.is_empty() && bound.unbound.is_none() {
 			return Ok((input, bound.spliced));
 		}
 		let layout = RowLayout::overlay(columns)?;
 		let node = Self {
 			input,
-			calls: bound.calls,
+			steps: bound.steps,
 			unbound: bound.unbound,
 			layout,
 			context,
@@ -137,7 +143,11 @@ impl UdfEvalNode {
 		body.eval(&row, &self.context.statement)
 	}
 
-	fn append_calls(
+	fn eval_condition(&self, condition: &BoundCondition, current: &Row) -> Result<Value, ValueError> {
+		condition.value.eval(current, &self.context.statement)
+	}
+
+	fn append_steps(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		mut values: Vec<Value>,
@@ -146,9 +156,22 @@ impl UdfEvalNode {
 		let context = Arc::clone(&self.context);
 		let mut growing = context.symbols.memory().growing();
 		values.iter().try_for_each(|value| growing.add(value))?;
-		for index in first..self.calls.len() {
-			let call = &self.calls[index];
+		for index in first..self.steps.len() {
+			let step = &self.steps[index];
+			if !are_met(&step.guards, &values) {
+				values.push(Value::none());
+				continue;
+			}
 			let current = copy_row(&values);
+			let call = match &step.work {
+				BoundWork::Call(call) => call,
+				BoundWork::Condition(condition) => {
+					let value = self.eval_condition(condition, &current)?;
+					growing.add(&value)?;
+					values.push(value);
+					continue;
+				}
+			};
 			if let Some(body) = &call.body {
 				let value = self.eval_body(call, body, &current)?;
 				growing.add(&value)?;
@@ -177,8 +200,11 @@ impl UdfEvalNode {
 		if let Outcome::Paused(wait) = run.resume(rx, &self.context)? {
 			return Ok(self.pause(values, index, run, wait));
 		}
-		values.push(self.finish_call(&self.calls[index], run)?);
-		self.append_calls(rx, values, index + 1)
+		let BoundWork::Call(call) = &self.steps[index].work else {
+			return Err(internal_error!("the paused step {} is not a call", index));
+		};
+		values.push(self.finish_call(call, run)?);
+		self.append_steps(rx, values, index + 1)
 	}
 
 	fn pause(&mut self, values: Vec<Value>, index: usize, run: UdfRun, wait: WaitId) -> Next {
@@ -197,16 +223,18 @@ struct PausedCall {
 	run: UdfRun,
 }
 
-struct DeferredCalls {
-	calls: Vec<BoundUdfCall>,
+struct DeferredSteps {
+	steps: Vec<BoundStep>,
 	results: Vec<(String, FieldType)>,
 	spliced: Vec<(String, Expression)>,
 	unbound: Option<ValueError>,
 }
 
-fn check_arities(udf_calls: &[ExtractedUdf]) -> Result<(), ValueError> {
-	for udf in udf_calls {
-		check_arity(&udf.callable.parameters, udf.arg_expressions.len(), &udf.name, &udf.fragment)?;
+fn check_arities(steps: &[ExtractedStep]) -> Result<(), ValueError> {
+	for step in steps {
+		if let ExtractedStep::Call(udf) = step {
+			check_arity(&udf.callable.parameters, udf.arg_expressions.len(), &udf.name, &udf.fragment)?;
+		}
 	}
 	Ok(())
 }
@@ -215,30 +243,33 @@ fn list_columns(layout: &RowLayout) -> Vec<(String, FieldType)> {
 	layout.columns().iter().map(|column| (column.name.clone(), column.field_type.clone())).collect()
 }
 
-fn list_result_names(udf_calls: &[ExtractedUdf]) -> Vec<String> {
-	udf_calls.iter().map(|udf| udf.result_column.text().to_string()).collect()
+fn list_result_names(steps: &[ExtractedStep]) -> Vec<String> {
+	steps.iter().map(|step| step.result_column().text().to_string()).collect()
 }
 
 fn bind_or_defer(
-	udf_calls: Vec<ExtractedUdf>,
+	steps: Vec<ExtractedStep>,
 	rewritten: &[Expression],
 	columns: &[(String, FieldType)],
 	context: &QueryContext,
 	rx: &mut Transaction<'_>,
-) -> Result<DeferredCalls, ValueError> {
-	let names = list_result_names(&udf_calls);
-	let bound = bind_calls(udf_calls, rewritten, columns, context, rx);
+) -> Result<DeferredSteps, ValueError> {
+	let names = list_result_names(&steps);
+	let bound = bind_steps(steps, rewritten, columns, context, rx);
 	match bound {
 		Ok(bound) => keep_bound(bound),
 		Err(error) => defer_failure(names, error),
 	}
 }
 
-fn keep_bound(bound: BoundCalls) -> Result<DeferredCalls, ValueError> {
-	let names = bound.calls.iter().map(|call| call.udf.result_column.text().to_string());
-	Ok(DeferredCalls {
+fn keep_bound(bound: BoundSteps) -> Result<DeferredSteps, ValueError> {
+	let names = bound.steps.iter().map(|step| match &step.work {
+		BoundWork::Condition(bound) => bound.condition.result_column.text().to_string(),
+		BoundWork::Call(call) => call.udf.result_column.text().to_string(),
+	});
+	Ok(DeferredSteps {
 		results: names.zip(bound.result_types).collect(),
-		calls: bound.calls,
+		steps: bound.steps,
 		spliced: bound.spliced,
 		unbound: None,
 	})
@@ -254,12 +285,12 @@ fn enter_query_call(symbols: &mut SymbolTable, callee: Callee, call: &Fragment) 
 	symbols.enter_query_call(callee, call)
 }
 
-fn defer_failure(names: Vec<String>, error: ValueError) -> Result<DeferredCalls, ValueError> {
+fn defer_failure(names: Vec<String>, error: ValueError) -> Result<DeferredSteps, ValueError> {
 	if [STILL_RUNNING, CALL_DEPTH_EXCEEDED].contains(&error.0.code.as_str()) {
 		return Err(error);
 	}
-	Ok(DeferredCalls {
-		calls: Vec::new(),
+	Ok(DeferredSteps {
+		steps: Vec::new(),
 		results: names.into_iter().map(|name| (name, FieldType::optional_any())).collect(),
 		spliced: Vec::new(),
 		unbound: Some(error),
@@ -275,7 +306,7 @@ fn keep_unwrapped(input: Box<dyn QueryNode>, expressions: &[Expression]) -> Resu
 fn extract_calls(
 	expressions: &[Expression],
 	context: &QueryContext,
-) -> Result<(Vec<Expression>, Vec<ExtractedUdf>), ValueError> {
+) -> Result<(Vec<Expression>, Vec<ExtractedStep>), ValueError> {
 	let mut counter = 0;
 	let mut udf_calls = Vec::new();
 	let mut rewritten = Vec::with_capacity(expressions.len());
@@ -337,7 +368,7 @@ impl QueryNode for UdfEvalNode {
 			return Ok(Next::Done);
 		};
 		let values = list_values(self.input.layout(), &row);
-		self.append_calls(rx, values, 0)
+		self.append_steps(rx, values, 0)
 	}
 
 	fn describe(&self) -> (&'static str, String) {
@@ -354,14 +385,13 @@ pub(crate) fn evaluate_udfs_no_input(
 	ctx: &QueryContext,
 	rx: &mut Transaction<'_>,
 ) -> Result<Option<(Vec<Expression>, RowLayout, Row)>, ValueError> {
-	let (rewritten, udf_calls) = extract_calls(expressions, ctx)?;
-	if udf_calls.is_empty() {
+	let (rewritten, steps) = extract_calls(expressions, ctx)?;
+	if steps.is_empty() {
 		return Ok(None);
 	}
-	let count = udf_calls.len();
-	let mut calls = NoInputCalls::new(ctx, rx, count);
-	for udf in udf_calls {
-		calls.evaluate(udf)?;
+	let mut evaluated = NoInputSteps::new(ctx, rx, steps.len());
+	for step in steps {
+		evaluated.evaluate(step)?;
 	}
-	calls.finish(&rewritten)
+	evaluated.finish(&rewritten)
 }
