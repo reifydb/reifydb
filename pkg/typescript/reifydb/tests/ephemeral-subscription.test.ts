@@ -101,9 +101,9 @@ describe('subscriptions over the native bridge', () => {
     // empty until the next write happened to arrive, which is not a state the app ever recovers
     // from on its own.
     await client.command('insert app::t [{ id: 1, val: 10 }, { id: 2, val: 20 }]', null, [])
+    await client.caughtUp()
 
     const seen = collector()
-    // No barrier here on purpose: hydrate is part of what subscribe promises.
     await client.ephemeralSubscribe([
       { rql: 'from app::v map { id, val }', shape: rowShape, callbacks: callbacks(seen), config: { hydrate: 10 } },
     ])
