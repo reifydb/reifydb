@@ -110,13 +110,14 @@ impl SideRows {
 		let Some(slot) = system_slot(&self.layout, SystemColumn::Time) else {
 			return Vec::new();
 		};
-		self.rows
-			.iter()
-			.map(|row| match row.value(slot) {
-				Value::DateTime(at) => Some(at),
-				_ => None,
-			})
-			.collect()
+		self.rows.iter().map(|row| time_of(row, slot)).collect()
+	}
+
+	pub(crate) fn times_at(&self, indices: impl Iterator<Item = Option<usize>>) -> Vec<Option<DateTime>> {
+		let Some(slot) = system_slot(&self.layout, SystemColumn::Time) else {
+			return Vec::new();
+		};
+		indices.map(|index| index.and_then(|index| time_of(&self.rows[index], slot))).collect()
 	}
 
 	pub(crate) fn take(&self, indices: &[usize]) -> Self {
@@ -131,6 +132,13 @@ impl SideRows {
 				.as_ref()
 				.map(|numbers| indices.iter().map(|&index| numbers[index]).collect()),
 		}
+	}
+}
+
+fn time_of(row: &Row, slot: RowSlot) -> Option<DateTime> {
+	match row.value(slot) {
+		Value::DateTime(at) => Some(at),
+		_ => None,
 	}
 }
 

@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cell::RefCell, collections::HashSet, iter::repeat_n, sync::Arc};
+use std::{
+	cell::RefCell,
+	collections::HashSet,
+	iter::{once, repeat_n},
+	sync::Arc,
+};
 
 use reifydb_codec::row::{
 	layout::{RowLayout, names::NameLookup},
@@ -221,7 +226,7 @@ impl JoinedRowsBuilder {
 		}
 		let left_rows: Vec<usize> = (0..left_count).collect();
 		let right_rows = vec![Some(right_idx); left_count];
-		let right_time = right.times().get(right_idx).copied().flatten();
+		let right_time = right.times_at(once(Some(right_idx))).first().copied().flatten();
 		Ok(self.assemble(
 			row_numbers,
 			left,
@@ -251,15 +256,13 @@ impl JoinedRowsBuilder {
 				"row_numbers must match cartesian product size"
 			);
 		}
-		let right_times = right.times();
+		let right_times = right.times_at(right_indices.iter().map(|&idx| Some(idx)));
 		let left_rows: Vec<usize> =
 			left_indices.iter().flat_map(|&left_idx| repeat_n(left_idx, right_count)).collect();
 		let right_rows: Vec<Option<usize>> =
 			left_indices.iter().flat_map(|_| right_indices.iter().map(|&idx| Some(idx))).collect();
-		let times: Vec<Option<DateTime>> = right_rows
-			.iter()
-			.map(|row| row.and_then(|row| right_times.get(row).copied().flatten()))
-			.collect();
+		let times: Vec<Option<DateTime>> =
+			left_indices.iter().flat_map(|_| right_times.iter().copied()).collect();
 		Ok(self.assemble(row_numbers, left, &left_rows, Some((right, &right_rows)), &times))
 	}
 
@@ -291,11 +294,7 @@ impl JoinedRowsBuilder {
 			assert_eq!(left_indices.len(), right_rows.len(), "every left row names its slot row or none");
 			assert_eq!(row_numbers.len(), left_indices.len(), "row_numbers must match left row count");
 		}
-		let right_times = right.times();
-		let times: Vec<Option<DateTime>> = right_rows
-			.iter()
-			.map(|row| row.and_then(|row| right_times.get(row).copied().flatten()))
-			.collect();
+		let times = right.times_at(right_rows.iter().copied());
 		Ok(self.assemble(row_numbers, left, left_indices, Some((right, right_rows)), &times))
 	}
 
@@ -367,3 +366,6 @@ impl JoinedRowsBuilder {
 			.collect()
 	}
 }
+
+#[cfg(test)]
+mod tests;
