@@ -1,18 +1,25 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::{slice::from_ref, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, shape::RowFamily};
 use reifydb_flow::{
 	context::FlowContext,
 	error::FlowGraphError,
-	operator::source::{catalog_layout, decoded_layout, mark_layout, sumtype_tags},
+	operator::{
+		check_expressions, layout_context,
+		source::{catalog_layout, decoded_layout, mark_layout, sumtype_tags},
+	},
+	pick::BoundPick,
 	time_domain::JoinTime,
 };
 use reifydb_model::{
 	common::JoinType,
-	error::diagnostic::operation::{join_key_type_mismatch, lookup_key_type_mismatch, lookup_right_unsupported},
+	error::diagnostic::{
+		operation::{join_key_type_mismatch, lookup_key_type_mismatch, lookup_right_unsupported},
+		query::column_not_found,
+	},
 	flow::operator::LookupObject,
 	interface::catalog::{
 		column::Column,
@@ -26,11 +33,13 @@ use reifydb_model::{
 	operator_with::{Emit, JoinWith, LookupWith},
 	row::row_shape_from_columns,
 };
+use reifydb_rql_evaluate::expression::context::EvalContext;
 use reifydb_rql_expression::{
 	Expression,
 	identifier::{ColumnIdentifier, ColumnObject},
 	reference::ColumnExpression,
 };
+use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error,
@@ -115,6 +124,15 @@ impl FlowEngineInner {
 		} else {
 			(left, right)
 		};
+		let statement = StatementContext {
+			time: self.runtime_context.clock.now(),
+		};
+		let typing_ctx = layout_context(&self.routines, &self.runtime_context, ctx, &statement);
+		check_key_names(Some(&right_decoded), &right_exprs, &typing_ctx)?;
+		check_key_names(left_input.as_ref().map(|_| &left_decoded), &left_exprs, &typing_ctx)?;
+		if let (Some(pick), Some(right)) = (&with.pick, &right_input) {
+			BoundPick::bind(right, pick, alias.as_deref().unwrap_or("the right side"))?;
+		}
 		ensure_join_key_types(&left_exprs, &right_exprs, &left_decoded, &right_decoded, natural, |id| {
 			self.catalog.enum_name(&mut txn.reborrow(), id)
 		})?;
@@ -254,6 +272,11 @@ impl FlowEngineInner {
 			},
 		};
 
+		let statement = StatementContext {
+			time: self.runtime_context.clock.now(),
+		};
+		let typing_ctx = layout_context(&self.routines, &self.runtime_context, ctx, &statement);
+		check_key_names(left_input.as_ref().map(|_| &left_decoded), &left, &typing_ctx)?;
 		ensure_lookup_key_types(&left, &left_decoded, &columns, &partition_by)?;
 
 		let shape = row_shape_from_columns(family, &columns);
@@ -308,6 +331,23 @@ impl FlowEngineInner {
 		}
 		Ok(())
 	}
+}
+
+fn check_key_names(layout: Option<&RowLayout>, keys: &[Expression], ctx: &EvalContext) -> Result<(), ValueError> {
+	let Some(layout) = layout else {
+		return Ok(());
+	};
+	for key in keys {
+		match key {
+			Expression::AccessSource(access) => {
+				if layout.resolve(access.column.name.text()).is_none() {
+					return Err(error!(column_not_found(key.full_fragment_owned())));
+				}
+			}
+			_ => check_expressions(Some(layout), from_ref(key), ctx)?,
+		}
+	}
+	Ok(())
 }
 
 fn ensure_lookup_key_types(

@@ -1,17 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_sub_api::subsystem::HealthStatus;
 use reifydb_testing::{db::TestDb, prelude::*};
-use reifydb_value::value::duration::Duration;
-
-const SETTLE: Duration = Duration::from_seconds_const(5);
 
 const PICK_ON_A_MISSING_COLUMN: &str = "CREATE DEFERRED VIEW app::v { a: int32, b: int32, s_e: int32 } AS { FROM app::t INNER JOIN { FROM app::w } AS s USING (a, s.a) WITH { emit: false, latest: { no_such } } }";
-
-fn flow_status(db: &TestDb) -> HealthStatus {
-	db.get_all_component_health().remove("flow").expect("the flow subsystem is registered").status
-}
 
 fn make_db() -> TestDb {
 	let db = TestDb::builder().running_clock().with_flow(|f| f).memory();
@@ -21,36 +13,19 @@ fn make_db() -> TestDb {
 	db
 }
 
-fn insert_matching_rows(db: &TestDb) {
-	db.command("INSERT app::w [{ a: 2, e: 200 }]");
-	db.command("INSERT app::t [{ a: 2, b: 20 }]");
-}
-
 #[test]
-fn a_join_pick_on_a_column_an_aggregate_right_side_lacks_poisons_the_flow_naming_it() {
-	// An aggregate right side has no column list at create, so the step must fail with an error, never panic.
+fn a_join_pick_on_a_column_an_aggregate_right_side_lacks_is_refused_at_create() {
+	// A view accepted with this name would be poisoned by its first row.
 	let db = make_db();
-	db.admin(
-		"CREATE DEFERRED VIEW app::v { a: int32, b: int32, s_n: int64 } AS { FROM app::t INNER JOIN { FROM app::w | aggregate { n: math::count(e) } by { a } } AS s USING (a, s.a) WITH { emit: false, latest: { no_such } } }",
-	);
-	insert_matching_rows(&db);
-
-	let status = db
-		.poll_until_advancing(
-			|| Some(flow_status(&db)).filter(|status| matches!(status, HealthStatus::Degraded { .. })),
-			SETTLE,
+	let error = db
+		.try_admin(
+			"CREATE DEFERRED VIEW app::v { a: int32, b: int32, s_n: int64 } AS { FROM app::t INNER JOIN { FROM app::w | aggregate { n: math::count(e) } by { a } } AS s USING (a, s.a) WITH { emit: false, latest: { no_such } } }",
 		)
-		.unwrap_or_else(|| flow_status(&db));
-
-	let HealthStatus::Degraded {
-		description,
-	} = &status
-	else {
-		panic!("the pick on no_such must poison the flow with an error, got {status:?}");
-	};
+		.expect_err("latest orders by no_such, which the aggregate does not deliver, so creating the view must fail");
+	let rendered = format!("{error:?}");
 	assert!(
-		description.contains("JOIN_003") && description.contains("no_such"),
-		"the poisoned flow must name the pick column, got: {description}"
+		rendered.contains("JOIN_003") && rendered.contains("no_such"),
+		"the refusal must name the pick column, got: {rendered}"
 	);
 }
 

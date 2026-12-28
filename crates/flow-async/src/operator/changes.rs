@@ -4,6 +4,7 @@
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_flow_window::state_access::RowNumberReserve;
 use reifydb_model::{
+	error::diagnostic::operation::changes_on_column_not_found,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
@@ -14,7 +15,9 @@ use reifydb_model::{
 };
 use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
+	error,
 	error::ValueError,
+	fragment::Fragment,
 	value::{Value, datetime::DateTime, system_columns::SystemColumn},
 };
 use smallvec::SmallVec;
@@ -35,6 +38,16 @@ impl ChangesOperator {
 			operator,
 			parent_layout,
 			with,
+		}
+	}
+
+	pub(crate) fn check_names(&self) -> Result<(), ValueError> {
+		let Some(layout) = self.parent_layout.as_ref() else {
+			return Ok(());
+		};
+		match self.with.update_on.iter().find(|name| layout.position(name).is_none()) {
+			Some(name) => Err(error!(changes_on_column_not_found(Fragment::internal(name)))),
+			None => Ok(()),
 		}
 	}
 

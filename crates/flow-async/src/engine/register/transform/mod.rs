@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::{
-	aggregate::{AggregateContext, enum_is_not_a_number, first_enum_as_number},
+	aggregate::{AggregateContext, aggregate_inputs, enum_is_not_a_number, first_enum_as_number},
 	context::FlowContext,
 	error::FlowGraphError,
 	operator::{
@@ -18,6 +18,7 @@ use reifydb_model::{
 	flow::dag::FlowDag,
 	interface::catalog::flow::{FlowId, OperatorId},
 	operator_with::{AggregateWith, ApplyWith, ChangesWith, DistinctWith, WindowWith, Windows},
+	sort::SortKey,
 };
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::statement::StatementContext;
@@ -119,10 +120,9 @@ impl FlowEngineInner {
 		with: ChangesWith,
 	) -> Result<(), ValueError> {
 		let parent_layout = self.parent_layout(flow_id, first_input(inputs)?)?;
-		self.operators.insert(
-			(flow_id, operator_id),
-			Box::new(ChangesOperator::new(operator_id, parent_layout, with)),
-		);
+		let operator = ChangesOperator::new(operator_id, parent_layout, with);
+		operator.check_names()?;
+		self.operators.insert((flow_id, operator_id), Box::new(operator));
 		Ok(())
 	}
 
@@ -211,9 +211,12 @@ impl FlowEngineInner {
 		flow_id: FlowId,
 		operator_id: OperatorId,
 		inputs: &[OperatorId],
+		by: Vec<SortKey>,
 	) -> Result<(), ValueError> {
 		let parent_layout = self.parent_layout(flow_id, first_input(inputs)?)?;
-		self.operators.insert((flow_id, operator_id), Box::new(SortOperator::new(parent_layout, operator_id)));
+		let operator = SortOperator::new(parent_layout, operator_id).with_keys(by);
+		operator.check_names()?;
+		self.operators.insert((flow_id, operator_id), Box::new(operator));
 		Ok(())
 	}
 
@@ -355,10 +358,9 @@ impl FlowEngineInner {
 	) -> Result<(), ValueError> {
 		let input = first_input(inputs)?;
 		let input_layout = self.parent_layout(flow_id, input)?;
-		let parent_layout = self
-			.decoded_parent_layout(txn, flow_id, input)?
-			.map(|layout| layout.user_layout())
-			.transpose()?;
+		let parent_layout = self.decoded_parent_layout(txn, flow_id, input)?;
+		self.check_aggregate_inputs(parent_layout.as_ref(), &aggregations, AggregateContext::Windowed, ctx)?;
+		let parent_layout = parent_layout.map(|layout| layout.user_layout()).transpose()?;
 		let group_by = expand_enum_groups(parent_layout.as_ref(), group_by, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
@@ -397,6 +399,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
+	#[allow(clippy::too_many_arguments)]
 	pub(crate) fn add_aggregate(
 		&mut self,
 		txn: &mut Transaction<'_>,
@@ -406,13 +409,13 @@ impl FlowEngineInner {
 		by: Vec<Expression>,
 		map: Vec<Expression>,
 		_with: AggregateWith,
+		ctx: &Arc<FlowContext>,
 	) -> Result<(), ValueError> {
 		let input = first_input(inputs)?;
 		let input_layout = self.parent_layout(flow_id, input)?;
-		let parent_layout = self
-			.decoded_parent_layout(txn, flow_id, input)?
-			.map(|layout| layout.user_layout())
-			.transpose()?;
+		let parent_layout = self.decoded_parent_layout(txn, flow_id, input)?;
+		self.check_aggregate_inputs(parent_layout.as_ref(), &map, AggregateContext::Grouped, ctx)?;
+		let parent_layout = parent_layout.map(|layout| layout.user_layout()).transpose()?;
 		let by = expand_enum_groups(parent_layout.as_ref(), by, |id| {
 			self.catalog.get_sumtype(&mut txn.reborrow(), id)
 		})?;
@@ -428,6 +431,20 @@ impl FlowEngineInner {
 		.with_input_layout(input_layout);
 		self.operators.insert((flow_id, operator_id), Box::new(operator));
 		Ok(())
+	}
+
+	fn check_aggregate_inputs(
+		&self,
+		layout: Option<&RowLayout>,
+		aggregations: &[Expression],
+		context: AggregateContext,
+		ctx: &FlowContext,
+	) -> Result<(), ValueError> {
+		let statement = StatementContext {
+			time: self.runtime_context.clock.now(),
+		};
+		let typing_ctx = layout_context(&self.routines, &self.runtime_context, ctx, &statement);
+		check_expressions(layout, &aggregate_inputs(&self.routines, aggregations, context), &typing_ctx)
 	}
 
 	fn refuse_enum_as_number(

@@ -47,6 +47,7 @@ impl Node {
 		match self {
 			Node::Filter(filter) => filter.check(),
 			Node::Extend(extend) => extend.check_names(),
+			Node::Sort(sort) => sort.check_names(),
 			_ => Ok(()),
 		}
 	}

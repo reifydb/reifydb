@@ -298,8 +298,8 @@ impl FlowEngineInner {
 				expressions,
 			} => self.add_extend(txn, flow_id, operator_id, &inputs, expressions, ctx)?,
 			OperatorDef::Sort {
-				by: _,
-			} => self.add_sort(flow_id, operator_id, &inputs)?,
+				by,
+			} => self.add_sort(flow_id, operator_id, &inputs, by)?,
 			OperatorDef::Take {
 				limit,
 			} => self.add_take(txn, flow_id, operator_id, &inputs, limit)?,
@@ -341,7 +341,7 @@ impl FlowEngineInner {
 				by,
 				map,
 				with,
-			} => self.add_aggregate(txn, flow_id, operator_id, &inputs, by, map, with)?,
+			} => self.add_aggregate(txn, flow_id, operator_id, &inputs, by, map, with, ctx)?,
 			OperatorDef::Window {
 				group_by,
 				aggregations,

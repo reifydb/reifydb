@@ -210,6 +210,27 @@ pub fn classify_slot(routines: &Routines, expr: &Expression, context: AggregateC
 	Some((kind, arg))
 }
 
+pub fn aggregate_inputs(
+	routines: &Routines,
+	aggregations: &[Expression],
+	context: AggregateContext,
+) -> Vec<Expression> {
+	let mut inputs = Vec::new();
+	let mut digests = DigestSlots::default();
+	for aggregation in aggregations {
+		let mut classify = |node: &Expression, _: Option<&CallExpression>| {
+			classify_slot(routines, node, context)?;
+			Some(slot_call(node)?.args.first().cloned())
+		};
+		let rewritten =
+			rewrite_aggregate_calls(&mut aggregation.clone(), &mut classify, &mut inputs, &mut digests);
+		if rewritten.is_err() {
+			break;
+		}
+	}
+	inputs.into_iter().flatten().collect()
+}
+
 pub fn first_enum_as_number(
 	routines: &Routines,
 	aggregations: &[Expression],

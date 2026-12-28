@@ -2,12 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::{
-	common::JoinType,
-	error::diagnostic::operation::{join_pick_column_not_found, natural_join_no_shared_column},
-	flow::operator::OperatorDef,
-	interface::catalog::flow::OperatorId,
-	operator_with::JoinWith,
-	row::JoinPick,
+	common::JoinType, error::diagnostic::operation::natural_join_no_shared_column, flow::operator::OperatorDef,
+	interface::catalog::flow::OperatorId, operator_with::JoinWith,
 };
 use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_rql_plan::{
@@ -15,7 +11,7 @@ use reifydb_rql_plan::{
 	query::QueryPlan,
 };
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error, error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
+use reifydb_value::{error, error::ValueError, fragment::Fragment};
 
 use crate::compiler::{CompileOperator, FlowCompiler};
 
@@ -89,7 +85,7 @@ fn extract_source_name(plan: &QueryPlan) -> Option<String> {
 	}
 }
 
-pub(crate) fn output_column_names(plan: &QueryPlan) -> Option<Vec<String>> {
+fn output_column_names(plan: &QueryPlan) -> Option<Vec<String>> {
 	match plan {
 		QueryPlan::TableScan(node) => {
 			Some(node.source.def().columns.iter().map(|col| col.name.clone()).collect())
@@ -146,22 +142,6 @@ fn ensure_natural_join_shares_a_column(
 	)))
 }
 
-fn ensure_pick_columns_exist(pick: Option<&JoinPick>, right: &QueryPlan, right_name: &str) -> Result<(), ValueError> {
-	let (Some(pick), Some(right_names)) = (pick, output_column_names(right)) else {
-		return Ok(());
-	};
-	let system = [SystemColumn::RowNumbers, SystemColumn::Time];
-	for key in &pick.keys {
-		let name = key.column.text();
-		if right_names.iter().any(|column| column == name) || system.iter().any(|column| column.name() == name)
-		{
-			continue;
-		}
-		return Err(error!(join_pick_column_not_found(key.column.clone(), right_name)));
-	}
-	Ok(())
-}
-
 fn collect_equal_conditions(expr: &Expression, out: &mut Vec<Expression>) {
 	match expr {
 		Expression::And(and) => {
@@ -205,7 +185,6 @@ impl CompileOperator for JoinCompiler {
 		if self.natural {
 			ensure_natural_join_shares_a_column(&self.fragment, &self.left, &self.right, &effective_alias)?;
 		}
-		ensure_pick_columns_exist(self.with.pick.as_ref(), &self.right, &effective_alias)?;
 
 		let left_node = compiler.compile_plan(txn, *self.left)?;
 		let right_node = compiler.compile_plan(txn, *self.right)?;

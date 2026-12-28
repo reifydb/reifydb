@@ -127,8 +127,11 @@ pub fn build<T: Lookup>(
 				Node::Append(AppendOperator::from_flow(flow, *operator_id, inputs, parent_layouts)?)
 			}
 			OperatorDef::Sort {
-				..
-			} => Node::Sort(SortOperator::new(parent_layout(&nodes, first_input(inputs)?)?, *operator_id)),
+				by,
+			} => Node::Sort(
+				SortOperator::new(parent_layout(&nodes, first_input(inputs)?)?, *operator_id)
+					.with_keys(by),
+			),
 			OperatorDef::SinkTableView {
 				view,
 			} => {
