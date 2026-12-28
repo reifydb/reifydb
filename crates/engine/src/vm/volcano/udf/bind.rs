@@ -24,10 +24,11 @@ use reifydb_value::{
 use crate::vm::volcano::{
 	query::{QueryContext, eval_context_from_query},
 	udf::{
+		body::CompiledBody,
 		guard::{BoundGuard, bind_guards},
 		query_typer::QueryTyper,
 	},
-	udf_inline::{Inliner, owed::Owed},
+	udf_inline::{Inliner, owed::Owed, stepped::Steps},
 	udf_splice::splice_columns,
 };
 
@@ -35,7 +36,7 @@ pub(crate) struct BoundUdfCall {
 	pub(crate) udf: ExtractedUdf,
 	pub(crate) return_type: TypeConstraint,
 	pub(crate) args: Vec<RowExpr>,
-	pub(crate) body: Option<RowExpr>,
+	pub(crate) body: Option<CompiledBody>,
 	pub(crate) parameter_types: Vec<FieldType>,
 }
 
@@ -160,18 +161,19 @@ impl StepBinder<'_, '_, '_> {
 		let arg_types = list_field_types(&args)?;
 		let return_type = self.derive_return_type(&udf, &arg_types)?;
 		let parameter_types = list_parameter_types(&udf, &arg_types);
-		let body = compile_body(&udf, &parameter_types, &return_type, self.context, self.rx)?;
-		let call = BoundUdfCall {
-			body,
+		let mut call = BoundUdfCall {
+			body: None,
 			udf,
 			return_type,
 			args,
 			parameter_types,
 		};
-		match self.splice_body(&call)? {
-			Some(expression) => self.add_spliced(call, expression),
-			None => self.add_call(call),
+		if let Some(expression) = self.splice_body(&call)? {
+			self.add_spliced(call, expression);
+			return Ok(());
 		}
+		call.body = compile_body(&call.udf, &call.parameter_types, &call.return_type, self.context, self.rx)?;
+		self.add_call(call);
 		Ok(())
 	}
 
@@ -373,19 +375,31 @@ pub(crate) fn compile_body(
 	return_type: &TypeConstraint,
 	context: &QueryContext,
 	rx: &mut Transaction<'_>,
-) -> Result<Option<RowExpr>, ValueError> {
-	if udf.callable.captured.is_empty() || has_declared_types(udf) {
+) -> Result<Option<CompiledBody>, ValueError> {
+	if has_declared_types(udf) {
 		return Ok(None);
 	}
-	let Some(body) = Inliner::new(context, rx, &udf.fragment).body(&udf.callable)? else {
+	let merged = Inliner::new(context, rx, &udf.fragment).body(&udf.callable)?;
+	let stepped = match merged {
+		Some(result) => Some(Steps::new().finish(result)),
+		None => Inliner::new(context, rx, &udf.fragment).stepped(&udf.callable)?,
+	};
+	let Some(stepped) = stepped else {
 		return Ok(None);
 	};
+	let parameters = udf
+		.callable
+		.parameters
+		.iter()
+		.map(|parameter| strip_dollar_prefix(parameter.name.text()).to_string())
+		.zip(parameter_types.iter().cloned())
+		.collect();
 	let signature = Signature {
 		parameter_types,
 		return_type,
 	};
 	let session = eval_context_from_query(context);
-	bind_body(&body, udf, &signature, &session.with_eval_empty())
+	CompiledBody::bind(&stepped, parameters, &signature, &session.with_eval_empty())
 }
 
 fn has_declared_types(udf: &ExtractedUdf) -> bool {

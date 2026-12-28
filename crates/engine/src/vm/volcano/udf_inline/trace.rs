@@ -16,7 +16,6 @@ use reifydb_value::{fragment::Fragment, value::value_type::type_spec::TypeSpec};
 use crate::vm::volcano::udf_inline::{
 	End, Path,
 	expression::{binary, constant, none_constant, pop_many},
-	lookup,
 	owed::never_fails,
 };
 
@@ -37,6 +36,7 @@ pub(crate) struct Trace<'a> {
 
 pub(crate) struct Fork<'a> {
 	pub(crate) condition: Expression,
+	pub(crate) step: Option<Fragment>,
 	pub(crate) code: &'a [Instruction],
 	pub(crate) then_start: usize,
 	pub(crate) otherwise_start: usize,
@@ -148,6 +148,14 @@ impl<'a> Trace<'a> {
 		self.advance(pushed);
 	}
 
+	pub(crate) fn is_waiting(&self) -> bool {
+		self.path.stack.len() > 1
+	}
+
+	pub(crate) fn swap_top(&mut self, value: Expression) -> Option<Expression> {
+		self.path.stack.last_mut().map(|top| mem::replace(top, value))
+	}
+
 	pub(crate) fn pop_condition(&mut self) -> Option<Expression> {
 		let condition = self.path.stack.pop()?;
 		self.path.owed.settle([&condition]).then_some(condition)
@@ -157,7 +165,12 @@ impl<'a> Trace<'a> {
 		pop_many(&mut self.path, usize::from(arity))
 	}
 
-	pub(crate) fn find_fork(&self, condition: Expression, target: usize) -> Option<Fork<'a>> {
+	pub(crate) fn find_fork(
+		&self,
+		condition: Expression,
+		step: Option<Fragment>,
+		target: usize,
+	) -> Option<Fork<'a>> {
 		let end = match self.code.get(target - 1) {
 			Some(Instruction::Jump(end)) if *end >= target && self.stop.is_none_or(|stop| *end <= stop) => {
 				*end
@@ -166,6 +179,7 @@ impl<'a> Trace<'a> {
 		};
 		Some(Fork {
 			condition,
+			step,
 			code: self.code,
 			then_start: self.pc + 1,
 			otherwise_start: target,
@@ -195,7 +209,10 @@ impl Path {
 			Instruction::SkipRight {
 				..
 			} => Some(()),
-			Instruction::Pop => self.drop_top(),
+			Instruction::Pop
+			| Instruction::Emit {
+				..
+			} => self.drop_top(),
 			Instruction::DeclareVar(name) => self.declare(name),
 			Instruction::EnterScope(_) => self.enter_scope(),
 			Instruction::ExitScope => self.exit_scope(),
@@ -210,8 +227,8 @@ impl Path {
 
 	fn declare(&mut self, name: &Fragment) -> Option<()> {
 		let name = strip_dollar_prefix(name.text());
-		match (lookup(self, name), self.stack.pop(), self.scopes.last_mut()) {
-			(None, Some(value), Some(scope)) => {
+		match (self.stack.pop(), self.scopes.last_mut()) {
+			(Some(value), Some(scope)) => {
 				self.owed.add(&value);
 				scope.push((name.to_string(), value));
 				Some(())

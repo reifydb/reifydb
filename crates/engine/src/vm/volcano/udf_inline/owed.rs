@@ -54,6 +54,10 @@ fn starts_with(done: &[&Expression], owed: &[&Expression]) -> bool {
 	owed[met..].iter().all(|step| owed[..met].contains(step))
 }
 
+pub(crate) fn lists_every_step(expression: &Expression) -> bool {
+	list_failing(expression, &mut Vec::new())
+}
+
 pub(crate) fn never_fails(expression: &Expression) -> bool {
 	let mut failing = Vec::new();
 	list_failing(expression, &mut failing) && failing.is_empty()

@@ -12,7 +12,7 @@ use reifydb_rql_evaluate::{
 		udf_extract::{ExtractedStep, ExtractedUdf, extract_udf_calls},
 	},
 	stack::{SymbolTable, callee::Callee},
-	tree::row::{RowExpr, overlay_row},
+	tree::row::overlay_row,
 };
 use reifydb_rql_expression::{AliasExpression, Expression, name::display_label, reference::IdentExpression};
 use reifydb_transaction::transaction::Transaction;
@@ -36,6 +36,7 @@ use crate::{
 					BoundCondition, BoundStep, BoundSteps, BoundUdfCall, BoundWork, bind_steps,
 					splice_expressions,
 				},
+				body::CompiledBody,
 				guard::are_met,
 				no_input::NoInputSteps,
 				run::UdfRun,
@@ -45,6 +46,7 @@ use crate::{
 };
 
 mod bind;
+mod body;
 mod guard;
 mod no_input;
 mod query_typer;
@@ -137,10 +139,9 @@ impl UdfEvalNode {
 		Ok(values)
 	}
 
-	fn eval_body(&self, call: &BoundUdfCall, body: &RowExpr, current: &Row) -> Result<Value, ValueError> {
+	fn eval_body(&self, call: &BoundUdfCall, body: &CompiledBody, current: &Row) -> Result<Value, ValueError> {
 		let arguments = self.eval_arguments(call, current)?;
-		let row = overlay_row(arguments.into_iter().map(|(value, _)| value));
-		body.eval(&row, &self.context.statement)
+		body.eval(arguments.into_iter().map(|(value, _)| value).collect(), &self.context)
 	}
 
 	fn eval_condition(&self, condition: &BoundCondition, current: &Row) -> Result<Value, ValueError> {

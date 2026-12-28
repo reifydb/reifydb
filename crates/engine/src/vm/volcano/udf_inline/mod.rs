@@ -22,11 +22,13 @@ use crate::vm::volcano::{
 	udf_inline::{
 		expression::{parameter_column, typed_constant},
 		owed::Owed,
+		stepped::{Stepped, Steps},
 	},
 };
 
 mod expression;
 pub(crate) mod owed;
+pub(crate) mod stepped;
 mod substitute;
 mod trace;
 mod walk;
@@ -50,6 +52,8 @@ pub(crate) struct Inliner<'c, 'r, 'tx> {
 	branches: BranchCount,
 	copied: CopiedBytes,
 	captured: Option<&'c Captured>,
+	steps: Option<Steps>,
+	depth: usize,
 }
 
 struct Body<'c> {
@@ -67,7 +71,23 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 			branches: BranchCount::ZERO,
 			copied: CopiedBytes::ZERO,
 			captured: None,
+			steps: None,
+			depth: 0,
 		}
+	}
+
+	pub(crate) fn stepped(&mut self, callable: &'c Callable) -> Result<Option<Stepped>, ValueError> {
+		self.steps = Some(Steps::new());
+		let parameters = column_parameters(&callable.parameters);
+		let result = self.nested(Body::of_callable(callable), parameters)?;
+		let steps = self.steps.take();
+		let (Some(result), Some(steps)) = (self.keep_repeatable(result), steps) else {
+			return Ok(None);
+		};
+		let stepped = steps.finish(result);
+		let is_repeatable =
+			stepped.steps.iter().all(|step| self.keep_repeatable(Some(step.value.clone())).is_some());
+		Ok(is_repeatable.then_some(stepped))
 	}
 
 	pub(crate) fn body(&mut self, callable: &'c Callable) -> Result<Option<Expression>, ValueError> {
@@ -113,7 +133,9 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		}
 		let start = Path::rooted(parameters);
 		let outer = replace(&mut self.captured, body.captured);
+		self.depth += 1;
 		let end = self.walk(body.instructions, 0, None, start);
+		self.depth -= 1;
 		self.captured = outer;
 		let end = end?;
 		let returned = returned_expression(end);

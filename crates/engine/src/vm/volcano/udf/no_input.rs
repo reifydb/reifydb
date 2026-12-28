@@ -196,8 +196,7 @@ impl<'a, 'r, 'tx> NoInputSteps<'a, 'r, 'tx> {
 		let Some(body) = body else {
 			return self.run_typed(udf, arguments, &return_type);
 		};
-		let row = overlay_row(self.eval_arguments(udf, &arguments.args)?);
-		let value = body.eval(&row, &self.context.statement)?;
+		let value = body.eval(self.eval_arguments(udf, &arguments.args)?, self.context)?;
 		self.add_value(udf, value, &return_type)
 	}
 
