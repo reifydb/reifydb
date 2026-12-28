@@ -417,8 +417,13 @@ impl ClosedRows {
 		self.rows.version_min().expect("a closed map holds at least one row")
 	}
 
-	pub fn compact(&mut self, dropped: &HashMap<EncodedKey, HashSet<CommitVersion>>) -> Vec<Removed> {
-		self.rows.remove(dropped)
+	pub fn without(&self, dropped: &HashMap<EncodedKey, HashSet<CommitVersion>>) -> (Option<Self>, Vec<Removed>) {
+		let mut rows = self.rows.clone();
+		let removed = rows.remove(dropped);
+		let kept = (!rows.is_empty()).then_some(Self {
+			rows,
+		});
+		(kept, removed)
 	}
 
 	pub fn merged(inputs: &[Arc<ClosedRows>]) -> Self {

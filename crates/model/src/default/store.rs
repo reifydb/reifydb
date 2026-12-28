@@ -17,7 +17,7 @@ pub const MULTI_POINT_BUFFER_SHARDS_TESTING: u16 = 2;
 pub const MULTI_RANGE_BUFFER_SHARDS: u16 = 16;
 pub const MULTI_RANGE_BUFFER_SHARDS_TESTING: u16 = 2;
 
-pub const MULTI_FLUSH_INTERVAL: Duration = Duration::from_seconds_const(600);
+pub const MULTI_FLUSH_INTERVAL: Duration = Duration::from_seconds_const(60);
 pub const MULTI_FLUSH_INTERVAL_TESTING: Duration = Duration::from_seconds_const(60);
 
 pub const COMMIT_MERGE_INTERVAL: Duration = Duration::from_seconds_const(1);

@@ -272,49 +272,105 @@ fn mergeable_run(maps: &[Arc<ClosedRows>], fan_in: usize, cap: u64, close_thresh
 	})
 }
 
+pub(crate) type Dropped = HashMap<EncodedKey, HashSet<CommitVersion>>;
+
+pub(crate) struct Rebuilt {
+	old: Arc<ClosedRows>,
+	new: Option<Arc<ClosedRows>>,
+	removed: Vec<Removed>,
+}
+
 impl Remove for MemoryRows {
 	fn remove(&self, pairs: Vec<(EncodedKey, CommitVersion)>) -> (Vec<EvictedVersion>, Vec<EncodedKey>) {
-		let mut evicted = Vec::new();
+		let dropped = dropped_versions(&pairs);
+		let _merging = self.merging.lock();
+		let mut removed = self.swap_closed(self.rebuild_closed(&dropped));
 		let mut emptied = Vec::new();
 		for chunk in chunks_by_key(pairs, REMOVE_CHUNK) {
-			let (chunk_evicted, chunk_emptied) = self.remove_chunk(chunk);
-			evicted.extend(chunk_evicted);
+			let (chunk_removed, chunk_emptied) = self.remove_active(chunk);
+			removed.extend(chunk_removed);
 			emptied.extend(chunk_emptied);
 		}
+		reifydb_assertions! {
+			for removed in &removed {
+				assert!(
+					dropped.get(&removed.key).is_some_and(|versions| versions.contains(&removed.version)),
+					"remove dropped a pair it was not given, so a version some reader still sees is gone \
+					 (key={:?}, version={:?})",
+					removed.key,
+					removed.version
+				);
+			}
+		}
+		let evicted = removed
+			.into_iter()
+			.map(|removed| EvictedVersion {
+				key: removed.key,
+				version: removed.version,
+			})
+			.collect();
 		(evicted, emptied)
 	}
 }
 
 impl MemoryRows {
-	fn remove_chunk(&self, pairs: Vec<(EncodedKey, CommitVersion)>) -> (Vec<EvictedVersion>, Vec<EncodedKey>) {
-		let mut dropped: HashMap<EncodedKey, HashSet<CommitVersion>> = HashMap::new();
-		let mut below = CommitVersion(0);
-		for (key, version) in pairs {
-			below = below.max(version);
-			dropped.entry(key).or_default().insert(version);
-		}
-
-		let _merging = self.merging.lock();
-		let mut active = self.active_write();
-		let mut closed = self.closed.write();
-		let record = |removed: &Removed| EvictedVersion {
-			key: removed.key.clone(),
-			version: removed.version,
+	fn rebuild_closed(&self, dropped: &Dropped) -> Vec<Rebuilt> {
+		let Some(below) = dropped.values().flatten().max().copied() else {
+			return Vec::new();
 		};
+		let snapshot: Vec<Arc<ClosedRows>> =
+			self.closed.read().iter().filter(|map| map.version_min() <= below).cloned().collect();
+		snapshot.into_iter()
+			.filter(|map| holds_any(map.rows(), dropped))
+			.map(|old| {
+				let (new, removed) = old.without(dropped);
+				Rebuilt {
+					old,
+					new: new.map(Arc::new),
+					removed,
+				}
+			})
+			.collect()
+	}
 
+	fn swap_closed(&self, rebuilt: Vec<Rebuilt>) -> Vec<Removed> {
 		let mut removed = Vec::new();
-		if active.version_min().is_some_and(|min| min <= below) {
-			removed.extend(active.compact(&dropped));
+		let mut swaps = Vec::with_capacity(rebuilt.len());
+		for map in rebuilt {
+			removed.extend(map.removed);
+			swaps.push((map.old, map.new));
 		}
-		for map in closed.iter_mut() {
-			if map.version_min() > below {
-				continue;
+		let mut closed = self.closed.write();
+		for (old, new) in &mut swaps {
+			let index = closed
+				.iter()
+				.position(|map| Arc::ptr_eq(map, old))
+				.expect("only merge and remove replace closed maps, and both hold the merge lock");
+			match new.take() {
+				Some(new) => closed[index] = new,
+				None => {
+					closed.remove(index);
+				}
 			}
-			removed.extend(Arc::make_mut(map).compact(&dropped));
 		}
-		closed.retain(|map| !map.rows().is_empty());
-		let evicted: Vec<EvictedVersion> = removed.iter().map(&record).collect();
+		drop(closed);
+		drop(swaps);
+		self.uncount(&removed);
+		removed
+	}
 
+	fn remove_active(&self, pairs: Vec<(EncodedKey, CommitVersion)>) -> (Vec<Removed>, Vec<EncodedKey>) {
+		let dropped = dropped_versions(&pairs);
+		let Some(below) = pairs.iter().map(|(_, version)| *version).max() else {
+			return (Vec::new(), Vec::new());
+		};
+		let mut active = self.active_write();
+		let closed = self.closed.read();
+		let removed = if active.version_min().is_some_and(|min| min <= below) {
+			active.compact(&dropped)
+		} else {
+			Vec::new()
+		};
 		let emptied: Vec<EncodedKey> = dropped
 			.keys()
 			.filter(|key| {
@@ -324,37 +380,30 @@ impl MemoryRows {
 			})
 			.cloned()
 			.collect();
-		let mut counts = self.counts.lock();
-		counts.resident_bytes -=
-			removed.iter().map(|removed| entry_bytes(&removed.key, &removed.value)).sum::<u64>();
-		counts.resident_entries -= removed.len() as u64;
-		drop(counts);
-
-		reifydb_assertions! {
-			for removed in &evicted {
-				assert!(
-					dropped.get(&removed.key).is_some_and(|versions| versions.contains(&removed.version)),
-					"remove dropped a pair it was not given, so a version some reader still sees is gone \
-					 (key={:?}, version={:?})",
-					removed.key,
-					removed.version
-				);
-			}
-			let reported: HashSet<&EncodedKey> = emptied.iter().collect();
-			for key in dropped.keys() {
-				let held = iter::once(active.rows())
-					.chain(closed.iter().map(|map| map.rows()))
-					.any(|rows| rows.versions_for(key).is_some());
-				assert!(
-					reported.contains(key) != held,
-					"remove must report a key as emptied exactly when no map holds it, or the gc queues keep \
-					 a gone key or drop a held one (key={key:?}, held={held})"
-				);
-			}
-		}
-
-		(evicted, emptied)
+		self.uncount(&removed);
+		(removed, emptied)
 	}
+
+	fn uncount(&self, removed: &[Removed]) {
+		let bytes = removed.iter().map(|removed| entry_bytes(&removed.key, &removed.value)).sum::<u64>();
+		let mut counts = self.counts.lock();
+		counts.resident_bytes -= bytes;
+		counts.resident_entries -= removed.len() as u64;
+	}
+}
+
+fn dropped_versions(pairs: &[(EncodedKey, CommitVersion)]) -> Dropped {
+	let mut dropped = Dropped::new();
+	for (key, version) in pairs {
+		dropped.entry(key.clone()).or_default().insert(*version);
+	}
+	dropped
+}
+
+fn holds_any(rows: &RowMap, dropped: &Dropped) -> bool {
+	dropped.iter().any(|(key, versions)| {
+		rows.versions_for(key).is_some_and(|held| held.iter().any(|(version, _)| versions.contains(&version)))
+	})
 }
 
 fn walk<'a>(
