@@ -219,12 +219,13 @@ impl FlowSupervisor {
 			return;
 		}
 		state.joining = false;
-		let _ = ctx.self_ref().send(FlowSupervisorMessage::Wake);
 		self.respawn(state, head, ctx);
 		for (member, _) in &joiners {
 			self.respawn(state, *member, ctx);
 		}
 		state.wake_sets = wake_sets(&state.sources, &self.flow_tracker);
+		self.release_held_poisons(state, ctx);
+		let _ = ctx.self_ref().send(FlowSupervisorMessage::Wake);
 		debug!(flow_id = head.0, fused, "a join attempt finished");
 	}
 
@@ -236,7 +237,6 @@ impl FlowSupervisor {
 		ctx: &Context<FlowSupervisorMessage>,
 	) {
 		state.joining = false;
-		let _ = ctx.self_ref().send(FlowSupervisorMessage::Wake);
 		for (member, _) in &joiners {
 			state.sources.insert(*member, Arc::new(BTreeSet::new()));
 		}
@@ -250,6 +250,8 @@ impl FlowSupervisor {
 			.extend(joiners);
 		self.respawn(state, head, ctx);
 		state.wake_sets = wake_sets(&state.sources, &self.flow_tracker);
+		self.release_held_poisons(state, ctx);
+		let _ = ctx.self_ref().send(FlowSupervisorMessage::Wake);
 		debug!(flow_id = head.0, fused = true, "a join attempt finished");
 	}
 

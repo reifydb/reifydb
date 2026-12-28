@@ -219,6 +219,7 @@ pub struct SupervisorState {
 	units: BTreeMap<FlowId, routing::FusedUnit>,
 	joining: bool,
 	stops_in_flight: usize,
+	held_poisons: Vec<(Vec<FlowId>, String)>,
 }
 
 pub(crate) enum FlowStart {
@@ -306,12 +307,14 @@ fn expect_sent_unless_stopping<M>(
 
 fn retire_flow(
 	operators: &OperatorStore,
+	tracker: &FlowPositionTracker,
 	flows: &mut BTreeMap<FlowId, FlowActorHandle>,
 	flow_id: FlowId,
 	reply: Box<dyn FnOnce() + Send>,
 ) -> Result<bool, StoreOperatorError> {
 	let Some(handle) = flows.remove(&flow_id) else {
 		operators.checkpoint_remove(flow_id)?;
+		tracker.remove(flow_id);
 		reply();
 		return Ok(false);
 	};
@@ -321,6 +324,7 @@ fn retire_flow(
 	});
 	if let Err(SendError::Closed(unsent) | SendError::Full(unsent)) = sent {
 		operators.checkpoint_remove(flow_id)?;
+		tracker.remove(flow_id);
 		if let FlowActorMessage::Stop {
 			reply,
 			..

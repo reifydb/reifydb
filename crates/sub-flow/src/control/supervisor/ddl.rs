@@ -107,10 +107,11 @@ impl FlowSupervisor {
 				stopped
 			};
 			self.engine.flow_writers().unregister_flow(*flow_id);
-			let retired = match retire_flow(&operators, &mut state.flows, *flow_id, reply) {
-				Ok(retired) => retired,
-				Err(e) => panic!("flow {} checkpoint removal failed: {e}", flow_id.0),
-			};
+			let retired =
+				match retire_flow(&operators, &self.flow_tracker, &mut state.flows, *flow_id, reply) {
+					Ok(retired) => retired,
+					Err(e) => panic!("flow {} checkpoint removal failed: {e}", flow_id.0),
+				};
 			if retired {
 				changed = true;
 			}
@@ -242,6 +243,7 @@ impl FlowSupervisor {
 		}
 		state.stops_in_flight -= 1;
 		if state.stops_in_flight == 0 {
+			self.release_held_poisons(state, ctx);
 			let _ = ctx.self_ref().send(FlowSupervisorMessage::Wake);
 		}
 	}

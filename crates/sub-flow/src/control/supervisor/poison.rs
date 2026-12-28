@@ -31,6 +31,10 @@ impl FlowSupervisor {
 		reason: String,
 		ctx: &Context<FlowSupervisorMessage>,
 	) {
+		if state.joining || state.stops_in_flight > 0 {
+			state.held_poisons.push((flows, reason));
+			return;
+		}
 		let catalog = self.engine.catalog();
 		let stored = RetryStrategy::default().retry(self.engine.rng(), "flow poison", || {
 			let mut txn = self.engine.begin_admin(IdentityId::system())?;
@@ -53,6 +57,20 @@ impl FlowSupervisor {
 			});
 			expect_sent_unless_stopping(ctx, sent, || {
 				format!("flow supervisor could not queue the downstream poison of view {}", view.0)
+			});
+		}
+	}
+
+	pub(crate) fn release_held_poisons(&self, state: &mut SupervisorState, ctx: &Context<FlowSupervisorMessage>) {
+		for (flows, reason) in take(&mut state.held_poisons) {
+			let mut units = state.units.values().map(|unit| unit.flow_ids());
+			let flows = units.find(|ids| ids.iter().any(|id| flows.contains(id))).unwrap_or(flows);
+			let sent = ctx.self_ref().send(FlowSupervisorMessage::Poisoned {
+				flows: flows.clone(),
+				reason,
+			});
+			expect_sent_unless_stopping(ctx, sent, || {
+				format!("flow supervisor could not queue the held poison of flows {flows:?}")
 			});
 		}
 	}
@@ -180,6 +198,7 @@ impl FlowSupervisor {
 								flow_id.0
 							);
 						}
+						self.flow_tracker.remove(*flow_id);
 					}
 					if let FlowActorMessage::Stop {
 						reply,
@@ -198,6 +217,7 @@ impl FlowSupervisor {
 							flow_id.0
 						);
 					}
+					self.flow_tracker.remove(*flow_id);
 				}
 				drop_state();
 			}

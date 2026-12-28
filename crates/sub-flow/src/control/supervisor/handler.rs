@@ -43,6 +43,7 @@ impl Actor for FlowSupervisor {
 			units: BTreeMap::new(),
 			joining: false,
 			stops_in_flight: 0,
+			held_poisons: Vec::new(),
 		}
 	}
 

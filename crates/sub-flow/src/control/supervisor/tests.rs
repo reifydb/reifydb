@@ -339,7 +339,7 @@ fn retiring_a_live_flow_leaves_the_delete_to_the_stop_message() {
 	let mut flows = BTreeMap::new();
 	flows.insert(FlowId(1), handle);
 
-	let stopped = retire_flow(&store, &mut flows, FlowId(1), Box::new(|| {})).unwrap();
+	let stopped = retire_flow(&store, &FlowPositionTracker::new(), &mut flows, FlowId(1), Box::new(|| {})).unwrap();
 
 	assert!(stopped, "a live handle must be stopped");
 	assert_eq!(
@@ -358,7 +358,7 @@ fn a_dropped_flow_loses_its_checkpoint_even_when_this_process_holds_no_actor_for
 	store.checkpoint_set(FlowId(1), checkpoint_at(10)).unwrap();
 	let mut flows = BTreeMap::new();
 
-	let stopped = retire_flow(&store, &mut flows, FlowId(1), Box::new(|| {})).unwrap();
+	let stopped = retire_flow(&store, &FlowPositionTracker::new(), &mut flows, FlowId(1), Box::new(|| {})).unwrap();
 
 	assert!(!stopped, "there is no live handle to stop, which is the case the stop path cannot cover");
 	assert!(
@@ -366,6 +366,19 @@ fn a_dropped_flow_loses_its_checkpoint_even_when_this_process_holds_no_actor_for
 		"the delete must not be conditional on the handle; leaving the row behind turns every such \
 		 drop into a permanent pin on commit log gc"
 	);
+}
+
+#[test]
+fn a_dropped_flow_without_an_actor_leaves_no_position_behind() {
+	// Without the removal the dead flow stays the slowest one, and every caught-up wait hangs.
+	let store = OperatorStore::memory_only(MemoryOnlyConfig {});
+	let tracker = FlowPositionTracker::new();
+	tracker.update(FlowId(1), CommitVersion(10));
+	let mut flows = BTreeMap::new();
+
+	retire_flow(&store, &tracker, &mut flows, FlowId(1), Box::new(|| {})).unwrap();
+
+	assert!(tracker.all().is_empty(), "a dropped flow must not hold back the caught-up position");
 }
 
 #[test]
@@ -660,6 +673,30 @@ fn a_unit_starts_only_after_its_join_is_saved() {
 	system.await_until("the saved join must start the unit", || (units() == want).then_some(()));
 	let saved = stored_checkpoint(&s.te.inner().operator_state(), s.joiner).expect("the joiner has a checkpoint");
 	assert_eq!(saved.head, Some(s.head), "the join must be stored before the unit runs");
+}
+
+#[test]
+fn a_flow_poisoned_while_its_join_is_saved_leaves_nothing_behind() {
+	// Without the wait the late save puts the dead flow back, and it holds back cleanup for good.
+	let s = supervisor_with_two_flows_apart();
+	let system = s.te.actor_system();
+	system.idle_for(Duration::from_milliseconds(100).unwrap());
+	assert!(s.tracker.units().is_empty(), "precondition: the two flows must start apart");
+
+	assert!(s.supervisor.actor_ref().send(FlowSupervisorMessage::CheckStalls).is_ok(), "ask for a join");
+	let join = system.await_message(&s.held, "the join must reach the committer");
+	let poison = FlowSupervisorMessage::Poisoned {
+		flows: vec![s.joiner],
+		reason: "test".to_string(),
+	};
+	assert!(s.supervisor.actor_ref().send(poison).is_ok(), "poison the joiner");
+	system.idle_for(Duration::from_milliseconds(200).unwrap());
+
+	assert!(s.committer.send(join).is_ok(), "let the join be saved");
+	system.idle_for(Duration::from_milliseconds(500).unwrap());
+	let operators = s.te.inner().operator_state();
+	assert!(!s.tracker.all().contains_key(&s.joiner), "the poisoned flow still has a position");
+	assert!(operators.checkpoint_get(s.joiner).unwrap().is_none(), "the poisoned flow still has a checkpoint");
 }
 
 struct Ignores;
