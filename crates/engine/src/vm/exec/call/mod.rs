@@ -7,7 +7,7 @@ pub(crate) mod procedure;
 pub(crate) mod return_column;
 pub(crate) mod routine;
 
-use std::{collections::HashMap, mem, sync::Arc};
+use std::{mem, sync::Arc};
 
 use reifydb_codec::{
 	frame::Frame,
@@ -17,7 +17,11 @@ use reifydb_model::value::cast::cast_scalar;
 use reifydb_rql_compiler::compiler::OUTPUT_COLUMN;
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
-	stack::{ClosureValue, Variable, strip_dollar_prefix},
+	stack::{
+		ClosureValue, Variable,
+		captured::{Captured, CapturedVariable},
+		strip_dollar_prefix,
+	},
 	tree::row::overlay_row,
 };
 use reifydb_rql_plan::instruction::{CompiledClosure, CompiledFunction};
@@ -348,11 +352,12 @@ impl Vm {
 	}
 
 	pub(crate) fn exec_define_closure(&mut self, closure_def: &CompiledClosure) {
-		let mut captured = HashMap::new();
+		let mut captured = Captured::new();
 		for cap_name in &closure_def.captures {
 			let stripped = strip_dollar_prefix(cap_name.text()).to_string();
 			if let Some(var) = self.symbols.get(&stripped) {
-				captured.insert(stripped, var.clone());
+				let shared = CapturedVariable::share(var.clone(), self.symbols.memory());
+				captured.insert(stripped, shared);
 			}
 		}
 		self.stack.push(Variable::Closure(ClosureValue {

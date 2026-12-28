@@ -69,6 +69,7 @@ impl<'a> Trace<'a> {
 		let taken = Path {
 			stack: mem::take(&mut self.path.stack),
 			scopes: mem::take(&mut self.path.scopes),
+			owed: self.path.owed.clone(),
 		};
 		(taken.clone(), taken)
 	}
@@ -113,8 +114,8 @@ impl<'a> Trace<'a> {
 
 	fn return_top(&mut self) {
 		self.status = match self.path.stack.pop() {
-			Some(expression) => Status::Returned(expression),
-			None => Status::Refused,
+			Some(expression) if self.path.owed.settle([&expression]) => Status::Returned(expression),
+			_ => Status::Refused,
 		};
 	}
 
@@ -146,8 +147,9 @@ impl<'a> Trace<'a> {
 		self.advance(pushed);
 	}
 
-	pub(crate) fn pop(&mut self) -> Option<Expression> {
-		self.path.stack.pop()
+	pub(crate) fn pop_condition(&mut self) -> Option<Expression> {
+		let condition = self.path.stack.pop()?;
+		self.path.owed.settle([&condition]).then_some(condition)
 	}
 
 	pub(crate) fn pop_arguments(&mut self, arity: u8) -> Option<Vec<Expression>> {
@@ -198,13 +200,15 @@ impl Path {
 	}
 
 	fn drop_top(&mut self) -> Option<()> {
-		self.stack.pop().map(drop)
+		let dropped = self.stack.pop()?;
+		self.owed.may_skip(&dropped).then_some(())
 	}
 
 	fn declare(&mut self, name: &Fragment) -> Option<()> {
 		let name = strip_dollar_prefix(name.text());
 		match (lookup(self, name), self.stack.pop(), self.scopes.last_mut()) {
 			(None, Some(value), Some(scope)) => {
+				self.owed.add(&value);
 				scope.push((name.to_string(), value));
 				Some(())
 			}
@@ -239,7 +243,6 @@ impl Path {
 			Instruction::PushConst(value) => constant(value, fragment),
 			Instruction::PushNone => produce_none(fragment),
 			Instruction::Dup => self.copy_top(),
-			Instruction::LoadVar(name) => self.copy_variable(name),
 			Instruction::Add
 			| Instruction::Sub
 			| Instruction::Mul
@@ -267,10 +270,6 @@ impl Path {
 
 	fn copy_top(&self) -> Option<Expression> {
 		self.stack.last().cloned()
-	}
-
-	fn copy_variable(&self, name: &Fragment) -> Option<Expression> {
-		lookup(self, strip_dollar_prefix(name.text()))
 	}
 
 	fn combine(&mut self, instruction: &Instruction, fragment: &Fragment) -> Option<Expression> {

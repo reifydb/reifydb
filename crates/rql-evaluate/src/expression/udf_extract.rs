@@ -20,7 +20,7 @@ use reifydb_value::fragment::Fragment;
 
 use crate::{
 	memory::Held,
-	stack::{Callable, SymbolTable, Variable},
+	stack::{Callable, SymbolTable},
 };
 
 pub struct ExtractedUdf {
@@ -62,7 +62,8 @@ fn rewrite_expr(
 			if symbols.memory().check().is_ok()
 				&& let Some(callable) = symbols.resolve_callable(function_name)
 			{
-				let captured = callable.captured.values().map(Variable::heap_size).sum();
+				let captured =
+					callable.captured.values().map(|shared| shared.variable().heap_size()).sum();
 				let col_name = Fragment::internal(format!("__udf_{}", counter));
 				*counter += 1;
 

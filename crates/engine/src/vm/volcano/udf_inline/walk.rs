@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_rql_evaluate::stack::strip_dollar_prefix;
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{instruction::Instruction, nodes::ScalarNode};
 use reifydb_value::{error::ValueError, fragment::Fragment};
@@ -38,6 +39,7 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 				is_procedure_call: false,
 				type_arguments,
 			} if type_arguments.is_empty() => self.execute_call(trace, name, *arity)?,
+			Instruction::LoadVar(name) => self.execute_load(trace, name),
 			Instruction::EvalScalar(node) => self.execute_scalar(trace, node)?,
 			Instruction::JumpIfFalsePop(target) if trace.is_forward(*target) => {
 				self.execute_branch(trace, *target)?
@@ -67,6 +69,11 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		self.call(path, name, arguments)
 	}
 
+	fn execute_load(&mut self, trace: &mut Trace<'_>, name: &Fragment) {
+		let value = self.variable(trace.path(), strip_dollar_prefix(name.text()));
+		trace.push(value);
+	}
+
 	fn execute_scalar(&mut self, trace: &mut Trace<'_>, node: &ScalarNode) -> Result<(), ValueError> {
 		let path = trace.path();
 		let value = self.scalar(path, node)?;
@@ -81,7 +88,7 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 	}
 
 	fn walk_branches(&mut self, trace: &mut Trace<'_>, target: usize) -> Result<Option<Merged>, ValueError> {
-		let Some(condition) = trace.pop() else {
+		let Some(condition) = trace.pop_condition() else {
 			return Ok(None);
 		};
 		let branches = self.branches.next();
@@ -159,7 +166,10 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 			return Ok(None);
 		}
 		match (then.stack.len(), otherwise.stack.len()) {
-			(then_depth, otherwise_depth) if then_depth == fork.depth && otherwise_depth == fork.depth => {}
+			(then_depth, otherwise_depth)
+				if then_depth == fork.depth
+					&& otherwise_depth == fork.depth && then.owed.may_skip(&fork.condition)
+					&& then.owed.is_empty() && otherwise.owed.is_empty() => {}
 			(then_depth, otherwise_depth)
 				if then_depth == fork.depth + 1 && otherwise_depth == fork.depth + 1 =>
 			{
@@ -167,6 +177,9 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 				else {
 					return Ok(None);
 				};
+				if !then.owed.settle([&when_true]) || !otherwise.owed.settle([&when_false]) {
+					return Ok(None);
+				}
 				then.stack.push(conditional(fork.condition, when_true, when_false, &self.fragment));
 			}
 			_ => return Ok(None),

@@ -314,6 +314,7 @@ fn visit_query(plan: &mut QueryPlan, visitor: &mut dyn PlanVisitor) -> Result<()
 			visit_optional(&mut node.pre, visitor)
 		}
 		QueryPlan::CallFunction(node) => {
+			visitor.variable(node.name.text());
 			visit_all(&mut node.arguments, Folding::Whole, visitor);
 			Ok(())
 		}

@@ -215,6 +215,7 @@ impl Vm {
 			previous,
 		};
 		self.push_call_frame(body, kind);
+		self.declare_request_params()?;
 		let statement = statement_context(tx);
 		self.declare_params(procedure.params(), args, &statement)
 	}

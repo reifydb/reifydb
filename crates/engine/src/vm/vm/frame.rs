@@ -16,6 +16,7 @@ use crate::{
 	error::EngineError,
 	vm::{
 		exec::{call::collect_call_result, special::AssertFrame},
+		executor::symbols::populate_symbols,
 		instruction::{ddl::migrate::MigrationFrame, dml::dispatch::DispatchFrame},
 		services::Services,
 		vm::Vm,
@@ -87,7 +88,11 @@ impl Vm {
 
 	pub(crate) fn push_call_frame(&mut self, body: Arc<[Instruction]>, kind: CallKind) {
 		self.push_body_frame(body, kind);
-		self.symbols.enter_scope();
+		self.symbols.enter_call_scope();
+	}
+
+	pub(crate) fn declare_request_params(&mut self) -> Result<(), ValueError> {
+		populate_symbols(&mut self.symbols, Self::visible_params(&self.params, self.params_hidden))
 	}
 
 	pub(crate) fn push_body_frame(&mut self, body: Arc<[Instruction]>, kind: CallKind) {

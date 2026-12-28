@@ -32,6 +32,7 @@ use crate::{
 	vm::{
 		callable::{CallSite, ProcedureCall, enforce_call_policy, invoke_procedure_routine},
 		exec::call::procedure::first_unit,
+		executor::symbols::populate_symbols,
 		instruction::{dml::dispatch_depth::DispatchDepth, result::result_rows},
 		services::Services,
 		stack::ControlFlow,
@@ -300,7 +301,8 @@ impl Vm {
 			let name = procedure.name().to_string();
 			dispatch.next_handler += 1;
 			let start = services.runtime_context.clock.instant();
-			self.symbols.enter_scope();
+			self.symbols.enter_call_scope();
+			populate_symbols(&mut self.symbols, Self::visible_params(&self.params, self.params_hidden))?;
 			for (var_name, variable) in &dispatch.event_fields {
 				self.symbols.set(var_name.clone(), variable.clone(), true)?;
 			}

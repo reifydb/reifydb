@@ -4,7 +4,7 @@
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_model::internal_error;
 use reifydb_value::{
-	error::ValueError,
+	error::{RuntimeErrorKind, TypeError, ValueError},
 	fragment::Fragment,
 	value::{
 		Value,
@@ -128,7 +128,13 @@ pub(crate) fn column_of(typed: &Typed) -> Result<NamedType, ValueError> {
 		Typed::Frame(schema) => first_user(schema),
 		Typed::Closure {
 			..
-		} => Ok(pending()),
+		} => Err(TypeError::Runtime {
+			kind: RuntimeErrorKind::VariableIsClosure {
+				fragment: Fragment::None,
+			},
+			message: "a closure cannot be used as a value".to_string(),
+		}
+		.into()),
 		Typed::Iterator(_) => Err(internal_error!("{}: a FOR iterator cannot be used as a value", OPERATOR)),
 	}
 }

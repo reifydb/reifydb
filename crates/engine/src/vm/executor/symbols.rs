@@ -110,8 +110,8 @@ fn sentinel_fields(identity: IdentityId, kind: IdentityKind, attributes: &[Ident
 
 fn set_identity(symbols: &mut SymbolTable, fields: Vec<(String, Value)>) -> Result<(), ValueError> {
 	let rows = identity_rows(fields)?;
-	let name = "identity".to_string();
-	symbols.set(name, rows, false)
+	symbols.set_system("identity".to_string(), rows);
+	Ok(())
 }
 
 fn identity_rows(fields: Vec<(String, Value)>) -> Result<Variable, ValueError> {

@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::collections::HashMap;
-
-use reifydb_rql_evaluate::stack::{Callable, Variable, strip_dollar_prefix};
+use reifydb_rql_evaluate::stack::{Callable, captured::Captured, strip_dollar_prefix};
 use reifydb_rql_plan::nodes::FunctionParameter;
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
@@ -71,9 +69,9 @@ impl Vm {
 		Ok(arguments)
 	}
 
-	fn declare_captured(&mut self, captured: &HashMap<String, Variable>) -> Result<(), ValueError> {
-		for (name, var) in captured {
-			self.symbols.set(name.clone(), var.clone(), true)?;
+	fn declare_captured(&mut self, captured: &Captured) -> Result<(), ValueError> {
+		for (name, shared) in captured {
+			self.symbols.set(name.clone(), shared.variable().clone(), true)?;
 		}
 		Ok(())
 	}

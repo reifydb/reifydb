@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
 use reifydb_model::internal_error;
 use reifydb_rql_expression::{
 	Expression,
@@ -70,16 +68,18 @@ impl<'c, 'a> Infer<'c, 'a> {
 			Instruction::StoreVar(fragment) => {
 				let name = strip_dollar_prefix(fragment.text());
 				let typed = named(state.pop()?, name);
-				if !state.reassign(name, typed.clone()) {
-					if self.ctx.symbols.get(name).is_none() {
-						return Err(EvaluateError::VariableNotFound {
-							name: name.to_string(),
-						}
-						.into());
+				let name = name.to_string();
+				if self.ctx.symbols.system(&name).is_some() {
+					return Err(EvaluateError::VariableIsImmutable {
+						name,
 					}
-					if let Some(global) = state.scopes.first_mut() {
-						global.push((name.to_string(), typed));
+					.into());
+				}
+				if !state.reassign(&name, typed) {
+					return Err(EvaluateError::VariableNotFound {
+						name,
 					}
+					.into());
 				}
 			}
 			Instruction::DeclareVar(fragment) => {
@@ -247,11 +247,6 @@ impl<'c, 'a> Infer<'c, 'a> {
 				state.functions.push((name, pc));
 			}
 			Instruction::DefineClosure(def) => {
-				let def = self
-					.closures
-					.entry((body.instructions.as_ptr() as usize, pc))
-					.or_insert_with(|| Arc::new(def.clone()))
-					.clone();
 				let mut captured = Vec::new();
 				for name in &def.captures {
 					let name = strip_dollar_prefix(name.text());
@@ -259,10 +254,8 @@ impl<'c, 'a> Infer<'c, 'a> {
 						captured.push((name.to_string(), typed));
 					}
 				}
-				state.stack.push(Typed::Closure {
-					def,
-					captured,
-				});
+				let at = (body.instructions.as_ptr() as usize, pc);
+				state.stack.push(self.closures.closure(at, def, captured));
 			}
 			Instruction::Call {
 				name,
@@ -292,7 +285,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 			} => {
 				let name = strip_dollar_prefix(target.text());
 				let typed = state.pop()?;
-				if state.get(name).is_none() && self.ctx.symbols.get(name).is_none() {
+				if state.get(name).is_none() {
 					state.declare(name.to_string(), typed);
 				}
 			}

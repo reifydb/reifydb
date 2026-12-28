@@ -21,7 +21,7 @@ use reifydb_value::{
 use crate::vm::volcano::{
 	query::{QueryContext, eval_context_from_query},
 	udf::{fixpoint::typed_once, query_typer::QueryTyper},
-	udf_inline::Inliner,
+	udf_inline::{Inliner, owed::Owed},
 	udf_splice::splice_columns,
 };
 
@@ -29,6 +29,7 @@ pub(crate) struct BoundUdfCall {
 	pub(crate) udf: ExtractedUdf,
 	pub(crate) return_type: TypeConstraint,
 	pub(crate) args: Vec<RowExpr>,
+	pub(crate) body: Option<RowExpr>,
 	pub(crate) parameter_types: Vec<FieldType>,
 }
 
@@ -52,6 +53,7 @@ struct CallBinder<'a, 'r, 'tx> {
 
 pub(crate) fn bind_calls(
 	udf_calls: Vec<ExtractedUdf>,
+	rewritten: &[Expression],
 	input_columns: &[(String, FieldType)],
 	context: &QueryContext,
 	rx: &mut Transaction<'_>,
@@ -67,6 +69,7 @@ pub(crate) fn bind_calls(
 	for udf in udf_calls {
 		binder.bind(udf)?;
 	}
+	binder.splice_bodies(rewritten, input_columns)?;
 	Ok(binder.bound)
 }
 
@@ -86,7 +89,9 @@ impl CallBinder<'_, '_, '_> {
 		let arg_types = list_field_types(&args)?;
 		let return_type = self.derive_return_type(&udf, &arg_types)?;
 		let parameter_types = list_parameter_types(&udf, &arg_types);
+		let body = compile_body(&udf, &parameter_types, &return_type, self.context, self.rx)?;
 		let call = BoundUdfCall {
+			body,
 			udf,
 			return_type,
 			args,
@@ -126,6 +131,52 @@ impl CallBinder<'_, '_, '_> {
 		splice(&call.udf, &signature, self.context, self.rx)
 	}
 
+	fn splice_bodies(
+		&mut self,
+		rewritten: &[Expression],
+		input_columns: &[(String, FieldType)],
+	) -> Result<(), ValueError> {
+		if self.bound.calls.is_empty() {
+			return Ok(());
+		}
+		let session = eval_context_from_query(self.context);
+		let eval_context = session.with_eval_empty();
+		let input = RowLayout::overlay(input_columns.iter().cloned())?;
+		let mut owed = Owed::new(true, &[]);
+		let mut spliced = Vec::with_capacity(self.bound.calls.len());
+		for call in &self.bound.calls {
+			let udf = &call.udf;
+			let arguments = splice_expressions(&udf.arg_expressions, &spliced);
+			let body = match call.body {
+				Some(_) => Inliner::new(self.context, self.rx, &udf.fragment).spliced(
+					&udf.name,
+					&udf.callable,
+					arguments,
+				)?,
+				None => None,
+			};
+			let Some(body) = body else {
+				return Ok(());
+			};
+			if bind_exact(&body, &input, &call.return_type, &eval_context)?.is_none() {
+				return Ok(());
+			}
+			owed.add(&body);
+			spliced.push((udf.result_column.text().to_string(), body));
+		}
+		let rewritten = splice_expressions(&splice_expressions(rewritten, &self.bound.spliced), &spliced);
+		let is_bindable = rewritten.iter().all(|e| RowExpr::bind(e, &input, &eval_context).is_ok());
+		if is_bindable && owed.settle(rewritten.iter().map(unnamed)) {
+			self.bound.calls.clear();
+			self.bound.result_types.clear();
+			for (_, expression) in &mut self.bound.spliced {
+				*expression = splice_columns(expression, &spliced);
+			}
+			self.bound.spliced.extend(spliced);
+		}
+		Ok(())
+	}
+
 	fn add_spliced(&mut self, call: BoundUdfCall, expression: Expression) {
 		self.bound.spliced.push((call.udf.result_column.text().to_string(), expression));
 	}
@@ -136,6 +187,13 @@ impl CallBinder<'_, '_, '_> {
 		self.visible.push(column);
 		self.bound.result_types.push(result_type);
 		self.bound.calls.push(call);
+	}
+}
+
+fn unnamed(expression: &Expression) -> &Expression {
+	match expression {
+		Expression::Alias(alias) => &alias.expression,
+		other => other,
 	}
 }
 
@@ -222,37 +280,51 @@ pub(crate) fn splice(
 	context: &QueryContext,
 	rx: &mut Transaction<'_>,
 ) -> Result<Option<Expression>, ValueError> {
-	if udf.callable.return_type.is_some()
-		|| udf.callable.parameters.iter().any(|parameter| parameter.type_constraint.is_some())
-	{
+	if !udf.callable.captured.is_empty() || has_declared_types(udf) {
 		return Ok(None);
 	}
 	let Some(body) = Inliner::new(context, rx, &udf.fragment).body(&udf.name, &udf.callable)? else {
 		return Ok(None);
 	};
 	let session = eval_context_from_query(context);
-	if !body_fits(&body, udf, signature, &session.with_eval_empty())? {
+	if bind_body(&body, udf, signature, &session.with_eval_empty())?.is_none() {
 		return Ok(None);
 	}
 	Inliner::new(context, rx, &udf.fragment).spliced(&udf.name, &udf.callable, udf.arg_expressions.clone())
 }
 
-fn body_fits(
-	expression: &Expression,
+pub(crate) fn compile_body(
 	udf: &ExtractedUdf,
-	signature: &Signature<'_>,
-	eval_context: &EvalContext,
-) -> Result<bool, ValueError> {
-	let body_type = type_body(expression, udf, signature, eval_context)?;
-	Ok(body_type == Some(constraint_field_type(signature.return_type)))
+	parameter_types: &[FieldType],
+	return_type: &TypeConstraint,
+	context: &QueryContext,
+	rx: &mut Transaction<'_>,
+) -> Result<Option<RowExpr>, ValueError> {
+	if udf.callable.captured.is_empty() || has_declared_types(udf) {
+		return Ok(None);
+	}
+	let Some(body) = Inliner::new(context, rx, &udf.fragment).body(&udf.name, &udf.callable)? else {
+		return Ok(None);
+	};
+	let signature = Signature {
+		parameter_types,
+		return_type,
+	};
+	let session = eval_context_from_query(context);
+	bind_body(&body, udf, &signature, &session.with_eval_empty())
 }
 
-fn type_body(
+fn has_declared_types(udf: &ExtractedUdf) -> bool {
+	udf.callable.return_type.is_some()
+		|| udf.callable.parameters.iter().any(|parameter| parameter.type_constraint.is_some())
+}
+
+fn bind_body(
 	expression: &Expression,
 	udf: &ExtractedUdf,
 	signature: &Signature<'_>,
 	eval_context: &EvalContext,
-) -> Result<Option<FieldType>, ValueError> {
+) -> Result<Option<RowExpr>, ValueError> {
 	let layout = RowLayout::overlay(
 		udf.callable
 			.parameters
@@ -260,9 +332,19 @@ fn type_body(
 			.map(|parameter| strip_dollar_prefix(parameter.name.text()).to_string())
 			.zip(signature.parameter_types.iter().cloned()),
 	)?;
-	let tree = match RowExpr::bind(expression, &layout, eval_context) {
+	bind_exact(expression, &layout, signature.return_type, eval_context)
+}
+
+fn bind_exact(
+	expression: &Expression,
+	layout: &RowLayout,
+	return_type: &TypeConstraint,
+	eval_context: &EvalContext,
+) -> Result<Option<RowExpr>, ValueError> {
+	let tree = match RowExpr::bind(expression, layout, eval_context) {
 		Ok(tree) => tree,
 		Err(_) => return Ok(None),
 	};
-	Ok(Some(tree.field_type()?))
+	let is_exact = tree.field_type()? == constraint_field_type(return_type);
+	Ok(is_exact.then_some(tree))
 }

@@ -10,11 +10,11 @@ use reifydb_rql_expression::{
 	},
 	compound::{ElseIfExpression, IfExpression, PrefixExpression, TupleExpression},
 	constant::CastExpression,
-	reference::{CallExpression, VariableExpression},
+	reference::CallExpression,
 };
 use reifydb_value::error::ValueError;
 
-use crate::vm::volcano::udf_inline::{Inliner, Path, lookup};
+use crate::vm::volcano::udf_inline::{Inliner, Path};
 
 impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 	pub(crate) fn substitute(
@@ -23,7 +23,7 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 		expression: &Expression,
 	) -> Result<Option<Expression>, ValueError> {
 		match expression {
-			Expression::Variable(variable) => bound_value(path, variable),
+			Expression::Variable(variable) => Ok(self.variable(path, variable.name())),
 			Expression::Constant(_) => copy_constant(expression),
 			Expression::Alias(alias) => self.substitute(path, &alias.expression),
 			Expression::Prefix(prefix) => self.substitute_prefix(path, prefix),
@@ -194,10 +194,6 @@ impl<'c, 'r, 'tx> Inliner<'c, 'r, 'tx> {
 }
 
 type Operands = (Box<Expression>, Box<Expression>);
-
-fn bound_value(path: &Path, variable: &VariableExpression) -> Result<Option<Expression>, ValueError> {
-	Ok(lookup(path, variable.name()))
-}
 
 fn copy_constant(constant: &Expression) -> Result<Option<Expression>, ValueError> {
 	Ok(Some(constant.clone()))

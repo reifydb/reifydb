@@ -83,9 +83,9 @@ fn bind_symbols(
 	parameter_types: &[FieldType],
 ) -> Result<SymbolTable, ValueError> {
 	let mut symbols = context.symbols.clone();
-	symbols.enter_scope();
-	for (name, variable) in &udf.callable.captured {
-		symbols.set(name.clone(), variable.clone(), true)?;
+	symbols.enter_call_scope();
+	for (name, shared) in &udf.callable.captured {
+		symbols.set(name.clone(), shared.variable().clone(), true)?;
 	}
 	for ((parameter, value), field_type) in udf.callable.parameters.iter().zip(arguments).zip(parameter_types) {
 		let name = strip_dollar_prefix(parameter.name.text()).to_string();

@@ -10,7 +10,7 @@ use reifydb_rql_evaluate::{
 		context::EvalContext,
 		udf_extract::{ExtractedUdf, extract_udf_calls},
 	},
-	tree::row::overlay_row,
+	tree::row::{RowExpr, overlay_row},
 };
 use reifydb_rql_expression::{AliasExpression, Expression, name::display_label, reference::IdentExpression};
 use reifydb_transaction::transaction::Transaction;
@@ -54,13 +54,14 @@ impl UdfEvalNode {
 	fn new(
 		input: Box<dyn QueryNode>,
 		udf_calls: Vec<ExtractedUdf>,
+		rewritten: &[Expression],
 		context: Arc<QueryContext>,
 		rx: &mut Transaction<'_>,
 	) -> Result<(Box<dyn QueryNode>, Vec<(String, Expression)>), ValueError> {
 		check_arities(&udf_calls)?;
 		let input_layout = input.layout();
 		let mut columns = list_columns(input_layout);
-		let bound = bind_or_defer(udf_calls, &columns, &context, rx)?;
+		let bound = bind_or_defer(udf_calls, rewritten, &columns, &context, rx)?;
 		columns.extend(bound.results);
 		if bound.calls.is_empty() && bound.unbound.is_none() {
 			return Ok((input, bound.spliced));
@@ -91,7 +92,7 @@ impl UdfEvalNode {
 		}
 		let names = list_result_names(&udf_calls);
 		let context = context.clone();
-		let (node, spliced) = UdfEvalNode::new(input, udf_calls, context, rx)?;
+		let (node, spliced) = UdfEvalNode::new(input, udf_calls, &rewritten, context, rx)?;
 		let rewritten = splice_expressions(&rewritten, &spliced);
 		Ok((built(node, mode, false), rewritten, names))
 	}
@@ -123,6 +124,12 @@ impl UdfEvalNode {
 		Ok(values)
 	}
 
+	fn eval_body(&self, call: &BoundUdfCall, body: &RowExpr, current: &Row) -> Result<Value, ValueError> {
+		let arguments = self.eval_arguments(call, current)?;
+		let row = overlay_row(arguments.into_iter().map(|(value, _)| value));
+		body.eval(&row, &self.context.statement)
+	}
+
 	fn append_calls(
 		&mut self,
 		rx: &mut Transaction<'_>,
@@ -135,6 +142,12 @@ impl UdfEvalNode {
 		for index in first..self.calls.len() {
 			let call = &self.calls[index];
 			let current = copy_row(&values);
+			if let Some(body) = &call.body {
+				let value = self.eval_body(call, body, &current)?;
+				growing.add(&value)?;
+				values.push(value);
+				continue;
+			}
 			let mut run = self.start_call(call, &current)?;
 			match run.start(rx, &self.context, &call.udf)? {
 				Outcome::Paused(wait) => return Ok(self.pause(values, index, run, wait)),
@@ -201,12 +214,13 @@ fn list_result_names(udf_calls: &[ExtractedUdf]) -> Vec<String> {
 
 fn bind_or_defer(
 	udf_calls: Vec<ExtractedUdf>,
+	rewritten: &[Expression],
 	columns: &[(String, FieldType)],
 	context: &QueryContext,
 	rx: &mut Transaction<'_>,
 ) -> Result<DeferredCalls, ValueError> {
 	let names = list_result_names(&udf_calls);
-	let bound = bind_calls(udf_calls, columns, context, rx);
+	let bound = bind_calls(udf_calls, rewritten, columns, context, rx);
 	match bound {
 		Ok(bound) => keep_bound(bound),
 		Err(error) => defer_failure(names, error),

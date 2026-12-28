@@ -223,6 +223,10 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_for(&mut self, node: physical::scripting::ForNode) -> Result<(), ValueError> {
 		self.compile_plan_for_iterable(*node.iterable)?;
+
+		self.emit(Instruction::EnterScope(ScopeType::Loop));
+		self.scope_depth += 1;
+
 		self.emit(Instruction::ForInit {
 			variable_name: node.variable_name.clone(),
 		});
@@ -250,8 +254,9 @@ impl InstructionCompiler {
 		self.emit(Instruction::ExitScope);
 		self.emit(Instruction::Jump(for_next_addr));
 
+		self.scope_depth -= 1;
 		let loop_end = self.current_addr();
-		self.emit(Instruction::Nop);
+		self.emit(Instruction::ExitScope);
 
 		self.patch_for_next(for_next_idx, loop_end);
 

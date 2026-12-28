@@ -185,7 +185,7 @@ impl QueryTyper<'_, '_, '_> {
 impl BodyTyper for QueryTyper<'_, '_, '_> {
 	fn query(&mut self, plan: &QueryPlan, variables: &[(String, Variable)]) -> Result<RowLayout, ValueError> {
 		let mut context = self.context.clone();
-		context.symbols.enter_scope();
+		context.symbols.enter_call_scope();
 		for (name, variable) in variables {
 			context.symbols.set(name.clone(), variable.clone(), true)?;
 		}

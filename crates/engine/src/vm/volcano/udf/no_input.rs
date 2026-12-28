@@ -24,8 +24,8 @@ use crate::vm::{
 		query::{QueryContext, eval_context_from_query},
 		udf::{
 			bind::{
-				Signature, argument_spec, constraint_field_type, parameter_type, return_type_of,
-				splice, splice_expressions,
+				Signature, argument_spec, compile_body, constraint_field_type, parameter_type,
+				return_type_of, splice, splice_expressions,
 			},
 			run::run_on_vm,
 		},
@@ -69,6 +69,9 @@ impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
 		udf.arg_expressions = arg_expressions;
 		self.results_before.push(self.columns.len());
 		let arguments = self.bind_arguments(&udf)?;
+		if !udf.callable.captured.is_empty() {
+			return self.run_captured(&udf, &arguments);
+		}
 		let return_type = self.infer_inlinable(&udf, &arguments)?;
 		match return_type {
 			Some(return_type) => self.splice_or_run(&udf, &arguments, &return_type),
@@ -142,6 +145,19 @@ impl<'a, 'r, 'tx> NoInputCalls<'a, 'r, 'tx> {
 	) -> Result<(), ValueError> {
 		let value = self.run(udf, arguments)?;
 		self.add_value(udf, value, return_type)
+	}
+
+	fn run_captured(&mut self, udf: &ExtractedUdf, arguments: &BoundArguments) -> Result<(), ValueError> {
+		let Ok(return_type) = return_type_of(udf, &arguments.arg_types, self.context, self.rx) else {
+			return self.run_untyped(udf, arguments);
+		};
+		let body = compile_body(udf, &arguments.parameter_types, &return_type, self.context, self.rx)?;
+		let Some(body) = body else {
+			return self.run_typed(udf, arguments, &return_type);
+		};
+		let row = overlay_row(self.eval_arguments(udf, &arguments.args)?);
+		let value = body.eval(&row, &self.context.statement)?;
+		self.add_value(udf, value, &return_type)
 	}
 
 	fn run_untyped(&mut self, udf: &ExtractedUdf, arguments: &BoundArguments) -> Result<(), ValueError> {

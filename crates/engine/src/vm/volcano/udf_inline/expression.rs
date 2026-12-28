@@ -1,22 +1,26 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_rql_evaluate::{expression::context::EvalContext, stack::is_untyped_scalar, tree::row::eval_constant};
 use reifydb_rql_expression::{
-	Expression,
+	AliasExpression, Expression,
 	binary::{
 		AddExpression, AndExpression, DivExpression, EqExpression, GreaterThanEqExpression,
 		GreaterThanExpression, LessThanEqExpression, LessThanExpression, MulExpression, NotEqExpression,
 		OrExpression, RemExpression, SubExpression, XorExpression,
 	},
 	compound::{ElseIfExpression, IfExpression},
-	constant::ConstantExpression,
+	constant::{CastExpression, ConstantExpression, TypeExpression},
 	identifier::{ColumnIdentifier, ColumnObject},
-	reference::ColumnExpression,
+	reference::{ColumnExpression, IdentExpression},
 };
 use reifydb_rql_plan::instruction::Instruction;
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, value_type::ValueType},
+	value::{
+		Value,
+		value_type::{ValueType, field::FieldType},
+	},
 };
 
 use crate::vm::volcano::udf_inline::Path;
@@ -48,6 +52,54 @@ pub(crate) fn constant(value: &Value, fragment: &Fragment) -> Option<Expression>
 		} => untyped_none(fragment),
 		_ => literal(value),
 	}
+}
+
+pub(crate) fn typed_constant(value: &Value, field_type: &FieldType, context: &EvalContext) -> Option<Expression> {
+	if is_untyped_scalar(value, field_type) {
+		return Some(none_constant(&Fragment::internal("none")));
+	}
+	let is_exact = |candidate: &Expression| {
+		eval_constant(candidate, context)
+			.is_ok_and(|(constant_type, constant)| constant_type == *field_type && constant == *value)
+	};
+	literal(value).filter(is_exact).or_else(|| Some(cast_text(value, field_type)).filter(is_exact).map(checked))
+}
+
+fn checked(cast: Expression) -> Expression {
+	let fragment = Fragment::internal("constant");
+	Expression::Alias(AliasExpression {
+		alias: IdentExpression(fragment.clone()),
+		expression: Box::new(cast),
+		fragment,
+	})
+}
+
+fn cast_text(value: &Value, field_type: &FieldType) -> Expression {
+	let fragment = Fragment::internal(match value {
+		Value::Float32(float) => float.value().to_string(),
+		Value::Float64(float) => float.value().to_string(),
+		other => other.to_string(),
+	});
+	let written = match value {
+		Value::None {
+			..
+		} => ConstantExpression::None {
+			fragment: fragment.clone(),
+		},
+		_ => ConstantExpression::Text {
+			fragment: fragment.clone(),
+		},
+	};
+	Expression::Cast(CastExpression {
+		fragment: fragment.clone(),
+		expression: Box::new(Expression::Constant(written)),
+		to: TypeExpression {
+			fragment,
+			ty: field_type.value_type.clone(),
+			optional: field_type.optional,
+			constraint: None,
+		},
+	})
 }
 
 fn untyped_none(fragment: &Fragment) -> Option<Expression> {

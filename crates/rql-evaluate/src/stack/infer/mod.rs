@@ -11,7 +11,7 @@ use reifydb_rql_plan::{
 	nodes::{FunctionParameter, ScalarNode},
 };
 use reifydb_value::{
-	error::{RuntimeErrorKind, TypeError, ValueError},
+	error::ValueError,
 	fragment::Fragment,
 	value::{
 		Value,
@@ -23,10 +23,13 @@ use crate::{
 	error::{EvaluateError, typing_cycle_of},
 	expression::context::EvalContext,
 	stack::{
-		BodyTyper, Callable, Variable,
-		infer::types::{
-			across_loop_passes, constraint_field, end_of, first_user, is_record_list, join, layout_columns,
-			renamed, spec_field, widened,
+		BodyTyper, Callable, ClosureValue, Variable,
+		infer::{
+			captures::{Captures, MadeClosures, Samples},
+			types::{
+				across_loop_passes, constraint_field, end_of, first_user, is_record_list, join,
+				layout_columns, renamed, spec_field, widened,
+			},
 		},
 		is_untyped_scalar, strip_dollar_prefix,
 	},
@@ -34,6 +37,7 @@ use crate::{
 };
 
 mod call;
+mod captures;
 mod expression;
 mod step;
 mod types;
@@ -55,7 +59,7 @@ pub(crate) enum Typed {
 	Frame(Vec<NamedType>),
 	Closure {
 		def: Arc<CompiledClosure>,
-		captured: Vec<(String, Typed)>,
+		captured: Captures,
 	},
 	Iterator(Box<Typed>),
 }
@@ -139,14 +143,15 @@ pub(crate) struct Body<'b> {
 	name: String,
 	parameters: &'b [FunctionParameter],
 	instructions: &'b [Instruction],
-	captured: Vec<(String, Typed)>,
+	captured: Captures,
 }
 
 pub(crate) struct Infer<'c, 'a> {
 	ctx: &'c EvalContext<'a>,
 	typer: &'c mut dyn BodyTyper,
 	active: Vec<String>,
-	closures: HashMap<(usize, usize), Arc<CompiledClosure>>,
+	closures: MadeClosures,
+	samples: Samples,
 }
 
 impl<'c, 'a> Infer<'c, 'a> {
@@ -155,7 +160,8 @@ impl<'c, 'a> Infer<'c, 'a> {
 			ctx,
 			typer,
 			active: Vec::new(),
-			closures: HashMap::new(),
+			closures: MadeClosures::default(),
+			samples: Samples::default(),
 		}
 	}
 
@@ -174,17 +180,12 @@ impl<'c, 'a> Infer<'c, 'a> {
 		}
 		let arguments: Vec<NamedType> =
 			arguments.iter().map(|argument| spec_field("value", argument.clone())).collect();
-		let captured = callable
-			.captured
-			.iter()
-			.map(|(name, variable)| Ok((name.clone(), self.global(name, variable)?)))
-			.collect::<Result<Vec<_>, ValueError>>()?;
 		let field = self.call(
 			Body {
 				name: String::new(),
 				parameters: &callable.parameters,
 				instructions: &callable.body,
-				captured,
+				captured: Captures::Stored(callable.captured.clone()),
 			},
 			arguments,
 		)?;
@@ -198,7 +199,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 	}
 
 	fn run(&mut self, body: &Body<'_>, arguments: Vec<NamedType>) -> Result<NamedType, ValueError> {
-		let mut scope = body.captured.clone();
+		let mut scope = body.captured.scope()?;
 		for (parameter, argument) in body.parameters.iter().zip(arguments) {
 			let name = strip_dollar_prefix(parameter.name.text()).to_string();
 			let field = match &parameter.type_constraint {
@@ -287,19 +288,8 @@ impl<'c, 'a> Infer<'c, 'a> {
 	}
 
 	fn scalar_variable(&self, state: &State, name: &str) -> Result<Option<NamedType>, ValueError> {
-		let typed = match state.get(name) {
-			Some(typed) => typed.clone(),
-			None => match self.ctx.symbols.get(name) {
-				Some(
-					variable @ Variable::Scalar {
-						..
-					},
-				) => self.global(name, variable)?,
-				_ => return Ok(None),
-			},
-		};
-		Ok(match typed {
-			Typed::Column(field) => Some(field),
+		Ok(match state.get(name) {
+			Some(Typed::Column(field)) => Some(field.clone()),
 			_ => None,
 		})
 	}
@@ -308,8 +298,8 @@ impl<'c, 'a> Infer<'c, 'a> {
 		if let Some(typed) = state.get(name) {
 			return Ok(typed.clone());
 		}
-		match self.ctx.symbols.get(name) {
-			Some(variable) => self.global(name, variable),
+		match self.ctx.symbols.system(name) {
+			Some(variable) => typed_variable(variable),
 			None => Err(EvaluateError::VariableNotFound {
 				name: fragment.text().to_string(),
 			}
@@ -317,55 +307,12 @@ impl<'c, 'a> Infer<'c, 'a> {
 		}
 	}
 
-	fn global(&self, name: &str, variable: &Variable) -> Result<Typed, ValueError> {
-		match variable {
-			Variable::Scalar {
-				value,
-				field_type,
-			} => Ok(Typed::Column(NamedType {
-				name: "value".to_string(),
-				field_type: field_type.clone(),
-				untyped: is_untyped_scalar(value, field_type),
-				pending: false,
-			})),
-			Variable::Rows {
-				layout,
-				..
-			} => Ok(Typed::Frame(layout_columns(layout))),
-			Variable::ForIterator {
-				..
-			} => Err(internal_error!("{}: a FOR iterator cannot be loaded as a value", OPERATOR)),
-			Variable::Closure(_) => Err(TypeError::Runtime {
-				kind: RuntimeErrorKind::VariableIsClosure {
-					fragment: Fragment::internal(name),
-				},
-				message: format!("Variable '{}' holds a closure and cannot be used as a value", name),
-			}
-			.into()),
-		}
-	}
-
-	fn variables(&self, state: &State) -> Result<Vec<(String, Variable)>, ValueError> {
+	fn variables(&mut self, state: &State) -> Result<Vec<(String, Variable)>, ValueError> {
 		let mut variables = Vec::new();
 		for scope in &state.scopes {
 			for (name, typed) in scope {
-				let variable = match typed {
-					Typed::Column(field) => {
-						let field_type = field.field_type.clone();
-						Variable::typed_scalar(sample_of(&field_type.value_type), field_type)
-					}
-					Typed::Frame(schema) => {
-						Variable::rows(
-							Arc::new(RowLayout::overlay(schema.iter().map(|field| {
-								(field.name.clone(), field.field_type.clone())
-							}))?),
-							Arc::new(Vec::new()),
-						)
-					}
-					Typed::Closure {
-						..
-					}
-					| Typed::Iterator(_) => continue,
+				let Some(variable) = sample_variable(typed, &mut self.samples)? else {
+					continue;
 				};
 				variables.retain(|(key, _): &(String, Variable)| key != name);
 				variables.push((name.clone(), variable));
@@ -388,6 +335,52 @@ impl<'c, 'a> Infer<'c, 'a> {
 			pending: false,
 		})
 	}
+}
+
+pub(crate) fn typed_variable(variable: &Variable) -> Result<Typed, ValueError> {
+	match variable {
+		Variable::Scalar {
+			value,
+			field_type,
+		} => Ok(Typed::Column(NamedType {
+			name: "value".to_string(),
+			field_type: field_type.clone(),
+			untyped: is_untyped_scalar(value, field_type),
+			pending: false,
+		})),
+		Variable::Rows {
+			layout,
+			..
+		} => Ok(Typed::Frame(layout_columns(layout))),
+		Variable::ForIterator {
+			..
+		} => Err(internal_error!("{}: a FOR iterator cannot be loaded as a value", OPERATOR)),
+		Variable::Closure(closure) => Ok(Typed::Closure {
+			def: Arc::new(closure.def.clone()),
+			captured: Captures::Stored(closure.captured.clone()),
+		}),
+	}
+}
+
+pub(crate) fn sample_variable(typed: &Typed, samples: &mut Samples) -> Result<Option<Variable>, ValueError> {
+	Ok(match typed {
+		Typed::Column(field) => {
+			let field_type = field.field_type.clone();
+			Some(Variable::typed_scalar(sample_of(&field_type.value_type), field_type))
+		}
+		Typed::Frame(schema) => {
+			let columns = schema.iter().map(|field| (field.name.clone(), field.field_type.clone()));
+			Some(Variable::rows(Arc::new(RowLayout::overlay(columns)?), Arc::new(Vec::new())))
+		}
+		Typed::Closure {
+			def,
+			captured,
+		} => Some(Variable::Closure(ClosureValue {
+			def: CompiledClosure::clone(def),
+			captured: samples.of(captured)?,
+		})),
+		Typed::Iterator(_) => None,
+	})
 }
 
 fn sample_of(value_type: &ValueType) -> Value {

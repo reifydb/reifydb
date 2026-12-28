@@ -138,6 +138,7 @@ impl Vm {
 			let Some(CallFrame {
 				body,
 				kind: CallKind::Migration(migration),
+				scope_depth,
 				..
 			}) = self.frames.last_mut()
 			else {
@@ -152,6 +153,7 @@ impl Vm {
 				let finished = &migration.migrations[migration.next - 1];
 				services.catalog.create_migration_event(txn, finished, migration.action)?;
 				migration.running = None;
+				self.symbols.truncate_scopes(*scope_depth);
 			}
 			let Some(next) = migration.migrations.get(migration.next) else {
 				break;
@@ -170,6 +172,8 @@ impl Vm {
 				},
 				CompilationResult::Incremental(state) => MigrationUnits::Incremental(state),
 			});
+			self.symbols.enter_call_scope();
+			self.declare_request_params()?;
 		}
 		let CallKind::Migration(migration) = self.pop_body_frame()? else {
 			return Err(internal_error!("VM migration frame missing"));

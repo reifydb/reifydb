@@ -15,6 +15,7 @@ use reifydb_value::{
 use crate::stack::{
 	infer::{
 		Body, Infer, NamedType, State, Typed,
+		captures::Captures,
 		expression::operand,
 		types::{column_of, constraint_field, layout_columns, pending},
 	},
@@ -55,7 +56,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 						name: func_name.to_string(),
 						parameters: &function.parameters,
 						instructions: &function.body,
-						captured: Vec::new(),
+						captured: Captures::none(),
 					},
 					arguments,
 				)
@@ -80,24 +81,19 @@ impl<'c, 'a> Infer<'c, 'a> {
 				)
 				.map(Typed::Column);
 		}
-		if let Some(callable) = self.ctx.symbols.resolve_callable(func_name) {
+		if let Some(callable) = self.ctx.symbols.function_callable(func_name) {
 			if let Some(declared) = &callable.return_type {
 				return Ok(Typed::Column(constraint_field(func_name, declared)));
 			}
 			let arguments =
 				self.callee_arguments(name, &callable.parameters, &arguments, state, type_arguments)?;
-			let captured = callable
-				.captured
-				.iter()
-				.map(|(name, variable)| Ok((name.clone(), self.global(name, variable)?)))
-				.collect::<Result<Vec<_>, ValueError>>()?;
 			return self
 				.call(
 					Body {
 						name: func_name.to_string(),
 						parameters: &callable.parameters,
 						instructions: &callable.body,
-						captured,
+						captured: Captures::none(),
 					},
 					arguments,
 				)

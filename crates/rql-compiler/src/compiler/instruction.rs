@@ -10,6 +10,7 @@ use reifydb_rql_plan::{
 	nodes,
 	query::QueryPlan,
 };
+use reifydb_rql_syntax::token::tokenize;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
 use crate::{
@@ -34,6 +35,7 @@ impl PlanVisitor for Reads {
 		expression.visit(|node| match node {
 			Expression::Variable(variable) => self.0.push(variable.fragment.clone()),
 			Expression::Column(column) => self.0.push(column.0.name.clone()),
+			Expression::Call(call) => self.0.push(call.func.0.clone()),
 			_ => {}
 		});
 	}
@@ -68,18 +70,36 @@ fn bare(name: &Fragment) -> &str {
 	name.text().strip_prefix('$').unwrap_or(name.text())
 }
 
+fn names_in(rql: &str) -> Result<Vec<Fragment>, ValueError> {
+	let tokens = tokenize(Arc::from(rql))?;
+	Ok(tokens
+		.as_slice()
+		.iter()
+		.filter(|token| token.is_variable() || token.is_identifier())
+		.map(|token| tokens.fragment(token))
+		.collect())
+}
+
 pub(crate) fn scan_free_variables(
 	body: &mut [Instruction],
 	params: &[nodes::FunctionParameter],
 ) -> Result<Vec<Fragment>, ValueError> {
-	let mut own: HashSet<String> = params.iter().map(|param| bare(&param.name).to_string()).collect();
 	let mut reads = Reads(Vec::new());
 	for instruction in body {
 		match instruction {
-			Instruction::DeclareVar(name) => {
-				own.insert(bare(name).to_string());
+			Instruction::LoadVar(name) | Instruction::StoreVar(name) => reads.0.push(name.clone()),
+			Instruction::Append {
+				target,
+			} => reads.0.push(target.clone()),
+			Instruction::Call {
+				name,
+				type_arguments,
+				..
+			} => {
+				reads.0.push(name.clone());
+				reads.0.extend(type_arguments.iter().map(|(_, name)| name.clone()));
 			}
-			Instruction::LoadVar(name) => reads.0.push(name.clone()),
+			Instruction::AssertBlock(node) => reads.0.extend(names_in(&node.rql)?),
 			Instruction::FieldAccess {
 				object,
 				..
@@ -89,7 +109,7 @@ pub(crate) fn scan_free_variables(
 			other => visit_instruction(other, &mut reads)?,
 		}
 	}
-	let mut seen = own;
+	let mut seen: HashSet<String> = params.iter().map(|param| bare(&param.name).to_string()).collect();
 	Ok(reads.0.into_iter().filter(|name| seen.insert(bare(name).to_string())).collect())
 }
 

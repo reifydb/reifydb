@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, mem::size_of, sync::Arc};
 
 use reifydb_codec::row::{
 	layout::RowLayout,
@@ -34,15 +34,19 @@ use reifydb_value::{
 use crate::{
 	error::EvaluateError,
 	expression::context::EvalContext,
-	memory::{Held, HeldMemory},
+	memory::HeldMemory,
 	stack::{
+		captured::{Captured, CapturedVariable},
 		infer::Infer,
 		own::{own_typed, type_as_any},
+		scope::{ScopeKind, Scopes, VariableBinding},
 	},
 };
 
+pub mod captured;
 mod infer;
 pub(crate) mod own;
+mod scope;
 
 pub fn field_label(name: &str, field_type: &FieldType) -> String {
 	match is_sumtype_tag_type(field_type) {
@@ -67,7 +71,7 @@ pub fn is_untyped_scalar(value: &Value, field_type: &FieldType) -> bool {
 #[derive(Debug, Clone)]
 pub struct ClosureValue {
 	pub def: CompiledClosure,
-	pub captured: HashMap<String, Variable>,
+	pub captured: Captured,
 }
 
 pub trait BodyTyper {
@@ -138,7 +142,7 @@ pub fn infer_return_type(
 pub struct Callable {
 	pub parameters: Vec<FunctionParameter>,
 	pub body: Arc<[Instruction]>,
-	pub captured: HashMap<String, Variable>,
+	pub captured: Captured,
 	pub return_type: Option<TypeConstraint>,
 }
 
@@ -210,7 +214,9 @@ impl Variable {
 				rows,
 				..
 			} => rows_heap_size(rows),
-			Variable::Closure(closure) => closure.captured.values().map(Variable::heap_size).sum(),
+			Variable::Closure(closure) => {
+				closure.captured.len() * size_of::<(String, Arc<CapturedVariable>)>()
+			}
 		}
 	}
 
@@ -237,7 +243,9 @@ pub struct SymbolTable {
 
 #[derive(Debug, Clone)]
 struct SymbolTableInner {
-	scopes: Vec<Scope>,
+	scopes: Scopes,
+
+	system: HashMap<String, Variable>,
 
 	functions: HashMap<String, CompiledFunction>,
 
@@ -266,31 +274,16 @@ impl EnumNames {
 	}
 }
 
-#[derive(Debug, Clone)]
-struct Scope {
-	variables: HashMap<String, VariableBinding>,
-}
-
-#[derive(Debug, Clone)]
-struct VariableBinding {
-	variable: Variable,
-	mutable: bool,
-	_held: Held,
-}
-
 impl SymbolTable {
 	pub fn new() -> Self {
 		Self::limited(HeldMemory::default())
 	}
 
 	pub fn limited(memory: HeldMemory) -> Self {
-		let global_scope = Scope {
-			variables: HashMap::new(),
-		};
-
 		Self {
 			inner: Arc::new(SymbolTableInner {
-				scopes: vec![global_scope],
+				scopes: Scopes::new(),
+				system: HashMap::new(),
 				functions: HashMap::new(),
 				enums: HashMap::new(),
 			}),
@@ -303,48 +296,33 @@ impl SymbolTable {
 	}
 
 	pub fn enter_scope(&mut self) {
-		let new_scope = Scope {
-			variables: HashMap::new(),
-		};
-		Arc::make_mut(&mut self.inner).scopes.push(new_scope);
+		Arc::make_mut(&mut self.inner).scopes.enter(ScopeKind::Block);
+	}
+
+	pub fn enter_call_scope(&mut self) {
+		Arc::make_mut(&mut self.inner).scopes.enter(ScopeKind::Call);
 	}
 
 	pub fn exit_scope(&mut self) -> Result<(), ValueError> {
-		if self.inner.scopes.len() <= 1 {
-			return Err(error!(internal!("Cannot exit global scope")));
+		match Arc::make_mut(&mut self.inner).scopes.exit() {
+			true => Ok(()),
+			false => Err(error!(internal!("Cannot exit global scope"))),
 		}
-		Arc::make_mut(&mut self.inner).scopes.pop();
-		Ok(())
 	}
 
 	pub fn exit_scope_keeping_new_names(&mut self) -> Result<(), ValueError> {
-		let inner = Arc::make_mut(&mut self.inner);
-		let [.., _, left] = inner.scopes.as_slice() else {
-			return Err(error!(internal!("Cannot exit global scope")));
-		};
-		let new_names: Vec<_> = left
-			.variables
-			.iter()
-			.filter(|(_, binding)| !matches!(binding.variable, Variable::ForIterator { .. }))
-			.map(|(name, _)| name.clone())
-			.filter(|name| {
-				!inner.scopes.iter().rev().skip(1).any(|scope| scope.variables.contains_key(name))
-			})
-			.collect();
-		if let Some(mut left) = inner.scopes.pop()
-			&& let Some(outer) = inner.scopes.last_mut()
-		{
-			outer.variables.extend(new_names.iter().filter_map(|name| left.variables.remove_entry(name)));
+		match Arc::make_mut(&mut self.inner).scopes.exit_keeping_new_names() {
+			true => Ok(()),
+			false => Err(error!(internal!("Cannot exit global scope"))),
 		}
-		Ok(())
 	}
 
 	pub fn scope_depth(&self) -> usize {
-		self.inner.scopes.len()
+		self.inner.scopes.depth()
 	}
 
 	pub fn truncate_scopes(&mut self, depth: usize) {
-		if self.inner.scopes.len() > depth.max(1) {
+		if self.inner.scopes.depth() > depth.max(1) {
 			Arc::make_mut(&mut self.inner).scopes.truncate(depth.max(1));
 		}
 	}
@@ -354,34 +332,31 @@ impl SymbolTable {
 	}
 
 	pub fn reassign(&mut self, name: String, variable: Variable) -> Result<(), ValueError> {
-		let held = self.memory.hold(variable.heap_size());
-		let inner = Arc::make_mut(&mut self.inner);
-
-		for scope in inner.scopes.iter_mut().rev() {
-			if let Some(existing) = scope.variables.get(&name) {
-				if !existing.mutable {
-					return Err(EvaluateError::VariableIsImmutable {
-						name: name.clone(),
-					}
-					.into());
-				}
-				let mutable = existing.mutable;
-				scope.variables.insert(
-					name,
-					VariableBinding {
-						variable,
-						mutable,
-						_held: held,
-					},
-				);
-				return Ok(());
+		if self.system(&name).is_some() {
+			return Err(EvaluateError::VariableIsImmutable {
+				name,
 			}
+			.into());
 		}
-
-		Err(EvaluateError::VariableNotFound {
-			name: name.clone(),
+		let held = self.memory.hold(variable.heap_size());
+		match Arc::make_mut(&mut self.inner).scopes.get_mut(&name) {
+			Some(binding) if binding.mutable => {
+				*binding = VariableBinding {
+					variable,
+					mutable: true,
+					_held: held,
+				};
+				Ok(())
+			}
+			Some(_) => Err(EvaluateError::VariableIsImmutable {
+				name,
+			}
+			.into()),
+			None => Err(EvaluateError::VariableNotFound {
+				name,
+			}
+			.into()),
 		}
-		.into())
 	}
 
 	pub fn set_in_current_scope(
@@ -391,10 +366,7 @@ impl SymbolTable {
 		mutable: bool,
 	) -> Result<(), ValueError> {
 		let held = self.memory.hold(variable.heap_size());
-		let inner = Arc::make_mut(&mut self.inner);
-		let current_scope = inner.scopes.last_mut().unwrap();
-
-		current_scope.variables.insert(
+		Arc::make_mut(&mut self.inner).scopes.declare(
 			name,
 			VariableBinding {
 				variable,
@@ -406,8 +378,7 @@ impl SymbolTable {
 	}
 
 	pub fn advance_iterator(&mut self, name: &str) {
-		let scopes = &mut Arc::make_mut(&mut self.inner).scopes;
-		let binding = scopes.iter_mut().rev().find_map(|scope| scope.variables.get_mut(name));
+		let binding = Arc::make_mut(&mut self.inner).scopes.get_mut(name);
 		if let Some(Variable::ForIterator {
 			index,
 			..
@@ -418,12 +389,15 @@ impl SymbolTable {
 	}
 
 	pub fn get(&self, name: &str) -> Option<&Variable> {
-		for scope in self.inner.scopes.iter().rev() {
-			if let Some(binding) = scope.variables.get(name) {
-				return Some(&binding.variable);
-			}
-		}
-		None
+		self.system(name).or_else(|| self.inner.scopes.get(name).map(|binding| &binding.variable))
+	}
+
+	pub fn set_system(&mut self, name: String, variable: Variable) {
+		Arc::make_mut(&mut self.inner).system.insert(name, variable);
+	}
+
+	pub fn system(&self, name: &str) -> Option<&Variable> {
+		self.inner.system.get(name)
 	}
 
 	pub fn has_enum(&self, id: SumTypeId) -> bool {
@@ -463,14 +437,18 @@ impl SymbolTable {
 		self.inner.functions.get(name)
 	}
 
+	pub fn function_callable(&self, name: &str) -> Option<Callable> {
+		self.get_function(name).map(|func| Callable {
+			parameters: func.parameters.clone(),
+			body: func.body.clone(),
+			captured: HashMap::new(),
+			return_type: func.return_type.clone(),
+		})
+	}
+
 	pub fn resolve_callable(&self, name: &str) -> Option<Callable> {
-		if let Some(func) = self.get_function(name) {
-			return Some(Callable {
-				parameters: func.parameters.clone(),
-				body: func.body.clone(),
-				captured: HashMap::new(),
-				return_type: func.return_type.clone(),
-			});
+		if let Some(function) = self.function_callable(name) {
+			return Some(function);
 		}
 		if let Some(Variable::Closure(closure)) = self.get(strip_dollar_prefix(name)) {
 			return Some(Callable {

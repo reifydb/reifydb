@@ -36,6 +36,7 @@ pub mod assert;
 pub(crate) mod branch_count;
 pub mod changes;
 pub mod compile;
+pub(crate) mod copied_bytes;
 pub mod distinct;
 pub mod environment;
 pub mod extend;
