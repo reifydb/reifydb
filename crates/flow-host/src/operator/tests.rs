@@ -35,7 +35,10 @@ use reifydb_sdk::{
 		},
 	},
 };
-use reifydb_testing::sdk::operator::change::{trigger, trigger_layout};
+use reifydb_testing::{
+	crash,
+	sdk::operator::change::{trigger, trigger_layout},
+};
 use reifydb_value::{
 	config::ExtensionParams,
 	error::ValueError,
@@ -552,11 +555,11 @@ fn the_host_answers_only_while_an_apply_or_a_timer_runs() {
 }
 
 fn in_child(test: &str, case: &str) -> Output {
-	Command::new(env::current_exe().unwrap())
-		.args(["--exact", &format!("operator::tests::{test}"), "--nocapture"])
-		.env(CHILD, case)
-		.output()
-		.unwrap()
+	crash::run_child(
+		Command::new(env::current_exe().unwrap())
+			.args(["--exact", &format!("operator::tests::{test}"), "--nocapture"])
+			.env(CHILD, case),
+	)
 }
 
 fn failing(stage: &str, fail: fn() -> Result<(), SdkError>) -> Scripted {

@@ -285,6 +285,7 @@ impl MultiTransaction {
 		let multi_store = MultiStore::testing_memory();
 		let actor_system = ActorSystem::testing(Clock::testing());
 		let spawner = actor_system.spawner();
+		actor_system.detach();
 		let event_bus = EventBus::new(&spawner);
 
 		let config = Arc::new(ProfileConfig);

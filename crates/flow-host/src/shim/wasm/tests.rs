@@ -25,7 +25,10 @@ use reifydb_sdk::{
 		sample::sample,
 	},
 };
-use reifydb_testing::sdk::operator::change::{trigger, trigger_layout};
+use reifydb_testing::{
+	crash,
+	sdk::operator::change::{trigger, trigger_layout},
+};
 use reifydb_value::config::ExtensionParams;
 use reifydb_wasm::module::Trap;
 use wat::parse_str;
@@ -334,15 +337,15 @@ fn a_trap_in_any_stage_stops_the_process_and_says_why() {
 		return;
 	}
 	for (stage, reason) in stages {
-		let output = Command::new(env::current_exe().unwrap())
-			.args([
-				"--exact",
-				"shim::wasm::tests::a_trap_in_any_stage_stops_the_process_and_says_why",
-				"--nocapture",
-			])
-			.env(CHILD, stage)
-			.output()
-			.unwrap();
+		let output = crash::run_child(
+			Command::new(env::current_exe().unwrap())
+				.args([
+					"--exact",
+					"shim::wasm::tests::a_trap_in_any_stage_stops_the_process_and_says_why",
+					"--nocapture",
+				])
+				.env(CHILD, stage),
+		);
 		let said = String::from_utf8_lossy(&output.stderr);
 		assert!(!output.status.success(), "{stage} must stop the process: {said}");
 		assert!(!String::from_utf8_lossy(&output.stdout).contains("the call returned"), "{stage}");

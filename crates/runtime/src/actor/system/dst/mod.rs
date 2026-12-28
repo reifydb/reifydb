@@ -5,7 +5,7 @@ use std::{
 	any::Any,
 	cell::{Cell, RefCell},
 	collections::VecDeque,
-	error, fmt, mem,
+	error, fmt,
 	panic::{AssertUnwindSafe, catch_unwind},
 	rc::{Rc, Weak},
 };
@@ -16,6 +16,7 @@ use crate::{
 	actor::{
 		context::{CancellationToken, Context},
 		mailbox::{ActorRef, create_dst_mailbox},
+		system::TestingSystem,
 		timers::dst::{DstTimerHeap, new_timer_heap},
 		traits::{Actor, Directive},
 	},
@@ -165,10 +166,8 @@ impl ActorSystem {
 		*self.inner.schedule.borrow_mut() = Some(Rng::seeded(seed));
 	}
 
-	pub fn testing(clock: Clock) -> Self {
-		let system = Self::new(Pools::default(), clock);
-		mem::forget(system.clone());
-		system
+	pub fn testing(clock: Clock) -> TestingSystem {
+		TestingSystem::new(Self::new(Pools::default(), clock))
 	}
 
 	pub fn scope(&self) -> Self {

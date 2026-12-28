@@ -532,9 +532,10 @@ fn a_presized_key_index_never_reserves_past_its_ceiling() {
 fn a_wal_off_commit_never_builds_a_log_record() {
 	let segment = ByteSize::from_bytes(4096);
 	let time = Clock::Mock(MockClock::from_millis(1000));
+	let system = ActorSystem::testing(Clock::testing());
 	let oracle = Oracle::new(
 		MockVersionProvider::new(0),
-		ActorSystem::testing(Clock::testing()).spawner(),
+		system.spawner(),
 		MultiStore::testing_memory(),
 		time.clone(),
 		VersionEpoch::new(),

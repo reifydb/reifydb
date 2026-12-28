@@ -14,6 +14,7 @@ use reifydb_runtime::io::fs::memory::MemoryFs;
 use reifydb_store_column::testing::NoFaults;
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_testing::{
+	crash,
 	db::TestDb,
 	fixture::column::{FailWrites, memory_store},
 	prelude::*,
@@ -29,11 +30,11 @@ fn is_child() -> bool {
 
 fn run_child(test_name: &str) -> Output {
 	// The child is armed so a panic aborts it exactly as it would abort a production process.
-	Command::new(env::current_exe().expect("the test binary must be locatable to re-enter it"))
-		.args(["--exact", test_name, "--nocapture"])
-		.env(CHILD, "1")
-		.output()
-		.expect("the child test process must start")
+	crash::run_child(
+		Command::new(env::current_exe().expect("the test binary must be locatable to re-enter it"))
+			.args(["--exact", test_name, "--nocapture"])
+			.env(CHILD, "1"),
+	)
 }
 
 fn db_whose_column_store_cannot_persist(series_tick: Duration) -> TestDb {

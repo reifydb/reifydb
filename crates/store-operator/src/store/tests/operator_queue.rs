@@ -19,6 +19,7 @@ use reifydb_model::{
 		block::Block,
 	},
 };
+use reifydb_runtime::actor::system::TestingSystem;
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_testing::keyspace::suffix_bytes;
 use reifydb_value::{
@@ -199,7 +200,7 @@ impl WalFloorCheckpoint for SilentFloor {
 	}
 }
 
-fn floored_store() -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+fn floored_store() -> (BufferedDiskOperatorStore, (TestingSystem, SqliteTempPathGuard)) {
 	// Without a commit log floor attached the flush never writes a saved lsn, so applied would be invisible.
 	buffered_disk(BufferLimits::default(), FlushProbe::Off, |tier| {
 		OperatorPersistentConfig::opened_with_checkpoint(tier, Arc::new(SilentFloor))

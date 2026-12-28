@@ -477,14 +477,42 @@ fn a_cancelled_timer_stops_retrying_into_a_full_mailbox_while_a_live_one_is_deli
 }
 
 #[test]
-fn a_testing_scope_outlives_its_dropped_handle_until_it_is_shut_down() {
-	// The parent must own every live scope, otherwise a scope handed out only as a spawner dies on first use.
-	let spawner = ActorSystem::testing(Clock::Real).spawner();
-	assert!(spawner.is_alive(), "the testing root must keep a scope whose handle was dropped");
+fn a_dropped_testing_system_stops_its_actors_and_lets_go_of_what_they_hold() {
+	// Without the stop the testing root keeps every actor, and what they hold must then outlive the process.
+	struct Keeper(#[allow(dead_code)] Arc<()>);
+
+	impl Actor for Keeper {
+		type State = ();
+		type Message = ();
+
+		fn init(&self, _ctx: &Context<Self::Message>) -> Self::State {}
+
+		fn handle(&self, _state: &mut Self::State, _msg: (), _ctx: &Context<Self::Message>) -> Directive {
+			Directive::Stop
+		}
+	}
+
+	let held = Arc::new(());
+	let system = ActorSystem::testing(Clock::Real);
+	let spawner = system.spawner();
+	system.spawn_signal("keeper", Keeper(held.clone()));
+	drop(system);
+
+	assert!(!spawner.is_alive(), "a dropped testing system must leave its parent and be freed");
+	assert_eq!(Arc::strong_count(&held), 1, "a stopped actor must have dropped what it held");
+	let used = panic::catch_unwind(panic::AssertUnwindSafe(|| spawner.pools()));
+	assert!(used.is_err(), "a spawner must refuse use once its system is gone");
+}
+
+#[test]
+fn a_detached_testing_system_keeps_running_until_it_is_shut_down() {
+	// The parent must own a detached system, otherwise a store handed out alone dies on first use.
+	let system = ActorSystem::testing(Clock::Real);
+	let spawner = system.spawner();
+	system.detach();
+	assert!(spawner.is_alive(), "the testing root must keep a detached system");
 	spawner.pools();
 
 	spawner.shutdown();
-	assert!(!spawner.is_alive(), "a shut down scope must leave its parent and be freed");
-	let used = panic::catch_unwind(panic::AssertUnwindSafe(|| spawner.pools()));
-	assert!(used.is_err(), "a spawner must refuse use once its scope is shut down");
+	assert!(!spawner.is_alive(), "a shut down system must leave its parent and be freed");
 }

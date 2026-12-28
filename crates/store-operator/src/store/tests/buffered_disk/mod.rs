@@ -9,7 +9,10 @@ use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, range::keyspace_range},
 };
-use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
+use reifydb_runtime::{
+	actor::system::{ActorSystem, TestingSystem},
+	context::clock::Clock,
+};
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_testing::keyspace::state_key;
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128, value::duration::Duration};
@@ -35,8 +38,10 @@ pub(crate) fn buffered_disk(
 	buffer: BufferLimits,
 	hooks: FlushProbe,
 	persistent: impl FnOnce(PersistentTier) -> OperatorPersistentConfig,
-) -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
-	buffered_disk_on(&ActorSystem::testing(Clock::testing()), buffer, hooks, persistent)
+) -> (BufferedDiskOperatorStore, (TestingSystem, SqliteTempPathGuard)) {
+	let system = ActorSystem::testing(Clock::testing());
+	let (store, guard) = buffered_disk_on(&system, buffer, hooks, persistent);
+	(store, (system, guard))
 }
 
 pub(crate) fn buffered_disk_on(
@@ -61,7 +66,7 @@ pub(crate) fn buffered_disk_on(
 	(store, guard)
 }
 
-fn plain() -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+fn plain() -> (BufferedDiskOperatorStore, (TestingSystem, SqliteTempPathGuard)) {
 	buffered_disk(BufferLimits::default(), FlushProbe::Off, OperatorPersistentConfig::opened)
 }
 

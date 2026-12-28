@@ -23,7 +23,9 @@ use crossbeam_channel::{Receiver, RecvTimeoutError as CcRecvTimeoutError};
 
 use crate::{
 	actor::{
-		context::CancellationToken, system::host::pool::PoolActorHandle, timers::scheduler::SchedulerHandle,
+		context::CancellationToken,
+		system::{TestingSystem, host::pool::PoolActorHandle},
+		timers::scheduler::SchedulerHandle,
 		traits::Actor,
 	},
 	context::clock::{Clock, MockClock},
@@ -95,8 +97,9 @@ impl ActorSystem {
 		}
 	}
 
-	pub fn testing(clock: Clock) -> Self {
-		TESTING_ROOT.get_or_init(|| Self::new(Pools::new(PoolConfig::default()), Clock::Real)).scope_with(clock)
+	pub fn testing(clock: Clock) -> TestingSystem {
+		let root = TESTING_ROOT.get_or_init(|| Self::new(Pools::new(PoolConfig::default()), Clock::Real));
+		TestingSystem::new(root.scope_with(clock))
 	}
 
 	pub fn scope(&self) -> Self {
@@ -211,6 +214,31 @@ impl ActorSystem {
 				Err(CcRecvTimeoutError::Disconnected) => {}
 				Err(CcRecvTimeoutError::Timeout) => {
 					return Err(JoinError::new("timed out waiting for actors to stop"));
+				}
+			}
+		}
+		Ok(())
+	}
+
+	#[allow(clippy::disallowed_methods)]
+	pub(super) fn stop_and_release(&self) -> Result<(), JoinError> {
+		let rxs = mem::take(&mut *self.inner.done_rxs.lock());
+		self.shutdown();
+		let deadline = time::Instant::now() + Duration::from_secs(5);
+		for rx in rxs.into_values() {
+			loop {
+				let remaining = deadline.saturating_duration_since(time::Instant::now());
+				match rx.recv_timeout(remaining) {
+					Ok(Ok(())) => {}
+					Ok(Err(name)) => {
+						return Err(JoinError::new(format!("actor {name} panicked")));
+					}
+					Err(CcRecvTimeoutError::Disconnected) => break,
+					Err(CcRecvTimeoutError::Timeout) => {
+						return Err(JoinError::new(
+							"timed out waiting for actors to be dropped",
+						));
+					}
 				}
 			}
 		}

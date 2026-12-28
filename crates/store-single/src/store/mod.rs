@@ -224,6 +224,7 @@ impl StandardSingleStore {
 		let clock = Clock::testing();
 		let actor_system = ActorSystem::testing(clock.clone());
 		let spawner = actor_system.spawner();
+		actor_system.detach();
 		Self::new(SingleStoreConfig {
 			commit: Some(CommitBufferConfig {
 				storage: SingleCommitBufferTier::memory(),

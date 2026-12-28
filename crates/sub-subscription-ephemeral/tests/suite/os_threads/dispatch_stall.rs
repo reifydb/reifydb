@@ -28,7 +28,7 @@ use reifydb_model::interface::catalog::{
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
-use reifydb_testing::{db::TestDb, prelude::*};
+use reifydb_testing::{crash::remove_memory_databases, db::TestDb, prelude::*};
 use reifydb_value::value::{Value, duration::Duration, identity::IdentityId, value_type::ValueType};
 
 const STALL_CHILD_ENV: &str = "REIFYDB_EPHEMERAL_SUBSCRIPTION_STALL_CHILD";
@@ -226,6 +226,7 @@ fn run_child_with_limit(test_name: &str, limit: Duration) -> ChildOutput {
 		}
 		sleep(Duration::from_milliseconds(10).unwrap().to_std());
 	};
+	remove_memory_databases(child.id());
 
 	ChildOutput {
 		status,

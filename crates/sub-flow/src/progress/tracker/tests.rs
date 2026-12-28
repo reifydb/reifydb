@@ -19,7 +19,7 @@ use reifydb_runtime::{
 	actor::{
 		context::Context,
 		mailbox::ActorRef,
-		system::{ActorConfig, ActorSystem},
+		system::{ActorConfig, ActorSystem, TestingSystem},
 		traits::{Actor, Directive},
 	},
 	context::clock::{Clock, MockClock},
@@ -287,9 +287,14 @@ fn upstream_steps_to_a_reader_with_a_pending_wake_merge_into_one_message() {
 	assert_eq!(next_message(&actor_system, &received), "tick", "exactly one wake must follow the cleared flag");
 }
 
-fn coalescing_harness()
--> (ActorSystem, Clock, FlowPositionTracker, ActorRef<FlowActorMessage>, Arc<AtomicBool>, mpsc::Receiver<&'static str>)
-{
+fn coalescing_harness() -> (
+	TestingSystem,
+	Clock,
+	FlowPositionTracker,
+	ActorRef<FlowActorMessage>,
+	Arc<AtomicBool>,
+	mpsc::Receiver<&'static str>,
+) {
 	let clock = Clock::Mock(MockClock::from_millis(0));
 	let actor_system = ActorSystem::testing(Clock::testing());
 	let (sender, received) = mpsc::channel();

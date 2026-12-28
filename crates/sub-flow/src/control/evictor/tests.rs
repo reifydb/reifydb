@@ -133,7 +133,8 @@ fn with_no_checkpoint_the_scan_cursor_is_the_eviction_bound() {
 #[should_panic(expected = "flow queue evictor cannot read the lowest flow checkpoint")]
 fn an_unreadable_lowest_checkpoint_stops_instead_of_evicting_to_the_scan_cursor() {
 	// A read error must never count as "no checkpoint", otherwise commits a flow still needs are freed.
-	let (store, _guard) = sqlite_store(&ActorSystem::testing(Clock::testing()).spawner());
+	let system = ActorSystem::testing(Clock::testing());
+	let (store, _guard) = sqlite_store(&system.spawner());
 	store.shutdown().unwrap();
 
 	evict_position(&store, cv(7));

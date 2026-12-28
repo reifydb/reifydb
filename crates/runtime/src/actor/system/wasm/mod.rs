@@ -15,6 +15,7 @@ use crate::{
 	actor::{
 		context::{CancellationToken, Context},
 		mailbox::{ActorRef, Processor},
+		system::TestingSystem,
 		traits::{Actor, Directive},
 	},
 	context::clock::Clock,
@@ -64,10 +65,8 @@ impl ActorSystem {
 		}
 	}
 
-	pub fn testing(clock: Clock) -> Self {
-		let system = Self::new(Pools::default(), clock);
-		mem::forget(system.clone());
-		system
+	pub fn testing(clock: Clock) -> TestingSystem {
+		TestingSystem::new(Self::new(Pools::default(), clock))
 	}
 
 	pub fn scope(&self) -> Self {

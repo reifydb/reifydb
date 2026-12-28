@@ -281,7 +281,8 @@ fn a_checkpoint_stored_at_zero_counts_as_none_so_the_flow_backfills() {
 #[test]
 #[should_panic(expected = "checkpoint unreadable at bootstrap")]
 fn a_checkpoint_that_cannot_be_read_at_bootstrap_stops_instead_of_being_taken_as_absent() {
-	let (store, _guard) = sqlite_store(&ActorSystem::testing(Clock::testing()).spawner());
+	let system = ActorSystem::testing(Clock::testing());
+	let (store, _guard) = sqlite_store(&system.spawner());
 	store.shutdown().unwrap();
 
 	stored_checkpoint(&store, FlowId(1));
@@ -289,7 +290,8 @@ fn a_checkpoint_that_cannot_be_read_at_bootstrap_stops_instead_of_being_taken_as
 
 #[test]
 fn an_unreadable_checkpoint_list_fails_the_removal_instead_of_removing_nothing() {
-	let (store, _guard) = sqlite_store(&ActorSystem::testing(Clock::testing()).spawner());
+	let system = ActorSystem::testing(Clock::testing());
+	let (store, _guard) = sqlite_store(&system.spawner());
 	store.checkpoint_set(FlowId(2), checkpoint_at(20)).unwrap();
 	store.shutdown().unwrap();
 
@@ -798,7 +800,9 @@ fn supervisor_context(cancel: CancellationToken) -> Context<FlowSupervisorMessag
 	let system = ActorSystem::testing(Clock::testing());
 	let mailbox: ActorRef<FlowSupervisorMessage> =
 		system.spawner().spawn_flow("supervisor-mailbox", SupervisorMailbox).actor_ref().clone();
-	Context::new(mailbox, system, cancel)
+	let ctx = Context::new(mailbox, system.clone(), cancel);
+	system.detach();
+	ctx
 }
 
 #[test]

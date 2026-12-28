@@ -186,7 +186,8 @@ fn inserts(seeds: impl IntoIterator<Item = u64>) -> Vec<OperatorWrite> {
 }
 
 fn first_life(config: &SqliteConfig, writes: &[OperatorWrite]) {
-	let store = open(&ActorSystem::testing(Clock::testing()), config, Arc::new(Gate::default()));
+	let system = ActorSystem::testing(Clock::testing());
+	let store = open(&system, config, Arc::new(Gate::default()));
 	apply(&store, writes);
 	store.flush_all();
 	store.shutdown().unwrap();

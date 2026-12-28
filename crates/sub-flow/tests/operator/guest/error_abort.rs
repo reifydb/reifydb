@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{env, process::Command};
+use std::{env, ffi::OsStr};
 
 use reifydb_sdk::flow::operator::NostateMount;
-use reifydb_testing::sdk::operator::change::{trigger, trigger_layout};
+use reifydb_testing::{
+	crash::run_aborting,
+	sdk::operator::change::{trigger, trigger_layout},
+};
 
 use super::Harness;
 use crate::common::ErroringOperator;
@@ -26,12 +29,7 @@ fn apply_error_aborts() {
 		return;
 	}
 
-	let exe = env::current_exe().expect("current_exe");
-	let output = Command::new(&exe)
-		.args(["--exact", CHILD_TEST, "--nocapture"])
-		.env(CHILD_ENV, "1")
-		.output()
-		.expect("spawn child");
+	let output = run_aborting(CHILD_TEST, &[(CHILD_ENV, OsStr::new("1"))]);
 
 	assert!(
 		!output.status.success(),

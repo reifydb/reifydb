@@ -12,6 +12,7 @@ use crate::{
 	actor::{
 		context::CancellationToken,
 		mailbox::{ActorRef, create_mailbox},
+		system::TestingSystem,
 		traits::Actor,
 	},
 	context::clock::Clock,
@@ -36,8 +37,8 @@ impl ActorSystem {
 		Self::build(Some(pools), clock)
 	}
 
-	pub fn testing(clock: Clock) -> Self {
-		Self::build(None, clock)
+	pub fn testing(clock: Clock) -> TestingSystem {
+		TestingSystem::new(Self::build(None, clock))
 	}
 
 	fn build(pools: Option<Pools>, clock: Clock) -> Self {

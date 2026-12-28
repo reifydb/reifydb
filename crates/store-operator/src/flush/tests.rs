@@ -12,7 +12,7 @@ use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupStateKey, group::GroupId},
 };
-use reifydb_runtime::sync::mutex::Mutex;
+use reifydb_runtime::{actor::system::TestingSystem, sync::mutex::Mutex};
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_value::{byte_size::ByteSize, error::ValueError};
 use reifydb_wal::lsn::Lsn;
@@ -64,7 +64,10 @@ impl WalFloorCheckpoint for RecordingFloor {
 	}
 }
 
-fn floored(hooks: FlushProbe, floor: &Arc<RecordingFloor>) -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+fn floored(
+	hooks: FlushProbe,
+	floor: &Arc<RecordingFloor>,
+) -> (BufferedDiskOperatorStore, (TestingSystem, SqliteTempPathGuard)) {
 	let checkpoint: Arc<dyn WalFloorCheckpoint> = floor.clone();
 	buffered_disk(BufferLimits::default(), hooks, move |tier| {
 		OperatorPersistentConfig::opened_with_checkpoint(tier, checkpoint)

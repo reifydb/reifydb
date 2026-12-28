@@ -46,6 +46,7 @@ use reifydb_model::{
 	},
 	metrics::scan::{PageRequests, StoredRowsRead},
 };
+use reifydb_runtime::actor::system::TestingSystem;
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_testing::keyspace::state_key;
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128};
@@ -71,11 +72,11 @@ const KEYSPACE: KeyspaceId = KeyspaceId::JOIN_LEFT;
 const SWEEP_BUDGET: u64 = 1024;
 const FORGET_KEYSPACE: KeyspaceId = KeyspaceId::JOIN_ROW_FORGET;
 
-fn store_fixture() -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+fn store_fixture() -> (BufferedDiskOperatorStore, (TestingSystem, SqliteTempPathGuard)) {
 	store_fixture_with(BufferLimits::default())
 }
 
-fn store_fixture_with(limits: BufferLimits) -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+fn store_fixture_with(limits: BufferLimits) -> (BufferedDiskOperatorStore, (TestingSystem, SqliteTempPathGuard)) {
 	buffered_disk(limits, FlushProbe::Off, OperatorPersistentConfig::opened)
 }
 
@@ -310,7 +311,7 @@ fn a_group_page_reports_more_work_when_the_budget_cuts_the_set_short() {
 }
 
 struct FlushAfterFirstPage {
-	store: OnceLock<BufferedDiskOperatorStore>,
+	store: Mutex<Option<BufferedDiskOperatorStore>>,
 	flusher: Mutex<Option<JoinHandle<()>>>,
 	settled_inside: AtomicBool,
 }
@@ -318,14 +319,16 @@ struct FlushAfterFirstPage {
 impl FlushAfterFirstPage {
 	fn new() -> Arc<Self> {
 		Arc::new(Self {
-			store: OnceLock::new(),
+			store: Mutex::new(None),
 			flusher: Mutex::new(None),
 			settled_inside: AtomicBool::new(false),
 		})
 	}
 
 	fn arm(&self, store: &BufferedDiskOperatorStore) {
-		let _ = self.store.set(store.clone());
+		// Taken on the first page; otherwise the store and its hook must hold each other until the process
+		// ends.
+		*self.store.lock().unwrap() = Some(store.clone());
 	}
 
 	fn settled_inside_the_read(&self) -> bool {
@@ -337,10 +340,7 @@ impl FlushAfterFirstPage {
 impl PersistentHooks for FlushAfterFirstPage {
 	fn on_page(&self, _operator: OperatorId, _len: usize) -> ReadOutcome {
 		let mut flusher = self.flusher.lock().unwrap();
-		if let Some(store) = self.store.get()
-			&& flusher.is_none()
-		{
-			let store = store.clone();
+		if let Some(store) = self.store.lock().unwrap().take() {
 			let (done, finished) = channel();
 			*flusher = Some(spawn(move || {
 				store.flush_all();
@@ -353,7 +353,7 @@ impl PersistentHooks for FlushAfterFirstPage {
 	}
 }
 
-fn hooked_store(hooks: Arc<dyn PersistentHooks>) -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+fn hooked_store(hooks: Arc<dyn PersistentHooks>) -> (BufferedDiskOperatorStore, (TestingSystem, SqliteTempPathGuard)) {
 	buffered_disk(BufferLimits::default(), FlushProbe::Off, |_| {
 		OperatorPersistentConfig::opened(PersistentTier::testing(hooks))
 	})

@@ -38,7 +38,7 @@ use reifydb_model::{
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_runtime::{
 	Runtime,
-	actor::system::ActorSystem,
+	actor::system::{ActorSystem, TestingSystem},
 	context::{
 		RuntimeContext,
 		clock::{Clock, MockClock},
@@ -286,15 +286,7 @@ pub struct TestEngineBuilder {
 
 pub struct TestAdminTransaction {
 	txn: AdminTransaction,
-	_scope: ScopeShutdown,
-}
-
-pub struct ScopeShutdown(ActorSystem);
-
-impl Drop for ScopeShutdown {
-	fn drop(&mut self) {
-		self.0.shutdown();
-	}
+	_scope: TestingSystem,
 }
 
 impl Deref for TestAdminTransaction {
@@ -356,11 +348,11 @@ pub fn create_test_admin_transaction() -> TestAdminTransaction {
 	txn.set_dictionary_allocators(dictionary_allocators);
 	TestAdminTransaction {
 		txn,
-		_scope: ScopeShutdown(actor_system),
+		_scope: actor_system,
 	}
 }
 
-pub fn create_test_transactions() -> (MultiTransaction, SingleTransaction, EventBus, RuntimeContext, ScopeShutdown) {
+pub fn create_test_transactions() -> (MultiTransaction, SingleTransaction, EventBus, RuntimeContext, TestingSystem) {
 	let multi_store = MultiStore::testing_memory();
 	let single_store = SingleStore::testing_memory();
 
@@ -388,7 +380,7 @@ pub fn create_test_transactions() -> (MultiTransaction, SingleTransaction, Event
 	)
 	.unwrap();
 	let runtime = multi.runtime_context();
-	(multi, single, event_bus, runtime, ScopeShutdown(actor_system))
+	(multi, single, event_bus, runtime, actor_system)
 }
 
 pub fn create_test_admin_transaction_with_internal_shape() -> TestAdminTransaction {
@@ -484,7 +476,7 @@ pub fn create_test_admin_transaction_with_internal_shape() -> TestAdminTransacti
 
 	TestAdminTransaction {
 		txn: result,
-		_scope: ScopeShutdown(actor_system),
+		_scope: actor_system,
 	}
 }
 

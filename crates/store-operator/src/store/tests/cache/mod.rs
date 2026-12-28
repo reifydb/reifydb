@@ -109,6 +109,9 @@ fn open_with(
 	point_cache: ByteSize,
 ) -> BufferedDiskOperatorStore {
 	let tier = PersistentTier::Testing(TestingPersistent::over_tier(PersistentTier::sqlite(config.clone()), gate));
+	let system = ActorSystem::testing(Clock::testing());
+	let spawner = system.spawner();
+	system.detach();
 	BufferedDiskOperatorStore::new(
 		BufferedDiskConfig {
 			flush_interval: FLUSH_EVERY,
@@ -117,7 +120,7 @@ fn open_with(
 		},
 		BufferedDiskWiring {
 			persistent: OperatorPersistentConfig::opened(tier),
-			spawner: ActorSystem::testing(Clock::testing()).spawner(),
+			spawner,
 			hooks: probe,
 		},
 	)

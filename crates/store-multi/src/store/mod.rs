@@ -363,6 +363,7 @@ impl StandardMultiStore {
 		let clock = Clock::testing();
 		let actor_system = ActorSystem::testing(clock.clone());
 		let spawner = actor_system.spawner();
+		actor_system.detach();
 		Self::new(MultiStoreConfig {
 			commit: CommitStoreConfig {
 				storage: CommitStore::new(),
@@ -392,6 +393,7 @@ impl StandardMultiStore {
 		let clock = Clock::testing();
 		let actor_system = ActorSystem::testing(clock.clone());
 		let spawner = actor_system.spawner();
+		actor_system.detach();
 		let (persistent, guard) = PersistentConfig::sqlite_in_memory();
 		let store = Self::new(MultiStoreConfig {
 			commit: CommitStoreConfig {

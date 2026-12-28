@@ -35,6 +35,7 @@ use reifydb_sdk::{
 };
 use reifydb_testing::{
 	chaos::operator::event::Row as CoreRow,
+	crash,
 	sdk::{
 		builders::{TestChangeBuilder, TestOperatorRowBuilder, operator_layout},
 		in_process::harness::builder::InProcessOperatorHarnessBuilder,
@@ -214,11 +215,8 @@ fn a_read_error_in_extract_aborts_the_apply_instead_of_skipping_the_row() {
 	}
 
 	let exe = env::current_exe().expect("current_exe");
-	let output = Command::new(&exe)
-		.args(["--exact", CHILD_TEST, "--nocapture"])
-		.env(CHILD_ENV, "1")
-		.output()
-		.expect("spawn child");
+	let output =
+		crash::run_child(Command::new(&exe).args(["--exact", CHILD_TEST, "--nocapture"]).env(CHILD_ENV, "1"));
 
 	let stderr = String::from_utf8_lossy(&output.stderr);
 	assert!(!output.status.success(), "reading a float64 column as i32 must fail the apply; stderr={stderr:?}");

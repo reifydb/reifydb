@@ -27,7 +27,7 @@ use reifydb_model::{
 use reifydb_runtime::{
 	actor::{
 		context::{CancellationToken, Context},
-		system::ActorSystem,
+		system::{ActorSystem, TestingSystem},
 		traits::{Actor, Directive},
 	},
 	context::clock::Clock,
@@ -62,8 +62,12 @@ const OP_B: OperatorId = OperatorId(2);
 const FLOW: FlowId = FlowId(7);
 const INTERVAL: Duration = Duration::from_seconds_const(3600);
 
-fn store_with(limits: BufferLimits) -> (BufferedDiskOperatorStore, SqlitePersistent, SqliteTempPathGuard) {
-	store_on(&ActorSystem::testing(Clock::testing()), limits)
+fn store_with(
+	limits: BufferLimits,
+) -> (BufferedDiskOperatorStore, SqlitePersistent, (TestingSystem, SqliteTempPathGuard)) {
+	let system = ActorSystem::testing(Clock::testing());
+	let (store, storage, guard) = store_on(&system, limits);
+	(store, storage, (system, guard))
 }
 
 fn store_on(
@@ -80,7 +84,7 @@ fn store_on(
 	(store, storage, guard)
 }
 
-fn store_fixture() -> (BufferedDiskOperatorStore, SqlitePersistent, SqliteTempPathGuard) {
+fn store_fixture() -> (BufferedDiskOperatorStore, SqlitePersistent, (TestingSystem, SqliteTempPathGuard)) {
 	store_with(BufferLimits::default())
 }
 
@@ -94,7 +98,7 @@ fn wide_limits() -> BufferLimits {
 fn actor_fixture(
 	store: &BufferedDiskOperatorStore,
 	cancel: CancellationToken,
-) -> (FlushActor, Context<FlushMessage>, ActorSystem) {
+) -> (FlushActor, Context<FlushMessage>, TestingSystem) {
 	let actor_system = ActorSystem::testing(Clock::testing());
 	let actor_ref = store.flusher.get().expect("a buffered disk store spawns its flusher").clone();
 	let actor = FlushActor::new(store.clone(), INTERVAL);

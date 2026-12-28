@@ -3,6 +3,8 @@
 
 #[cfg(not(target_os = "linux"))]
 use std::env;
+#[cfg(not(target_arch = "wasm32"))]
+use std::process;
 use std::{
 	fs::{remove_dir_all, remove_file},
 	path::{Path, PathBuf},
@@ -71,6 +73,16 @@ impl Drop for SqliteTempPathGuard {
 			let _ = remove_dir_all(&derived_dir);
 		}
 	}
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn memory_file_name() -> String {
+	format!("reifydb_{}_{}.db", process::id(), Uuid::new_v4())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn memory_file_name() -> String {
+	format!("reifydb_{}.db", Uuid::new_v4())
 }
 
 fn memory_dir() -> PathBuf {
@@ -144,7 +156,7 @@ impl SqliteConfig {
 	}
 
 	pub fn in_memory() -> (Self, SqliteTempPathGuard) {
-		let path = DbPath::Memory(memory_dir().join(format!("reifydb_{}.db", Uuid::new_v4())));
+		let path = DbPath::Memory(memory_dir().join(memory_file_name()));
 		let guard = SqliteTempPathGuard::new(&path);
 		(
 			Self {
@@ -164,7 +176,7 @@ impl SqliteConfig {
 	}
 
 	pub fn test() -> (Self, SqliteTempPathGuard) {
-		let path = DbPath::Memory(memory_dir().join(format!("reifydb_{}.db", Uuid::new_v4())));
+		let path = DbPath::Memory(memory_dir().join(memory_file_name()));
 		let guard = SqliteTempPathGuard::new(&path);
 		(
 			Self {

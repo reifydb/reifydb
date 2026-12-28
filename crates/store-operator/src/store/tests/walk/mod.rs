@@ -16,6 +16,7 @@ use reifydb_model::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	metrics::scan::{DeadEntries, PageRequests, StoredRowsRead},
 };
+use reifydb_runtime::actor::system::TestingSystem;
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_value::byte_size::ByteSize;
 
@@ -51,7 +52,7 @@ fn keys(suffixes: impl IntoIterator<Item = u8>) -> Vec<EncodedKey> {
 	suffixes.into_iter().map(key).collect()
 }
 
-fn wall_fixture(dead: u64) -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+fn wall_fixture(dead: u64) -> (BufferedDiskOperatorStore, (TestingSystem, SqliteTempPathGuard)) {
 	let fixture = store_fixture_with(BufferLimits {
 		dirty_bytes: ByteSize::from_mib(16),
 		dirty_entries: dead * 2,
@@ -250,7 +251,7 @@ fn stored_only(store: &BufferedDiskOperatorStore, suffixes: impl IntoIterator<It
 	flush(store);
 }
 
-fn stored_groups_fixture() -> (BufferedDiskOperatorStore, SqliteTempPathGuard) {
+fn stored_groups_fixture() -> (BufferedDiskOperatorStore, (TestingSystem, SqliteTempPathGuard)) {
 	let fixture = store_fixture();
 	seed_groups(&fixture.0, &[sweep_group(11), sweep_group(22), sweep_group(33)]);
 	flush(&fixture.0);

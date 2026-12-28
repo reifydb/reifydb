@@ -84,7 +84,7 @@ fn store_at(config: SqliteConfig) -> StandardMultiStore {
 	let clock = Clock::testing();
 	let actor_system = ActorSystem::testing(clock.clone());
 	let spawner = actor_system.spawner();
-	std::mem::forget(actor_system);
+	actor_system.detach();
 	StandardMultiStore::new(MultiStoreConfig {
 		commit: CommitStoreConfig {
 			storage: CommitStore::new(),

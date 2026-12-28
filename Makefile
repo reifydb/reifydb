@@ -323,10 +323,11 @@ push: check-workspace
 
 .PHONY: test test-full test-dev
 ifeq ($(LANES),1)
-test: test-full
+test:
+	@./scripts/check-leftover-test-databases.sh $(MAKE) --no-print-directory test-full
 else
 test: build
-	@./scripts/run-lanes.sh $(MAKE) test-lane-one test-lane-two test-lane-three
+	@./scripts/check-leftover-test-databases.sh ./scripts/run-lanes.sh $(MAKE) test-lane-one test-lane-two test-lane-three
 	@$(MAKE) --no-print-directory sweep-auto
 	@echo "✅ All tests completed successfully!"
 endif

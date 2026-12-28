@@ -31,7 +31,7 @@ use reifydb_model::{
 	testing::ProfileConfig,
 };
 use reifydb_runtime::{
-	actor::system::ActorSystem,
+	actor::system::{ActorSystem, TestingSystem},
 	context::{clock::Clock, rng::Rng},
 	version_epoch::VersionEpoch,
 };
@@ -74,7 +74,7 @@ impl TableLayout {
 	}
 }
 
-fn build_stack(wal_enabled: bool) -> (ActorSystem, MultiTransaction) {
+fn build_stack(wal_enabled: bool) -> (TestingSystem, MultiTransaction) {
 	let actor_system = ActorSystem::testing(Clock::Real);
 	let spawner = actor_system.spawner();
 	let event_bus = EventBus::new(&spawner);
