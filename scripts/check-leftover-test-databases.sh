@@ -21,7 +21,8 @@ while read -r name; do
 	[ -n "$name" ] || continue
 	pid=${name#reifydb_}
 	pid=${pid%%_*}
-	[ -d "/proc/$pid" ] || left+=("$name")
+	[ -d "/proc/$pid" ] && continue
+	compgen -G "$dir/$name*" >/dev/null && left+=("$name")
 done < <(comm -13 <(echo "$before") <(databases))
 
 if [ ${#left[@]} -gt 0 ]; then
