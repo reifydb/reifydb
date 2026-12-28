@@ -6,7 +6,7 @@ pub(crate) mod ringbuffer;
 pub(crate) mod series;
 pub(crate) mod table;
 
-use std::{marker::PhantomData, sync::Arc};
+use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_core::retry::RetryStrategy;
@@ -23,7 +23,7 @@ use crate::{
 		builder::{
 			ringbuffer::execute_ringbuffer_insert,
 			series::execute_series_insert,
-			table::{execute_table_insert, has_keyed_table},
+			table::execute_table_insert,
 		},
 		storage::{
 			ringbuffer::{PendingRingBufferInsert, RingBufferInsertBuilder},
@@ -35,38 +35,6 @@ use crate::{
 	flow_sync::{load_flow_diff_need, sync_transactional_views},
 	vm::services::Services,
 };
-
-pub trait ValidationMode: internal::Internal + 'static {
-	const VALIDATED: bool;
-
-	fn run<F, R>(txn: &mut CommandTransaction, total_rows: usize, body: F) -> Result<R, ValueError>
-	where
-		F: FnOnce(&mut CommandTransaction) -> Result<R, ValueError>;
-}
-
-pub struct Validated;
-impl ValidationMode for Validated {
-	const VALIDATED: bool = true;
-
-	fn run<F, R>(txn: &mut CommandTransaction, total_rows: usize, body: F) -> Result<R, ValueError>
-	where
-		F: FnOnce(&mut CommandTransaction) -> Result<R, ValueError>,
-	{
-		run_checked(txn, total_rows, body)
-	}
-}
-
-pub struct Unchecked;
-impl ValidationMode for Unchecked {
-	const VALIDATED: bool = false;
-
-	fn run<F, R>(txn: &mut CommandTransaction, _total_rows: usize, body: F) -> Result<R, ValueError>
-	where
-		F: FnOnce(&mut CommandTransaction) -> Result<R, ValueError>,
-	{
-		txn.execute_bulk_unchecked(body)
-	}
-}
 
 fn run_checked<F, R>(txn: &mut CommandTransaction, total_rows: usize, body: F) -> Result<R, ValueError>
 where
@@ -80,25 +48,16 @@ where
 	Ok(r)
 }
 
-pub mod internal {
-
-	use super::{Unchecked, Validated};
-	pub trait Internal {}
-	impl Internal for Validated {}
-	impl Internal for Unchecked {}
-}
-
-pub struct BulkInsertBuilder<'e, V: ValidationMode = Validated> {
+pub struct BulkInsertBuilder<'e> {
 	engine: &'e StandardEngine,
 	identity: IdentityId,
 	pending_tables: Vec<PendingTableInsert>,
 	pending_ringbuffers: Vec<PendingRingBufferInsert>,
 	pending_series: Vec<PendingSeriesInsert>,
 	pending_markers: Vec<Arc<[Instant]>>,
-	_validation: PhantomData<V>,
 }
 
-impl<'e> BulkInsertBuilder<'e, Validated> {
+impl<'e> BulkInsertBuilder<'e> {
 	pub(crate) fn new(engine: &'e StandardEngine, identity: IdentityId) -> Self {
 		Self {
 			engine,
@@ -107,37 +66,20 @@ impl<'e> BulkInsertBuilder<'e, Validated> {
 			pending_ringbuffers: Vec::new(),
 			pending_series: Vec::new(),
 			pending_markers: Vec::new(),
-			_validation: PhantomData,
 		}
 	}
-}
 
-impl<'e> BulkInsertBuilder<'e, Unchecked> {
-	pub(crate) fn new_unchecked(engine: &'e StandardEngine, identity: IdentityId) -> Self {
-		Self {
-			engine,
-			identity,
-			pending_tables: Vec::new(),
-			pending_ringbuffers: Vec::new(),
-			pending_series: Vec::new(),
-			pending_markers: Vec::new(),
-			_validation: PhantomData,
-		}
-	}
-}
-
-impl<'e, V: ValidationMode> BulkInsertBuilder<'e, V> {
-	pub fn table<'a>(&'a mut self, qualified_name: &str) -> TableInsertBuilder<'a, 'e, V> {
+	pub fn table<'a>(&'a mut self, qualified_name: &str) -> TableInsertBuilder<'a, 'e> {
 		let (namespace, table) = parse_qualified_name(qualified_name);
 		TableInsertBuilder::new(self, namespace, table)
 	}
 
-	pub fn ringbuffer<'a>(&'a mut self, qualified_name: &str) -> RingBufferInsertBuilder<'a, 'e, V> {
+	pub fn ringbuffer<'a>(&'a mut self, qualified_name: &str) -> RingBufferInsertBuilder<'a, 'e> {
 		let (namespace, ringbuffer) = parse_qualified_name(qualified_name);
 		RingBufferInsertBuilder::new(self, namespace, ringbuffer)
 	}
 
-	pub fn series<'a>(&'a mut self, qualified_name: &str) -> SeriesInsertBuilder<'a, 'e, V> {
+	pub fn series<'a>(&'a mut self, qualified_name: &str) -> SeriesInsertBuilder<'a, 'e> {
 		let (namespace, series) = parse_qualified_name(qualified_name);
 		SeriesInsertBuilder::new(self, namespace, series)
 	}
@@ -176,24 +118,12 @@ impl<'e, V: ValidationMode> BulkInsertBuilder<'e, V> {
 		let mut transaction = self.engine.begin_command(self.identity)?;
 		let catalog = self.engine.catalog();
 		let services = self.engine.services();
-		let checked_commit = self.is_commit_checked(&catalog, &mut transaction)?;
 		let attempt = Attempt {
 			builder: self,
 			catalog: &catalog,
 			services: &services,
 		};
-		match checked_commit {
-			true => commit_attempt::<Validated, V>(&attempt, &mut transaction),
-			false => commit_attempt::<V, V>(&attempt, &mut transaction),
-		}
-	}
-
-	fn is_commit_checked(
-		&self,
-		catalog: &Catalog,
-		transaction: &mut CommandTransaction,
-	) -> Result<bool, ValueError> {
-		Ok(!self.pending_ringbuffers.is_empty() || has_keyed_table(catalog, transaction, &self.pending_tables)?)
+		commit_attempt(&attempt, &mut transaction)
 	}
 
 	#[inline]
@@ -204,44 +134,31 @@ impl<'e, V: ValidationMode> BulkInsertBuilder<'e, V> {
 	}
 }
 
-fn run_with_retry<V>(builder: &BulkInsertBuilder<'_, V>) -> Result<BulkInsertResult, ValueError>
-where
-	V: ValidationMode,
-{
+fn run_with_retry(builder: &BulkInsertBuilder<'_>) -> Result<BulkInsertResult, ValueError> {
 	RetryStrategy::default().retry(builder.engine.rng(), "bulk_insert", || builder.run())
 }
 
-struct Attempt<'a, 'e, V>
-where
-	V: ValidationMode,
-{
-	builder: &'a BulkInsertBuilder<'e, V>,
+struct Attempt<'a, 'e> {
+	builder: &'a BulkInsertBuilder<'e>,
 	catalog: &'a Catalog,
 	services: &'a Arc<Services>,
 }
 
-fn commit_attempt<C, V>(
-	attempt: &Attempt<'_, '_, V>,
+fn commit_attempt(
+	attempt: &Attempt<'_, '_>,
 	transaction: &mut CommandTransaction,
-) -> Result<BulkInsertResult, ValueError>
-where
-	C: ValidationMode,
-	V: ValidationMode,
-{
+) -> Result<BulkInsertResult, ValueError> {
 	let total_rows = attempt.builder.total_pending_rows();
-	C::run(transaction, total_rows, |transaction| attempt.write(transaction))
+	run_checked(transaction, total_rows, |transaction| attempt.write(transaction))
 }
 
-impl<V> Attempt<'_, '_, V>
-where
-	V: ValidationMode,
-{
+impl Attempt<'_, '_> {
 	fn write(&self, transaction: &mut CommandTransaction) -> Result<BulkInsertResult, ValueError> {
 		self.attach_markers(transaction)?;
 		let writer = self.build_writer(transaction);
 		let mut command = Transaction::Command(transaction);
 		load_flow_diff_need(writer.catalog, &mut command)?;
-		let result = run_all_pending::<V>(
+		let result = run_all_pending(
 			&writer,
 			transaction,
 			&self.builder.pending_tables,
@@ -278,7 +195,7 @@ pub(crate) struct Writer<'a> {
 }
 
 #[inline]
-fn run_all_pending<V: ValidationMode>(
+fn run_all_pending(
 	writer: &Writer<'_>,
 	txn: &mut CommandTransaction,
 	pending_tables: &[PendingTableInsert],
@@ -287,13 +204,13 @@ fn run_all_pending<V: ValidationMode>(
 ) -> Result<BulkInsertResult, ValueError> {
 	let mut result = BulkInsertResult::default();
 	for pending in pending_tables {
-		result.tables.push(execute_table_insert::<V>(writer, txn, pending)?);
+		result.tables.push(execute_table_insert(writer, txn, pending)?);
 	}
 	for pending in pending_ringbuffers {
-		result.ringbuffers.push(execute_ringbuffer_insert::<V>(writer, txn, pending)?);
+		result.ringbuffers.push(execute_ringbuffer_insert(writer, txn, pending)?);
 	}
 	for pending in pending_series {
-		result.series.push(execute_series_insert::<V>(writer, txn, pending)?);
+		result.series.push(execute_series_insert(writer, txn, pending)?);
 	}
 	Ok(result)
 }

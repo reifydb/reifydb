@@ -60,7 +60,7 @@ fn race_unchecked_bulks(mark: impl Fn(&SeriesMaterializationActor, &StandardEngi
 	scope(|scope| {
 		let bulk = scope.spawn(|| {
 			for k in 1..=20_000i64 {
-				let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
+				let mut builder = engine.bulk_insert(IdentityId::system());
 				builder.series("test::s").rows([params! { k: k, v: 1 }]).done();
 				builder.execute().expect("the unchecked bulk commits");
 			}
@@ -215,7 +215,7 @@ fn a_staged_registry_removal_conflicts_with_an_unchecked_bulk_into_the_same_seri
 	let mut admin = engine.begin_admin(IdentityId::system()).unwrap();
 	let staged = actor.stage_partition_removal(&mut admin, &series, region("us")).unwrap();
 	assert!(staged, "precondition: an empty partition must have its removal staged");
-	let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
+	let mut builder = engine.bulk_insert(IdentityId::system());
 	builder.series("test::p").rows([params! { k: 9i64, region: "us", v: 9 }]).done();
 	builder.execute().expect("the unchecked bulk commits");
 
@@ -234,7 +234,7 @@ fn a_registry_removal_commits_beside_an_unchecked_bulk_into_another_series_parti
 
 	let mut admin = engine.begin_admin(IdentityId::system()).unwrap();
 	admin.mark_partition_read(StorageId::Series(series.id), region("us")).unwrap();
-	let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
+	let mut builder = engine.bulk_insert(IdentityId::system());
 	builder.series("test::p").rows([params! { k: 9i64, region: "eu", v: 9 }]).done();
 	builder.execute().expect("the unchecked bulk commits");
 	Transaction::Admin(&mut admin)

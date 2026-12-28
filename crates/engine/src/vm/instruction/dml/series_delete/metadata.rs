@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_flow::writer::series::{SeriesDeleteTally, apply_series_metadata_after_delete};
-use reifydb_model::interface::catalog::series::{Series, SeriesPartitionMetadata};
+use reifydb_model::interface::catalog::series::Series;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -32,14 +32,10 @@ pub(crate) fn write_deleted_metadata(
 		.filter_map(|((partition, tally), metadata)| {
 			let mut metadata = metadata?;
 			apply_series_metadata_after_delete(&mut metadata, &tally);
-			let change = move |latest: &mut SeriesPartitionMetadata| -> Result<(), ValueError> {
-				apply_series_metadata_after_delete(latest, &tally);
-				Ok(())
-			};
-			Some((partition, metadata, change))
+			Some((partition, metadata))
 		})
 		.collect();
-	services.catalog.update_series_metadata_rebased_txn(transaction, series.id, updates)
+	services.catalog.update_series_metadata_txn(transaction, series.id, updates)
 }
 
 #[inline]

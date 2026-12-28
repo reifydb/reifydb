@@ -156,7 +156,7 @@ fn append_spans_snapshot(engine: &StandardEngine, layout: &RowLayout, rows: &[Ro
 		return Ok(());
 	};
 	for batch in split_for_commit(engine, snapshot_rows(layout, rows)) {
-		let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
+		let mut builder = engine.bulk_insert(IdentityId::system());
 		builder.series(path).rows(batch).done();
 		builder.execute().map_err(|mut e| {
 			e.0.notes.push(format!("appending the {path} snapshot"));

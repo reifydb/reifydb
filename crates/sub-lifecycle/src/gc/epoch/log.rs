@@ -57,7 +57,7 @@ impl<E: LifecycleEngine> EpochLog<E> {
 
 		let mut txn = self.engine.begin_command(IdentityId::system())?;
 		txn.set(vec![(VersionEpochKey::new(period).into(), encode(at, version).into_bytes())])?;
-		let committed = txn.commit_unchecked()?.version;
+		let committed = txn.commit()?;
 
 		self.last = Some((period, committed.0.max(version.0)));
 		Ok(true)

@@ -12,7 +12,7 @@ fn test_unchecked_mode_basic_insert() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE TABLE test::unchecked_tbl { id: int32, name: utf8 }");
 
-	let mut builder = t.bulk_insert_unchecked(identity);
+	let mut builder = t.bulk_insert(identity);
 	builder.table("test::unchecked_tbl")
 		.row(params! { id: 1i32, name: "Alice" })
 		.row(params! { id: 2i32, name: "Bob" })
@@ -40,7 +40,7 @@ fn test_unchecked_mode_ringbuffer() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE RINGBUFFER test::unchecked_rb { seq: int32, data: utf8 } WITH { capacity: 100 }");
 
-	let mut builder = t.bulk_insert_unchecked(identity);
+	let mut builder = t.bulk_insert(identity);
 	builder.ringbuffer("test::unchecked_rb")
 		.row(params! { seq: 1i32, data: "first" })
 		.row(params! { seq: 2i32, data: "second" })
@@ -70,7 +70,7 @@ fn test_unchecked_mode_mixed_batch() {
 	t.admin("CREATE TABLE test::t2 { b: int32 }");
 	t.admin("CREATE RINGBUFFER test::rb1 { c: int32 } WITH { capacity: 50 }");
 
-	let mut builder = t.bulk_insert_unchecked(identity);
+	let mut builder = t.bulk_insert(identity);
 	builder.table("test::t1").row(params! { a: 10i32 }).done();
 	builder.table("test::t2").row(params! { b: 20i32 }).row(params! { b: 30i32 }).done();
 	builder.ringbuffer("test::rb1").row(params! { c: 100i32 }).done();
@@ -93,7 +93,7 @@ fn test_unchecked_mode_large_batch() {
 
 	let rows: Vec<_> = (1..=1000).map(|n| params! { n: n }).collect();
 
-	let mut builder = t.bulk_insert_unchecked(identity);
+	let mut builder = t.bulk_insert(identity);
 	builder.table("test::large").rows(rows).done();
 	let result = builder.execute().unwrap();
 
@@ -111,7 +111,7 @@ fn a_bulk_insert_of_none_into_a_required_column_names_the_table_and_column() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE TABLE test::people { id: int32, name: utf8 }");
 
-	let mut unchecked = t.bulk_insert_unchecked(identity);
+	let mut unchecked = t.bulk_insert(identity);
 	unchecked.table("test::people").row(params! { id: 1i32 }).done();
 	let unchecked_err = unchecked.execute().err().expect("a none in a required column must be refused unchecked");
 

@@ -31,7 +31,7 @@ use crate::{
 			CommitShared, CommittedWindow, CreateCommitResult, OracleState, Prepared, SpanTiming,
 			cleanup::cleanup_old_windows,
 		},
-		transaction::{version::VersionProvider, write::commit::CommitRebase},
+		transaction::version::VersionProvider,
 	},
 	wal::check_record_size,
 };
@@ -46,7 +46,6 @@ where
 		version: CommitVersion,
 		conflicts: ConflictManager,
 		deltas: &mut CowVec<Delta>,
-		rebase: Option<Box<CommitRebase>>,
 		prepared: Option<Prepared>,
 		window_size: u64,
 		lsn_step: u64,
@@ -59,10 +58,6 @@ where
 
 		if self.detect_conflicts(state, version, &conflicts, timing) {
 			return Ok(CreateCommitResult::Conflict(conflicts));
-		}
-
-		if let Some(rebase) = rebase {
-			rebase.run(deltas, self.versions.current()?)?;
 		}
 
 		let fresh = state.last_unchecked <= version;

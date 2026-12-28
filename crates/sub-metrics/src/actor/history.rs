@@ -22,7 +22,7 @@ impl MetricsFlushActor {
 			return Ok(());
 		};
 		for batch in split_for_commit(engine, rows) {
-			let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
+			let mut builder = engine.bulk_insert(IdentityId::system());
 			builder.ringbuffer("system::metric::request_history").rows(batch).done();
 			builder.execute()?;
 		}
@@ -35,7 +35,7 @@ impl MetricsFlushActor {
 		};
 		let snapshot = self.accumulator.snapshot();
 		for batch in split_for_commit(engine, statement_metrics_rows(clock.now(), &snapshot)) {
-			let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
+			let mut builder = engine.bulk_insert(IdentityId::system());
 			builder.ringbuffer("system::metric::statement_stats").rows(batch).done();
 			builder.execute()?;
 		}

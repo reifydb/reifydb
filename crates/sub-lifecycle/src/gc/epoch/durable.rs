@@ -112,7 +112,7 @@ impl<E: LifecycleEngine> EpochLogTask<E> {
 		for key in expired {
 			txn.remove(vec![(key.clone().into(), None)])?;
 		}
-		txn.commit_unchecked()?;
+		txn.commit()?;
 
 		self.pruned_since_emit = self.pruned_since_emit.saturating_add(Count::new(drained as u64));
 		debug!(pruned = drained, cutoff = cutoff.to_nanos(), "pruned epoch samples beyond the history horizon");

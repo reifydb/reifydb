@@ -29,7 +29,6 @@ impl SeriesInsert<'_> {
 		txn: &mut CommandTransaction,
 		rows: &[EncodedRowBuilder],
 		metadata_by_partition: &mut HashMap<Partition, SeriesPartitionMetadata>,
-		inserted_keys: &mut HashMap<Partition, Vec<u64>>,
 	) -> Result<u64, ValueError> {
 		if rows.is_empty() {
 			return Ok(0);
@@ -99,7 +98,6 @@ impl SeriesInsert<'_> {
 			metadata_by_partition,
 			|_| Err(internal_error!("encoded insert into series {} kept a row without a key", series.name)),
 		)?;
-		inserted_keys.entry(Partition::default()).or_default().extend(assigned.keys.iter().copied());
 		let times = RowTime::new(&series.name, &series.time, shape);
 		for builder in built.iter_mut() {
 			stamp(builder, &times, self.writer.now)?;

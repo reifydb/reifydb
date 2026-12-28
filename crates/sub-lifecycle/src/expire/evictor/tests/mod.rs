@@ -1442,7 +1442,7 @@ fn expiring_rows_never_conflicts_with_an_unchecked_bulk_into_the_same_partition(
 
 	let mut txn = engine.begin_command(IdentityId::system()).unwrap();
 	remove_expired(&mut txn, &expired, EvictionVisibility::Visible).unwrap();
-	let mut builder = engine.bulk_insert_unchecked(IdentityId::system());
+	let mut builder = engine.bulk_insert(IdentityId::system());
 	builder.table("test::pt").row(params! { a: "us", v: 9i32 }).done();
 	builder.execute().expect("the unchecked bulk commits");
 

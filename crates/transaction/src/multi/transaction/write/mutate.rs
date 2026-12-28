@@ -2,8 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	collections::{BTreeMap, BTreeSet},
-	vec,
+	collections::BTreeSet,
 };
 
 use reifydb_codec::row::bytes::EncodedBytes;
@@ -20,42 +19,12 @@ use tracing::{instrument, warn};
 use crate::{
 	error::TransactionError,
 	multi::{
-		transaction::write::{MultiWriteTransaction, Phase, Rebase, Rewrite},
+		transaction::write::{MultiWriteTransaction, Phase},
 		types::DeltaEntry,
 	},
 };
 
 impl MultiWriteTransaction {
-	pub fn rewrite_on(&mut self, key: &TaggedKey, rewrite: Rewrite) {
-		self.rewrites.entry(key.clone()).or_insert(rewrite);
-	}
-
-	pub fn set_rebased(&mut self, entries: Vec<(TaggedKey, EncodedBytes, Rebase)>) -> Result<(), ValueError> {
-		let mut batched: BTreeMap<TaggedKey, EncodedBytes> = BTreeMap::new();
-		let mut writes = Vec::with_capacity(entries.len());
-		for (key, bytes, rebase) in entries {
-			let pending = match batched.get(&key) {
-				Some(earlier) => Some(Some(earlier.clone())),
-				None => self.pending_writes.get(&key).map(|entry| entry.bytes().cloned()),
-			};
-			match (pending, self.rebases.get_mut(&key)) {
-				(None, _) => {
-					self.rebases.insert(key.clone(), (bytes.clone(), vec![rebase]));
-				}
-				(Some(Some(pending)), Some((written, steps))) if pending == *written => {
-					*written = bytes.clone();
-					steps.push(rebase);
-				}
-				_ => {
-					self.rebases.remove(&key);
-				}
-			}
-			batched.insert(key.clone(), bytes.clone());
-			writes.push((key, bytes, SetPre::Unknown));
-		}
-		self.set_with_pre(writes)
-	}
-
 	#[instrument(name = "transaction::command::set", level = "trace", skip_all, fields(
 		txn_id = %self.id,
 		entries = entries.len()

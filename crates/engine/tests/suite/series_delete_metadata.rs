@@ -43,7 +43,7 @@ fn open(t: &TestEngine, rql: &[&str]) -> CommandTransaction {
 }
 
 fn unchecked_bulk(t: &TestEngine) {
-	let mut builder = t.bulk_insert_unchecked(TestEngine::identity());
+	let mut builder = t.bulk_insert(TestEngine::identity());
 	builder.series("test::s")
 		.rows([params! { k: 4, v: 40 }, params! { k: 5, v: 50 }, params! { k: 6, v: 60 }])
 		.done();

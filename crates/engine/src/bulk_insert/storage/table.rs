@@ -4,7 +4,7 @@
 use reifydb_codec::row::bytes::EncodedRowBuilder;
 use reifydb_value::params::Params;
 
-use crate::bulk_insert::builder::{BulkInsertBuilder, ValidationMode};
+use crate::bulk_insert::builder::BulkInsertBuilder;
 
 #[derive(Debug, Clone)]
 pub struct PendingTableInsert {
@@ -41,13 +41,13 @@ impl PendingTableInsert {
 	}
 }
 
-pub struct TableInsertBuilder<'a, 'e, V: ValidationMode> {
-	parent: &'a mut BulkInsertBuilder<'e, V>,
+pub struct TableInsertBuilder<'a, 'e> {
+	parent: &'a mut BulkInsertBuilder<'e>,
 	pending: PendingTableInsert,
 }
 
-impl<'a, 'e, V: ValidationMode> TableInsertBuilder<'a, 'e, V> {
-	pub(crate) fn new(parent: &'a mut BulkInsertBuilder<'e, V>, namespace: String, table: String) -> Self {
+impl<'a, 'e> TableInsertBuilder<'a, 'e> {
+	pub(crate) fn new(parent: &'a mut BulkInsertBuilder<'e>, namespace: String, table: String) -> Self {
 		let pending = PendingTableInsert::new(namespace, table);
 		Self {
 			parent,
@@ -76,7 +76,7 @@ impl<'a, 'e, V: ValidationMode> TableInsertBuilder<'a, 'e, V> {
 		self
 	}
 
-	pub fn done(self) -> &'a mut BulkInsertBuilder<'e, V> {
+	pub fn done(self) -> &'a mut BulkInsertBuilder<'e> {
 		self.parent.add_table_insert(self.pending);
 		self.parent
 	}

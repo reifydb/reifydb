@@ -15,7 +15,7 @@ use super::{CommitShared, CommittedWindow, CreateCommitResult, OracleState, Prep
 use crate::multi::{
 	combining::{CombiningQueue, Servicer},
 	conflict::ConflictManager,
-	transaction::{version::VersionProvider, write::commit::CommitRebase},
+	transaction::version::VersionProvider,
 };
 
 pub(crate) struct CommitPayload {
@@ -24,7 +24,6 @@ pub(crate) struct CommitPayload {
 	lsn_step: u64,
 	conflicts: Option<ConflictManager>,
 	deltas: Option<CowVec<Delta>>,
-	rebase: Option<Box<CommitRebase>>,
 	prepared: Option<Prepared>,
 	result: Option<Result<CreateCommitResult, ValueError>>,
 	evicted: Vec<CommittedWindow>,
@@ -53,7 +52,6 @@ where
 		version: CommitVersion,
 		conflicts: ConflictManager,
 		deltas: CowVec<Delta>,
-		rebase: Option<Box<CommitRebase>>,
 		prepared: Option<Prepared>,
 		window_size: u64,
 		lsn_step: u64,
@@ -64,7 +62,6 @@ where
 			lsn_step,
 			conflicts: Some(conflicts),
 			deltas: Some(deltas),
-			rebase,
 			prepared,
 			result: None,
 			evicted: Vec::new(),
@@ -92,7 +89,6 @@ where
 			payload.version,
 			conflicts,
 			deltas,
-			payload.rebase.take(),
 			payload.prepared.take(),
 			payload.window_size,
 			payload.lsn_step,

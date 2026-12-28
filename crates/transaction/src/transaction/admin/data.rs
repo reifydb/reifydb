@@ -26,7 +26,7 @@ use reifydb_value::{error::ValueError, value::partition::Partition};
 use crate::{
 	change::RowChange,
 	counting::Counters,
-	multi::{RangeScope, transaction::write::Rebase},
+	multi::RangeScope,
 	transaction::{admin::AdminTransaction, read::Read, write::Write},
 };
 
@@ -79,12 +79,6 @@ impl AdminTransaction {
 		self.check_active()?;
 		self.cmd.as_mut().unwrap().read_as_of_version_exclusive(version);
 		Ok(())
-	}
-
-	#[inline]
-	pub fn set_rebased(&mut self, entries: Vec<(TaggedKey, EncodedBytes, Rebase)>) -> Result<(), ValueError> {
-		self.check_active()?;
-		self.cmd.as_mut().unwrap().set_rebased(entries)
 	}
 
 	#[inline]
@@ -238,10 +232,6 @@ impl Read for AdminTransaction {
 }
 
 impl Write for AdminTransaction {
-	#[inline]
-	fn set_rebased(&mut self, entries: Vec<(TaggedKey, EncodedBytes, Rebase)>) -> Result<(), ValueError> {
-		AdminTransaction::set_rebased(self, entries)
-	}
 	#[inline]
 	fn set(&mut self, entries: Vec<(TaggedKey, EncodedBytes)>) -> Result<(), ValueError> {
 		AdminTransaction::set(self, entries)

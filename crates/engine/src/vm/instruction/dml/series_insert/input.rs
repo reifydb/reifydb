@@ -85,7 +85,6 @@ pub(crate) struct PreparedSeriesRows {
 	pub(crate) row_numbers: Vec<RowNumber>,
 	pub(crate) partitions: Vec<Partition>,
 	pub(crate) metadata: HashMap<Partition, SeriesPartitionMetadata>,
-	pub(crate) inserted_keys: HashMap<Partition, Vec<u64>>,
 	pub(crate) builders: Vec<EncodedSeriesRowBuilder>,
 }
 
@@ -258,18 +257,12 @@ impl SeriesInput<'_> {
 			&mut metadata,
 			|metadata| generate_series_key(self.services, series, metadata),
 		)?;
-		let mut inserted_keys: HashMap<Partition, Vec<u64>> = HashMap::new();
-		for (row, &key) in assigned.keys.iter().enumerate() {
-			let partition = row_keys.partitions.get(row).cloned().unwrap_or_default();
-			inserted_keys.entry(partition).or_default().push(key);
-		}
 		Ok(PreparedSeriesRows {
 			keys: assigned.keys,
 			storage: assigned.storage,
 			row_numbers: assigned.row_numbers,
 			partitions: row_keys.partitions,
 			metadata,
-			inserted_keys,
 			builders: Vec::new(),
 		})
 	}
@@ -317,25 +310,15 @@ impl SeriesInput<'_> {
 		&self,
 		transaction: &mut Transaction<'_>,
 		metadata: HashMap<Partition, SeriesPartitionMetadata>,
-		mut inserted_keys: HashMap<Partition, Vec<u64>>,
 	) -> Result<(), ValueError> {
 		let series = self.target.series;
 		let now = self.services.runtime_context.clock.now();
-		let updates: Vec<(Partition, SeriesPartitionMetadata, Vec<u64>)> = metadata
-			.into_iter()
-			.map(|(partition, metadata)| {
-				let keys = inserted_keys.remove(&partition).unwrap_or_default();
-				(partition, metadata, keys)
-			})
-			.collect();
-		let numbered_by_partition = series.partition_by.is_empty();
 		write_inserted_series_metadata(
 			&self.services.catalog,
 			transaction,
 			series,
-			updates,
+			metadata,
 			now,
-			numbered_by_partition,
 		)
 	}
 }

@@ -6,7 +6,6 @@ use std::{collections::BTreeMap, ops::Bound, sync::Arc};
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_model::{
 	common::CommitVersion,
-	delta::Delta,
 	interface::catalog::{object::ObjectId, storage::StorageId},
 	key::{
 		any::TaggedKey,
@@ -19,7 +18,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_value::{
-	byte_size::ByteSize, error::ValueError, reifydb_assertions, util::cowvec::CowVec, value::partition::Partition,
+	byte_size::ByteSize, error::ValueError, reifydb_assertions, value::partition::Partition,
 };
 use tracing::{instrument, warn};
 
@@ -42,14 +41,6 @@ pub(crate) mod mutate;
 pub(crate) mod range;
 pub(crate) mod read;
 
-pub type Rebase = Arc<dyn Fn(&EncodedBytes) -> Result<EncodedBytes, ValueError> + Send + Sync>;
-
-pub type Rewrite = Arc<
-	dyn Fn(&mut CowVec<Delta>, Option<&EncodedBytes>, Option<&EncodedBytes>) -> Result<(), ValueError>
-		+ Send
-		+ Sync,
->;
-
 pub struct WriteSavepoint {
 	pub(crate) pending_writes: PendingWrites,
 	pub(crate) count: u64,
@@ -57,8 +48,6 @@ pub struct WriteSavepoint {
 	pub(crate) delta_log_len: usize,
 	pub(crate) removed_after_set_len: usize,
 	pub(crate) conflicts: ConflictManager,
-	pub(crate) rebases: BTreeMap<TaggedKey, (EncodedBytes, Vec<Rebase>)>,
-	pub(crate) rewrites: BTreeMap<TaggedKey, Rewrite>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -86,9 +75,7 @@ pub struct MultiWriteTransaction {
 
 	committed_pres: BTreeMap<TaggedKey, EncodedBytes>,
 
-	rebases: BTreeMap<TaggedKey, (EncodedBytes, Vec<Rebase>)>,
 
-	rewrites: BTreeMap<TaggedKey, Rewrite>,
 
 	pub(crate) phase: Phase,
 
@@ -120,8 +107,6 @@ impl MultiWriteTransaction {
 			delta_log: Vec::new(),
 			removed_after_set: Vec::new(),
 			committed_pres: BTreeMap::new(),
-			rebases: BTreeMap::new(),
-			rewrites: BTreeMap::new(),
 			phase: Phase::Active,
 			self_lease: None,
 			pending_query_pin: None,
@@ -191,8 +176,6 @@ impl MultiWriteTransaction {
 			delta_log_len: self.delta_log.len(),
 			removed_after_set_len: self.removed_after_set.len(),
 			conflicts: self.conflicts.clone(),
-			rebases: self.rebases.clone(),
-			rewrites: self.rewrites.clone(),
 		}
 	}
 
@@ -203,8 +186,6 @@ impl MultiWriteTransaction {
 		self.delta_log.truncate(sp.delta_log_len);
 		self.removed_after_set.truncate(sp.removed_after_set_len);
 		self.conflicts = sp.conflicts;
-		self.rebases = sp.rebases;
-		self.rewrites = sp.rewrites;
 	}
 }
 
@@ -237,9 +218,6 @@ impl MultiWriteTransaction {
 		self.conflicts.reserve_writes(additional);
 	}
 
-	pub(crate) fn track_partition_writes_only(&mut self) {
-		self.conflicts.set_writes_only();
-	}
 }
 
 fn row_bounds_to_typed(

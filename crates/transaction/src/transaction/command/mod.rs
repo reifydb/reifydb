@@ -28,7 +28,6 @@ use crate::{
 	TransactionId,
 	accumulator::ChangeAccumulator,
 	change::{RowChange, TransactionalCatalogChanges},
-	commit::Committed,
 	dictionary::DictionaryAllocatorRegistry,
 	error::TransactionError,
 	interceptor::{interceptors::Interceptors, transaction::PostCommitContext},
@@ -216,7 +215,7 @@ impl CommandTransaction {
 		reifydb_assertions! {
 			assert!(
 				self.state == TransactionState::Active,
-				"take_for_commit entered in non-Active state; commit()/commit_unchecked() must \
+				"take_for_commit entered in non-Active state; commit() must \
 				 pass check_active() first, otherwise this double-commits or commits a \
 				 rolled-back/poisoned transaction"
 			);
@@ -251,35 +250,6 @@ impl CommandTransaction {
 	#[instrument(name = "transaction::command::post_commit", level = "debug", skip_all)]
 	fn run_post_commit(&self, ctx: PostCommitContext) -> Result<(), ValueError> {
 		self.interceptors.post_commit.execute(ctx)
-	}
-
-	pub fn execute_bulk_unchecked<F, R>(&mut self, body: F) -> Result<R, ValueError>
-	where
-		F: FnOnce(&mut CommandTransaction) -> Result<R, ValueError>,
-	{
-		self.track_partition_writes_only()?;
-		let r = match body(self) {
-			Ok(r) => r,
-			Err(e) => {
-				let _ = self.rollback();
-				return Err(e);
-			}
-		};
-		self.commit_unchecked()?;
-		Ok(r)
-	}
-
-	#[instrument(name = "transaction::command::commit_unchecked", level = "debug", skip(self))]
-	pub fn commit_unchecked(&mut self) -> Result<Committed, ValueError> {
-		self.check_active()?;
-		let markers = self.pending_markers.take();
-		let (mut multi, row_changes) = self.take_for_commit();
-		let committed = match markers {
-			None => multi.commit_unchecked()?,
-			Some(markers) => multi.commit_unchecked_with(|version| markers.insert_into_sink(version))?,
-		};
-		self.finish_commit(multi, row_changes, committed.version)?;
-		Ok(committed)
 	}
 
 	#[instrument(name = "transaction::command::rollback", level = "debug", skip(self))]

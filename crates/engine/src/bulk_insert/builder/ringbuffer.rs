@@ -26,7 +26,7 @@ use crate::{
 	bulk_insert::{
 		RingBufferInsertResult,
 		builder::{
-			ValidationMode, Writer,
+			Writer,
 			checks::{Checked, Checks, check_rows, enforce_write_policies, has_write_policies, stamp},
 			table::resolve_namespace,
 		},
@@ -42,7 +42,7 @@ use crate::{
 	},
 };
 
-pub(crate) fn execute_ringbuffer_insert<V: ValidationMode>(
+pub(crate) fn execute_ringbuffer_insert(
 	writer: &Writer<'_>,
 	txn: &mut CommandTransaction,
 	pending: &PendingRingBufferInsert,
@@ -52,7 +52,7 @@ pub(crate) fn execute_ringbuffer_insert<V: ValidationMode>(
 	let mut transaction = Transaction::Command(txn);
 	let shape = catalog.find_ringbuffer_shape(&mut transaction, &ringbuffer)?;
 	let coerced = coerce_rows(&pending.rows, &ringbuffer.columns, false, &ringbuffer.name, &writer.coercer)?;
-	let mut inserted = insert_ringbuffer_rows::<V>(writer, txn, &namespace, &ringbuffer, &shape, coerced)?;
+	let mut inserted = insert_ringbuffer_rows(writer, txn, &namespace, &ringbuffer, &shape, coerced)?;
 	inserted += insert_ringbuffer_encoded(writer, txn, &namespace, &ringbuffer, &shape, &pending.encoded)?;
 	let result = build_result(pending, inserted);
 	Ok(result)
@@ -146,7 +146,7 @@ fn insert_ringbuffer_encoded(
 	Ok(inserted)
 }
 
-fn insert_ringbuffer_rows<V: ValidationMode>(
+fn insert_ringbuffer_rows(
 	writer: &Writer<'_>,
 	txn: &mut CommandTransaction,
 	namespace: &Namespace,
@@ -171,7 +171,7 @@ fn insert_ringbuffer_rows<V: ValidationMode>(
 	let Checked {
 		mut cast,
 		..
-	} = check_rows::<V>(
+	} = check_rows(
 		&Checks {
 			namespace: namespace.name(),
 			name: &ringbuffer.name,

@@ -33,7 +33,7 @@ use reifydb_value::{
 use tracing::instrument;
 
 use crate::{
-	bulk_insert::builder::{BulkInsertBuilder, Unchecked, Validated},
+	bulk_insert::builder::BulkInsertBuilder,
 	engine::StandardEngine,
 	queue::wake::QueueWakeRegistry,
 	vm::{executor::Executor, flow_lineage::ViewLineage, services::Services},
@@ -250,12 +250,8 @@ impl StandardEngine {
 		Ok(())
 	}
 
-	pub fn bulk_insert<'e>(&'e self, identity: IdentityId) -> BulkInsertBuilder<'e, Validated> {
+	pub fn bulk_insert<'e>(&'e self, identity: IdentityId) -> BulkInsertBuilder<'e> {
 		BulkInsertBuilder::new(self, identity)
-	}
-
-	pub fn bulk_insert_unchecked<'e>(&'e self, identity: IdentityId) -> BulkInsertBuilder<'e, Unchecked> {
-		BulkInsertBuilder::new_unchecked(self, identity)
 	}
 }
 

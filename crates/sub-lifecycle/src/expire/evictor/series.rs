@@ -115,14 +115,10 @@ impl Evictor {
 			.filter_map(|((partition, count), metadata)| {
 				let mut metadata = metadata?;
 				lower_row_count(&mut metadata, count);
-				let change = move |latest: &mut SeriesPartitionMetadata| -> Result<(), ValueError> {
-					lower_row_count(latest, count);
-					Ok(())
-				};
-				Some((partition, metadata, change))
+				Some((partition, metadata))
 			})
 			.collect();
-		catalog.update_series_metadata_rebased_txn(&mut Transaction::Admin(&mut admin), id, updates)?;
+		catalog.update_series_metadata_txn(&mut Transaction::Admin(&mut admin), id, updates)?;
 		admin.commit()?;
 		Ok(dropped)
 	}
@@ -215,14 +211,10 @@ impl Evictor {
 			.filter_map(|((partition, tally), metadata)| {
 				let mut metadata = metadata?;
 				apply_series_metadata_after_delete(&mut metadata, &tally);
-				let change = move |latest: &mut SeriesPartitionMetadata| -> Result<(), ValueError> {
-					apply_series_metadata_after_delete(latest, &tally);
-					Ok(())
-				};
-				Some((partition, metadata, change))
+				Some((partition, metadata))
 			})
 			.collect();
-		catalog.update_series_metadata_rebased_txn(&mut Transaction::Command(&mut txn), series.id, updates)?;
+		catalog.update_series_metadata_txn(&mut Transaction::Command(&mut txn), series.id, updates)?;
 		txn.commit()?;
 		Ok((deleted, drained))
 	}

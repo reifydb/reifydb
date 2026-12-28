@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::HashMap;
+
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{bytes::EncodedBytes, shape::RowShape};
-use reifydb_flow::writer::series::update_series_metadata_for_insert;
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
 	interface::{
@@ -15,7 +16,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_rql_evaluate::stack::Variable;
-use reifydb_transaction::{error::TransactionError, transaction::Transaction};
+use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, datetime::DateTime, partition::Partition, row_number::RowNumber},
@@ -45,35 +46,21 @@ pub(crate) fn track_series_insert_flow_change(
 }
 
 #[inline]
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn write_inserted_series_metadata(
 	catalog: &Catalog,
 	txn: &mut Transaction<'_>,
 	series: &Series,
-	partitions: Vec<(Partition, SeriesPartitionMetadata, Vec<u64>)>,
+	metadata: HashMap<Partition, SeriesPartitionMetadata>,
 	now: DateTime,
-	refuse_moved_counter: bool,
 ) -> Result<(), ValueError> {
-	let updates: Vec<_> = partitions
+	let updates = metadata
 		.into_iter()
-		.map(|(partition, mut metadata, keys)| {
+		.map(|(partition, mut metadata)| {
 			metadata.last_write_at = now;
-			let numbered_from = metadata.sequence_counter - keys.len() as u64;
-			let change = move |latest: &mut SeriesPartitionMetadata| -> Result<(), ValueError> {
-				if refuse_moved_counter && latest.sequence_counter != numbered_from {
-					return Err(TransactionError::Conflict.into());
-				}
-				for &key in &keys {
-					latest.sequence_counter += 1;
-					update_series_metadata_for_insert(latest, key);
-				}
-				latest.last_write_at = now;
-				Ok(())
-			};
-			(partition, metadata, change)
+			(partition, metadata)
 		})
 		.collect();
-	catalog.update_series_metadata_rebased_txn(txn, series.id, updates)
+	catalog.update_series_metadata_txn(txn, series.id, updates)
 }
 
 #[inline]

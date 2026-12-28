@@ -41,7 +41,7 @@ fn open(t: &TestEngine, rql: &[&str]) -> CommandTransaction {
 }
 
 fn unchecked_bulk(t: &TestEngine, region: &str) {
-	let mut builder = t.bulk_insert_unchecked(TestEngine::identity());
+	let mut builder = t.bulk_insert(TestEngine::identity());
 	builder.table("test::t").row(params! { region: region, v: 99i32 }).done();
 	builder.execute().expect("the unchecked bulk commits");
 }

@@ -2,12 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use core::mem;
-use std::{collections::BTreeSet, slice::from_ref};
+use std::collections::BTreeSet;
 
-use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	event::transaction::PostCommitEvent,
-	interface::{operator::OperatorSection, store::MultiVersionGet},
+	interface::operator::OperatorSection,
 	wal::{CommitRecord, encoded::EncodedCommit},
 };
 use reifydb_model::{
@@ -16,30 +15,20 @@ use reifydb_model::{
 	key::any::TaggedKey,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_store_multi::MultiStore;
 use reifydb_value::{error::ValueError, reifydb_assertions, util::cowvec::CowVec, value::datetime::DateTime};
 use reifydb_wal::{lsn::Lsn, sync::WalMode};
 use tracing::{instrument, warn};
 
 use crate::{
-	commit::Committed,
 	delta::optimize_deltas,
 	error::TransactionError,
 	multi::{
 		lease::VersionLeaseGuard,
 		oracle::{CreateCommitResult, Prepared},
-		transaction::write::{MultiWriteTransaction, Phase, Rebase, Rewrite},
+		transaction::write::{MultiWriteTransaction, Phase},
 	},
 	wal::check_record_size,
 };
-
-pub(crate) struct CommitRebase {
-	store: MultiStore,
-	context: TransactionContext,
-	base: CommitVersion,
-	rewrites: Vec<(TaggedKey, Rewrite)>,
-	rebases: Vec<(TaggedKey, EncodedBytes, Vec<Rebase>)>,
-}
 
 impl MultiWriteTransaction {
 	#[instrument(name = "transaction::command::commit_pending", level = "debug", skip(self), fields(
@@ -54,8 +43,7 @@ impl MultiWriteTransaction {
 			return Err(TransactionError::RolledBack.into());
 		}
 		let base_version = self.base_version();
-		let rebase = self.take_rebase();
-		let prepared = match self.prepare_record(&mut deltas, base_version, rebase.is_some()) {
+		let prepared = match self.prepare_record(&mut deltas, base_version) {
 			Ok(prepared) => Prepared {
 				before_visible: self.before_visible.take(),
 				..prepared
@@ -67,16 +55,7 @@ impl MultiWriteTransaction {
 		};
 		let conflict_manager = mem::take(&mut self.conflicts);
 
-		let result = match rebase {
-			None => self.oracle.new_commit(base_version, conflict_manager, deltas, Some(prepared)),
-			Some(rebase) => self.oracle.new_commit_rebased(
-				base_version,
-				conflict_manager,
-				deltas,
-				rebase,
-				Some(prepared),
-			),
-		};
+		let result = self.oracle.new_commit(base_version, conflict_manager, deltas, Some(prepared));
 		self.release_read_snapshot(base_version);
 		let (result, deltas) = result?;
 
@@ -98,48 +77,7 @@ impl MultiWriteTransaction {
 		}
 	}
 
-	#[instrument(name = "transaction::command::commit_pending_unchecked", level = "debug", skip(self), fields(
-		txn_id = %self.id,
-		pending_count = self.pending_writes.len()
-	))]
-	fn commit_pending_unchecked(
-		&mut self,
-		deltas: CowVec<Delta>,
-	) -> Result<(CommitVersion, Lsn, DateTime, CowVec<Delta>), ValueError> {
-		if self.phase == Phase::Discarded {
-			return Err(TransactionError::RolledBack.into());
-		}
-		let conflicts = mem::take(&mut self.conflicts);
-		let base_version = self.base_version();
-
-		let rebase = self.take_rebase();
-		let result = self.oracle.advance_unchecked(deltas, rebase, conflicts);
-		self.release_read_snapshot(base_version);
-		let (result, deltas) = result?;
-
-		match result {
-			CreateCommitResult::Conflict(_) => unreachable!("advance_unchecked never reports a conflict"),
-			CreateCommitResult::TooOld => {
-				unreachable!("advance_unchecked never reports a too old snapshot")
-			}
-			CreateCommitResult::Success {
-				version,
-				lsn,
-				at,
-			} => {
-				self.pending_query_pin = Some(version);
-				self.clear_pending_state();
-				Ok((version, lsn, at, deltas))
-			}
-		}
-	}
-
-	fn prepare_record(
-		&self,
-		deltas: &mut CowVec<Delta>,
-		base: CommitVersion,
-		rebased: bool,
-	) -> Result<Prepared, ValueError> {
+	fn prepare_record(&self, deltas: &mut CowVec<Delta>, base: CommitVersion) -> Result<Prepared, ValueError> {
 		let snapshot_keys: Vec<TaggedKey> = deltas
 			.iter()
 			.filter_map(|delta| match delta {
@@ -167,26 +105,21 @@ impl MultiWriteTransaction {
 				}
 			}
 		}
-		let buf = if rebased {
-			None
-		} else {
-			let persistent: Vec<&Delta> =
-				deltas.iter().filter(|delta| self.engine.store.is_persistent(delta.key())).collect();
-			let mut buf = Vec::new();
-			CommitRecord::encode_refs(
-				CommitVersion(0),
-				SourceVersion(0),
-				&persistent,
-				&OperatorSection::default(),
-				&[],
-				&mut buf,
-			);
-			check_record_size(&self.oracle.wal, &buf)?;
-			Some(EncodedCommit::pack(buf))
-		};
+		let persistent: Vec<&Delta> =
+			deltas.iter().filter(|delta| self.engine.store.is_persistent(delta.key())).collect();
+		let mut buf = Vec::new();
+		CommitRecord::encode_refs(
+			CommitVersion(0),
+			SourceVersion(0),
+			&persistent,
+			&OperatorSection::default(),
+			&[],
+			&mut buf,
+		);
+		check_record_size(&self.oracle.wal, &buf)?;
 		Ok(Prepared {
 			snapshot_keys,
-			buf,
+			buf: Some(EncodedCommit::pack(buf)),
 			install: None,
 			before_visible: None,
 		})
@@ -244,42 +177,6 @@ impl MultiWriteTransaction {
 		Ok(())
 	}
 
-	fn take_rebase(&mut self) -> Option<Box<CommitRebase>> {
-		let rebases: Vec<(TaggedKey, EncodedBytes, Vec<Rebase>)> = mem::take(&mut self.rebases)
-			.into_iter()
-			.filter(|(key, (written, _))| {
-				self.pending_writes.get(key).and_then(|entry| entry.bytes()) == Some(written)
-			})
-			.map(|(key, (written, steps))| (key, written, steps))
-			.collect();
-		let rewrites: Vec<(TaggedKey, Rewrite)> = mem::take(&mut self.rewrites).into_iter().collect();
-		if rebases.is_empty() && rewrites.is_empty() {
-			return None;
-		}
-		let store = self.engine.store.clone();
-		let context = TransactionContext::system(self.engine.runtime_context());
-		let base = self.base_version();
-		Some(Box::new(CommitRebase {
-			store,
-			context,
-			base,
-			rewrites,
-			rebases,
-		}))
-	}
-
-	fn clear_present_tags(&mut self) {
-		for entry in &mut self.delta_log {
-			if let Delta::Set {
-				pre: pre @ SetPre::Present(_),
-				..
-			} = &mut entry.delta
-			{
-				*pre = SetPre::Unknown;
-			}
-		}
-	}
-
 	#[inline]
 	fn clear_pending_state(&mut self) {
 		let _ = mem::take(&mut self.pending_writes);
@@ -330,34 +227,6 @@ impl MultiWriteTransaction {
 	) -> Result<CommitVersion, ValueError> {
 		let (commit_version, lsn, at, deltas) = self.commit_pending(deltas)?;
 		self.finalize_commit(commit_version, lsn, at, deltas, before_publish)
-	}
-
-	#[instrument(name = "transaction::multi::commit_unchecked", level = "debug", skip(self), fields(pending_count = self.pending_writes().len()))]
-	pub(crate) fn commit_unchecked(&mut self) -> Result<Committed, ValueError> {
-		self.commit_unchecked_with(|_| {})
-	}
-
-	pub(crate) fn commit_unchecked_with(
-		&mut self,
-		before_publish: impl FnOnce(CommitVersion),
-	) -> Result<Committed, ValueError> {
-		if self.pending_writes.is_empty() {
-			self.discard();
-			before_publish(CommitVersion(0));
-			return Ok(Committed {
-				version: CommitVersion(0),
-				lsn: None,
-			});
-		}
-		self.clear_present_tags();
-		self.resolve_removed_after_set()?;
-		let deltas = self.build_deltas();
-		let (commit_version, lsn, at, deltas) = self.commit_pending_unchecked(deltas)?;
-		let version = self.finalize_commit(commit_version, lsn, at, deltas, before_publish)?;
-		Ok(Committed {
-			version,
-			lsn: Some(lsn),
-		})
 	}
 
 	#[inline]
@@ -430,44 +299,5 @@ impl MultiWriteTransaction {
 
 	pub(crate) fn take_self_lease(&mut self) -> Option<VersionLeaseGuard> {
 		self.self_lease.take()
-	}
-}
-
-impl CommitRebase {
-	pub(crate) fn run(self, deltas: &mut CowVec<Delta>, latest: CommitVersion) -> Result<(), ValueError> {
-		for (key, rewrite) in self.rewrites {
-			let at_base = MultiVersionGet::get(&self.store, &self.context, from_ref(&key), self.base)?
-				.remove(0)
-				.map(|row| row.bytes);
-			let at_latest = MultiVersionGet::get(&self.store, &self.context, from_ref(&key), latest)?
-				.remove(0)
-				.map(|row| row.bytes);
-			rewrite(deltas, at_base.as_ref(), at_latest.as_ref())?;
-		}
-		for (key, written, steps) in self.rebases {
-			let Some(found) =
-				MultiVersionGet::get(&self.store, &self.context, from_ref(&key), latest)?.remove(0)
-			else {
-				continue;
-			};
-			let mut rebased = found.bytes;
-			for step in &steps {
-				rebased = step(&rebased)?;
-			}
-			if rebased == written {
-				continue;
-			}
-			for delta in deltas.make_mut() {
-				if let Delta::Set {
-					key: set_key,
-					bytes,
-					..
-				} = delta && *set_key == key
-				{
-					*bytes = rebased.clone();
-				}
-			}
-		}
-		Ok(())
 	}
 }

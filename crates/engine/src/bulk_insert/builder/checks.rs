@@ -32,7 +32,7 @@ use reifydb_value::{
 
 use crate::{
 	bulk_insert::{
-		builder::{ValidationMode, Writer},
+		builder::Writer,
 		coerce::with_row_note,
 		validation::CoercedRows,
 	},
@@ -75,12 +75,12 @@ struct UncheckedRow<'a> {
 	filled: &'a [usize],
 }
 
-pub(crate) fn check_rows<V: ValidationMode>(checks: &Checks<'_>, coerced: CoercedRows) -> Result<Checked, ValueError> {
+pub(crate) fn check_rows(checks: &Checks<'_>, coerced: CoercedRows) -> Result<Checked, ValueError> {
 	let capacity = coerced.rows.len();
 	let mut checker = RowChecker::new(checks, coerced.tags, capacity)?;
 	let rows = coerced.rows.into_iter();
 	for (row, values) in rows.enumerate() {
-		checker.check_row::<V>(row, values)?;
+		checker.check_row(row, values)?;
 	}
 	Ok(checker.checked)
 }
@@ -130,17 +130,14 @@ impl<'a> RowChecker<'a> {
 		})
 	}
 
-	fn check_row<V>(&mut self, index: usize, values: Vec<Value>) -> Result<(), ValueError>
-	where
-		V: ValidationMode,
-	{
+	fn check_row(&mut self, index: usize, values: Vec<Value>) -> Result<(), ValueError> {
 		let filled = self.checks.list_filled(&values);
 		let row = UncheckedRow {
 			index,
 			values: &values,
 			filled: &filled,
 		};
-		self.check_columns::<V>(&row)?;
+		self.check_columns(&row)?;
 		self.check_key(&row)?;
 		self.resolve_tag()?;
 		self.check_time(&row)?;
@@ -148,25 +145,12 @@ impl<'a> RowChecker<'a> {
 		Ok(())
 	}
 
-	fn check_columns<V>(&self, row: &UncheckedRow<'_>) -> Result<(), ValueError>
-	where
-		V: ValidationMode,
-	{
+	fn check_columns(&self, row: &UncheckedRow<'_>) -> Result<(), ValueError> {
 		let columns = self.checks.columns.iter();
 		for (index, column) in columns.enumerate() {
-			self.check_column::<V>(row, column, index)?;
+			self.check_constraint(row, column, index)?;
 		}
 		Ok(())
-	}
-
-	fn check_column<V>(&self, row: &UncheckedRow<'_>, column: &Column, index: usize) -> Result<(), ValueError>
-	where
-		V: ValidationMode,
-	{
-		match V::VALIDATED {
-			true => self.check_constraint(row, column, index),
-			false => self.check_slot(row, column, index),
-		}
 	}
 
 	fn check_constraint(&self, row: &UncheckedRow<'_>, column: &Column, index: usize) -> Result<(), ValueError> {
@@ -176,15 +160,6 @@ impl<'a> RowChecker<'a> {
 			return refuse_value(self.checks, column, value, row.index);
 		}
 		check_variant(self.checks, column, value, row.index)
-	}
-
-	fn check_slot(&self, row: &UncheckedRow<'_>, column: &Column, index: usize) -> Result<(), ValueError> {
-		let value = &row.values[index];
-		let filled = row.filled.contains(&index);
-		if violates_slot(column, value, filled) {
-			return refuse_value(self.checks, column, value, row.index);
-		}
-		Ok(())
 	}
 
 	fn check_key(&mut self, row: &UncheckedRow<'_>) -> Result<(), ValueError> {
@@ -237,10 +212,6 @@ fn convert_key(series: &Series, column: &Column, value: &Value) -> Result<u64, V
 		Some(key) if column.dictionary_id.is_none() => Ok(key),
 		_ => Err(key_out_of_range(&series.key, value)),
 	}
-}
-
-fn violates_slot(column: &Column, value: &Value, filled: bool) -> bool {
-	matches!(value, Value::None { .. }) && !column.constraint.is_optional() && !filled
 }
 
 fn violates_constraint(column: &Column, value: &Value, filled: bool) -> bool {

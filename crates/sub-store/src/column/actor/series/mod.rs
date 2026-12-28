@@ -305,12 +305,7 @@ impl SeriesMaterializationActor {
 		}
 		metadata.dirty_from_key = u64::MAX;
 		metadata.dirty_to_key = 0;
-		let change = |latest: &mut SeriesPartitionMetadata| -> Result<(), ValueError> {
-			latest.dirty_from_key = u64::MAX;
-			latest.dirty_to_key = 0;
-			Ok(())
-		};
-		catalog.update_series_metadata_rebased_txn(&mut tx, series.id, vec![(partition, metadata, change)])?;
+		catalog.update_series_metadata_txn(&mut tx, series.id, vec![(partition, metadata)])?;
 		commit_admin(admin)
 	}
 
@@ -336,15 +331,7 @@ impl SeriesMaterializationActor {
 		}
 		metadata.dirty_from_key = u64::MAX;
 		metadata.dirty_to_key = 0;
-		let observed = observed.clone();
-		let change = move |latest: &mut SeriesPartitionMetadata| -> Result<(), ValueError> {
-			if unchanged_since_scan(latest, &observed) {
-				latest.dirty_from_key = u64::MAX;
-				latest.dirty_to_key = 0;
-			}
-			Ok(())
-		};
-		catalog.update_series_metadata_rebased_txn(&mut tx, series.id, vec![(partition, metadata, change)])?;
+		catalog.update_series_metadata_txn(&mut tx, series.id, vec![(partition, metadata)])?;
 		commit_admin(admin)
 	}
 

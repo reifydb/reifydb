@@ -19,7 +19,7 @@ use crate::{
 	bulk_insert::{
 		TableInsertResult,
 		builder::{
-			ValidationMode, Writer,
+			Writer,
 			checks::{Checks, check_rows, enforce_write_policies, has_write_policies, stamp},
 		},
 		storage::table::PendingTableInsert,
@@ -27,7 +27,7 @@ use crate::{
 	},
 	vm::instruction::dml::{
 		columns::{CastRows, fill_sequences, intern_dictionary_columns, sumtype_variant_tags},
-		primary_key::{Violation, get_primary_key},
+		primary_key::Violation,
 		table_insert::{EncodedTableRows, table_batch_partitions, write_table_rows},
 		time::RowTime,
 	},
@@ -40,7 +40,7 @@ struct TableInsert<'a> {
 	shape: &'a RegisteredRowShape,
 }
 
-pub(crate) fn execute_table_insert<V: ValidationMode>(
+pub(crate) fn execute_table_insert(
 	writer: &Writer<'_>,
 	txn: &mut CommandTransaction,
 	pending: &PendingTableInsert,
@@ -56,7 +56,7 @@ pub(crate) fn execute_table_insert<V: ValidationMode>(
 		table: &table,
 		shape: &shape,
 	};
-	insert.insert_rows::<V>(txn, coerced)?;
+	insert.insert_rows(txn, coerced)?;
 	insert.insert_encoded(txn, &pending.encoded)?;
 	let result = build_result(pending);
 	Ok(result)
@@ -109,14 +109,11 @@ impl TableInsert<'_> {
 		self.write(transaction, &mut encoded)
 	}
 
-	fn insert_rows<V>(&self, transaction: &mut CommandTransaction, coerced: CoercedRows) -> Result<(), ValueError>
-	where
-		V: ValidationMode,
-	{
+	fn insert_rows(&self, transaction: &mut CommandTransaction, coerced: CoercedRows) -> Result<(), ValueError> {
 		if coerced.rows.is_empty() {
 			return Ok(());
 		}
-		let mut cast = self.check::<V>(transaction, coerced)?;
+		let mut cast = self.check(transaction, coerced)?;
 		self.fill(transaction, &mut cast)?;
 		let mut encoded = self.encode(&cast)?;
 		table_batch_partitions(
@@ -129,10 +126,7 @@ impl TableInsert<'_> {
 		self.write(transaction, &mut encoded)
 	}
 
-	fn check<V>(&self, transaction: &mut CommandTransaction, coerced: CoercedRows) -> Result<CastRows, ValueError>
-	where
-		V: ValidationMode,
-	{
+	fn check(&self, transaction: &mut CommandTransaction, coerced: CoercedRows) -> Result<CastRows, ValueError> {
 		let table = self.table;
 		enforce_write_policies(
 			self.writer,
@@ -158,7 +152,7 @@ impl TableInsert<'_> {
 			time: &table.time,
 			variant_tags: &variant_tags,
 		};
-		let checked = check_rows::<V>(&checks, coerced)?;
+		let checked = check_rows(&checks, coerced)?;
 		Ok(checked.cast)
 	}
 
@@ -229,28 +223,6 @@ pub(crate) fn resolve_namespace(
 		}
 		.into()
 	})
-}
-
-pub(crate) fn has_keyed_table(
-	catalog: &Catalog,
-	txn: &mut CommandTransaction,
-	pending_tables: &[PendingTableInsert],
-) -> Result<bool, ValueError> {
-	for pending in pending_tables {
-		if pending.is_keyed(catalog, txn)? {
-			return Ok(true);
-		}
-	}
-	Ok(false)
-}
-
-impl PendingTableInsert {
-	fn is_keyed(&self, catalog: &Catalog, transaction: &mut CommandTransaction) -> Result<bool, ValueError> {
-		let (_, table) = resolve_table(catalog, transaction, self)?;
-		let mut transaction = Transaction::Command(transaction);
-		let key = get_primary_key(catalog, &mut transaction, &table)?;
-		Ok(key.is_some())
-	}
 }
 
 fn resolve_table(

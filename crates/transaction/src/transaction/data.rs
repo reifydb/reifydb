@@ -23,7 +23,7 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	change::RowChange,
-	multi::{RangeScope, transaction::write::Rebase},
+	multi::RangeScope,
 	transaction::{Transaction, write::Write},
 };
 
@@ -179,10 +179,6 @@ impl<'a> Transaction<'a> {
 			Transaction::Query(_) => panic!("Write operations not supported on Query transaction"),
 			Transaction::Test(t) => &mut *t.inner,
 		}
-	}
-
-	pub fn set_rebased(&mut self, entries: Vec<(TaggedKey, EncodedBytes, Rebase)>) -> Result<(), ValueError> {
-		Write::set_rebased(self.write_ops(), entries)
 	}
 
 	pub fn set(&mut self, entries: Vec<(TaggedKey, EncodedBytes)>) -> Result<(), ValueError> {

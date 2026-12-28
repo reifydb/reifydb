@@ -741,7 +741,7 @@ fn a_column_added_under_a_dropped_or_renamed_name_never_shows_the_old_values() {
 fn bulk_outcome(db: &TestDb, unchecked: bool, target: &str, row: Params) -> String {
 	let result = catch_unwind(AssertUnwindSafe(|| {
 		if unchecked {
-			let mut builder = db.engine().bulk_insert_unchecked(IdentityId::root());
+			let mut builder = db.engine().bulk_insert(IdentityId::root());
 			match target {
 				"table" => builder.table("t::c").rows([row]).done(),
 				"ringbuffer" => builder.ringbuffer("t::r").rows([row]).done(),

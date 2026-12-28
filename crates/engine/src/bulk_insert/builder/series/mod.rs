@@ -3,37 +3,31 @@
 
 mod encoded;
 
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
 use reifydb_catalog::{
 	catalog::Catalog,
 	error::{CatalogError, kind::CatalogObjectKind},
 };
-use reifydb_codec::row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::registered::RegisteredRowShape};
+use reifydb_codec::row::shape::registered::RegisteredRowShape;
 use reifydb_model::{
-	delta::Delta,
 	interface::catalog::{
 		namespace::Namespace,
 		object::ObjectId,
 		policy::PolicyTargetType,
-		series::{Series, SeriesPartitionMetadata, decode_series_partition_metadata},
-		storage::StorageId,
+		series::{Series, SeriesPartitionMetadata},
 		sumtype::SumType,
 	},
 	internal_error,
-	key::{any::TaggedKey, series::SeriesPartitionMetadataKey},
 };
-use reifydb_transaction::{
-	multi::transaction::write::Rewrite,
-	transaction::{Transaction, command::CommandTransaction},
-};
+use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::partition::Partition};
 
 use crate::{
 	bulk_insert::{
 		SeriesInsertResult,
 		builder::{
-			ValidationMode, Writer,
+			Writer,
 			checks::{Checked, Checks, check_rows, enforce_write_policies, key_column_index, stamp},
 			table::resolve_namespace,
 		},
@@ -52,8 +46,6 @@ use crate::{
 	},
 };
 
-type MetadataUpdate = (Partition, SeriesPartitionMetadata, Vec<u64>);
-
 struct SeriesInsert<'a> {
 	writer: &'a Writer<'a>,
 	namespace: &'a Namespace,
@@ -66,10 +58,9 @@ struct SeriesInsert<'a> {
 struct InsertedSeries {
 	rows: u64,
 	metadata_by_partition: HashMap<Partition, SeriesPartitionMetadata>,
-	keys_by_partition: HashMap<Partition, Vec<u64>>,
 }
 
-pub(crate) fn execute_series_insert<V: ValidationMode>(
+pub(crate) fn execute_series_insert(
 	writer: &Writer<'_>,
 	txn: &mut CommandTransaction,
 	pending: &PendingSeriesInsert,
@@ -86,15 +77,14 @@ pub(crate) fn execute_series_insert<V: ValidationMode>(
 		sumtype: &sumtype,
 	};
 	let coerced = insert.coerce(pending)?;
-	let mut inserted = insert.insert_rows::<V>(txn, coerced)?;
+	let mut inserted = insert.insert_rows(txn, coerced)?;
 	inserted.rows += insert.insert_encoded(
 		txn,
 		&pending.encoded,
 		&mut inserted.metadata_by_partition,
-		&mut inserted.keys_by_partition,
 	)?;
 	let rows = inserted.rows;
-	insert.write_metadata::<V>(txn, inserted)?;
+	insert.write_metadata(txn, inserted)?;
 	let result = build_result(pending, rows);
 	Ok(result)
 }
@@ -105,19 +95,16 @@ impl SeriesInsert<'_> {
 		coerce_rows(&pending.rows, &series.columns, self.sumtype.is_some(), &series.name, &self.writer.coercer)
 	}
 
-	fn insert_rows<V>(
+	fn insert_rows(
 		&self,
 		transaction: &mut CommandTransaction,
 		coerced: CoercedRows,
-	) -> Result<InsertedSeries, ValueError>
-	where
-		V: ValidationMode,
-	{
+	) -> Result<InsertedSeries, ValueError> {
 		let mut inserted = InsertedSeries::default();
 		if coerced.rows.is_empty() {
 			return Ok(inserted);
 		}
-		let checked = self.check::<V>(transaction, coerced)?;
+		let checked = self.check(transaction, coerced)?;
 		let rows = insert_series_rows(
 			self.writer,
 			transaction,
@@ -125,16 +112,12 @@ impl SeriesInsert<'_> {
 			self.shape,
 			checked,
 			&mut inserted.metadata_by_partition,
-			&mut inserted.keys_by_partition,
 		)?;
 		inserted.rows = rows;
 		Ok(inserted)
 	}
 
-	fn check<V>(&self, transaction: &mut CommandTransaction, coerced: CoercedRows) -> Result<Checked, ValueError>
-	where
-		V: ValidationMode,
-	{
+	fn check(&self, transaction: &mut CommandTransaction, coerced: CoercedRows) -> Result<Checked, ValueError> {
 		let series = self.series;
 		enforce_write_policies(
 			self.writer,
@@ -160,92 +143,23 @@ impl SeriesInsert<'_> {
 			time: &series.time,
 			variant_tags: &variant_tags,
 		};
-		check_rows::<V>(&checks, coerced)
+		check_rows(&checks, coerced)
 	}
 
-	fn write_metadata<V>(
+	fn write_metadata(
 		&self,
 		transaction: &mut CommandTransaction,
 		inserted: InsertedSeries,
-	) -> Result<(), ValueError>
-	where
-		V: ValidationMode,
-	{
-		let updates = inserted.into_updates();
-		let partitions = list_partitions(&updates);
-		self.write_updates::<V>(transaction, updates)?;
-		self.renumber_partitions::<V>(transaction, &partitions)
-	}
-
-	fn write_updates<V>(
-		&self,
-		transaction: &mut CommandTransaction,
-		updates: Vec<MetadataUpdate>,
-	) -> Result<(), ValueError>
-	where
-		V: ValidationMode,
-	{
+	) -> Result<(), ValueError> {
 		write_inserted_series_metadata(
 			self.writer.catalog,
 			&mut Transaction::Command(transaction),
 			self.series,
-			updates,
+			inserted.metadata_by_partition,
 			self.writer.now,
-			V::VALIDATED && self.series.partition_by.is_empty(),
 		)
 	}
 
-	fn renumber_partitions<V>(
-		&self,
-		transaction: &mut CommandTransaction,
-		partitions: &[Partition],
-	) -> Result<(), ValueError>
-	where
-		V: ValidationMode,
-	{
-		if V::VALIDATED {
-			return Ok(());
-		}
-		if self.is_partitioned() {
-			return Ok(());
-		}
-		for partition in partitions {
-			self.renumber_partition(transaction, partition.clone())?;
-		}
-		Ok(())
-	}
-
-	fn is_partitioned(&self) -> bool {
-		!self.series.partition_by.is_empty()
-	}
-
-	fn renumber_partition(
-		&self,
-		transaction: &mut CommandTransaction,
-		partition: Partition,
-	) -> Result<(), ValueError> {
-		let metadata = SeriesPartitionMetadataKey::new(self.series.id, partition.clone());
-		let key = TaggedKey::from(metadata);
-		let storage = StorageId::series(self.series.id);
-		let rewrite = renumber_series_rows(storage, partition);
-		transaction.rewrite_on(&key, rewrite)
-	}
-}
-
-impl InsertedSeries {
-	fn into_updates(mut self) -> Vec<MetadataUpdate> {
-		self.metadata_by_partition
-			.into_iter()
-			.map(|(partition, metadata)| {
-				let keys = self.keys_by_partition.remove(&partition).unwrap_or_default();
-				(partition, metadata, keys)
-			})
-			.collect()
-	}
-}
-
-fn list_partitions(updates: &[MetadataUpdate]) -> Vec<Partition> {
-	updates.iter().map(|(partition, _, _)| partition.clone()).collect()
 }
 
 fn load_sumtype(
@@ -292,7 +206,6 @@ fn insert_series_rows(
 	shape: &RegisteredRowShape,
 	checked: Checked,
 	metadata_by_partition: &mut HashMap<Partition, SeriesPartitionMetadata>,
-	inserted_keys: &mut HashMap<Partition, Vec<u64>>,
 ) -> Result<u64, ValueError> {
 	let catalog = writer.catalog;
 	let Checked {
@@ -339,9 +252,6 @@ fn insert_series_rows(
 		metadata_by_partition,
 		|_| Err(internal_error!("bulk insert into series {} kept a row without a key", series.name)),
 	)?;
-	for (row, &key) in assigned.keys.iter().enumerate() {
-		inserted_keys.entry(batch.rows.get(row).cloned().unwrap_or_default()).or_default().push(key);
-	}
 	for builder in built.iter_mut() {
 		stamp(builder, &times, now)?;
 	}
@@ -356,49 +266,4 @@ fn insert_series_rows(
 		},
 	)?;
 	Ok(written.len() as u64)
-}
-
-fn renumber_series_rows(storage: StorageId, partition: Partition) -> Rewrite {
-	Arc::new(move |deltas, at_base, at_latest| {
-		let counter = |bytes: Option<&EncodedBytes>| -> Result<u64, ValueError> {
-			Ok(match bytes {
-				Some(bytes) => {
-					decode_series_partition_metadata(EncodedPodRow::view(bytes))?.sequence_counter
-				}
-				None => 0,
-			})
-		};
-		let base = counter(at_base)?;
-		let gap = counter(at_latest)?.checked_sub(base).ok_or_else(|| {
-			internal_error!(
-				"series {:?} partition counter fell below the bulk's snapshot counter {}",
-				storage,
-				base
-			)
-		})?;
-		if gap == 0 {
-			return Ok(());
-		}
-		for delta in deltas.make_mut() {
-			if let Delta::Set {
-				key,
-				..
-			} = delta
-			{
-				match key {
-					TaggedKey::SeriesRow(row) if row.storage == storage && row.sequence > base => {
-						row.sequence += gap;
-					}
-					TaggedKey::PartitionedSeriesRow(row)
-						if row.storage == storage
-							&& row.partition == partition && row.sequence > base =>
-					{
-						row.sequence += gap;
-					}
-					_ => {}
-				}
-			}
-		}
-		Ok(())
-	})
 }

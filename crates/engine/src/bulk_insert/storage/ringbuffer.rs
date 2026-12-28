@@ -4,7 +4,7 @@
 use reifydb_codec::row::bytes::EncodedRowBuilder;
 use reifydb_value::params::Params;
 
-use crate::bulk_insert::builder::{BulkInsertBuilder, ValidationMode};
+use crate::bulk_insert::builder::BulkInsertBuilder;
 
 #[derive(Debug, Clone)]
 pub struct PendingRingBufferInsert {
@@ -41,13 +41,13 @@ impl PendingRingBufferInsert {
 	}
 }
 
-pub struct RingBufferInsertBuilder<'a, 'e, V: ValidationMode> {
-	parent: &'a mut BulkInsertBuilder<'e, V>,
+pub struct RingBufferInsertBuilder<'a, 'e> {
+	parent: &'a mut BulkInsertBuilder<'e>,
 	pending: PendingRingBufferInsert,
 }
 
-impl<'a, 'e, V: ValidationMode> RingBufferInsertBuilder<'a, 'e, V> {
-	pub(crate) fn new(parent: &'a mut BulkInsertBuilder<'e, V>, namespace: String, ringbuffer: String) -> Self {
+impl<'a, 'e> RingBufferInsertBuilder<'a, 'e> {
+	pub(crate) fn new(parent: &'a mut BulkInsertBuilder<'e>, namespace: String, ringbuffer: String) -> Self {
 		let pending = PendingRingBufferInsert::new(namespace, ringbuffer);
 		Self {
 			parent,
@@ -76,7 +76,7 @@ impl<'a, 'e, V: ValidationMode> RingBufferInsertBuilder<'a, 'e, V> {
 		self
 	}
 
-	pub fn done(self) -> &'a mut BulkInsertBuilder<'e, V> {
+	pub fn done(self) -> &'a mut BulkInsertBuilder<'e> {
 		self.parent.add_ringbuffer_insert(self.pending);
 		self.parent
 	}

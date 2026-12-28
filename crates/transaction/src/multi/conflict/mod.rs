@@ -160,17 +160,8 @@ impl<T: Ord + Clone> RangeSet<T> {
 	}
 }
 
-#[derive(Debug, Default, Clone, Copy, PartialEq)]
-pub enum ConflictMode {
-	#[default]
-	Tracking,
-	WritesOnly,
-}
-
 #[derive(Debug, Default, Clone)]
 pub struct ConflictManager {
-	mode: ConflictMode,
-
 	read_keys: HashSet<TaggedKey>,
 
 	read_ranges: RangeSet<TaggedKeyBound>,
@@ -188,15 +179,8 @@ impl ConflictManager {
 		Self::default()
 	}
 
-	pub fn set_writes_only(&mut self) {
-		self.mode = ConflictMode::WritesOnly;
-	}
-
 	#[instrument(name = "transaction::conflict::mark_read", level = "trace", skip(self, key))]
 	pub fn mark_read(&mut self, key: &TaggedKey) {
-		if self.mode == ConflictMode::WritesOnly {
-			return;
-		}
 		self.read_keys.insert(key.clone());
 	}
 
@@ -211,29 +195,20 @@ impl ConflictManager {
 			}
 			_ => {}
 		}
-		if self.mode == ConflictMode::WritesOnly {
-			return;
-		}
 		self.write_keys.insert(key.clone());
 	}
 
 	pub fn mark_member_read(&mut self, storage: StorageId, partition: Partition) {
-		if self.mode == ConflictMode::WritesOnly {
-			return;
-		}
 		self.member_reads.insert((storage, partition));
 	}
 
 	pub fn reserve_writes(&mut self, additional: usize) {
-		if self.mode == ConflictMode::WritesOnly {
-			return;
-		}
 		self.write_keys.reserve(additional);
 	}
 
 	#[instrument(name = "transaction::conflict::mark_range", level = "trace", skip(self, range))]
 	pub fn mark_range(&mut self, range: TaggedKeyBoundRange) {
-		if !self.accepts_range() {
+		if self.read_all {
 			return;
 		}
 
@@ -244,10 +219,6 @@ impl ConflictManager {
 
 		self.read_ranges.insert_and_merge(range.start, range.end);
 		self.escalate_if_saturated();
-	}
-
-	fn accepts_range(&self) -> bool {
-		self.mode != ConflictMode::WritesOnly && !self.read_all
 	}
 
 	fn escalate_to_read_all(&mut self) {
@@ -325,7 +296,6 @@ impl ConflictManager {
 		self.member_writes.clear();
 		self.sorted_writes = OnceLock::new();
 
-		self.mode = ConflictMode::Tracking;
 	}
 
 	pub fn get_read_keys(&self) -> &HashSet<TaggedKey> {

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_engine::bulk_insert::builder::{BulkInsertBuilder, ValidationMode};
+use reifydb_engine::bulk_insert::builder::BulkInsertBuilder;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	error::Diagnostic,
@@ -30,8 +30,8 @@ fn returned(t: &TestEngine, rql: &str) -> Vec<Value> {
 	frame.rows.iter().map(|row| frame.layout.values(row)[column].clone()).collect()
 }
 
-fn execute<V: ValidationMode>(
-	mut builder: BulkInsertBuilder<'_, V>,
+fn execute(
+	mut builder: BulkInsertBuilder<'_>,
 	target: &str,
 	d: Value,
 ) -> Result<(), Box<Diagnostic>> {
@@ -99,7 +99,7 @@ fn bulk_inserting_a_none_of_blob_into_an_optional_date_column_is_an_unsupported_
 			let d = Value::none_of(ValueType::Blob);
 			let err = match checked {
 				true => execute(t.bulk_insert(TestEngine::identity()), target, d),
-				false => execute(t.bulk_insert_unchecked(TestEngine::identity()), target, d),
+				false => execute(t.bulk_insert(TestEngine::identity()), target, d),
 			}
 			.expect_err(&format!("{target} checked={checked}"));
 			assert_eq!(err.code, "CAST_001", "{target} checked={checked}: {err:?}");

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_codec::frame::Frame;
-use reifydb_engine::bulk_insert::builder::{BulkInsertBuilder, ValidationMode};
+use reifydb_engine::bulk_insert::builder::BulkInsertBuilder;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{error::Diagnostic, params::Params, value::Value};
 
@@ -45,8 +45,8 @@ fn rows(mode: Mode, values: &[Value]) -> Vec<Params> {
 		.collect()
 }
 
-fn execute<V: ValidationMode>(
-	mut builder: BulkInsertBuilder<'_, V>,
+fn execute(
+	mut builder: BulkInsertBuilder<'_>,
 	target: &str,
 	rows: Vec<Params>,
 ) -> Result<(), Box<Diagnostic>> {
@@ -69,7 +69,7 @@ fn bulk(t: &TestEngine, target: &str, mode: Mode, values: &[Value]) -> Result<()
 	match mode {
 		Mode::Named | Mode::Ordinal => execute(t.bulk_insert(TestEngine::identity()), target, rows),
 		Mode::UncheckedNamed | Mode::UncheckedOrdinal => {
-			execute(t.bulk_insert_unchecked(TestEngine::identity()), target, rows)
+			execute(t.bulk_insert(TestEngine::identity()), target, rows)
 		}
 	}
 }

@@ -28,7 +28,6 @@ use crate::{
 	counting::Counters,
 	multi::{
 		RangeScope,
-		transaction::write::{Rebase, Rewrite},
 	},
 	transaction::{command::CommandTransaction, read::Read, write::Write},
 };
@@ -85,19 +84,6 @@ impl CommandTransaction {
 	}
 
 	#[inline]
-	pub fn set_rebased(&mut self, entries: Vec<(TaggedKey, EncodedBytes, Rebase)>) -> Result<(), ValueError> {
-		self.check_active()?;
-		self.cmd.as_mut().unwrap().set_rebased(entries)
-	}
-
-	#[inline]
-	pub fn rewrite_on(&mut self, key: &TaggedKey, rewrite: Rewrite) -> Result<(), ValueError> {
-		self.check_active()?;
-		self.cmd.as_mut().unwrap().rewrite_on(key, rewrite);
-		Ok(())
-	}
-
-	#[inline]
 	pub fn set(&mut self, entries: Vec<(TaggedKey, EncodedBytes)>) -> Result<(), ValueError> {
 		self.check_active()?;
 		self.cmd.as_mut().unwrap().set(entries)
@@ -127,13 +113,6 @@ impl CommandTransaction {
 	pub fn reserve_writes(&mut self, additional: usize) -> Result<(), ValueError> {
 		self.check_active()?;
 		self.cmd.as_mut().unwrap().reserve_writes(additional);
-		Ok(())
-	}
-
-	#[inline]
-	pub fn track_partition_writes_only(&mut self) -> Result<(), ValueError> {
-		self.check_active()?;
-		self.cmd.as_mut().unwrap().track_partition_writes_only();
 		Ok(())
 	}
 
@@ -291,10 +270,6 @@ impl Read for CommandTransaction {
 }
 
 impl Write for CommandTransaction {
-	#[inline]
-	fn set_rebased(&mut self, entries: Vec<(TaggedKey, EncodedBytes, Rebase)>) -> Result<(), ValueError> {
-		CommandTransaction::set_rebased(self, entries)
-	}
 	#[inline]
 	fn set(&mut self, entries: Vec<(TaggedKey, EncodedBytes)>) -> Result<(), ValueError> {
 		CommandTransaction::set(self, entries)

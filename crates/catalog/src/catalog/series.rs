@@ -324,16 +324,13 @@ impl Catalog {
 		CatalogStore::find_series_metadata(txn, id, partitions)
 	}
 
-	#[instrument(name = "catalog::series::update_metadata_rebased_txn", level = "trace", skip(self, txn, updates))]
-	pub fn update_series_metadata_rebased_txn<F>(
+	#[instrument(name = "catalog::series::update_metadata_txn", level = "trace", skip(self, txn, updates))]
+	pub fn update_series_metadata_txn(
 		&self,
 		txn: &mut Transaction<'_>,
 		series_id: SeriesId,
-		updates: Vec<(Partition, SeriesPartitionMetadata, F)>,
-	) -> Result<(), ValueError>
-	where
-		F: Fn(&mut SeriesPartitionMetadata) -> Result<(), ValueError> + Send + Sync + 'static,
-	{
-		CatalogStore::update_series_metadata_rebased_txn(txn, series_id, updates)
+		updates: Vec<(Partition, SeriesPartitionMetadata)>,
+	) -> Result<(), ValueError> {
+		CatalogStore::update_series_metadata_txn(txn, series_id, updates)
 	}
 }

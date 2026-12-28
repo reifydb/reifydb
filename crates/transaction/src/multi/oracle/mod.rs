@@ -8,7 +8,6 @@ use std::{
 	sync::Arc,
 };
 
-use cleanup::cleanup_old_windows;
 use commit_queue::CommitQueue;
 #[cfg(not(reifydb_single_threaded))]
 use commit_queue::spawn_sequencer;
@@ -43,7 +42,7 @@ use crate::{
 		conflict::ConflictManager,
 		done_until::done_until::DoneUntil,
 		lease::VersionLeases,
-		transaction::{version::VersionProvider, write::commit::CommitRebase},
+		transaction::version::VersionProvider,
 	},
 	wal::CommitWal,
 };
@@ -289,33 +288,9 @@ where
 	) -> Result<(CreateCommitResult, CowVec<Delta>), ValueError> {
 		let window_size = self.shared.config.get_config_uint64(ConfigKey::OracleWindowSize);
 		let lsn_step = self.shared.config.get_config_uint64(ConfigKey::OracleLsnStep);
-		self.shared.commit(version, conflicts, deltas, None, prepared, window_size, lsn_step)
+		self.shared.commit(version, conflicts, deltas, prepared, window_size, lsn_step)
 	}
 
-	#[instrument(name = "transaction::oracle::new_commit_rebased", level = "debug", skip(self, conflicts, deltas, rebase, prepared), fields(
-		%version,
-		read_keys = field::Empty,
-		write_keys = field::Empty,
-		windows_checked = field::Empty,
-		txns_checked = field::Empty,
-		conflict_check_us = field::Empty,
-		clock_next_us = field::Empty,
-		add_txn_us = field::Empty,
-		cleanup_us = field::Empty,
-		has_conflict = field::Empty
-	))]
-	pub(crate) fn new_commit_rebased(
-		&self,
-		version: CommitVersion,
-		conflicts: ConflictManager,
-		deltas: CowVec<Delta>,
-		rebase: Box<CommitRebase>,
-		prepared: Option<Prepared>,
-	) -> Result<(CreateCommitResult, CowVec<Delta>), ValueError> {
-		let window_size = self.shared.config.get_config_uint64(ConfigKey::OracleWindowSize);
-		let lsn_step = self.shared.config.get_config_uint64(ConfigKey::OracleLsnStep);
-		self.shared.commit(version, conflicts, deltas, Some(rebase), prepared, window_size, lsn_step)
-	}
 	pub(crate) fn bootstrapping_completed(&self) {
 		let mut inner = self.inner.write();
 		inner.time_windows.clear();
@@ -357,48 +332,6 @@ where
 
 	pub(crate) fn done_commit(&self, version: CommitVersion) {
 		self.command.mark_finished(version);
-	}
-
-	pub(crate) fn advance_unchecked(
-		&self,
-		mut deltas: CowVec<Delta>,
-		rebase: Option<Box<CommitRebase>>,
-		conflicts: ConflictManager,
-	) -> Result<(CreateCommitResult, CowVec<Delta>), ValueError> {
-		let window_size = self.config.get_config_uint64(ConfigKey::OracleWindowSize);
-		let lsn_step = self.config.get_config_uint64(ConfigKey::OracleLsnStep);
-		let mut inner = self.inner.write();
-		if let Some(rebase) = rebase {
-			rebase.run(&mut deltas, self.versions.current()?)?;
-		}
-		let (version, lsn, at) =
-			self.allocate_commit_version(&inner, SpanTiming::current(), &mut deltas, None, None, false)?;
-		inner.note_lsn(version, lsn, lsn_step);
-		inner.last_unchecked = version;
-		let mut evicted = Vec::new();
-		if !conflicts.get_member_writes().is_empty() {
-			inner.add_committed_transaction(version, conflicts, window_size);
-			if inner.time_windows.len() > 1 {
-				let state = &mut *inner;
-				cleanup_old_windows(
-					&mut state.time_windows,
-					&mut state.evicted_up_through,
-					self.query.done_until(),
-					&mut evicted,
-				);
-			}
-		}
-		drop(inner);
-		drop(evicted);
-
-		Ok((
-			CreateCommitResult::Success {
-				version,
-				lsn,
-				at,
-			},
-			deltas,
-		))
 	}
 
 	pub(crate) fn commit_deferred_flow(
