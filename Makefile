@@ -13,7 +13,7 @@ TEST_CRATE_DIR ?= ../testcrate
 TEST_REGRESSION_DIR ?= ../testregression
 TEST_QUERY_DIR ?= ../testquery
 TEST_GRAPHQL_DIR ?= ../testgraphql
-TEST_DST_DIR ?= ../testdst
+TEST_DST_DIR ?= ../testsim
 TEST_FUZZ_DIR ?= ../testfuzz
 EXTERNAL_DIR ?= ../external
 TEST_PKG_DIR := ./pkg
@@ -66,7 +66,7 @@ help:
 	@printf "  %-25s %s\n" "test-full" "Same as 'make test'"
 	@printf "  %-25s %s\n" "test-workspace" "Run only workspace tests (REPEAT=K to repeat K times; SUITE=x to narrow)"
 	@printf "  %-25s %s\n" "test-mutant" "Mutate a crate against its own workspace tests (SUITE=x)"
-	@printf "  %-25s %s\n" "test-dst" "Run deterministic simulation tests (../testdst)"
+	@printf "  %-25s %s\n" "test-dst" "Run deterministic simulation tests (../testsim)"
 	@printf "  %-25s %s\n" "test-chaos" "Run chaos mirror tests in ../testchaos (N= per workload, REPEAT=, SEED=, FILTER=, SUITE=)"
 	@printf "  %-25s %s\n" "test-fuzz" "Replay tracked fuzz crash files in ../testfuzz"
 	@printf "  %-25s %s\n" "test-workspace-chaos N=64" "Run workspace chaos tests (N= per workload, FILTER=, SEED=, SUITE=)"
