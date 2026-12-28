@@ -76,7 +76,10 @@ pub fn scan_expired_resident(
 
 	let mut expired = Vec::with_capacity(batch.entries.len());
 	for entry in batch.entries {
-		if entry.value.is_none() {
+		let Some(value) = &entry.value else {
+			continue;
+		};
+		if !family.time(value).is_some_and(|time| time < expiry_floor.instant()) {
 			continue;
 		}
 		let key = TaggedKey::decode(&entry.key).expect("a resident row key must decode");

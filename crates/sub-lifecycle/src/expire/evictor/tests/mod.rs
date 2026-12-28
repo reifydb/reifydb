@@ -47,6 +47,7 @@ use reifydb_value::{
 use super::*;
 
 mod os_threads;
+mod rest;
 
 const HOUR: EpochSpan = EpochSpan::new(3_600);
 

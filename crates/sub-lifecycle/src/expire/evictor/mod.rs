@@ -31,10 +31,11 @@ use reifydb_value::{
 use tracing::{debug, instrument, warn};
 
 use crate::{
-	expire::{scan, scan::ExpiryCursor, watermark::EventTimeWatermarks},
+	expire::{evictor::rest::Rest, scan, scan::ExpiryCursor, watermark::EventTimeWatermarks},
 	plane::LifecyclePlane,
 };
 
+mod rest;
 mod ringbuffer;
 mod rows;
 mod series;
@@ -51,6 +52,7 @@ pub struct EvictorState {
 	resident_cursors: HashMap<CursorKey, RangeCursor>,
 	resume: Option<StorageId>,
 	failures: HashMap<StorageId, u32>,
+	rests: HashMap<StorageId, Rest>,
 }
 
 impl EvictorState {
@@ -137,6 +139,9 @@ impl Evictor {
 			.unwrap_or_else(|e| panic!("expire tick cannot read the time domain of its objects: {e}"));
 
 		eligible.sort_unstable_by_key(|(storage, _, _)| *storage);
+		state.rests.retain(|storage, _| {
+			eligible.binary_search_by_key(storage, |(eligible, _, _)| *eligible).is_ok()
+		});
 
 		let start = state
 			.resume
@@ -151,6 +156,11 @@ impl Evictor {
 			}
 			let (storage, ttl, time) = &eligible[(start + offset) % eligible.len()];
 			let storage = *storage;
+			if state.is_resting(storage, ttl, now) {
+				stats.objects_skipped += 1;
+				resume_after = Some(storage);
+				continue;
+			}
 			let Some(clock) = self.clock_for(storage, time, now) else {
 				stats.objects_skipped += 1;
 				resume_after = Some(storage);
@@ -167,6 +177,9 @@ impl Evictor {
 			match self.evict_storage(state, storage, expiry_floor, batch_size, &mut budget, &mut stats) {
 				Ok(()) => {
 					state.failures.remove(&storage);
+					if budget > 0 {
+						state.rest(storage, ttl, now);
+					}
 				}
 				Err(e) => state.record_failure(storage, &e, &mut budget, &mut tally),
 			}
