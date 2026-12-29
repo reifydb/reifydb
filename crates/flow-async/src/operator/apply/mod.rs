@@ -9,6 +9,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, view::Row},
 };
+use reifydb_flow::operator::sink::dictionaries::OmittedDictionary;
 use reifydb_flow_window::{
 	drops::{DropCounter, merge_drops, seal_drops},
 	state::{
@@ -283,6 +284,34 @@ impl HostOperator for ApplyOperator {
 	fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
 		self.output_layout()
 	}
+
+	fn omitted_dictionaries(&self) -> Vec<OmittedDictionary> {
+		self.inner.omitted_dictionaries()
+	}
+}
+
+pub fn without_omitted_dictionaries(
+	layout: Option<RowLayout>,
+	omitted: &[OmittedDictionary],
+) -> Result<Option<RowLayout>, ValueError> {
+	if omitted.is_empty() {
+		return Ok(layout);
+	}
+	let Some(layout) = layout else {
+		return Ok(None);
+	};
+	let columns = layout
+		.columns()
+		.iter()
+		.map(|column| {
+			let mut field_type = column.field_type.clone();
+			if omitted.iter().any(|omitted| omitted.column == column.name) {
+				field_type.dictionary_id = None;
+			}
+			(column.name.clone(), field_type)
+		})
+		.collect::<Vec<_>>();
+	RowLayout::overlay(columns).map(Some)
 }
 
 pub fn declared_layout<'a>(

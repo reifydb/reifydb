@@ -20,12 +20,15 @@ use crate::{
 		operator::{
 			MountedOperator, OperatorMetadata,
 			binding::context::PortContext,
-			column::operator::OperatorColumn,
+			column::operator::{DictionaryOf, OperatorColumn},
 			context::{ClassValue, check::check_inputs},
 			timer::Timer,
 			view::in_process::InProcessChangeView,
 		},
-		port::{CallInfo, DiffDictionaries, GuestPort, HostPort, OperatorDescriptor, PortColumn},
+		port::{
+			CallInfo, DiffDictionaries, GuestPort, HostPort, OperatorDescriptor, PortColumn,
+			PortDictionaryOf,
+		},
 	},
 };
 
@@ -59,13 +62,29 @@ impl<M: OperatorMetadata> OperatorGuest<M> {
 	}
 }
 
+fn port_dictionary_of(dictionary_of: DictionaryOf) -> PortDictionaryOf {
+	match dictionary_of {
+		DictionaryOf::Column(column) => PortDictionaryOf {
+			parameter: None,
+			column: Some(column.to_string()),
+		},
+		DictionaryOf::Parameter {
+			name,
+			default,
+		} => PortDictionaryOf {
+			parameter: Some(name.to_string()),
+			column: default.map(str::to_string),
+		},
+	}
+}
+
 fn port_columns(columns: &[OperatorColumn]) -> Vec<PortColumn> {
 	columns.iter()
 		.map(|column| PortColumn {
 			name: column.name.to_string(),
 			type_constraint: column.type_constraint.clone(),
 			description: column.description.to_string(),
-			dictionary_of: column.dictionary_of.map(str::to_string),
+			dictionary_of: column.dictionary_of.map(port_dictionary_of),
 		})
 		.collect()
 }

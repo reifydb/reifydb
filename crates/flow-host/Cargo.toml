@@ -19,6 +19,7 @@ reifydb-build = { workspace = true }
 
 [dependencies]
 reifydb-codec = { workspace = true }
+reifydb-flow = { workspace = true }
 reifydb-flow-async = { workspace = true }
 reifydb-flow-window = { workspace = true }
 reifydb-model = { workspace = true }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod dictionaries;
 pub mod encode;
 pub mod enums;
 pub mod partition;

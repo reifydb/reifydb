@@ -29,7 +29,7 @@ use reifydb_sdk::{
 		operator::{context::Target, timer::Timer as GuestTimer},
 		port::{
 			CallInfo, DiffDictionaries, EmitDiff, GuestPort, GuestPortClient, HostPort, OperatorDescriptor,
-			PortColumn,
+			PortColumn, PortDictionaryOf,
 			message::GuestTransport,
 			shim::loopback::{GuestLoopback, over_bytes},
 		},
@@ -162,7 +162,10 @@ fn column(name: &str, type_constraint: TypeConstraint, dictionary_of: Option<&st
 		name: name.to_string(),
 		type_constraint,
 		description: String::new(),
-		dictionary_of: dictionary_of.map(str::to_string),
+		dictionary_of: dictionary_of.map(|column| PortDictionaryOf {
+			parameter: None,
+			column: Some(column.to_string()),
+		}),
 	}
 }
 

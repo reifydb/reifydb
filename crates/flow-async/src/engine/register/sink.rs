@@ -4,13 +4,21 @@
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::operator::{
 	first_input,
-	sink::{enums::check_enum_columns, table::TableSink},
+	sink::{
+		dictionaries::{OmittedDictionary, check_dictionary_columns},
+		enums::check_enum_columns,
+		table::TableSink,
+	},
 };
 use reifydb_model::{
 	flow::dag::FlowDag,
 	interface::{
 		catalog::{
-			flow::OperatorId, id::object::ViewId, object::ObjectId, series::SeriesKey, storage::StorageId,
+			flow::{FlowId, OperatorId},
+			id::object::ViewId,
+			object::ObjectId,
+			series::SeriesKey,
+			storage::StorageId,
 			view::View,
 		},
 		resolved::view::ResolvedView,
@@ -47,7 +55,7 @@ impl FlowEngineInner {
 	) -> Result<(), ValueError> {
 		let input_layout = self.parent_layout(flow.id, first_input(inputs)?)?;
 		self.add_sink(flow.id, operator_id, ObjectId::view(*view));
-		let resolved = self.resolve_sink_view(txn, view, input_layout.as_ref())?;
+		let resolved = self.resolve_sink_view(txn, flow.id, view, input_layout.as_ref())?;
 		let shape = self.catalog.find_view_shape(&mut txn.reborrow(), resolved.def())?;
 		let sink = TableSink::new(
 			operator_id,
@@ -74,6 +82,7 @@ impl FlowEngineInner {
 	fn resolve_sink_view(
 		&self,
 		txn: &mut Transaction<'_>,
+		flow: FlowId,
 		view: ViewId,
 		input: Option<&RowLayout>,
 	) -> Result<ResolvedView, ValueError> {
@@ -82,7 +91,21 @@ impl FlowEngineInner {
 		check_enum_columns(&resolved.fully_qualified_name(), columns, input, |id| {
 			self.catalog.enum_name(&mut txn.reborrow(), id)
 		})?;
+		check_dictionary_columns(
+			&resolved.fully_qualified_name(),
+			columns,
+			input,
+			&self.omitted_dictionaries(flow),
+		)?;
 		Ok(resolved)
+	}
+
+	fn omitted_dictionaries(&self, flow: FlowId) -> Vec<OmittedDictionary> {
+		self.operators
+			.iter()
+			.filter(|((owner, _), _)| *owner == flow)
+			.flat_map(|(_, operator)| operator.omitted_dictionaries())
+			.collect()
 	}
 
 	fn row_ttl(
@@ -122,7 +145,7 @@ impl FlowEngineInner {
 	) -> Result<(), ValueError> {
 		let input_layout = self.parent_layout(flow.id, first_input(inputs)?)?;
 		self.add_sink(flow.id, operator_id, ObjectId::view(*view));
-		let resolved = self.resolve_sink_view(txn, view, input_layout.as_ref())?;
+		let resolved = self.resolve_sink_view(txn, flow.id, view, input_layout.as_ref())?;
 		let partition_by = resolved.def().partition_by().to_vec();
 		let partitioned = !partition_by.is_empty();
 		let shape = self.catalog.find_view_shape(&mut txn.reborrow(), resolved.def())?;
@@ -153,7 +176,7 @@ impl FlowEngineInner {
 	) -> Result<(), ValueError> {
 		let input_layout = self.parent_layout(flow.id, first_input(inputs)?)?;
 		self.add_sink(flow.id, operator_id, ObjectId::view(*view));
-		let resolved = self.resolve_sink_view(txn, view, input_layout.as_ref())?;
+		let resolved = self.resolve_sink_view(txn, flow.id, view, input_layout.as_ref())?;
 		let View::Queue(queue_view) = resolved.def() else {
 			return internal_err!("a queue view sink resolved view {} of another storage", view.0);
 		};
@@ -188,7 +211,7 @@ impl FlowEngineInner {
 	) -> Result<(), ValueError> {
 		let input_layout = self.parent_layout(flow.id, first_input(inputs)?)?;
 		self.add_sink(flow.id, operator_id, ObjectId::view(*view));
-		let resolved = self.resolve_sink_view(txn, view, input_layout.as_ref())?;
+		let resolved = self.resolve_sink_view(txn, flow.id, view, input_layout.as_ref())?;
 		let partition_by = resolved.def().partition_by().to_vec();
 		let row_ttl = self.row_ttl(txn, view, operator_id, AddressKind::Series, !partition_by.is_empty())?;
 		let shape = self.catalog.find_view_shape(&mut txn.reborrow(), resolved.def())?;

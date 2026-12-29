@@ -11,6 +11,7 @@ use reifydb_model::{
 			flow_sink_dictionary_entry_not_found, flow_sink_dictionary_not_found,
 			flow_sink_enum_column_mismatch, flow_sink_missing_series_key, flow_sink_missing_system_column,
 			flow_sink_missing_system_column_in_batch, flow_sink_not_a_source_family,
+			flow_sink_unknown_dictionary,
 		},
 	},
 	interface::catalog::flow::OperatorId,
@@ -19,6 +20,8 @@ use reifydb_value::{
 	error::{Diagnostic, IntoDiagnostic, ValueError},
 	value::row_number::RowNumber,
 };
+
+use crate::operator::sink::dictionaries::OmittedDictionary;
 
 #[derive(Debug, thiserror::Error)]
 pub enum FlowGraphError {
@@ -140,6 +143,13 @@ pub enum FlowSinkError {
 		given: (String, String),
 	},
 
+	#[error("the dictionary of column '{column}' of view '{view}' is not known")]
+	UnknownDictionary {
+		view: String,
+		column: String,
+		omitted: Option<OmittedDictionary>,
+	},
+
 	#[error("row at index {row_idx} of view '{view}' has no series key in column '{column}'")]
 	MissingSeriesKey {
 		view: String,
@@ -175,6 +185,15 @@ impl IntoDiagnostic for FlowSinkError {
 				declared,
 				given,
 			} => flow_sink_enum_column_mismatch(&view, &column, &declared, (&given.0, &given.1)),
+			FlowSinkError::UnknownDictionary {
+				view,
+				column,
+				omitted,
+			} => flow_sink_unknown_dictionary(
+				&view,
+				&column,
+				omitted.as_ref().map(|omitted| (omitted.operator.as_str(), omitted.parameter.as_str())),
+			),
 			FlowSinkError::MissingSeriesKey {
 				view,
 				column,

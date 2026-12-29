@@ -40,7 +40,7 @@ use reifydb_value::{
 use crate::flow::{
 	operator::{context::Target, timer::Timer, view::in_process::DictionaryValues},
 	port::{
-		CallInfo, GUEST_PORT_HASH, HOST_PORT_HASH, OperatorDescriptor, PortColumn, RangePage,
+		CallInfo, GUEST_PORT_HASH, HOST_PORT_HASH, OperatorDescriptor, PortColumn, PortDictionaryOf, RangePage,
 		codec::{LEAF_CODEC_VERSION, PortEncode},
 		hash::{SEED, fnv, mix},
 		sample::{PortSample, change::plain_row, value::stored_values},
@@ -170,7 +170,10 @@ fn descriptors() -> Vec<Golden> {
 		name: "a".to_string(),
 		type_constraint: TypeConstraint::of(ValueType::Int8),
 		description: String::new(),
-		dictionary_of: Some("d".to_string()),
+		dictionary_of: Some(PortDictionaryOf {
+			parameter: Some("p".to_string()),
+			column: Some("d".to_string()),
+		}),
 	};
 	vec![
 		golden("operator class", &OperatorClass::samples(), "04000000 01 02 03 04"),
@@ -198,7 +201,7 @@ fn descriptors() -> Vec<Golden> {
 			07000000 636f6c756d6e32 18 01 00 00 00 00 02 01
 			07000000 636f6c756d6e33 18 01 00 00 00 00 03 00",
 		),
-		golden("port column", &column, "01000000 61 04 00 00000000 01 01000000 64"),
+		golden("port column", &column, "01000000 61 04 00 00000000 01 01 01000000 70 01 01000000 64"),
 	]
 }
 
@@ -265,7 +268,7 @@ fn new_bytes_need_a_new_leaf_codec_version() {
 	written.push_str(&hex(&encoded(&diagnostic())));
 	assert_eq!(
 		(LEAF_CODEC_VERSION, format!("{:#018x}", fingerprint(&written))),
-		(1, "0xffbbc901e5670521".to_string()),
+		(2, "0x6de33d604cf4c843".to_string()),
 		"the wire bytes and LEAF_CODEC_VERSION must change together"
 	);
 }
@@ -274,7 +277,7 @@ fn new_bytes_need_a_new_leaf_codec_version() {
 fn the_port_hashes_are_the_same_on_every_compiler_and_target() {
 	assert_eq!(
 		(format!("{HOST_PORT_HASH:#018x}"), format!("{GUEST_PORT_HASH:#018x}")),
-		("0xb75150cac557af5c".to_string(), "0x1ef82fcc25a8123c".to_string()),
+		("0xb75150cac557af5c".to_string(), "0x4da72248b370f3a8".to_string()),
 		"a port trait, a port struct or a leaf name changed, so every built guest must be rebuilt"
 	);
 }

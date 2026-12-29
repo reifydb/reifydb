@@ -4,6 +4,7 @@
 use std::{collections::HashMap, mem};
 
 use reifydb_codec::row::layout::{RowLayout, rows_layout};
+use reifydb_flow::operator::sink::dictionaries::OmittedDictionary;
 use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	common::ChangeVersion,
@@ -320,6 +321,10 @@ pub trait HostOperator: Send {
 	}
 
 	fn output_dictionaries(&self) -> Vec<(String, String)> {
+		Vec::new()
+	}
+
+	fn omitted_dictionaries(&self) -> Vec<OmittedDictionary> {
 		Vec::new()
 	}
 

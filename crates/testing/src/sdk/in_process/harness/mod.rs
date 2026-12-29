@@ -14,7 +14,7 @@ use reifydb_codec::{
 use reifydb_flow_async::{
 	operator::{
 		HostOperator,
-		apply::{ApplyOperator, output_layout_of},
+		apply::{ApplyOperator, output_layout_of, without_omitted_dictionaries},
 	},
 	timer::{timers_per_scan::TimersPerScan, wheel::TimerWheel},
 	transaction::{
@@ -119,6 +119,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> InProcessOperatorHarness<C
 			None => Vec::new(),
 		};
 		let layout = output_layout_of(input.map(RowLayout::user_layout).transpose()?, declared, &sources)?;
+		let layout = without_omitted_dictionaries(layout, &mounted.omitted_dictionaries())?;
 		Ok(ApplyOperator::new(layout, operator_id, mounted, with)?
 			.with_input_layout(input.cloned())
 			.with_bound_layouts()?)

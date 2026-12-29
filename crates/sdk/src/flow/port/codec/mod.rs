@@ -19,7 +19,7 @@ pub mod state;
 pub mod timer;
 pub mod value;
 
-pub const LEAF_CODEC_VERSION: u64 = 1;
+pub const LEAF_CODEC_VERSION: u64 = 2;
 
 pub trait PortLayout {
 	const LAYOUT: u64;

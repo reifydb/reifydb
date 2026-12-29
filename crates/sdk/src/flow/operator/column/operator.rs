@@ -8,5 +8,14 @@ pub struct OperatorColumn {
 	pub name: &'static str,
 	pub type_constraint: TypeConstraint,
 	pub description: &'static str,
-	pub dictionary_of: Option<&'static str>,
+	pub dictionary_of: Option<DictionaryOf>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DictionaryOf {
+	Column(&'static str),
+	Parameter {
+		name: &'static str,
+		default: Option<&'static str>,
+	},
 }

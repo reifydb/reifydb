@@ -66,3 +66,21 @@ pub fn flow_sink_enum_column_mismatch(view: &str, column: &str, declared: &str, 
 		&format!("Declare the column as `{}: {}`, or change what the query gives.", given_column, given_type),
 	)
 }
+
+pub fn flow_sink_unknown_dictionary(view: &str, column: &str, omitted: Option<(&str, &str)>) -> Diagnostic {
+	let help = match omitted {
+		Some((operator, parameter)) => {
+			format!(
+				"Give the parameter `{parameter}` of `{operator}`, or leave the column out of the view."
+			)
+		}
+		None => "An operator gives back only the number of a dictionary entry. It must name the input column \
+			 the number comes from with `dictionary_of`, or the view must leave the column out."
+			.to_string(),
+	};
+	flow_diagnostic(
+		"FLOW_107",
+		format!("view {} stores column `{}`, but the dictionary of its values is not known", view, column),
+		&help,
+	)
+}

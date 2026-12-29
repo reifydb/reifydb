@@ -242,7 +242,14 @@ pub struct PortColumn {
 	pub name: String,
 	pub type_constraint: TypeConstraint,
 	pub description: String,
-	pub dictionary_of: Option<String>,
+	pub dictionary_of: Option<PortDictionaryOf>,
+}
+
+#[operator_port]
+#[derive(Debug, Clone, PartialEq)]
+pub struct PortDictionaryOf {
+	pub parameter: Option<String>,
+	pub column: Option<String>,
 }
 
 #[cfg(test)]

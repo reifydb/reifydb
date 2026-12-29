@@ -8,6 +8,7 @@ use std::{
 };
 
 use reifydb_codec::row::layout::RowLayout;
+use reifydb_flow::operator::sink::dictionaries::OmittedDictionary;
 use reifydb_flow_async::operator::{
 	HostOperator, OperatorOutput, TargetedDiffs, apply::declared_layout, host::HostContext,
 };
@@ -37,8 +38,49 @@ pub struct PortOperator<G> {
 	guest: RefCell<G>,
 	operator: OperatorId,
 	descriptor: OperatorDescriptor,
+	dictionaries: OutputDictionaries,
 	input: Option<RowLayout>,
 	output: EmitCheck,
+}
+
+struct OutputDictionaries {
+	named: Vec<(String, String)>,
+	omitted: Vec<OmittedDictionary>,
+}
+
+impl OutputDictionaries {
+	fn resolve(descriptor: &OperatorDescriptor, params: &ExtensionParams) -> Result<Self, ValueError> {
+		let mut named = Vec::new();
+		let mut omitted = Vec::new();
+		for output in &descriptor.output {
+			let Some(dictionary_of) = &output.dictionary_of else {
+				continue;
+			};
+			let given = match &dictionary_of.parameter {
+				Some(parameter) => params.str(parameter)?,
+				None => None,
+			};
+			match (given.or_else(|| dictionary_of.column.clone()), &dictionary_of.parameter) {
+				(Some(input), _) => named.push((output.name.clone(), input)),
+				(None, Some(parameter)) => omitted.push(OmittedDictionary {
+					operator: descriptor.name.clone(),
+					column: output.name.clone(),
+					parameter: parameter.clone(),
+				}),
+				(None, None) => {
+					return internal_err!(
+						"output column {} of {} takes its dictionary from neither a column nor a parameter",
+						output.name,
+						descriptor.name
+					);
+				}
+			}
+		}
+		Ok(Self {
+			named,
+			omitted,
+		})
+	}
 }
 
 impl<G: GuestPort> PortOperator<G> {
@@ -50,11 +92,13 @@ impl<G: GuestPort> PortOperator<G> {
 	) -> Result<Self, ValueError> {
 		let descriptor = guest.describe()?;
 		guest.create(operator, params, with)?;
+		let dictionaries = OutputDictionaries::resolve(&descriptor, params)?;
 		Ok(Self {
 			guest: RefCell::new(guest),
 			operator,
 			output: EmitCheck::declared(&descriptor.name, &descriptor.output),
 			descriptor,
+			dictionaries,
 			input: None,
 		})
 	}
@@ -153,11 +197,11 @@ impl<G: GuestPort + Send> HostOperator for PortOperator<G> {
 	}
 
 	fn output_dictionaries(&self) -> Vec<(String, String)> {
-		self.descriptor
-			.output
-			.iter()
-			.filter_map(|column| Some((column.name.clone(), column.dictionary_of.clone()?)))
-			.collect()
+		self.dictionaries.named.clone()
+	}
+
+	fn omitted_dictionaries(&self) -> Vec<OmittedDictionary> {
+		self.dictionaries.omitted.clone()
 	}
 
 	fn bind_layouts(&mut self, input: Option<RowLayout>, output: Option<RowLayout>) -> Result<(), ValueError> {

@@ -29,7 +29,7 @@ use crate::{
 	engine::{FlowEngineInner, register::config::evaluate_operator_params},
 	operator::{
 		aggregation::operator::AggregateOperator,
-		apply::{ApplyOperator, output_layout_of},
+		apply::{ApplyOperator, output_layout_of, without_omitted_dictionaries},
 		changes::ChangesOperator,
 		distinct::operator::DistinctOperator,
 		gate::GateOperator,
@@ -331,6 +331,7 @@ impl FlowEngineInner {
 			inner.output_layout()?.map(|layout| layout.user_layout()).transpose()?,
 			&inner.output_dictionaries(),
 		)?;
+		let layout = without_omitted_dictionaries(layout, &inner.omitted_dictionaries())?;
 
 		self.operators.insert(
 			(flow_id, operator_id),
