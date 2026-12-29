@@ -14,4 +14,5 @@ mod sealed_dml;
 mod sealed_reads;
 mod sealed_time;
 mod sealed_version_and_system_columns;
+mod series_soundness;
 mod time_column;

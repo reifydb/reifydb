@@ -46,9 +46,5 @@ reifydb-testing = { workspace = true, features = ["sdk", "engine", "flow"] }
 reifydb-sdk = { workspace = true }
 reifydb-wal = { workspace = true }
 
-[[test]]
-name = "operator"
-path = "tests/operator/main.rs"
-
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

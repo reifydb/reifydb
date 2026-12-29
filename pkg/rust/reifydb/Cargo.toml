@@ -90,10 +90,6 @@ reifydb-model = { workspace = true, features = ["testing"] }
 tokio-util = { workspace = true }
 yamux = { workspace = true }
 
-[[test]]
-name = "wal_disabled"
-path = "tests/wal_disabled.rs"
-
 [build-dependencies]
 reifydb-build = { workspace = true }
 

@@ -28,7 +28,6 @@ reifydb-value = { workspace = true }
 thiserror = { workspace = true, optional = true }
 tracing = { workspace = true }
 
-
 [features]
 default = []
 column = [

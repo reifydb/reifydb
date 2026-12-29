@@ -7,6 +7,7 @@ pub(crate) mod common;
 #[cfg(not(reifydb_single_threaded))]
 pub mod grpc;
 mod http_transport_failures;
+mod hydrate;
 mod malformed_server_replies;
 #[cfg(not(reifydb_single_threaded))]
 pub mod meta;

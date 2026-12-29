@@ -23,21 +23,6 @@ tokio = { workspace = true }
 reifydb-workspace-hack = { workspace = true }
 
 [[test]]
-name = "embedded"
-path = "tests/embedded.rs"
-harness = false
-
-[[test]]
-name = "grpc"
-path = "tests/grpc.rs"
-harness = false
-
-[[test]]
-name = "http"
-path = "tests/http.rs"
-harness = false
-
-[[test]]
-name = "ws"
-path = "tests/ws.rs"
+name = "script"
+path = "tests/script/main.rs"
 harness = false
