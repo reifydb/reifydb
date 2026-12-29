@@ -5,7 +5,6 @@ use std::{error::Error, fmt::Write, path::Path, sync::Arc};
 
 use reifydb::{Database, EmbeddedRuntimeConfig, Params, embedded as db_embedded};
 use reifydb_testing_core::{testscript, testscript::command::Command};
-use test_each_file::test_each_path;
 use tokio::runtime::Runtime;
 
 pub struct Runner {
@@ -62,10 +61,18 @@ impl testscript::runner::Runner for Runner {
 	}
 }
 
-test_each_path! { in "crates/rql-graphql/tests/scripts" as scripts => test_script }
-
 fn test_script(path: &Path) {
 	let runtime = Arc::new(Runtime::new().unwrap());
 	let _guard = runtime.enter();
 	testscript::runner::run_path(&mut Runner::new(), path).expect("test failed")
+}
+
+use reifydb_testing_core::each_path::{self, Group};
+
+fn main() {
+	each_path::main(&[Group {
+		module: "scripts",
+		dir: concat!(env!("CARGO_MANIFEST_DIR"), "/tests/scripts"),
+		run: test_script,
+	}])
 }

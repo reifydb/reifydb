@@ -18,7 +18,6 @@ use reifydb_store_single::{
 use reifydb_testing_core::{tempdir::temp_dir, testscript::runner::run_path};
 use reifydb_value::error::ValueError;
 use reifydb_wal::lsn::Lsn;
-use test_each_file::test_each_path;
 
 use super::common;
 
@@ -43,14 +42,11 @@ impl WalFloorCheckpoint for NoWal {
 	}
 }
 
-test_each_path! { in "crates/store-single/tests/scripts/single" as tiered_single => test_tiered }
-test_each_path! { in "crates/store-single/tests/scripts/single" as tiered_single_sqlite_reads => test_tiered_sqlite_reads }
-
-fn test_tiered(path: &Path) {
+pub fn test_tiered(path: &Path) {
 	run_tiered(path, false)
 }
 
-fn test_tiered_sqlite_reads(path: &Path) {
+pub fn test_tiered_sqlite_reads(path: &Path) {
 	// The buffer keeps every flushed value, so without a buffer-free reader no script read ever reaches sqlite.
 	run_tiered(path, true)
 }

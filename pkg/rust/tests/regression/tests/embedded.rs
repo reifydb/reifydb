@@ -6,7 +6,6 @@ use std::{error::Error, fmt::Write, path::Path, sync::Arc};
 use reifydb::{Database, EmbeddedRuntimeConfig, Params, WithSubsystem, embedded as db_embedded};
 use reifydb_testing::{prelude::*, testscript, testscript::command::Command};
 use reifydb_value::value::duration::Duration as ValueDuration;
-use test_each_file::test_each_path;
 use tokio::runtime::Runtime;
 
 pub struct Runner {
@@ -83,10 +82,18 @@ impl testscript::runner::Runner for Runner {
 	}
 }
 
-test_each_path! { in "pkg/rust/tests/regression/tests/scripts" as embedded => test_embedded }
-
 fn test_embedded(path: &Path) {
 	let runtime = Arc::new(Runtime::new().unwrap());
 	let _guard = runtime.enter();
 	testscript::runner::run_path(&mut Runner::new(), path).expect("test failed")
+}
+
+use reifydb_testing_core::each_path::{self, Group};
+
+fn main() {
+	each_path::main(&[Group {
+		module: "embedded",
+		dir: concat!(env!("CARGO_MANIFEST_DIR"), "/tests/scripts"),
+		run: test_embedded,
+	}])
 }

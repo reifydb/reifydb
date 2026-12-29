@@ -35,6 +35,10 @@ rusqlite = { workspace = true, features = ["bundled"], optional = true }
 reifydb-workspace-hack = { workspace = true }
 
 [dev-dependencies]
-test_each_file = { workspace = true }
 reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-testing-core = { workspace = true }
+
+[[test]]
+name = "suite"
+path = "tests/suite/main.rs"
+harness = false

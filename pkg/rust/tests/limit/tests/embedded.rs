@@ -6,7 +6,6 @@ use std::{error::Error, fmt::Write, path::Path};
 use db_embedded::memory;
 use reifydb::{Database, EmbeddedRuntimeConfig, Params, embedded as db_embedded};
 use reifydb_testing::{testscript, testscript::command::Command};
-use test_each_file::test_each_path;
 
 pub struct Runner {
 	instance: Database,
@@ -78,8 +77,16 @@ impl testscript::runner::Runner for Runner {
 	}
 }
 
-test_each_path! { in "pkg/rust/tests/limit/tests/scripts" as embedded => test_embedded }
-
 fn test_embedded(path: &Path) {
 	testscript::runner::run_path(&mut Runner::new(), path).expect("test failed")
+}
+
+use reifydb_testing_core::each_path::{self, Group};
+
+fn main() {
+	each_path::main(&[Group {
+		module: "embedded",
+		dir: concat!(env!("CARGO_MANIFEST_DIR"), "/tests/scripts"),
+		run: test_embedded,
+	}])
 }

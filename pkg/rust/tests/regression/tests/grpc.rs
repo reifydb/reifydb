@@ -7,7 +7,6 @@ use reifydb::{Database, ServerRuntimeConfig, WithSubsystem, model::util::retry::
 use reifydb_client::{GrpcClient, WireFormat};
 use reifydb_testing::{prelude::*, testscript, testscript::command::Command};
 use reifydb_value::value::duration::Duration as ValueDuration;
-use test_each_file::test_each_path;
 use tokio::runtime::Runtime;
 
 pub struct GrpcRunner {
@@ -132,8 +131,6 @@ impl testscript::runner::Runner for GrpcRunner {
 	}
 }
 
-test_each_path! { in "pkg/rust/tests/regression/tests/scripts" as grpc => test_grpc }
-
 fn test_grpc(path: &Path) {
 	retry(3, || {
 		let runtime = Arc::new(Runtime::new().unwrap());
@@ -141,4 +138,14 @@ fn test_grpc(path: &Path) {
 		testscript::runner::run_path(&mut GrpcRunner::new(Arc::clone(&runtime)), path)
 	})
 	.expect("test failed")
+}
+
+use reifydb_testing_core::each_path::{self, Group};
+
+fn main() {
+	each_path::main(&[Group {
+		module: "grpc",
+		dir: concat!(env!("CARGO_MANIFEST_DIR"), "/tests/scripts"),
+		run: test_grpc,
+	}])
 }

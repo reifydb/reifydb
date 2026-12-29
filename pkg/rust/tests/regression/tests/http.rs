@@ -7,7 +7,6 @@ use reifydb::{Database, ServerRuntimeConfig, WithSubsystem, model::util::retry::
 use reifydb_client::{HttpClient, WireFormat};
 use reifydb_testing::{prelude::*, testscript, testscript::command::Command};
 use reifydb_value::value::duration::Duration as ValueDuration;
-use test_each_file::test_each_path;
 use tokio::runtime::Runtime;
 
 pub struct HttpRunner {
@@ -132,8 +131,6 @@ impl testscript::runner::Runner for HttpRunner {
 	}
 }
 
-test_each_path! { in "pkg/rust/tests/regression/tests/scripts" as http => test_http }
-
 fn test_http(path: &Path) {
 	// Cargo unifies reqwest's `rustls-no-provider` feature from the uptime workspace member, so
 	// reqwest here expects a process-wide crypto provider that only uptime's `main` installs.
@@ -145,4 +142,14 @@ fn test_http(path: &Path) {
 		testscript::runner::run_path(&mut HttpRunner::new(Arc::clone(&runtime)), path)
 	})
 	.expect("test failed")
+}
+
+use reifydb_testing_core::each_path::{self, Group};
+
+fn main() {
+	each_path::main(&[Group {
+		module: "http",
+		dir: concat!(env!("CARGO_MANIFEST_DIR"), "/tests/scripts"),
+		run: test_http,
+	}])
 }

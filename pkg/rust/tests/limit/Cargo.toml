@@ -11,9 +11,14 @@ publish = false
 reifydb-build = { workspace = true }
 
 [dev-dependencies]
+reifydb-testing-core = { path = "../../../../crates/testing-core" }
 reifydb = { workspace = true, features = ["testing"] }
 reifydb-testing = { path = "../../../../crates/testing" }
-test_each_file = { version = "=0.3.7" }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }
+
+[[test]]
+name = "embedded"
+path = "tests/embedded.rs"
+harness = false
