@@ -24,7 +24,10 @@ use reifydb_model::{
 	metrics::{collect::MetricsCollector, page_cache::PageCacheMetrics},
 };
 use reifydb_runtime::{
-	actor::{mailbox::ActorRef, system::ActorSystem},
+	actor::{
+		mailbox::ActorRef,
+		system::{ActorSpawner, ActorSystem},
+	},
 	context::clock::Clock,
 	shutdown::Shutdown,
 	sync::rwlock::RwLock,
@@ -364,6 +367,10 @@ impl StandardMultiStore {
 		let actor_system = ActorSystem::testing(clock.clone());
 		let spawner = actor_system.spawner();
 		actor_system.detach();
+		Self::testing_memory_on(spawner, clock)
+	}
+
+	pub fn testing_memory_on(spawner: ActorSpawner, clock: Clock) -> Self {
 		Self::new(MultiStoreConfig {
 			commit: CommitStoreConfig {
 				storage: CommitStore::new(),

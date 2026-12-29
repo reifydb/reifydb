@@ -36,7 +36,11 @@ use reifydb_model::{
 	},
 	metrics::{collect::MetricsCollector, page_cache::PageCacheMetrics},
 };
-use reifydb_runtime::{context::transaction::TransactionContext, shutdown::Shutdown};
+use reifydb_runtime::{
+	actor::system::ActorSpawner,
+	context::{clock::Clock, transaction::TransactionContext},
+	shutdown::Shutdown,
+};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_store_commit::{
@@ -81,6 +85,10 @@ impl MultiStore {
 impl MultiStore {
 	pub fn testing_memory() -> Self {
 		MultiStore::Standard(StandardMultiStore::testing_memory())
+	}
+
+	pub fn testing_memory_on(spawner: ActorSpawner, clock: Clock) -> Self {
+		MultiStore::Standard(StandardMultiStore::testing_memory_on(spawner, clock))
 	}
 
 	#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]

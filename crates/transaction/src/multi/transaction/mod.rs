@@ -282,10 +282,10 @@ impl MultiTransaction {
 	}
 
 	pub fn testing() -> Self {
-		let multi_store = MultiStore::testing_memory();
 		let actor_system = ActorSystem::testing(Clock::testing());
 		let spawner = actor_system.spawner();
 		actor_system.detach();
+		let multi_store = MultiStore::testing_memory_on(spawner.clone(), spawner.clock().clone());
 		let event_bus = EventBus::new(&spawner);
 
 		let config = Arc::new(ProfileConfig);

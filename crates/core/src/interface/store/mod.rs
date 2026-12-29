@@ -258,7 +258,10 @@ pub fn classify_range(range: &EncodedKeyRange) -> Option<EntryKind> {
 	let state = RingBufferMetadataKey::range_storage_of(range)
 		.or_else(|| PartitionKey::range_storage_of(range))
 		.or_else(|| IndexEntryKey::range_storage_of(range));
-	state.is_some().then(|| state_entry(state).0)
+	match state_entry(state).0 {
+		EntryKind::Multi => None,
+		kind => Some(kind),
+	}
 }
 
 #[derive(Debug, Clone)]
