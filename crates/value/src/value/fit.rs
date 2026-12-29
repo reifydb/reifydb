@@ -18,17 +18,17 @@ impl Value {
 					inner: ValueType::Any,
 				},
 				_,
-			) => Value::none_of(*slot),
+			) => Value::none_of(slot.clone()),
 			(value @ (Value::List(..) | Value::Record(..) | Value::Tuple(..)), _)
 				if !value.adoptable(slot) =>
 			{
 				value
 			}
 			(Value::List(items, _), ValueType::List(slot_element)) => {
-				let element = slot_element.spec().value_type;
+				let element = &slot_element.spec().value_type;
 				Value::List(
-					items.into_iter().map(|item| item.adopt(&element)).collect::<Result<_, _>>()?,
-					*slot_element,
+					items.into_iter().map(|item| item.adopt(element)).collect::<Result<_, _>>()?,
+					slot_element.clone(),
 				)
 			}
 			(Value::Record(fields, _), ValueType::Record(slot_fields)) => Value::Record(
@@ -36,14 +36,14 @@ impl Value {
 					.zip(slot_fields.fields())
 					.map(|((name, value), (_, spec))| Ok((name, value.adopt(&spec.value_type)?)))
 					.collect::<Result<_, ValueError>>()?,
-				*slot_fields,
+				slot_fields.clone(),
 			),
 			(Value::Tuple(items, _), ValueType::Tuple(slot_elements)) => Value::Tuple(
 				items.into_iter()
 					.zip(slot_elements.elements())
 					.map(|(item, spec)| item.adopt(&spec.value_type))
 					.collect::<Result<_, _>>()?,
-				*slot_elements,
+				slot_elements.clone(),
 			),
 			(
 				Value::Decimal(decimal),
@@ -53,7 +53,7 @@ impl Value {
 				},
 			) => Value::Decimal(decimal.fits(precision.value(), scale.value()).ok_or_else(|| {
 				ValueError::from(TypeError::NumberOutOfRange {
-					target: *slot,
+					target: slot.clone(),
 					fragment: Fragment::None,
 					descriptor: None,
 				})
@@ -71,8 +71,8 @@ impl Value {
 				_,
 			) => true,
 			(Value::List(items, _), ValueType::List(element)) => {
-				let element = element.spec().value_type;
-				items.iter().all(|item| item.adoptable(&element))
+				let element = &element.spec().value_type;
+				items.iter().all(|item| item.adoptable(element))
 			}
 			(Value::Record(fields, _), ValueType::Record(specs)) => {
 				let specs = specs.fields();
@@ -154,7 +154,7 @@ impl Value {
 	}
 
 	fn is_typed_as(&self, spec: &TypeSpec) -> bool {
-		match (self, spec.value_type) {
+		match (self, &spec.value_type) {
 			(
 				Value::None {
 					inner,
@@ -162,7 +162,7 @@ impl Value {
 				declared,
 			) => {
 				spec.optional
-					&& (declared == ValueType::Any || self.is_untyped_none() || *inner == declared)
+					&& (*declared == ValueType::Any || self.is_untyped_none() || inner == declared)
 			}
 			(_, ValueType::Any) => true,
 			(Value::Type(_), _) => false,
@@ -172,7 +172,7 @@ impl Value {
 					..
 				},
 			) => true,
-			(value, declared) => value.get_type() == declared,
+			(value, declared) => value.get_type() == *declared,
 		}
 	}
 
@@ -193,10 +193,10 @@ fn are_widened_to(items: &[Value], element: &TypeSpec) -> bool {
 	let types = || items.iter().filter(|item| !item.is_untyped_none()).map(Value::get_type);
 	let has_decimal = types().any(|item| matches!(item, ValueType::Decimal { .. }));
 	types().all(|item| item.is_number())
-		&& match element.value_type {
+		&& match &element.value_type {
 			ValueType::Decimal {
 				..
 			} => has_decimal,
-			declared => !has_decimal && ValueType::list_element_of(types()) == declared,
+			declared => !has_decimal && ValueType::list_element_of(types()) == *declared,
 		}
 }

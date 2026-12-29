@@ -222,7 +222,7 @@ fn text_of(value: &Value, declared: &ValueType, fragment: &Fragment) -> Result<S
 			},
 		) => value.fits(precision.value(), scale.value()).map(|value| value.to_string()).ok_or_else(|| {
 			TypeError::NumberOutOfRange {
-				target: *declared,
+				target: declared.clone(),
 				fragment: Fragment::None,
 				descriptor: None,
 			}

@@ -116,7 +116,7 @@ pub fn cast_none(inner: ValueType, target: &ValueType, fragment: &impl LazyFragm
 		_ if *target == ValueType::Any => Ok(Value::none_of(inner)),
 		ValueType::Any => Ok(Value::none_of(target.clone())),
 		inner if inner == *target => Ok(Value::none_of(inner)),
-		ValueType::DictionaryId(decoded) => cast_none(decoded.spec().value_type, target, fragment),
+		ValueType::DictionaryId(decoded) => cast_none(decoded.spec().value_type.clone(), target, fragment),
 		inner if cast_supported(&inner, target) => Ok(Value::none_of(target.clone())),
 		inner => Err(TypeError::UnsupportedCast {
 			from: inner,

@@ -928,13 +928,13 @@ fn directed_read_rejects_bytes_the_encoder_never_writes() {
 fn directed_lists_and_tuples_round_trip_in_both_directions() {
 	let int = TypeSpec::bare(ValueType::Int32);
 	let text = TypeSpec::bare(ValueType::Utf8);
-	let inner = Value::list(vec![Value::Int32(-1), Value::Int32(i32::MAX)], int);
+	let inner = Value::list(vec![Value::Int32(-1), Value::Int32(i32::MAX)], int.clone());
 	let inner_spec = TypeSpec::bare(inner.get_type());
 	let samples = [
-		Value::list(vec![], int),
-		Value::list(vec![Value::Int32(1), Value::Int32(2)], int),
-		Value::list(vec![Value::Utf8("\0".to_string()), Value::Utf8(String::new())], text),
-		Value::list(vec![inner.clone(), Value::list(vec![], int)], inner_spec),
+		Value::list(vec![], int.clone()),
+		Value::list(vec![Value::Int32(1), Value::Int32(2)], int.clone()),
+		Value::list(vec![Value::Utf8("\0".to_string()), Value::Utf8(String::new())], text.clone()),
+		Value::list(vec![inner.clone(), Value::list(vec![], int.clone())], inner_spec.clone()),
 		Value::tuple(vec![], vec![]),
 		Value::tuple(vec![Value::Int32(7), Value::Utf8("a".to_string()), inner], vec![int, text, inner_spec]),
 	];
@@ -1372,23 +1372,25 @@ fn container_keys_round_trip_in_both_directions() {
 	let int = TypeSpec::bare(ValueType::Int32);
 	let int_list = ValueType::list(int);
 	let money = ValueType::decimal(Precision::new(5), Scale::new(2));
-	let unnamed =
-		vec![("".to_string(), TypeSpec::bare(ValueType::Utf8)), ("n".to_string(), TypeSpec::bare(int_list))];
+	let unnamed = vec![
+		("".to_string(), TypeSpec::bare(ValueType::Utf8)),
+		("n".to_string(), TypeSpec::bare(int_list.clone())),
+	];
 	let values = vec![
 		list_of(ValueType::Int32, vec![]),
 		list_of(
-			int_list,
+			int_list.clone(),
 			vec![list_of(ValueType::Int32, vec![]), list_of(ValueType::Int32, vec![Value::Int32(0)])],
 		),
 		list_of(
-			ValueType::list(TypeSpec::bare(int_list)),
-			vec![list_of(int_list, vec![list_of(ValueType::Int32, vec![Value::Int32(i32::MIN)])])],
+			ValueType::list(TypeSpec::bare(int_list.clone())),
+			vec![list_of(int_list.clone(), vec![list_of(ValueType::Int32, vec![Value::Int32(i32::MIN)])])],
 		),
 		list_of(
 			ValueType::Utf8,
 			vec![Value::none_of(ValueType::Utf8), Value::utf8(""), Value::none_of(ValueType::Utf8)],
 		),
-		list_of(money, vec![decimal("1.50"), decimal("-0.25"), decimal("0.00")]),
+		list_of(money.clone(), vec![decimal("1.50"), decimal("-0.25"), decimal("0.00")]),
 		Value::tuple(vec![], vec![]),
 		Value::tuple(
 			vec![
@@ -1422,7 +1424,10 @@ fn container_keys_round_trip_in_both_directions() {
 						unnamed.clone(),
 					),
 				),
-				("t".to_string(), Value::tuple(vec![decimal("-1.5")], vec![TypeSpec::bare(money)])),
+				(
+					"t".to_string(),
+					Value::tuple(vec![decimal("-1.5")], vec![TypeSpec::bare(money.clone())]),
+				),
 			],
 			vec![
 				("".to_string(), TypeSpec::bare(ValueType::record(unnamed))),

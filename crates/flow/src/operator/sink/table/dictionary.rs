@@ -55,14 +55,14 @@ pub(crate) fn encode_dictionary_columns<'r, T: Intern + ?Sized>(
 	for (col_pos, dictionary) in &dict_columns {
 		let column = &columns[*col_pos];
 		let decoded = TypeRef::of(TypeEntry::Spec(TypeSpec::bare(column.constraint.get_type())));
-		if (0..rows.len()).all(|row| is_stored_form(&rows.value(row, *col_pos), dictionary, decoded)) {
+		if (0..rows.len()).all(|row| is_stored_form(&rows.value(row, *col_pos), dictionary, decoded.clone())) {
 			continue;
 		}
 		let mut fresh: Vec<Value> = Vec::new();
 		let mut known: Vec<Option<Value>> = Vec::with_capacity(rows.len());
 		for row in 0..rows.len() {
 			let value = rows.value(row, *col_pos);
-			let id = entry_id(&value, dictionary, decoded)?;
+			let id = entry_id(&value, dictionary, decoded.clone())?;
 			if id.is_none() {
 				fresh.push(value.into_owned());
 			}
@@ -86,7 +86,7 @@ pub(crate) fn encode_dictionary_columns<'r, T: Intern + ?Sized>(
 			values.push(match id {
 				Some(id) => id,
 				None => match ids.next() {
-					Some(id) => id.to_value(decoded),
+					Some(id) => id.to_value(decoded.clone()),
 					None => {
 						return internal_err!("a dictionary answered fewer ids than values");
 					}
@@ -121,7 +121,8 @@ fn found_ids<T: Intern + ?Sized>(
 fn entry_id(value: &Value, dictionary: &Dictionary, decoded: TypeRef) -> Result<Option<Value>, ValueError> {
 	match value {
 		Value::DictionaryId(id, _) => {
-			Ok(Some(DictionaryEntryId::from_u128(id.to_u128(), dictionary.id_type)?.to_value(decoded)))
+			Ok(Some(DictionaryEntryId::from_u128(id.to_u128(), dictionary.id_type.clone())?
+				.to_value(decoded)))
 		}
 		Value::None {
 			..

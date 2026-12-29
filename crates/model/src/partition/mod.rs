@@ -91,7 +91,7 @@ pub fn partition_values(partition: &Partition, types: &[ValueType]) -> Result<Ve
 
 pub fn partition_key_type(constraint: &TypeConstraint) -> ValueType {
 	match constraint.constraint() {
-		Some(Constraint::Dictionary(_, id_type)) => *id_type,
+		Some(Constraint::Dictionary(_, id_type)) => id_type.clone(),
 		_ => constraint.get_type(),
 	}
 }

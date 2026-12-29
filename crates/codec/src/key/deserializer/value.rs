@@ -144,7 +144,7 @@ impl KeyDeserializer<'_> {
 						)));
 					}
 					ValueType::Enum(name) => {
-						Value::Enum(EnumVariant::new(name.name(), variant), *name)
+						Value::Enum(EnumVariant::new(name.name(), variant), name.clone())
 					}
 					other => {
 						return Err(key_error(format!(

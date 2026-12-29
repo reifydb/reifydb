@@ -334,8 +334,11 @@ fn lookup(
 	let found = catalog.find_dictionary(txn, dictionary)?.ok_or_else(|| {
 		internal_error!("dictionary {:?} of a partition key is not in the catalog", dictionary)
 	})?;
-	let decoded = TypeRef::of(TypeEntry::Spec(TypeSpec::bare(found.value_type)));
-	Ok(txn.find_in_dictionary(&found, &values)?.into_iter().map(|id| id.map(|id| id.to_value(decoded))).collect())
+	let decoded = TypeRef::of(TypeEntry::Spec(TypeSpec::bare(found.value_type.clone())));
+	Ok(txn.find_in_dictionary(&found, &values)?
+		.into_iter()
+		.map(|id| id.map(|id| id.to_value(decoded.clone())))
+		.collect())
 }
 
 fn list_items(name: &str, symbols: &SymbolTable) -> Option<Vec<Value>> {

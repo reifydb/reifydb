@@ -175,7 +175,7 @@ pub(crate) fn decode_side(
 		.map(|(index, column)| {
 			let field_type = match decoded.binary_search_by_key(&index, |(at, _)| *at).is_ok() {
 				true => FieldType {
-					value_type: decoded_type(column)?.spec().value_type,
+					value_type: decoded_type(column)?.spec().value_type.clone(),
 					optional: column.field_type.optional,
 					bytes_max: None,
 					dictionary_id: None,

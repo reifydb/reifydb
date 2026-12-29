@@ -130,7 +130,7 @@ pub fn parse_json_value(ty: &TypeSpec, json: &JsonValue) -> Result<Value, Decode
 				.iter()
 				.map(|item| parse_json_value(&inner, item))
 				.collect::<Result<Vec<_>, _>>()?;
-			Ok(Value::List(values, *element))
+			Ok(Value::List(values, element.clone()))
 		}
 		ValueType::Record(types) => {
 			let obj = json
@@ -148,7 +148,7 @@ pub fn parse_json_value(ty: &TypeSpec, json: &JsonValue) -> Result<Value, Decode
 					Ok((name.clone(), parse_json_value(field_ty, item)?))
 				})
 				.collect::<Result<Vec<_>, DecodeError>>()?;
-			Ok(Value::Record(values, *types))
+			Ok(Value::Record(values, types.clone()))
 		}
 		_ => {
 			let text = json.as_str().ok_or_else(|| {
@@ -170,7 +170,7 @@ fn parse_base(base: &ValueType, text: &str) -> Option<Value> {
 		ValueType::Int64 => text.parse().ok().map(Value::Int64),
 		ValueType::Int128 => text.parse().ok().map(Value::Int128),
 		ValueType::Utf8 => Some(Value::Utf8(text.to_string())),
-		ValueType::Enum(name) => Some(Value::Enum(EnumVariant::new(name.name(), text), *name)),
+		ValueType::Enum(name) => Some(Value::Enum(EnumVariant::new(name.name(), text), name.clone())),
 		ValueType::Uint8 => text.parse().ok().map(Value::Uint8),
 		ValueType::Uint16 => text.parse().ok().map(Value::Uint16),
 		ValueType::Uint32 => text.parse().ok().map(Value::Uint32),

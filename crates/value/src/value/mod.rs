@@ -364,7 +364,7 @@ impl Value {
 		match self {
 			Value::None {
 				inner,
-			} => *inner,
+			} => inner.clone(),
 			Value::Bool(_) => ValueType::Bool,
 			Value::Float32(_) => ValueType::Float32,
 			Value::Float64(_) => ValueType::Float64,
@@ -389,13 +389,13 @@ impl Value {
 			Value::Blob(_) => ValueType::Blob,
 			Value::Decimal(v) => ValueType::decimal(v.precision(), Scale::new(v.scale())),
 			Value::Any(_) => ValueType::Any,
-			Value::DictionaryId(_, decoded) => ValueType::DictionaryId(*decoded),
-			Value::Type(t) => *t,
-			Value::List(_, element) => ValueType::List(*element),
-			Value::Record(_, fields) => ValueType::Record(*fields),
-			Value::Tuple(_, elements) => ValueType::Tuple(*elements),
+			Value::DictionaryId(_, decoded) => ValueType::DictionaryId(decoded.clone()),
+			Value::Type(t) => t.clone(),
+			Value::List(_, element) => ValueType::List(element.clone()),
+			Value::Record(_, fields) => ValueType::Record(fields.clone()),
+			Value::Tuple(_, elements) => ValueType::Tuple(elements.clone()),
 			Value::Digest(digest) => digest.value_type(),
-			Value::Enum(_, r#enum) => ValueType::Enum(*r#enum),
+			Value::Enum(_, r#enum) => ValueType::Enum(r#enum.clone()),
 		}
 	}
 

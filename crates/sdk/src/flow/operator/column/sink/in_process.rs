@@ -117,7 +117,7 @@ impl InProcessRowSink {
 		let (column, _, optional) = self.columns[col];
 		Ok(InProcessColumnWriter {
 			cells: &mut self.cols[col],
-			none: self.types[col],
+			none: self.types[col].clone(),
 			column,
 			optional,
 			col,
@@ -127,7 +127,7 @@ impl InProcessRowSink {
 
 	fn decoded(&self, col: usize) -> Result<TypeRef, SdkError> {
 		match self.types.get(col) {
-			Some(ValueType::DictionaryId(decoded)) => Ok(*decoded),
+			Some(ValueType::DictionaryId(decoded)) => Ok(decoded.clone()),
 			other => Err(SdkError::InvalidInput(format!(
 				"column {col} is {other:?}, not a dictionary id column"
 			))),
@@ -174,7 +174,7 @@ impl<T: ?Sized + SinkValue> ColumnWriter<T> for InProcessColumnWriter<'_, T> {
 		if value.writes_none() {
 			return self.push_none();
 		}
-		let cell = value.build_value(self.fit, self.col)?;
+		let cell = value.build_value(self.fit.clone(), self.col)?;
 		check_optional(self.column, self.optional, &cell)?;
 		self.cells.push(cell);
 		Ok(())
@@ -182,7 +182,7 @@ impl<T: ?Sized + SinkValue> ColumnWriter<T> for InProcessColumnWriter<'_, T> {
 
 	#[inline]
 	fn push_none(&mut self) -> Result<(), SdkError> {
-		let cell = Value::none_of(self.none);
+		let cell = Value::none_of(self.none.clone());
 		check_optional(self.column, self.optional, &cell)?;
 		self.cells.push(cell);
 		Ok(())
@@ -326,7 +326,9 @@ impl RowSink for InProcessRowSink {
 			ValueKind::Duration => self.copy::<Duration>(col, input, name, mask, Value::Duration)?,
 			ValueKind::DictionaryId => {
 				let decoded = self.decoded(col)?;
-				self.copy::<DictionaryEntryId>(col, input, name, mask, |id| id.to_value(decoded))?
+				self.copy::<DictionaryEntryId>(col, input, name, mask, |id| {
+					id.to_value(decoded.clone())
+				})?
 			}
 			ValueKind::Utf8 => {
 				self.copy::<&str>(col, input, name, mask, |text| Value::Utf8(text.to_string()))?

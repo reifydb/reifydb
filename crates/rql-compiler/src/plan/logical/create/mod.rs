@@ -280,7 +280,7 @@ fn partition_key_type(constraint: &TypeConstraint) -> ValueType {
 
 fn decoded_key_type(constraint: &TypeConstraint) -> ValueType {
 	match constraint.get_type() {
-		ValueType::DictionaryId(decoded) => decoded.spec().value_type,
+		ValueType::DictionaryId(decoded) => decoded.spec().value_type.clone(),
 		declared => declared,
 	}
 }

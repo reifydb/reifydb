@@ -382,8 +382,8 @@ fn a_list_record_and_tuple_whose_items_fit_take_the_slot_type() {
 	// A container keeping its literal type in a typed column gets another key type prefix and sorts apart from its
 	// peers.
 	let pair = ValueType::tuple(vec![TypeSpec::bare(ValueType::Int32), TypeSpec::bare(ValueType::Utf8)]);
-	let list_slot = ValueType::list(TypeSpec::bare(pair));
-	let list = Value::list_literal(vec![Value::none_of(pair)]);
+	let list_slot = ValueType::list(TypeSpec::bare(pair.clone()));
+	let list = Value::list_literal(vec![Value::none_of(pair.clone())]);
 	assert_ne!(list.get_type(), list_slot);
 	assert_eq!(list.adopt(&list_slot).unwrap().get_type(), list_slot);
 
@@ -405,7 +405,7 @@ fn a_nested_decimal_takes_the_slot_precision() {
 	// A decimal inside a container must regain its declared precision too, or equal values encode to different
 	// keys.
 	let decimal = ValueType::decimal(Precision::new(10), Scale::new(2));
-	let slot = ValueType::list(TypeSpec::bare(ValueType::tuple(vec![TypeSpec::bare(decimal)])));
+	let slot = ValueType::list(TypeSpec::bare(ValueType::tuple(vec![TypeSpec::bare(decimal.clone())])));
 	let read_back = Value::Decimal(Decimal::from_parts(I256::new(15), 1, Precision::MAX).unwrap());
 	let adopted = Value::list_literal(vec![Value::tuple_literal(vec![read_back])]).adopt(&slot).unwrap();
 	assert_eq!(adopted.get_type(), slot);

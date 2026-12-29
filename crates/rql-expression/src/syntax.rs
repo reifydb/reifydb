@@ -310,7 +310,7 @@ fn cast_type(to: &TypeExpression, label: bool) -> Result<AstType, PrintError> {
 		) => {
 			let inner = TypeExpression {
 				fragment: op(""),
-				ty: inner.spec().value_type,
+				ty: inner.spec().value_type.clone(),
 				optional: false,
 				constraint: None,
 			};

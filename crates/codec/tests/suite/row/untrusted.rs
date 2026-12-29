@@ -73,7 +73,7 @@ fn a_field_that_overlaps_the_header_or_leaves_the_row_is_refused() {
 #[test]
 fn a_field_narrower_than_its_type_is_refused() {
 	for value_type in [ValueType::Int32, ValueType::Utf8, ValueType::Uuid4, ValueType::Uint128] {
-		let narrow = relayout(RowShapeField::of("a", value_type), |field| field.size -= 1);
+		let narrow = relayout(RowShapeField::of("a", value_type.clone()), |field| field.size -= 1);
 		let text = narrow.unwrap_err().to_string();
 		assert!(text.contains("bytes wide, its type needs"), "{value_type}: {text}");
 	}
@@ -89,7 +89,7 @@ fn a_type_no_row_can_store_is_refused() {
 		ValueType::enum_named("color"),
 	];
 	for value_type in types {
-		let text = relayout(RowShapeField::of("a", value_type), |_| {}).unwrap_err().to_string();
+		let text = relayout(RowShapeField::of("a", value_type.clone()), |_| {}).unwrap_err().to_string();
 		assert!(text.contains("cannot be stored in a row"), "{value_type}: {text}");
 	}
 	let decoded = ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8));
@@ -110,10 +110,10 @@ fn a_short_row_is_refused_before_any_field_is_read() {
 #[test]
 fn a_dynamic_reference_must_stay_inside_the_row() {
 	for value_type in [ValueType::Utf8, ValueType::Blob] {
-		assert!(is_accepted(value_type, &reference(0, 2), b"ab"));
-		assert!(is_accepted(value_type, &reference(2, 0), b"ab"));
-		assert!(!is_accepted(value_type, &reference(0, 3), b"ab"));
-		assert!(!is_accepted(value_type, &reference(3, 0), b"ab"));
+		assert!(is_accepted(value_type.clone(), &reference(0, 2), b"ab"));
+		assert!(is_accepted(value_type.clone(), &reference(2, 0), b"ab"));
+		assert!(!is_accepted(value_type.clone(), &reference(0, 3), b"ab"));
+		assert!(!is_accepted(value_type.clone(), &reference(3, 0), b"ab"));
 		assert!(!is_accepted(value_type, &reference(u32::MAX, u32::MAX), b"ab"));
 	}
 }
@@ -137,9 +137,9 @@ fn a_decimal_must_fit_its_precision() {
 		precision: Precision::new(3),
 		scale: Scale::new(1),
 	};
-	assert!(is_accepted(decimal, &999i128.to_le_bytes(), &[]));
-	assert!(is_accepted(decimal, &(-999i128).to_le_bytes(), &[]));
-	assert!(!is_accepted(decimal, &1000i128.to_le_bytes(), &[]));
+	assert!(is_accepted(decimal.clone(), &999i128.to_le_bytes(), &[]));
+	assert!(is_accepted(decimal.clone(), &(-999i128).to_le_bytes(), &[]));
+	assert!(!is_accepted(decimal.clone(), &1000i128.to_le_bytes(), &[]));
 	assert!(!is_accepted(decimal, &i128::MIN.to_le_bytes(), &[]));
 }
 

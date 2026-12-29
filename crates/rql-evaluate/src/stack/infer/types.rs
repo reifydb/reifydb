@@ -145,7 +145,7 @@ pub(crate) fn field_of(typed: &Typed, variable: &str, name: &str) -> Result<Name
 				.fields()
 				.iter()
 				.find(|(key, _)| key == name)
-				.map(|(_, type_spec)| spec_field(name, *type_spec)),
+				.map(|(_, type_spec)| spec_field(name, type_spec.clone())),
 			_ => None,
 		},
 		_ => None,
@@ -156,7 +156,7 @@ pub(crate) fn field_of(typed: &Typed, variable: &str, name: &str) -> Result<Name
 pub(crate) fn element_of(typed: &Typed) -> Result<Typed, ValueError> {
 	match typed {
 		Typed::Column(field) => match &field.field_type.value_type {
-			ValueType::List(element) => Ok(Typed::Column(spec_field(&field.name, element.spec()))),
+			ValueType::List(element) => Ok(Typed::Column(spec_field(&field.name, element.spec().clone()))),
 			_ => Ok(Typed::Column(field.clone())),
 		},
 		Typed::Frame(schema) => {

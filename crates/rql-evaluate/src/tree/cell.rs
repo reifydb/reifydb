@@ -87,7 +87,7 @@ pub(crate) fn refit(value: Value, shape: &Shape) -> Result<Value, ValueError> {
 			),
 		) => Ok(Value::Decimal(value.fits(precision.value(), scale.value()).ok_or_else(|| {
 			ValueError::from(TypeError::NumberOutOfRange {
-				target: *target,
+				target: target.clone(),
 				fragment: Fragment::None,
 				descriptor: None,
 			})

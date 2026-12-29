@@ -196,7 +196,7 @@ fn decode_change_where<T: Resolve + ?Sized>(
 		.map(|(index, column)| {
 			let field_type = match decoded.binary_search_by_key(&index, |(at, _)| *at).is_ok() {
 				true => FieldType {
-					value_type: decoded_type(column)?.spec().value_type,
+					value_type: decoded_type(column)?.spec().value_type.clone(),
 					optional: column.field_type.optional,
 					bytes_max: None,
 					dictionary_id: None,
@@ -280,7 +280,7 @@ pub fn dictionary_column(field_type: &FieldType) -> Option<DictionaryId> {
 }
 
 pub fn decoded_type(column: &LayoutColumn) -> Result<TypeRef, ValueError> {
-	match column.field_type.value_type {
+	match column.field_type.value_type.clone() {
 		ValueType::DictionaryId(decoded) => Ok(decoded),
 		other => Err(internal_error!(
 			"dictionary column {} holds {} instead of a dictionary id",
@@ -312,7 +312,8 @@ pub fn decoded_types(layout: &RowLayout) -> Result<RowLayout, ValueError> {
 	let mut columns = Vec::with_capacity(layout.columns().len());
 	for column in layout.columns() {
 		let field_type = &column.field_type;
-		let (ValueType::DictionaryId(decoded), Some(_)) = (field_type.value_type, field_type.dictionary_id)
+		let (ValueType::DictionaryId(decoded), Some(_)) =
+			(field_type.value_type.clone(), field_type.dictionary_id)
 		else {
 			columns.push((column.name.clone(), field_type.clone()));
 			continue;
@@ -320,7 +321,7 @@ pub fn decoded_types(layout: &RowLayout) -> Result<RowLayout, ValueError> {
 		columns.push((
 			column.name.clone(),
 			FieldType {
-				value_type: decoded.spec().value_type,
+				value_type: decoded.spec().value_type.clone(),
 				optional: field_type.optional,
 				bytes_max: None,
 				dictionary_id: None,

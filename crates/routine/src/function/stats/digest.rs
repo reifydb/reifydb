@@ -89,8 +89,8 @@ impl Function for StatsDigest {
 					accuracy,
 				},
 				_,
-			) => digest_type(inner.spec().value_type, *accuracy),
-			(inner, Some(accuracy)) => digest_type(*inner, accuracy),
+			) => digest_type(inner.spec().value_type.clone(), *accuracy),
+			(inner, Some(accuracy)) => digest_type(inner.clone(), accuracy),
 			(_, None) => {
 				return Err(error!(operation::aggregate_accuracy_required(call.clone(), call.text()))
 					.into());
@@ -122,7 +122,7 @@ impl Function for StatsDigest {
 			Some(ValueType::Digest {
 				inner,
 				accuracy,
-			}) => Some((inner.spec().value_type, *accuracy)),
+			}) => Some((inner.spec().value_type.clone(), *accuracy)),
 			_ => None,
 		};
 		Ok(Some(Box::new(DigestAccumulator {
@@ -265,7 +265,7 @@ impl Accumulator for DigestAccumulator {
 			},
 		} = value && self.seen.is_none()
 		{
-			self.seen = Some((inner.spec().value_type, *accuracy));
+			self.seen = Some((inner.spec().value_type.clone(), *accuracy));
 		}
 		let mut slot = self.digests.remove(gid).flatten();
 		match value {

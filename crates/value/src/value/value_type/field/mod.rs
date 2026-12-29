@@ -37,8 +37,12 @@ impl FieldType {
 
 	pub const fn none_only() -> Self {
 		FieldType {
+			value_type: ValueType::Any,
+			optional: true,
+			bytes_max: None,
+			dictionary_id: None,
+			sumtype: None,
 			none_only: true,
-			..Self::optional_any()
 		}
 	}
 

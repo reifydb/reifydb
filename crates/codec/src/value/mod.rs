@@ -84,7 +84,7 @@ fn encode_value_body(w: &mut Writer, value: &Value) -> Result<(), EncodeError> {
 		}
 		Value::Any(inner) => encode_value_into(w, inner)?,
 		Value::DictionaryId(id, decoded) => {
-			encode_type_children(w, &ValueType::DictionaryId(*decoded))?;
+			encode_type_children(w, &ValueType::DictionaryId(decoded.clone()))?;
 			match id {
 				DictionaryEntryId::U8(v) => {
 					w.u8(1);
@@ -117,7 +117,7 @@ fn encode_value_body(w: &mut Writer, value: &Value) -> Result<(), EncodeError> {
 			}
 		}
 		Value::Record(fields, types) => {
-			encode_type_children(w, &ValueType::Record(*types))?;
+			encode_type_children(w, &ValueType::Record(types.clone()))?;
 			w.bytes(&(fields.len() as u32).to_le_bytes());
 			for (key, field_value) in fields {
 				encode_len_prefixed(w, key.as_bytes());

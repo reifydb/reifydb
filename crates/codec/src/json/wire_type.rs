@@ -315,7 +315,8 @@ pub fn from_json(value: &JsonValue) -> Result<TypeSpec, String> {
 				.and_then(JsonValue::as_u64)
 				.and_then(|accuracy| u32::try_from(accuracy).ok())
 				.ok_or_else(|| format!("`Digest` needs an unsigned 32-bit `{ACCURACY}`: {value}"))?;
-			Digest::new(inner, accuracy).map_err(|error| format!("invalid `Digest` type: {error}"))?;
+			Digest::new(inner.clone(), accuracy)
+				.map_err(|error| format!("invalid `Digest` type: {error}"))?;
 			ValueType::digest(inner, accuracy)
 		}
 		unknown => return Err(format!("unknown type id `{unknown}`")),

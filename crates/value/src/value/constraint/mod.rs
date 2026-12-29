@@ -92,7 +92,7 @@ impl TypeConstraint {
 
 	pub fn storage_type(&self) -> ValueType {
 		match (&self.base_type, &self.constraint) {
-			(ValueType::DictionaryId(_), Some(Constraint::Dictionary(_, id_type))) => *id_type,
+			(ValueType::DictionaryId(_), Some(Constraint::Dictionary(_, id_type))) => id_type.clone(),
 			_ => self.base_type.clone(),
 		}
 	}

@@ -53,7 +53,7 @@ fn resolved_columns<'a>(input: &[PortColumn], layout: &'a RowLayout) -> Vec<Reso
 	layout.columns()
 		.iter()
 		.enumerate()
-		.filter(|(_, column)| is_dictionary_id(column.field_type.value_type))
+		.filter(|(_, column)| is_dictionary_id(column.field_type.value_type.clone()))
 		.filter(|(_, column)| !reads_entry_ids(input, &column.name))
 		.filter_map(|(position, column)| {
 			column.field_type.dictionary_id.map(|dictionary| ResolvedColumn {
@@ -102,7 +102,7 @@ fn entry_ids(rows: &[Row], column: &LayoutColumn, position: usize) -> Result<Vec
 			_ => {
 				return Err(SdkError::ColumnRead {
 					column: column.name.clone(),
-					column_type: column.field_type.value_type,
+					column_type: column.field_type.value_type.clone(),
 					target: type_name::<DictionaryEntryId>(),
 					reason: ColumnReadReason::WrongType,
 				});

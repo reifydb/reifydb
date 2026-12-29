@@ -418,7 +418,7 @@ impl Node {
 				});
 				let values = run.memory.collect(items.len(), evaluated)?;
 				NestingDepth::check(&values)?;
-				Ok(shape.value(values, *built))
+				Ok(shape.value(values, built.clone()))
 			}
 			Kind::Projection(columns) => {
 				for column in columns {

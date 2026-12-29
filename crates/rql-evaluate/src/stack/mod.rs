@@ -248,14 +248,14 @@ impl EnumNames {
 	fn variant(&self, tag: Option<u8>, column: &str) -> Result<Value, ValueError> {
 		let Some(tag) = tag else {
 			return Ok(Value::None {
-				inner: ValueType::Enum(self.r#enum),
+				inner: ValueType::Enum(self.r#enum.clone()),
 			});
 		};
 		let variant = self
 			.variants
 			.get(&tag)
 			.ok_or_else(|| error!(internal!("tag {} of {} is outside its variants", tag, column)))?;
-		Ok(Value::Enum(EnumVariant::new(self.name.clone(), variant.clone()), self.r#enum))
+		Ok(Value::Enum(EnumVariant::new(self.name.clone(), variant.clone()), self.r#enum.clone()))
 	}
 }
 

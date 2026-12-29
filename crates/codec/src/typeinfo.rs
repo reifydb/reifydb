@@ -81,7 +81,7 @@ pub(crate) fn length_u16(what: &str, length: usize) -> Result<u16, EncodeError> 
 }
 
 pub fn encode_digest_params(w: &mut Writer, inner: &ValueType, accuracy: u32) -> Result<(), EncodeError> {
-	Digest::new(*inner, accuracy).map_err(|error| EncodeError::UnsupportedType(error.to_string()))?;
+	Digest::new(inner.clone(), accuracy).map_err(|error| EncodeError::UnsupportedType(error.to_string()))?;
 	w.u8(ValueKind::of_type(inner).byte());
 	w.bytes(&accuracy.to_le_bytes());
 	Ok(())
@@ -97,7 +97,7 @@ pub fn decode_digest_params(r: &mut Reader) -> Result<(ValueType, u32), DecodeEr
 	}
 	let inner = tag.to_type()?;
 	let accuracy = r.u32()?;
-	Digest::new(inner, accuracy)
+	Digest::new(inner.clone(), accuracy)
 		.map_err(|error| DecodeError::InvalidData(format!("invalid digest type: {error}")))?;
 	Ok((inner, accuracy))
 }

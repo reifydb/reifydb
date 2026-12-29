@@ -265,7 +265,7 @@ fn decode_column(data: &[u8], start: usize) -> Result<((String, FieldType, Vec<V
 		let (declared, extra_bytes) = declared_composite(base_code, extra_bytes)?;
 		let (value_type, cells) = match declared {
 			Some(ValueType::DictionaryId(decoded)) => (
-				ValueType::DictionaryId(decoded),
+				ValueType::DictionaryId(decoded.clone()),
 				fixed::decode_dictionary_column(encoding, row_count, data_bytes, decoded)?,
 			),
 			Some(declared) => {
@@ -350,7 +350,7 @@ pub(crate) fn decoded_column(
 	};
 	let present = |value: Value| match (value, &value_type) {
 		(Value::Utf8(variant), ValueType::Enum(r#enum)) => {
-			Value::Enum(EnumVariant::new(r#enum.name(), variant), *r#enum)
+			Value::Enum(EnumVariant::new(r#enum.name(), variant), r#enum.clone())
 		}
 		(value @ Value::Any(_), _) if any_cells => reloaded_any_cell(&value),
 		(value, _) if any_cells => Value::from_any_cell(reloaded_any_cell(&value), declared_type.as_ref()),

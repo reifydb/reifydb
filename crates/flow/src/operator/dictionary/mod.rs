@@ -233,7 +233,7 @@ impl DictionaryBinding {
 		}
 		for (offset, index) in self.decoded.iter().enumerate() {
 			let column = &mut columns[*index];
-			let value_type = decoded_type(column)?.spec().value_type;
+			let value_type = decoded_type(column)?.spec().value_type.clone();
 			column.field_type = FieldType {
 				value_type,
 				optional: column.field_type.optional,
@@ -316,8 +316,8 @@ impl DictionaryBinding {
 				overlay.resize(free, Value::none());
 				overlay.extend(decoded.iter().map(|values| values[at].clone()));
 				overlay.extend(literals.ids.iter().zip(&literal_types).map(|(id, decoded)| match id {
-					Some(id) => Value::DictionaryId(*id, *decoded),
-					None => Value::none_of(ValueType::DictionaryId(*decoded)),
+					Some(id) => Value::DictionaryId(*id, decoded.clone()),
+					None => Value::none_of(ValueType::DictionaryId(decoded.clone())),
 				}));
 				Row::new(bases, overlay)
 			})

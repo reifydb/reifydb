@@ -67,10 +67,10 @@ pub fn row_shape_from_columns(family: RowFamily, value: &[Column]) -> RowShape {
 				let constraint = match col.constraint.constraint() {
 					Some(Constraint::Dictionary(dict_id, id_type)) => {
 						let decoded = match col.constraint.get_type() {
-							ValueType::DictionaryId(decoded) => decoded.spec(),
+							ValueType::DictionaryId(decoded) => decoded.spec().clone(),
 							declared => TypeSpec::bare(declared),
 						};
-						TypeConstraint::dictionary(*dict_id, *id_type, decoded)
+						TypeConstraint::dictionary(*dict_id, id_type.clone(), decoded)
 							.optional_if(col.constraint.is_optional())
 					}
 					_ => col.constraint.clone(),

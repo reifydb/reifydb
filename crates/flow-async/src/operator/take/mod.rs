@@ -157,7 +157,7 @@ pub(crate) fn stored_value(value: Value) -> Value {
 pub(crate) fn enum_value(value: Value, value_type: Option<&ValueType>) -> Value {
 	match (value, value_type) {
 		(Value::Utf8(variant), Some(ValueType::Enum(r#enum))) => {
-			Value::Enum(EnumVariant::new(r#enum.name(), variant), *r#enum)
+			Value::Enum(EnumVariant::new(r#enum.name(), variant), r#enum.clone())
 		}
 		(
 			Value::None {

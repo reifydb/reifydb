@@ -5,49 +5,15 @@ use std::{
 	cmp::Ordering,
 	collections::HashMap,
 	fmt,
-	hash::{Hash, Hasher},
-	mem::MaybeUninit,
-	ptr::null_mut,
-	slice,
-	sync::{
-		Mutex,
-		atomic::{AtomicPtr, AtomicU32, Ordering as AtomicOrdering},
-	},
+	hash::{DefaultHasher, Hash, Hasher},
+	mem::forget,
+	ptr,
+	sync::{Arc, LazyLock, Mutex, Weak},
 };
 
-use postcard::{from_bytes, to_allocvec};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::value::value_type::{ValueType, type_spec::TypeSpec};
-
-const SEEDED: [ValueType; 23] = [
-	ValueType::Bool,
-	ValueType::Float32,
-	ValueType::Float64,
-	ValueType::Int8,
-	ValueType::Int16,
-	ValueType::Int32,
-	ValueType::Int64,
-	ValueType::Int128,
-	ValueType::Uint8,
-	ValueType::Uint16,
-	ValueType::Uint32,
-	ValueType::Uint64,
-	ValueType::Uint128,
-	ValueType::Utf8,
-	ValueType::Date,
-	ValueType::DateTime,
-	ValueType::Time,
-	ValueType::Duration,
-	ValueType::IdentityId,
-	ValueType::Uuid4,
-	ValueType::Uuid7,
-	ValueType::Blob,
-	ValueType::Any,
-];
-
-const BASE_BITS: u32 = 6;
-const CHUNKS: usize = 27;
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum TypeEntry {
@@ -57,36 +23,89 @@ pub enum TypeEntry {
 	Name(String),
 }
 
-#[derive(Clone, Copy)]
-pub struct TypeRef(u32);
+#[derive(Clone)]
+pub struct TypeRef(Repr);
+
+#[derive(Clone)]
+enum Repr {
+	Fixed(&'static TypeEntry),
+	Shared(Arc<Shared>),
+}
+
+struct Shared {
+	entry: TypeEntry,
+}
+
+impl Drop for Shared {
+	fn drop(&mut self) {
+		let key = content_hash(&self.entry);
+		let mut live = LIVE.live.lock().expect("the live type index lock is not poisoned");
+		if let Some(notes) = live.get_mut(&key) {
+			notes.retain(|note| !ptr::eq(note.as_ptr(), self));
+			if notes.is_empty() {
+				live.remove(&key);
+			}
+		}
+	}
+}
+
+fn content_hash(entry: &TypeEntry) -> u64 {
+	let mut hasher = DefaultHasher::new();
+	entry.hash(&mut hasher);
+	hasher.finish()
+}
+
+fn is_fixed(entry: &TypeEntry) -> bool {
+	match entry {
+		TypeEntry::Spec(spec) => {
+			!spec.optional
+				&& !matches!(
+					spec.value_type,
+					ValueType::Decimal { .. }
+						| ValueType::DictionaryId(_) | ValueType::List(_)
+						| ValueType::Record(_) | ValueType::Tuple(_)
+						| ValueType::Digest { .. } | ValueType::Enum(_)
+				)
+		}
+		_ => false,
+	}
+}
+
+struct TypeIndex {
+	live: Mutex<HashMap<u64, Vec<Weak<Shared>>>>,
+}
+
+static LIVE: LazyLock<TypeIndex> = LazyLock::new(|| TypeIndex {
+	live: Mutex::new(HashMap::new()),
+});
 
 impl TypeRef {
-	pub const BOOL: TypeRef = TypeRef(0);
-	pub const FLOAT32: TypeRef = TypeRef(1);
-	pub const FLOAT64: TypeRef = TypeRef(2);
-	pub const INT8: TypeRef = TypeRef(3);
-	pub const INT16: TypeRef = TypeRef(4);
-	pub const INT32: TypeRef = TypeRef(5);
-	pub const INT64: TypeRef = TypeRef(6);
-	pub const INT128: TypeRef = TypeRef(7);
-	pub const UINT8: TypeRef = TypeRef(8);
-	pub const UINT16: TypeRef = TypeRef(9);
-	pub const UINT32: TypeRef = TypeRef(10);
-	pub const UINT64: TypeRef = TypeRef(11);
-	pub const UINT128: TypeRef = TypeRef(12);
-	pub const UTF8: TypeRef = TypeRef(13);
-	pub const DATE: TypeRef = TypeRef(14);
-	pub const DATETIME: TypeRef = TypeRef(15);
-	pub const TIME: TypeRef = TypeRef(16);
-	pub const DURATION: TypeRef = TypeRef(17);
-	pub const IDENTITY_ID: TypeRef = TypeRef(18);
-	pub const UUID4: TypeRef = TypeRef(19);
-	pub const UUID7: TypeRef = TypeRef(20);
-	pub const BLOB: TypeRef = TypeRef(21);
-	pub const ANY: TypeRef = TypeRef(22);
+	pub const BOOL: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Bool))));
+	pub const FLOAT32: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Float32))));
+	pub const FLOAT64: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Float64))));
+	pub const INT8: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Int8))));
+	pub const INT16: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Int16))));
+	pub const INT32: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Int32))));
+	pub const INT64: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Int64))));
+	pub const INT128: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Int128))));
+	pub const UINT8: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uint8))));
+	pub const UINT16: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uint16))));
+	pub const UINT32: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uint32))));
+	pub const UINT64: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uint64))));
+	pub const UINT128: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uint128))));
+	pub const UTF8: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Utf8))));
+	pub const DATE: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Date))));
+	pub const DATETIME: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::DateTime))));
+	pub const TIME: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Time))));
+	pub const DURATION: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Duration))));
+	pub const IDENTITY_ID: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::IdentityId))));
+	pub const UUID4: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uuid4))));
+	pub const UUID7: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uuid7))));
+	pub const BLOB: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Blob))));
+	pub const ANY: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Any))));
 
 	pub const fn bare(ty: ValueType) -> TypeRef {
-		match ty {
+		let fixed = match &ty {
 			ValueType::Bool => TypeRef::BOOL,
 			ValueType::Float32 => TypeRef::FLOAT32,
 			ValueType::Float64 => TypeRef::FLOAT64,
@@ -110,40 +129,79 @@ impl TypeRef {
 			ValueType::Uuid7 => TypeRef::UUID7,
 			ValueType::Blob => TypeRef::BLOB,
 			ValueType::Any => TypeRef::ANY,
-			_ => panic!("only a bare scalar type has a seeded type id"),
-		}
+			_ => panic!("only a bare scalar type has a fixed type entry"),
+		};
+		forget(ty);
+		fixed
 	}
 
 	pub fn of(entry: TypeEntry) -> Self {
-		TypeRef(intern(entry))
+		if is_fixed(&entry) {
+			return match entry {
+				TypeEntry::Spec(spec) => TypeRef::bare(spec.value_type),
+				_ => unreachable!("only a spec entry is fixed"),
+			};
+		}
+		let key = content_hash(&entry);
+		let mut passed: Vec<Arc<Shared>> = Vec::new();
+		let mut live = LIVE.live.lock().expect("the live type index lock is not poisoned");
+		let notes = live.entry(key).or_default();
+		let mut found = None;
+		for note in notes.iter() {
+			match note.upgrade() {
+				Some(shared) if found.is_none() && shared.entry == entry => found = Some(shared),
+				Some(shared) => passed.push(shared),
+				None => {}
+			}
+		}
+		let shared = match found {
+			Some(shared) => {
+				drop(live);
+				drop(entry);
+				shared
+			}
+			None => {
+				let shared = Arc::new(Shared {
+					entry,
+				});
+				notes.push(Arc::downgrade(&shared));
+				drop(live);
+				shared
+			}
+		};
+		drop(passed);
+		TypeRef(Repr::Shared(shared))
 	}
 
-	pub fn get(self) -> &'static TypeEntry {
-		resolve(self.0)
+	pub fn get(&self) -> &TypeEntry {
+		match &self.0 {
+			Repr::Fixed(entry) => entry,
+			Repr::Shared(shared) => &shared.entry,
+		}
 	}
 
-	pub fn spec(self) -> TypeSpec {
+	pub fn spec(&self) -> &TypeSpec {
 		match self.get() {
-			TypeEntry::Spec(spec) => *spec,
+			TypeEntry::Spec(spec) => spec,
 			other => panic!("type entry {other:?} is not a type spec"),
 		}
 	}
 
-	pub fn fields(self) -> &'static [(String, TypeSpec)] {
+	pub fn fields(&self) -> &[(String, TypeSpec)] {
 		match self.get() {
 			TypeEntry::Fields(fields) => fields,
 			other => panic!("type entry {other:?} is not a field list"),
 		}
 	}
 
-	pub fn elements(self) -> &'static [TypeSpec] {
+	pub fn elements(&self) -> &[TypeSpec] {
 		match self.get() {
 			TypeEntry::Elements(elements) => elements,
 			other => panic!("type entry {other:?} is not an element list"),
 		}
 	}
 
-	pub fn name(self) -> &'static str {
+	pub fn name(&self) -> &str {
 		match self.get() {
 			TypeEntry::Name(name) => name,
 			other => panic!("type entry {other:?} is not a name"),
@@ -153,7 +211,7 @@ impl TypeRef {
 
 impl PartialEq for TypeRef {
 	fn eq(&self, other: &Self) -> bool {
-		self.0 == other.0
+		ptr::eq(self.get(), other.get()) || self.get() == other.get()
 	}
 }
 
@@ -161,7 +219,7 @@ impl Eq for TypeRef {}
 
 impl Hash for TypeRef {
 	fn hash<H: Hasher>(&self, state: &mut H) {
-		self.0.hash(state);
+		self.get().hash(state);
 	}
 }
 
@@ -173,7 +231,7 @@ impl PartialOrd for TypeRef {
 
 impl Ord for TypeRef {
 	fn cmp(&self, other: &Self) -> Ordering {
-		if self.0 == other.0 {
+		if ptr::eq(self.get(), other.get()) {
 			return Ordering::Equal;
 		}
 		self.get().cmp(other.get())
@@ -255,144 +313,6 @@ pub(crate) mod name_wire {
 
 	pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<TypeRef, D::Error> {
 		String::deserialize(deserializer).map(|name| TypeRef::of(TypeEntry::Name(name)))
-	}
-}
-
-#[repr(C)]
-pub struct TypeTableHooks {
-	intern: extern "C" fn(*const u8, usize) -> u32,
-	get: extern "C" fn(u32) -> *const TypeEntry,
-}
-
-static HOST_TABLE: TypeTable = TypeTable::new();
-
-static HOST_HOOKS: TypeTableHooks = TypeTableHooks {
-	intern: host_intern,
-	get: host_get,
-};
-
-static INSTALLED: AtomicPtr<TypeTableHooks> = AtomicPtr::new(null_mut());
-
-pub fn install_type_table(hooks: &'static TypeTableHooks) {
-	INSTALLED.store(hooks as *const TypeTableHooks as *mut TypeTableHooks, AtomicOrdering::Release);
-}
-
-pub fn type_table_installed() -> bool {
-	!INSTALLED.load(AtomicOrdering::Acquire).is_null()
-}
-
-pub fn host_type_table_hooks() -> &'static TypeTableHooks {
-	&HOST_HOOKS
-}
-
-fn installed() -> Option<&'static TypeTableHooks> {
-	let hooks = INSTALLED.load(AtomicOrdering::Acquire);
-	// SAFETY: INSTALLED only ever holds null or a pointer taken from a `&'static TypeTableHooks`.
-	unsafe { hooks.as_ref() }
-}
-
-fn intern(entry: TypeEntry) -> u32 {
-	match installed() {
-		None => HOST_TABLE.add(entry),
-		Some(hooks) => {
-			let bytes = to_allocvec(&entry).expect("a type entry encodes for the host type table");
-			(hooks.intern)(bytes.as_ptr(), bytes.len())
-		}
-	}
-}
-
-fn resolve(id: u32) -> &'static TypeEntry {
-	match installed() {
-		None => HOST_TABLE.get(id),
-		Some(hooks) => {
-			let entry = (hooks.get)(id);
-			// SAFETY: the host hook points into the host table, whose entries never move or get freed.
-			unsafe { entry.as_ref() }.expect("the host type table resolves every id it handed out")
-		}
-	}
-}
-
-extern "C" fn host_intern(bytes: *const u8, len: usize) -> u32 {
-	// SAFETY: the caller passes a pointer to `len` initialized bytes that stay alive for this call.
-	let bytes = unsafe { slice::from_raw_parts(bytes, len) };
-	let entry: TypeEntry = from_bytes(bytes).expect("a library sends a decodable type entry");
-	HOST_TABLE.add(entry)
-}
-
-extern "C" fn host_get(id: u32) -> *const TypeEntry {
-	HOST_TABLE.get(id)
-}
-
-struct TypeTable {
-	chunks: [AtomicPtr<MaybeUninit<TypeEntry>>; CHUNKS],
-	len: AtomicU32,
-	index: Mutex<Option<HashMap<&'static TypeEntry, u32>>>,
-}
-
-fn locate(id: u32) -> (usize, usize, usize) {
-	let shifted = u64::from(id) + (1 << BASE_BITS);
-	let bit = 63 - shifted.leading_zeros();
-	let chunk = (bit - BASE_BITS) as usize;
-	let offset = (shifted - (1 << bit)) as usize;
-	(chunk, offset, 1usize << bit)
-}
-
-impl TypeTable {
-	const fn new() -> Self {
-		Self {
-			chunks: [const { AtomicPtr::new(null_mut()) }; CHUNKS],
-			len: AtomicU32::new(0),
-			index: Mutex::new(None),
-		}
-	}
-
-	fn add(&self, entry: TypeEntry) -> u32 {
-		let mut guard = self.index.lock().expect("the type table lock is not poisoned");
-		let index = guard.get_or_insert_with(|| self.seed());
-		self.insert(index, entry)
-	}
-
-	fn seed(&self) -> HashMap<&'static TypeEntry, u32> {
-		let mut index = HashMap::new();
-		for (expected, ty) in SEEDED.into_iter().enumerate() {
-			let id = self.insert(&mut index, TypeEntry::Spec(TypeSpec::bare(ty)));
-			assert_eq!(id as usize, expected, "seeded type {ty:?} must land at its fixed id");
-		}
-		index
-	}
-
-	fn insert(&self, index: &mut HashMap<&'static TypeEntry, u32>, entry: TypeEntry) -> u32 {
-		if let Some(id) = index.get(&entry) {
-			return *id;
-		}
-		let id = self.len.load(AtomicOrdering::Relaxed);
-		assert!(id < u32::MAX, "the type table is full");
-		let (chunk, offset, size) = locate(id);
-		let mut base = self.chunks[chunk].load(AtomicOrdering::Acquire);
-		if base.is_null() {
-			let fresh: Box<[MaybeUninit<TypeEntry>]> = (0..size).map(|_| MaybeUninit::uninit()).collect();
-			base = Box::leak(fresh).as_mut_ptr();
-			self.chunks[chunk].store(base, AtomicOrdering::Release);
-		}
-		// SAFETY: offset is inside the leaked chunk and the slot is unwritten; ids are issued once under lock.
-		let slot: &'static TypeEntry = unsafe { (*base.add(offset)).write(entry) };
-		index.insert(slot, id);
-		self.len.store(id + 1, AtomicOrdering::Release);
-		id
-	}
-
-	fn get(&self, id: u32) -> &'static TypeEntry {
-		let mut len = self.len.load(AtomicOrdering::Acquire);
-		if id >= len && (id as usize) < SEEDED.len() {
-			let mut guard = self.index.lock().expect("the type table lock is not poisoned");
-			guard.get_or_insert_with(|| self.seed());
-			len = self.len.load(AtomicOrdering::Acquire);
-		}
-		assert!(id < len, "type id {id} is not in the type table of {len} entries");
-		let (chunk, offset, _) = locate(id);
-		let base = self.chunks[chunk].load(AtomicOrdering::Acquire);
-		// SAFETY: id < len, and len is released only after the slot is written into its leaked chunk.
-		unsafe { (*base.add(offset)).assume_init_ref() }
 	}
 }
 

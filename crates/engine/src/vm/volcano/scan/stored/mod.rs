@@ -133,15 +133,16 @@ impl StoredRows {
 							let slot = RowSlot::Overlay(RowOverlayIndex::try_from(
 								stamp_count + dictionaries.len(),
 							)?);
-							let storage =
-								ValueType::dictionary_id(TypeSpec::bare(declared));
+							let storage = ValueType::dictionary_id(TypeSpec::bare(
+								declared.clone(),
+							));
 							dictionaries.push(DictionaryRead {
 								position: columns.len(),
 								index,
 								id,
 								dictionary,
 								optional,
-								storage,
+								storage: storage.clone(),
 							});
 							(
 								storage,

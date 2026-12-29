@@ -68,7 +68,7 @@ impl Display for ValueType {
 				inner,
 				accuracy,
 			} => {
-				let inner = inner.spec().value_type;
+				let inner = &inner.spec().value_type;
 				let whole = accuracy / 1_000_000;
 				let fraction = accuracy % 1_000_000;
 				if fraction == 0 {

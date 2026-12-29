@@ -27,9 +27,9 @@ impl ValueType {
 		}
 		match types.as_slice() {
 			[] => ValueType::Any,
-			[single] => *single,
+			[single] => single.clone(),
 			mixed if mixed.iter().all(ValueType::is_number) => {
-				ValueType::super_type_of(mixed.iter().copied())
+				ValueType::super_type_of(mixed.iter().cloned())
 			}
 			_ => ValueType::Any,
 		}

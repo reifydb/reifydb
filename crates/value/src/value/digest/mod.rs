@@ -155,9 +155,9 @@ impl Digest {
 			return Err(DigestError::AccuracyOutOfRange);
 		}
 		Ok(Self {
+			value_type: ValueType::digest(inner.clone(), accuracy),
 			inner,
 			accuracy,
-			value_type: ValueType::digest(inner, accuracy),
 			negative: BTreeMap::new(),
 			zero: 0,
 			positive: BTreeMap::new(),
@@ -175,7 +175,7 @@ impl Digest {
 	}
 
 	pub fn value_type(&self) -> ValueType {
-		self.value_type
+		self.value_type.clone()
 	}
 
 	pub fn count(&self) -> u64 {

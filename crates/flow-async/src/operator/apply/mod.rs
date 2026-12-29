@@ -328,7 +328,7 @@ pub fn output_layout_of(
 			.iter()
 			.filter(|column| matches!(column.field_type.value_type, ValueType::DictionaryId(_)))
 			.filter_map(|column| {
-				column.field_type.dictionary_id.map(|id| (id, column.field_type.value_type))
+				column.field_type.dictionary_id.map(|id| (id, column.field_type.value_type.clone()))
 			})
 			.collect(),
 		None => HashMap::new(),
@@ -367,8 +367,8 @@ pub fn output_layout_of(
 				None => None,
 			};
 			if let Some(dictionary) = dictionary {
-				let bound = parent_types.get(&dictionary).copied();
-				if bound != Some(field_type.value_type) {
+				let bound = parent_types.get(&dictionary);
+				if bound != Some(&field_type.value_type) {
 					return internal_err!(
 						"output column {} declares {} but binds dictionary {} of {:?}",
 						column.name,

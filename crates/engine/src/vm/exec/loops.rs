@@ -38,7 +38,7 @@ impl Vm {
 					unwrapped = inner;
 				}
 				match unwrapped {
-					Value::List(items, element) => list_rows(items, element.spec())?,
+					Value::List(items, element) => list_rows(items, element.spec().clone())?,
 					_ => (
 						Arc::new(RowLayout::overlay([("value".to_string(), field_type)])?),
 						Arc::new(vec![overlay_row([value])]),
@@ -133,7 +133,7 @@ fn list_item(item: Value, element: &ValueType) -> Result<Value, ValueError> {
 				..
 			},
 			_,
-		) => Ok(Value::none_of(*element)),
+		) => Ok(Value::none_of(element.clone())),
 		(item @ Value::Any(_), ValueType::Any) => Ok(item),
 		(item, ValueType::Any) => Ok(Value::Any(Box::new(item))),
 		(item, _) => cast_value(item.adopt(element)?, element),

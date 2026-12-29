@@ -243,7 +243,7 @@ pub(crate) fn layout(columns: &[(&str, ValueType, bool, Option<DictionaryId>)]) 
 		(
 			name.to_string(),
 			FieldType {
-				value_type: *value_type,
+				value_type: value_type.clone(),
 				optional: *optional,
 				bytes_max: None,
 				dictionary_id: *dictionary_id,

@@ -32,7 +32,7 @@ fn refused() -> Result<(), String> {
 fn every_unsupported_top_level_type_is_refused() {
 	// A type missing from the refused set would reach the key encoder, which must never see it.
 	for ty in [ValueType::digest(ValueType::Int32, 10_000), ValueType::Any, ValueType::enum_named("test::Status")] {
-		assert_eq!(check(ty, &["c"]), refused(), "{ty}");
+		assert_eq!(check(ty.clone(), &["c"]), refused(), "{ty}");
 	}
 }
 

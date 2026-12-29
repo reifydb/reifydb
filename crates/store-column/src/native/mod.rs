@@ -238,7 +238,7 @@ pub fn column_values(
 						corrupt("a dictionary entry is not 17 bytes".to_string())
 					})?;
 				entry.reverse();
-				Ok(decode(&entry).to_value(*decoded))
+				Ok(decode(&entry).to_value(decoded.clone()))
 			})
 		}
 		ValueType::Decimal {
@@ -280,7 +280,7 @@ pub fn column_values(
 		ValueType::Enum(name) => {
 			let binary = binary(array, &mut ctx)?;
 			cells.collect(|index| {
-				Ok(Value::Enum(EnumVariant::new(name.name(), text_at(&binary, index)?), *name))
+				Ok(Value::Enum(EnumVariant::new(name.name(), text_at(&binary, index)?), name.clone()))
 			})
 		}
 		ValueType::Blob => {

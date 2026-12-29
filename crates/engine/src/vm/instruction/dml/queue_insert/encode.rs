@@ -254,7 +254,7 @@ impl QueueInput<'_> {
 			.ok_or_else(|| {
 				internal_error!("queue insert reads no {} column", QUEUE_DEDUPLICATION_KEY_FIELD)
 			})?;
-		let base_type = column.field_type.value_type;
+		let base_type = column.field_type.value_type.clone();
 		let postcard = matches!(
 			base_type,
 			ValueType::Digest { .. } | ValueType::List(_) | ValueType::Record(_) | ValueType::Tuple(_)

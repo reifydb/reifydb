@@ -129,7 +129,7 @@ impl ArgumentCast<'_> {
 	fn coerce(&self, value: Value, target: &ValueType) -> Result<Value, ValueError> {
 		match (value, target) {
 			(Value::Any(inner), ValueType::List(_)) => self.coerce(*inner, target),
-			(Value::List(items, _), ValueType::List(item)) => coerced_list(self, items, *item),
+			(Value::List(items, _), ValueType::List(item)) => coerced_list(self, items, item.clone()),
 			(value @ Value::Type(_), target) => self.cast(Value::Any(Box::new(value)), target),
 			(value, target) => self.cast(value, target),
 		}

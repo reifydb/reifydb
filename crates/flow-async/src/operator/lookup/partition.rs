@@ -169,7 +169,7 @@ impl<'a> PartitionLookup<'a> {
 			match slot.key {
 				SlotKey::Id(dictionary) => match memo.find(host, dictionary, &[value], self.intern)?[0]
 				{
-					Some(id) => keyed.push(id.to_value(slot.decoded)),
+					Some(id) => keyed.push(id.to_value(slot.decoded.clone())),
 					None => return Ok(None),
 				},
 				SlotKey::Plain | SlotKey::Decoded(_) => keyed.push(value),
@@ -255,7 +255,7 @@ impl<'a> PartitionLookup<'a> {
 					let ids = memo.find(host, dictionary, &cast, self.intern)?;
 					for ((key, hit), id) in keyed.iter_mut().zip(matched.iter_mut()).zip(ids) {
 						match id {
-							Some(id) => key.push(id.to_value(slot.decoded)),
+							Some(id) => key.push(id.to_value(slot.decoded.clone())),
 							None => *hit = false,
 						}
 					}

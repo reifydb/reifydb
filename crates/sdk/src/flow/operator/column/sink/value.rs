@@ -21,7 +21,7 @@ mod sealed {
 }
 
 pub trait SinkValue: sealed::Sealed {
-	type Fit: Copy;
+	type Fit: Clone;
 
 	#[inline]
 	fn writes_none(&self) -> bool {

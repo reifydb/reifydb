@@ -151,7 +151,7 @@ impl EmitCheck {
 	}
 
 	fn check_cell(&self, cell: &Value, column: &EmitColumn) -> Result<(), ValueError> {
-		let matches = match (cell, column.value_type) {
+		let matches = match (cell, column.value_type.clone()) {
 			(
 				Value::Decimal(decimal),
 				ValueType::Decimal {
@@ -193,8 +193,8 @@ impl EmitColumn {
 	fn new(name: String, value_type: ValueType, optional: bool, dictionary: Option<DictionaryId>) -> Self {
 		Self {
 			name,
+			variant: sole_variant(value_type.clone()),
 			value_type,
-			variant: sole_variant(value_type),
 			optional,
 			dictionary,
 			id_type: OnceCell::new(),
@@ -204,7 +204,12 @@ impl EmitColumn {
 
 fn bound_column(bound: &LayoutColumn) -> EmitColumn {
 	let field_type = &bound.field_type;
-	EmitColumn::new(bound.name.clone(), field_type.value_type, field_type.optional, field_type.dictionary_id)
+	EmitColumn::new(
+		bound.name.clone(),
+		field_type.value_type.clone(),
+		field_type.optional,
+		field_type.dictionary_id,
+	)
 }
 
 fn sole_variant(value_type: ValueType) -> Option<Discriminant<Value>> {

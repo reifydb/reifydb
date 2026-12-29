@@ -225,7 +225,7 @@ pub(crate) fn declared_keys(
 			for (key, row) in keys.iter_mut().zip(rows) {
 				let value = match shape.is_defined(row, index) {
 					true => shape.get_value(row, index),
-					false => Value::none_of(field_type),
+					false => Value::none_of(field_type.clone()),
 				};
 				extend_stored_key(key, &value, &field_type)?;
 			}

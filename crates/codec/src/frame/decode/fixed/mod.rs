@@ -246,5 +246,5 @@ fn decode_dictionary_ids(data: &[u8], row_count: usize, decoded: TypeRef) -> Res
 			_ => DictionaryEntryId::U128(u128::read_le(slot)),
 		});
 	}
-	Ok(values.into_iter().map(|entry| Some(Value::DictionaryId(entry, decoded))).collect())
+	Ok(values.into_iter().map(|entry| Some(Value::DictionaryId(entry, decoded.clone()))).collect())
 }

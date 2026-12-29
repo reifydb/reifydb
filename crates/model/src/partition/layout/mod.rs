@@ -171,7 +171,7 @@ impl PartitionLayout {
 
 fn decoded_type(column: &Column) -> ValueType {
 	match column.constraint.get_type() {
-		ValueType::DictionaryId(decoded) => decoded.spec().value_type,
+		ValueType::DictionaryId(decoded) => decoded.spec().value_type.clone(),
 		declared => declared,
 	}
 }

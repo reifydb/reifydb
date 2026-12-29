@@ -31,7 +31,7 @@ impl RowShape {
 			valid_bit: 1 << (index % 8),
 			field_type: field.constraint.get_type(),
 			id_type: match field.constraint.constraint() {
-				Some(Constraint::Dictionary(_, id_type)) => *id_type,
+				Some(Constraint::Dictionary(_, id_type)) => id_type.clone(),
 				_ => ValueType::Uint32,
 			},
 		}
@@ -49,7 +49,7 @@ impl FieldWriter<'_> {
 				self.shape.total_static_size()
 			);
 		}
-		match (self.field_type, value) {
+		match (&self.field_type, value) {
 			(ValueType::Bool, Value::Bool(v)) => self.put(row, *v),
 			(ValueType::Float32, Value::Float32(v)) => self.put(row, v.value()),
 			(ValueType::Float64, Value::Float64(v)) => self.put(row, v.value()),
@@ -78,7 +78,7 @@ impl FieldWriter<'_> {
 
 	#[inline(never)]
 	fn write_rare(&self, row: &mut impl RowBuilder, value: &Value) -> Result<(), EncodeError> {
-		match (self.field_type, value) {
+		match (&self.field_type, value) {
 			(ValueType::Utf8, Value::Utf8(v)) => self.shape.set_utf8(row, self.index, v),
 			(ValueType::Blob, Value::Blob(v)) => self.shape.set_blob(row, self.index, v),
 			(

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::hash::DefaultHasher;
+
 use postcard::{from_bytes, to_allocvec};
 use serde_json::{from_str, to_string};
 
@@ -9,12 +11,45 @@ use crate::value::value_type::ValueType;
 
 const IDS: ValueType = ValueType::dictionary_id_bare(ValueType::Utf8);
 
+const SCALARS: [ValueType; 23] = [
+	ValueType::Bool,
+	ValueType::Float32,
+	ValueType::Float64,
+	ValueType::Int8,
+	ValueType::Int16,
+	ValueType::Int32,
+	ValueType::Int64,
+	ValueType::Int128,
+	ValueType::Uint8,
+	ValueType::Uint16,
+	ValueType::Uint32,
+	ValueType::Uint64,
+	ValueType::Uint128,
+	ValueType::Utf8,
+	ValueType::Date,
+	ValueType::DateTime,
+	ValueType::Time,
+	ValueType::Duration,
+	ValueType::IdentityId,
+	ValueType::Uuid4,
+	ValueType::Uuid7,
+	ValueType::Blob,
+	ValueType::Any,
+];
+
+fn hash_of(ty: &TypeRef) -> u64 {
+	let mut hasher = DefaultHasher::new();
+	ty.hash(&mut hasher);
+	hasher.finish()
+}
+
 #[test]
 fn a_type_interned_twice_gets_one_id() {
-	// Without dedupe, equal types get two ids and `==` on ValueType, which compares ids, says they differ.
+	// Without dedupe by content, equal types differ under `==` and land in two slots of a hash map.
 	let first = TypeRef::of(TypeEntry::Spec(TypeSpec::optional(ValueType::Int64)));
 	let second = TypeRef::of(TypeEntry::Spec(TypeSpec::optional(ValueType::Int64)));
-	assert_eq!(first.0, second.0);
+	assert_eq!(first, second);
+	assert_eq!(hash_of(&first), hash_of(&second));
 	assert_eq!(ValueType::list(TypeSpec::bare(ValueType::Utf8)), ValueType::list_of(ValueType::Utf8));
 }
 
@@ -23,64 +58,6 @@ fn different_types_get_different_ids() {
 	// A table that merged distinct entries would make List(Int64) equal List(Utf8).
 	assert_ne!(ValueType::list_of(ValueType::Int64), ValueType::list_of(ValueType::Utf8));
 	assert_ne!(ValueType::enum_named("color"), ValueType::enum_named("shape"));
-}
-
-#[test]
-fn an_entry_never_moves_while_the_table_grows() {
-	// A Vec-backed table reallocates on growth and leaves an earlier &'static dangling.
-	let early = TypeRef::of(TypeEntry::Name("an_entry_never_moves_early".to_string()));
-	let held: &'static TypeEntry = early.get();
-	let address = held as *const TypeEntry;
-	for index in 0..5000 {
-		TypeRef::of(TypeEntry::Name(format!("an_entry_never_moves_{index}")));
-	}
-	assert_eq!(early.get() as *const TypeEntry, address);
-	assert_eq!(held, &TypeEntry::Name("an_entry_never_moves_early".to_string()));
-	assert_eq!(
-		TypeRef::of(TypeEntry::Name("an_entry_never_moves_4999".to_string())).name(),
-		"an_entry_never_moves_4999"
-	);
-}
-
-#[test]
-fn ids_spanning_every_chunk_boundary_resolve_to_their_own_entry() {
-	// An off-by-one in the chunk math would return a neighbour's entry right at a boundary.
-	let refs: Vec<(String, TypeRef)> = (0..300)
-		.map(|index| {
-			let name = format!("chunk_boundary_{index}");
-			(name.clone(), TypeRef::of(TypeEntry::Name(name)))
-		})
-		.collect();
-	for (name, r) in refs {
-		assert_eq!(r.name(), name);
-	}
-	for id in [0u32, 63, 64, 191, 192, 447, 448, u32::MAX - 64] {
-		let (chunk, offset, size) = locate(id);
-		assert!(chunk < CHUNKS && offset < size, "id {id} lands outside its chunk");
-	}
-}
-
-#[test]
-fn the_table_is_installed_only_after_install_and_then_resolves_through_the_hooks() {
-	// A library that silently used its own table would report installed without an install.
-	assert!(!type_table_installed());
-	install_type_table(host_type_table_hooks());
-	assert!(type_table_installed());
-	let spec = TypeSpec::bare(ValueType::list_of(ValueType::Uint8));
-	let through_hooks = TypeRef::of(TypeEntry::Spec(spec));
-	assert_eq!(through_hooks.0, HOST_TABLE.add(TypeEntry::Spec(spec)));
-	assert_eq!(through_hooks.spec(), spec);
-}
-
-#[test]
-fn the_intern_hook_dedupes_against_entries_made_in_host_code() {
-	// A hook that decoded into a fresh entry instead of the shared table would hand a library a second id.
-	let entry = TypeEntry::Fields(vec![("hook_field".to_string(), TypeSpec::optional(ValueType::Utf8))]);
-	let host = HOST_TABLE.add(entry.clone());
-	let bytes = to_allocvec(&entry).unwrap();
-	let hooked = (host_type_table_hooks().intern)(bytes.as_ptr(), bytes.len());
-	assert_eq!(hooked, host);
-	assert_eq!((host_type_table_hooks().get)(hooked), HOST_TABLE.get(host) as *const TypeEntry);
 }
 
 #[test]
@@ -116,11 +93,15 @@ fn serde_writes_the_full_type_and_reads_it_back() {
 
 #[test]
 fn every_seeded_scalar_resolves_to_its_bare_spec_and_dedupes_to_its_fixed_id() {
-	// A seed order out of step with the constants would make TypeRef::UTF8 resolve to another type.
-	for ty in SEEDED {
-		let seeded = TypeRef::bare(ty);
-		assert_eq!(seeded.spec(), TypeSpec::bare(ty), "{ty:?} resolves to its own bare spec");
-		assert_eq!(TypeRef::of(TypeEntry::Spec(TypeSpec::bare(ty))), seeded, "{ty:?} dedupes to its seeded id");
+	// A constant pointing at the wrong fixed entry would make TypeRef::UTF8 resolve to another type.
+	for ty in SCALARS {
+		let seeded = TypeRef::bare(ty.clone());
+		assert_eq!(seeded.spec(), &TypeSpec::bare(ty.clone()), "{ty:?} resolves to its own bare spec");
+		assert_eq!(
+			TypeRef::of(TypeEntry::Spec(TypeSpec::bare(ty.clone()))),
+			seeded,
+			"{ty:?} dedupes to its fixed entry"
+		);
 	}
 	assert_eq!(
 		ValueType::dictionary_id_bare(ValueType::Utf8),
@@ -130,13 +111,8 @@ fn every_seeded_scalar_resolves_to_its_bare_spec_and_dedupes_to_its_fixed_id() {
 
 #[test]
 fn a_seeded_constant_resolves_and_dedupes_through_the_hooks() {
-	// A library resolves seeded ids through the host hooks, so the host must seed before it answers any id.
-	let hooks = host_type_table_hooks();
-	// SAFETY: the host hook returns a pointer into the host table, whose entries never move or get freed.
-	let entry = unsafe { (hooks.get)(TypeRef::UTF8.0).as_ref() }.unwrap();
-	assert_eq!(entry, &TypeEntry::Spec(TypeSpec::bare(ValueType::Utf8)));
-	let bytes = to_allocvec(&TypeEntry::Spec(TypeSpec::bare(ValueType::Utf8))).unwrap();
-	assert_eq!((hooks.intern)(bytes.as_ptr(), bytes.len()), TypeRef::UTF8.0);
+	// A type built in a constant must equal the same type built while running, or const dictionary columns never
+	// match.
 	assert_eq!(IDS, ValueType::DictionaryId(TypeRef::UTF8));
 	assert_ne!(TypeRef::bare(ValueType::Int64), TypeRef::UTF8);
 }

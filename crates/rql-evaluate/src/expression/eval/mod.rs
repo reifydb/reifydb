@@ -42,7 +42,7 @@ fn refuse_lost_scale(mut value: Value, target: &ValueType, fragment: &impl LazyF
 	if !loses_scale(&value, target) {
 		return Ok(());
 	}
-	let exact = TypeConstraint::of(*target);
+	let exact = TypeConstraint::of(target.clone());
 	exact.coerce(&mut value).map_err(|mut e| {
 		e.0.fragment = fragment.fragment();
 		e

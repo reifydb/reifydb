@@ -79,7 +79,7 @@ impl Binder<'_, '_> {
 			Kind::Construct {
 				shape,
 				items: built_items,
-				built,
+				built: built.clone(),
 			},
 			(name.to_string(), FieldType::from(built)),
 		)?)
@@ -250,7 +250,7 @@ impl ItemType {
 	fn of(node: &Node) -> Self {
 		Self {
 			spec: TypeSpec {
-				value_type: node.field.1.value_type,
+				value_type: node.field.1.value_type.clone(),
 				optional: node.is_nullable(),
 			},
 			untyped: node.is_untyped(),
@@ -263,13 +263,15 @@ impl Construct {
 		match self {
 			Construct::List => ValueType::list(TypeSpec {
 				value_type: ValueType::list_element_of(
-					items.iter().filter(|item| !item.untyped).map(|item| item.spec.value_type),
+					items.iter()
+						.filter(|item| !item.untyped)
+						.map(|item| item.spec.value_type.clone()),
 				),
 				optional: items.iter().any(|item| item.spec.optional || item.untyped),
 			}),
-			Construct::Tuple => ValueType::tuple(items.iter().map(|item| item.spec).collect()),
+			Construct::Tuple => ValueType::tuple(items.iter().map(|item| item.spec.clone()).collect()),
 			Construct::Record(names) => ValueType::record(
-				names.iter().cloned().zip(items.iter().map(|item| item.spec)).collect(),
+				names.iter().cloned().zip(items.iter().map(|item| item.spec.clone())).collect(),
 			),
 		}
 	}

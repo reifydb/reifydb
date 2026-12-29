@@ -373,12 +373,21 @@ fn promote_to_decimal_takes_the_widest_family_digits_and_scale() {
 	// Precision must come from the operands' digits, never a blanket MAX that hides the real width.
 	let narrow = ValueType::decimal(Precision::new(10), Scale::new(2));
 	let deep = ValueType::decimal(Precision::new(20), Scale::new(5));
-	assert_eq!(ValueType::promote(narrow, deep), ValueType::decimal(Precision::new(20), Scale::new(5)));
-	assert_eq!(ValueType::promote(deep, narrow), ValueType::decimal(Precision::new(20), Scale::new(5)));
-	assert_eq!(ValueType::promote(narrow, ValueType::Int32), ValueType::decimal(Precision::new(12), Scale::new(2)));
-	assert_eq!(ValueType::promote(ValueType::Int8, narrow), ValueType::decimal(Precision::new(10), Scale::new(2)));
 	assert_eq!(
-		ValueType::promote(narrow, ValueType::Uint64),
+		ValueType::promote(narrow.clone(), deep.clone()),
+		ValueType::decimal(Precision::new(20), Scale::new(5))
+	);
+	assert_eq!(ValueType::promote(deep, narrow.clone()), ValueType::decimal(Precision::new(20), Scale::new(5)));
+	assert_eq!(
+		ValueType::promote(narrow.clone(), ValueType::Int32),
+		ValueType::decimal(Precision::new(12), Scale::new(2))
+	);
+	assert_eq!(
+		ValueType::promote(ValueType::Int8, narrow.clone()),
+		ValueType::decimal(Precision::new(10), Scale::new(2))
+	);
+	assert_eq!(
+		ValueType::promote(narrow.clone(), ValueType::Uint64),
 		ValueType::decimal(Precision::new(22), Scale::new(2))
 	);
 	assert_eq!(ValueType::promote(ValueType::Float64, narrow), ValueType::decimal(Precision::MAX, Scale::new(10)));

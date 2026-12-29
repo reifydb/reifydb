@@ -83,12 +83,12 @@ pub fn name_enums(
 						})?;
 						Value::Enum(
 							EnumVariant::new(r#enum.as_str(), variant.clone()),
-							*enum_type,
+							enum_type.clone(),
 						)
 					}
 					Value::None {
 						..
-					} => Value::none_of(ValueType::Enum(*enum_type)),
+					} => Value::none_of(ValueType::Enum(enum_type.clone())),
 					other => {
 						return Err(internal(format!(
 							"sumtype tag column {} holds {:?}, not a uint8",
