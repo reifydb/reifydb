@@ -40,6 +40,8 @@ pub struct StateConfig {
 
 	pub ephemeral_subscribe_max_linger: Duration,
 
+	pub client_wait_max: Duration,
+
 	pub claim_wait_max: Duration,
 
 	pub claim_lease_ttl: Duration,
@@ -64,6 +66,7 @@ impl Default for StateConfig {
 			ephemeral_subscribe_min_linger: Duration::zero(),
 			ephemeral_subscribe_max_throttle: Duration::from_seconds(60).unwrap(),
 			ephemeral_subscribe_max_linger: Duration::from_seconds(60).unwrap(),
+			client_wait_max: Duration::from_seconds(30).unwrap(),
 			claim_wait_max: Duration::from_seconds(60).unwrap(),
 			claim_lease_ttl: Duration::from_seconds(30).unwrap(),
 			claim_max_parked: 10_000,
@@ -125,6 +128,11 @@ impl StateConfig {
 
 	pub fn ephemeral_subscribe_max_linger(mut self, interval: Duration) -> Self {
 		self.ephemeral_subscribe_max_linger = interval;
+		self
+	}
+
+	pub fn client_wait_max(mut self, max: Duration) -> Self {
+		self.client_wait_max = max;
 		self
 	}
 
@@ -226,6 +234,11 @@ impl AppState {
 	#[inline]
 	pub fn request_timeout(&self) -> Duration {
 		self.config.request_timeout
+	}
+
+	#[inline]
+	pub fn client_wait_max(&self) -> Duration {
+		self.config.client_wait_max
 	}
 
 	#[inline]

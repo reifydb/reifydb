@@ -46,7 +46,7 @@ use tracing::instrument;
 use super::{
 	context::{SeriesTarget, WriteExecCtx},
 	input::{DmlInput, RowAddress},
-	returning::{PreImage, image_rows, run_returning, same_shape_images},
+	returning::{PreImage, image_rows, run_returning, same_shape_images, series_tag},
 	series_delete::metadata::{delete_series_result, write_deleted_metadata},
 	series_update::keys::series_tag_slot,
 };
@@ -147,7 +147,8 @@ impl SeriesDeleteWrite {
 		};
 		let shape = services.catalog.find_series_shape(txn, series)?;
 		let posts = same_shape_images(&shape, deleted.returned);
-		let images = image_rows(&services.catalog, txn, &shape, &series.columns, posts, PreImage::Same)?;
+		let images = image_rows(&services.catalog, txn, &shape, &series.columns, posts, PreImage::Same)?
+			.with_series_tag(series, &deleted.tags)?;
 		let returning_context = txn.context();
 		let returning_statement = returning_context.statement;
 		run_returning(services, txn, symbols, returning_plan, images, self.caller, &returning_statement)
@@ -176,6 +177,7 @@ fn resolve_delete_series_target(
 struct DeletedSeriesRows {
 	by_partition: HashMap<Partition, SeriesDeleteTally>,
 	returned: Vec<(RowNumber, EncodedBytes)>,
+	tags: Vec<Option<u8>>,
 }
 
 impl DeletedSeriesRows {
@@ -378,6 +380,7 @@ impl SeriesDelete<'_> {
 			let candidate = stored.candidate;
 			if self.has_returning {
 				removal.deleted.returned.push((candidate.row_number, stored.bytes));
+				removal.deleted.tags.push(series_tag(&candidate.key));
 			}
 			removal.deleted
 				.by_partition

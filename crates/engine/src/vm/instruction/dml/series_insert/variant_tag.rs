@@ -6,14 +6,18 @@ use std::collections::HashMap;
 use reifydb_model::{error::diagnostic::catalog::sumtype_variant_not_found, interface::catalog::sumtype::SumType};
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error, value::Value};
 
+use crate::error::EngineError;
+
 pub(crate) struct VariantTags<'a> {
+	series: &'a str,
 	sumtype: &'a SumType,
 	resolved: HashMap<Value, u8>,
 }
 
 impl<'a> VariantTags<'a> {
-	pub(crate) fn new(sumtype: &'a SumType) -> Self {
+	pub(crate) fn new(series: &'a str, sumtype: &'a SumType) -> Self {
 		Self {
+			series,
 			sumtype,
 			resolved: HashMap::new(),
 		}
@@ -21,7 +25,12 @@ impl<'a> VariantTags<'a> {
 
 	pub(crate) fn tag(&mut self, value: Value) -> Result<u8, ValueError> {
 		if matches!(value, Value::None { .. }) {
-			return Ok(0);
+			return Err(EngineError::SeriesTagRequired {
+				fragment: Fragment::internal("tag"),
+				series: self.series.to_string(),
+				sumtype: self.sumtype.name.clone(),
+			}
+			.into());
 		}
 		if let Some(&tag) = self.resolved.get(&value) {
 			return Ok(tag);

@@ -21,6 +21,7 @@ pub struct GraphqlLimits {
 	pub parse: ParseLimits,
 	pub plan: PlanLimits,
 	pub rows_max: usize,
+	pub answer_bytes_max: usize,
 	pub operations_max: usize,
 	pub queue: QueueLimits,
 }
@@ -32,6 +33,7 @@ impl Default for GraphqlLimits {
 			parse: ParseLimits::default(),
 			plan: PlanLimits::default(),
 			rows_max: 100_000,
+			answer_bytes_max: 16_000_000,
 			operations_max: 100,
 			queue: QueueLimits::default(),
 		}

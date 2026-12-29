@@ -182,6 +182,9 @@ impl BoundPatches {
 			let Some(id) = tag_marks.get(&column.name) else {
 				continue;
 			};
+			if column.field_type.value_type == ValueType::Any {
+				column.field_type.value_type = ValueType::Uint8;
+			}
 			if column.field_type.value_type != ValueType::Uint8 {
 				let error = internal_error!("sumtype tag column {} is not uint8", column.name);
 				self.binder.unbound.get_or_insert(error);

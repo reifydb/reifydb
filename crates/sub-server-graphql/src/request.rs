@@ -55,6 +55,7 @@ impl GraphqlRequest {
 					let name = text_of(value).ok_or(malformed("operationName", "a text"))?;
 					request.operation = Some(name);
 				}
+				"operationName" => request.operation = None,
 				"variables" if !is_null(value) => {
 					let variables = members(value).ok_or(malformed("variables", "an object"))?;
 					request.variables = variables
@@ -62,6 +63,7 @@ impl GraphqlRequest {
 						.map(|(name, value)| Ok((name, input(value, 1)?)))
 						.collect::<Result<_, _>>()?;
 				}
+				"variables" => request.variables.clear(),
 				"extensions" if !is_null(value) => {
 					members(value).ok_or(malformed("extensions", "an object"))?;
 				}

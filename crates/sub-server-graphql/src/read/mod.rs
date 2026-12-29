@@ -19,10 +19,12 @@ use thiserror::Error;
 use self::{
 	answer::build_top,
 	rows::{ReadRows, Reader},
+	size::AnswerSize,
 };
 
 pub(crate) mod answer;
 pub(crate) mod rows;
+pub mod size;
 
 const EXPECTED: [&str; 4] = ["QUERY_006", "SHUTDOWN", "TXN_004", TransactionError::SHUTTING_DOWN];
 
@@ -87,6 +89,7 @@ impl Deadline {
 #[derive(Clone)]
 pub struct ReadLimits {
 	pub rows_max: usize,
+	pub answer_bytes_max: usize,
 	pub deadline: Option<Deadline>,
 }
 
@@ -101,6 +104,10 @@ pub struct Answered {
 pub enum ReadStop {
 	#[error("the query loads more than {max} rows, use 'first' or 'where'")]
 	TooManyRows {
+		max: usize,
+	},
+	#[error("the answer is larger than {max} bytes, use 'first' or 'where'")]
+	AnswerTooLarge {
 		max: usize,
 	},
 	#[error("the query took too long")]
@@ -131,7 +138,7 @@ pub fn read(
 	};
 	let mut results: Vec<Outcome> = Vec::with_capacity(plan.reads.len());
 	run_reads(&mut reader, &plan.reads, &mut results)?;
-	let node = build_top(schema, plan, &results, &plan.fields);
+	let node = build_top(schema, plan, &results, &plan.fields, &mut AnswerSize::new(limits.answer_bytes_max))?;
 	Ok(answered(reader, node))
 }
 

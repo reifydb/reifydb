@@ -4,7 +4,7 @@
 pub(crate) mod input;
 pub(crate) mod keys;
 
-use std::sync::Arc;
+use std::{mem, sync::Arc};
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::{
@@ -123,15 +123,17 @@ impl SeriesUpdateWrite {
 			layout,
 			rows,
 		};
-		let updated = update.run(txn)?;
+		let mut updated = update.run(txn)?;
 		let updated_count = updated.count();
 
 		let Some(returning_plan) = &self.returning else {
 			return update_series_result(&target_data, updated_count);
 		};
+		let tags = mem::take(&mut updated.tags);
 		let (posts, pres) = updated.into_images(&shape);
 		let pre = PreImage::Stored(pres);
-		let images = image_rows(&services.catalog, txn, &shape, &self.series.columns, posts, pre)?;
+		let images = image_rows(&services.catalog, txn, &shape, &self.series.columns, posts, pre)?
+			.with_series_tag(&self.series, &tags)?;
 		let returning_context = txn.context();
 		let returning_statement = returning_context.statement;
 		run_returning(services, txn, symbols, returning_plan, images, self.caller, &returning_statement)

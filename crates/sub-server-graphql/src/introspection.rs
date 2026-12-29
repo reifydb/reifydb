@@ -12,7 +12,7 @@ use reifydb_rql_graphql::{
 };
 use reifydb_value::value::Value;
 
-use crate::read::{Answer, Node};
+use crate::read::{Answer, Node, ReadStop, size::AnswerSize};
 
 #[derive(Clone, Copy)]
 struct TypePart<'a> {
@@ -32,44 +32,50 @@ enum Item<'a> {
 	Directive(&'a DirectiveEntry),
 }
 
-pub fn introspect(schema: &Schema, field: &MetaField) -> Answer {
+pub fn introspect(schema: &Schema, field: &MetaField, size: &mut AnswerSize) -> Result<Answer, ReadStop> {
 	let item = match (field.name.as_str(), &field.type_name) {
 		("__schema", _) => Some(Item::Schema),
 		("__type", Some(name)) => named(schema, name),
 		(name, _) => unreachable!("'{name}' is no introspection"),
 	};
-	one(schema, item, field)
+	one(schema, item, field, size)
 }
 
 fn named<'a>(schema: &'a Schema, name: &str) -> Option<Item<'a>> {
 	schema.find(name).map(|id| Item::Named(schema.entry(id)))
 }
 
-fn one(schema: &Schema, item: Option<Item<'_>>, field: &MetaField) -> Answer {
-	match item {
-		Some(item) => Answer::One(node(schema, item, field)),
+fn one(schema: &Schema, item: Option<Item<'_>>, field: &MetaField, size: &mut AnswerSize) -> Result<Answer, ReadStop> {
+	Ok(match item {
+		Some(item) => Answer::One(node(schema, item, field, size)?),
 		None => Answer::None,
-	}
+	})
 }
 
-fn many<'a>(schema: &Schema, items: impl Iterator<Item = Item<'a>>, field: &MetaField) -> Answer {
-	Answer::Many(items.map(|item| node(schema, item, field)).collect())
+fn many<'a>(
+	schema: &Schema,
+	items: impl Iterator<Item = Item<'a>>,
+	field: &MetaField,
+	size: &mut AnswerSize,
+) -> Result<Answer, ReadStop> {
+	Ok(Answer::Many(items.map(|item| node(schema, item, field, size)).collect::<Result<_, _>>()?))
 }
 
-fn node(schema: &Schema, item: Item<'_>, field: &MetaField) -> Node {
-	let fields = field.fields.iter().map(|inner| {
+fn node(schema: &Schema, item: Item<'_>, field: &MetaField, size: &mut AnswerSize) -> Result<Node, ReadStop> {
+	let mut fields = Vec::with_capacity(field.fields.len());
+	for inner in &field.fields {
 		let answer = match (inner.name.as_str(), item) {
 			("__typename", item) => text(type_name(item)),
-			(_, Item::Schema) => schema_field(schema, inner),
-			(_, Item::Named(entry)) => type_field(schema, entry, inner),
-			(_, Item::Part(part)) => part_field(schema, part, inner),
+			(_, Item::Schema) => schema_field(schema, inner, size)?,
+			(_, Item::Named(entry)) => type_field(schema, entry, inner, size)?,
+			(_, Item::Part(part)) => part_field(schema, part, inner, size)?,
 			(_, Item::Field(entry)) => match inner.name.as_str() {
-				"args" => inputs(schema, &entry.arguments, inner),
-				"type" => one(schema, Some(Item::Part(part_of(&entry.ty))), inner),
+				"args" => inputs(schema, &entry.arguments, inner, size)?,
+				"type" => one(schema, Some(Item::Part(part_of(&entry.ty))), inner, size)?,
 				_ => described(&entry.name, &entry.description, &entry.deprecated, inner),
 			},
 			(_, Item::Input(entry)) => match inner.name.as_str() {
-				"type" => one(schema, Some(Item::Part(part_of(&entry.ty))), inner),
+				"type" => one(schema, Some(Item::Part(part_of(&entry.ty))), inner, size)?,
 				"defaultValue" => optional(entry.value_by_default.as_ref().map(written).as_deref()),
 				_ => described(&entry.name, &entry.description, &entry.deprecated, inner),
 			},
@@ -77,7 +83,7 @@ fn node(schema: &Schema, item: Item<'_>, field: &MetaField) -> Node {
 				described(&entry.name, &entry.description, &entry.deprecated, inner)
 			}
 			(_, Item::Directive(entry)) => match inner.name.as_str() {
-				"args" => inputs(schema, &entry.arguments, inner),
+				"args" => inputs(schema, &entry.arguments, inner, size)?,
 				"isRepeatable" => Answer::Value(Value::Bool(entry.repeatable)),
 				"locations" => {
 					let names = entry.locations.iter().map(|location| location_name(*location));
@@ -88,11 +94,11 @@ fn node(schema: &Schema, item: Item<'_>, field: &MetaField) -> Node {
 				_ => described(&entry.name, &entry.description, &entry.deprecated, inner),
 			},
 		};
-		(inner.key.clone(), answer)
-	});
-	Node {
-		fields: fields.collect(),
+		fields.push(size.field(&inner.key, answer)?);
 	}
+	Ok(Node {
+		fields,
+	})
 }
 
 fn type_name(item: Item<'_>) -> &'static str {
@@ -106,26 +112,32 @@ fn type_name(item: Item<'_>) -> &'static str {
 	}
 }
 
-fn schema_field(schema: &Schema, field: &MetaField) -> Answer {
+fn schema_field(schema: &Schema, field: &MetaField, size: &mut AnswerSize) -> Result<Answer, ReadStop> {
 	let system = schema.system();
-	let root = |name: &Option<String>| one(schema, name.as_ref().and_then(|name| self::named(schema, name)), field);
-	match field.name.as_str() {
+	let root = |name: &Option<String>, size: &mut AnswerSize| {
+		one(schema, name.as_ref().and_then(|name| self::named(schema, name)), field, size)
+	};
+	Ok(match field.name.as_str() {
 		"description" => optional(system.description.as_deref()),
-		"types" => many(schema, system.types.iter().map(Item::Named), field),
-		"queryType" => root(&system.query),
-		"mutationType" => root(&system.mutation),
-		"subscriptionType" => root(&system.subscription),
+		"types" => many(schema, system.types.iter().map(Item::Named), field, size)?,
+		"queryType" => root(&system.query, size)?,
+		"mutationType" => root(&system.mutation, size)?,
+		"subscriptionType" => root(&system.subscription, size)?,
 		"directives" => {
 			let shown = system.directives.iter().filter(|entry| shows(&entry.deprecated, field));
-			many(schema, shown.map(Item::Directive), field)
+			many(schema, shown.map(Item::Directive), field, size)?
 		}
 		name => unreachable!("'__Schema' has no field '{name}'"),
-	}
+	})
 }
 
-fn type_field(schema: &Schema, entry: &TypeEntry, field: &MetaField) -> Answer {
-	let names = |names: &[String]| many(schema, names.iter().filter_map(|name| named(schema, name)), field);
-	match (field.name.as_str(), &entry.kind) {
+fn type_field(
+	schema: &Schema,
+	entry: &TypeEntry,
+	field: &MetaField,
+	size: &mut AnswerSize,
+) -> Result<Answer, ReadStop> {
+	Ok(match (field.name.as_str(), &entry.kind) {
 		("kind", kind) => text(kind_name(kind)),
 		("name", _) => text(&entry.name),
 		("description", _) => optional(entry.description.as_deref()),
@@ -149,7 +161,7 @@ fn type_field(schema: &Schema, entry: &TypeEntry, field: &MetaField) -> Answer {
 			let shown = fields.iter().filter(|entry| {
 				entry.origin != FieldOrigin::Ambiguous && shows(&entry.deprecated, field)
 			});
-			many(schema, shown.map(Item::Field), field)
+			many(schema, shown.map(Item::Field), field, size)?
 		}
 		(
 			"interfaces",
@@ -161,7 +173,7 @@ fn type_field(schema: &Schema, entry: &TypeEntry, field: &MetaField) -> Answer {
 				implements,
 				..
 			},
-		) => names(implements),
+		) => many(schema, implements.iter().filter_map(|name| named(schema, name)), field, size)?,
 		(
 			"possibleTypes",
 			TypeShape::Interface {
@@ -173,7 +185,7 @@ fn type_field(schema: &Schema, entry: &TypeEntry, field: &MetaField) -> Answer {
 		) => {
 			let id = schema.find(&entry.name).expect("the type is part of the schema");
 			let possible = schema.possible_types(id);
-			many(schema, possible.iter().map(|id| Item::Named(schema.entry(*id))), field)
+			many(schema, possible.iter().map(|id| Item::Named(schema.entry(*id))), field, size)?
 		}
 		(
 			"enumValues",
@@ -182,7 +194,7 @@ fn type_field(schema: &Schema, entry: &TypeEntry, field: &MetaField) -> Answer {
 			},
 		) => {
 			let shown = values.iter().filter(|entry| shows(&entry.deprecated, field));
-			many(schema, shown.map(Item::EnumValue), field)
+			many(schema, shown.map(Item::EnumValue), field, size)?
 		}
 		(
 			"inputFields",
@@ -190,7 +202,7 @@ fn type_field(schema: &Schema, entry: &TypeEntry, field: &MetaField) -> Answer {
 				fields,
 				..
 			},
-		) => inputs(schema, fields, field),
+		) => inputs(schema, fields, field, size)?,
 		(
 			"isOneOf",
 			TypeShape::InputObject {
@@ -199,7 +211,7 @@ fn type_field(schema: &Schema, entry: &TypeEntry, field: &MetaField) -> Answer {
 			},
 		) => Answer::Value(Value::Bool(*one_of)),
 		_ => Answer::None,
-	}
+	})
 }
 
 fn part_of(ty: &Type) -> TypePart<'_> {
@@ -210,7 +222,12 @@ fn part_of(ty: &Type) -> TypePart<'_> {
 	}
 }
 
-fn part_field(schema: &Schema, part: TypePart<'_>, field: &MetaField) -> Answer {
+fn part_field(
+	schema: &Schema,
+	part: TypePart<'_>,
+	field: &MetaField,
+	size: &mut AnswerSize,
+) -> Result<Answer, ReadStop> {
 	let is_list = part.depth < part.ty.lists_nullable.len();
 	let nullable = part.ty.lists_nullable.get(part.depth).copied().unwrap_or(part.ty.nullable);
 	let (kind, inner) = if !nullable && !part.required {
@@ -228,17 +245,22 @@ fn part_field(schema: &Schema, part: TypePart<'_>, field: &MetaField) -> Answer 
 		("LIST", inner)
 	} else {
 		let id = schema.find(&part.ty.name.0).expect("a field uses only known types");
-		return type_field(schema, schema.entry(id), field);
+		return type_field(schema, schema.entry(id), field, size);
 	};
-	match field.name.as_str() {
+	Ok(match field.name.as_str() {
 		"kind" => text(kind),
-		"ofType" => one(schema, Some(Item::Part(inner)), field),
+		"ofType" => one(schema, Some(Item::Part(inner)), field, size)?,
 		_ => Answer::None,
-	}
+	})
 }
 
-fn inputs(schema: &Schema, inputs: &[InputEntry], field: &MetaField) -> Answer {
-	many(schema, inputs.iter().filter(|entry| shows(&entry.deprecated, field)).map(Item::Input), field)
+fn inputs(
+	schema: &Schema,
+	inputs: &[InputEntry],
+	field: &MetaField,
+	size: &mut AnswerSize,
+) -> Result<Answer, ReadStop> {
+	many(schema, inputs.iter().filter(|entry| shows(&entry.deprecated, field)).map(Item::Input), field, size)
 }
 
 fn shows(deprecated: &Option<String>, field: &MetaField) -> bool {

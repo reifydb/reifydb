@@ -96,7 +96,8 @@ impl Compiler {
 		tx: &mut Transaction<'_>,
 	) -> Result<LogicalPlan, ValueError> {
 		let view_ns_segments: Vec<&str> = ast.view.namespace.iter().map(|n| n.text()).collect();
-		let mut columns = self.compile_view_columns(ast.columns, &view_ns_segments, tx)?;
+		let mut columns =
+			self.compile_view_columns(ast.columns, &view_ns_segments, CatalogObjectKind::View, tx)?;
 
 		check_view_partition(&columns, &ast.storage_kind, &view_ns_segments)?;
 
@@ -161,11 +162,13 @@ impl Compiler {
 		&self,
 		ast_columns: Vec<AstColumnToCreate>,
 		view_ns_segments: &[&str],
+		owner: CatalogObjectKind,
 		tx: &mut Transaction<'_>,
 	) -> Result<Vec<ViewColumnToCreate>, ValueError> {
 		let mut columns: Vec<ViewColumnToCreate> = vec![];
 		for col in ast_columns.into_iter() {
 			reject_reserved_column_name(&col.name.to_owned())?;
+			self.refuse_enum_column(tx, &col, &owner)?;
 			let constraint = self.column_constraint(tx, &col.ty)?;
 
 			let name = col.name.to_owned();

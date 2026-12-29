@@ -36,7 +36,7 @@ use crate::{
 			columns::{ColumnPipeline, sumtype_variant_tags},
 			context::SeriesTarget,
 			input::DmlInput,
-			returning::{PreImage, image_rows, run_returning, same_shape_images},
+			returning::{PreImage, image_rows, run_returning, same_shape_images, series_tag},
 			series_insert::{
 				input::SeriesInput, keys::build_insert_series_query_context,
 				metadata::insert_series_result,
@@ -132,6 +132,10 @@ impl SeriesInsertWrite {
 		};
 		let cast = insert.cast_input(txn)?;
 		let prepared = insert.prepare(txn, &cast)?;
+		let tags: Vec<Option<u8>> = match &self.returning {
+			Some(_) => prepared.storage.iter().map(series_tag).collect(),
+			None => Vec::new(),
+		};
 		let series_rows = SeriesRows {
 			keys: prepared.storage,
 			partitions: &prepared.partitions,
@@ -148,7 +152,8 @@ impl SeriesInsertWrite {
 			return insert_series_result(namespace_name, &series.name, inserted_count);
 		};
 		let posts = same_shape_images(&shape, returned_rows);
-		let images = image_rows(&services.catalog, txn, &shape, &series.columns, posts, PreImage::Absent)?;
+		let images = image_rows(&services.catalog, txn, &shape, &series.columns, posts, PreImage::Absent)?
+			.with_series_tag(series, &tags)?;
 		let returning_context = txn.context();
 		let returning_statement = returning_context.statement;
 		run_returning(services, txn, symbols, returning_plan, images, self.caller, &returning_statement)

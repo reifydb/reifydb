@@ -11,7 +11,6 @@ use std::{
 	},
 };
 
-use axum::{serve, serve::Listener};
 use reifydb_model::{
 	error::CoreError,
 	interface::version::{ComponentType, HasVersion, SystemVersion},
@@ -21,7 +20,7 @@ use reifydb_runtime::{
 	sync::mutex::Mutex,
 };
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
-use reifydb_sub_server::accept::{PermittedStream, accept_admitted};
+use reifydb_sub_server::serve::{LimitedListener, serve_http};
 use reifydb_sub_subscription_ephemeral::poller::StoreBackedPoller;
 use reifydb_value::error::ValueError;
 use tokio::{
@@ -87,13 +86,11 @@ impl GraphqlSubsystem {
 		let listener = LimitedListener {
 			listener,
 			semaphore: Arc::new(Semaphore::new(state.state.connections_max().connections())),
+			client_wait_max: state.state.client_wait_max(),
+			name: "GraphQL server",
 		};
 		self.handle.spawn(async move {
-			let served = serve(listener, router(state))
-				.with_graceful_shutdown(async move {
-					shutdown_rx.await.ok();
-				})
-				.await;
+			let served = serve_http(listener, router(state), shutdown_rx).await;
 			running.store(false, Ordering::SeqCst);
 			let _ = stopped_tx.send(served);
 			info!("GraphQL server stopped");
@@ -163,24 +160,5 @@ impl Subsystem for GraphqlSubsystem {
 
 	fn as_any(&self) -> &dyn Any {
 		self
-	}
-}
-
-struct LimitedListener {
-	listener: TcpListener,
-	semaphore: Arc<Semaphore>,
-}
-
-impl Listener for LimitedListener {
-	type Io = PermittedStream;
-	type Addr = SocketAddr;
-
-	async fn accept(&mut self) -> (Self::Io, Self::Addr) {
-		let (stream, permit, peer) = accept_admitted(&self.listener, &self.semaphore, "GraphQL server").await;
-		(PermittedStream::new(stream, permit), peer)
-	}
-
-	fn local_addr(&self) -> io::Result<Self::Addr> {
-		self.listener.local_addr()
 	}
 }

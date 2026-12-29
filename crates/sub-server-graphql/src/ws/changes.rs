@@ -24,6 +24,7 @@ use crate::{
 		answered,
 		rows::{ReadRows, Reader, Table},
 		run_reads,
+		size::AnswerSize,
 	},
 	response::GraphqlError,
 };
@@ -52,7 +53,7 @@ pub fn read_changes(
 	let mut results = Vec::with_capacity(plan.reads.len());
 	results.push(Outcome::Rows(rows));
 	run_reads(&mut reader, &plan.reads, &mut results)?;
-	let node = build_level(plan, &results, &changes, &plan.fields);
+	let node = build_level(plan, &results, &changes, &plan.fields, &mut AnswerSize::new(limits.answer_bytes_max))?;
 	Ok(answered(reader, node))
 }
 
@@ -115,41 +116,61 @@ fn changes_of(commit: &StagedCommit) -> (Vec<Change>, ReadRows) {
 	(changes, rows)
 }
 
-fn build_level(plan: &SubscriptionPlan, results: &[Outcome], changes: &[Change], fields: &[SubscriptionField]) -> Node {
-	let build = |field: &SubscriptionField| {
+fn build_level(
+	plan: &SubscriptionPlan,
+	results: &[Outcome],
+	changes: &[Change],
+	fields: &[SubscriptionField],
+	size: &mut AnswerSize,
+) -> Result<Node, ReadStop> {
+	let mut build = |field: &SubscriptionField| {
 		let answer = match &field.source {
 			SubscriptionSource::Namespace(fields) => {
-				Answer::Namespace(build_level(plan, results, changes, fields))
+				Answer::Namespace(build_level(plan, results, changes, fields, size)?)
 			}
 			SubscriptionSource::Changes(fields) => {
-				let build = |change| build_change(plan, results, change, fields);
-				Answer::Many(changes.iter().map(build).collect())
+				let build = |change| build_change(plan, results, change, fields, size);
+				Answer::Many(changes.iter().map(build).collect::<Result<_, _>>()?)
 			}
 			SubscriptionSource::TypeName(name) => Answer::Value(Value::Utf8(name.clone())),
 		};
-		(field.key.clone(), answer)
+		size.field(&field.key, answer)
 	};
-	Node {
-		fields: fields.iter().map(build).collect(),
+	let mut built = Vec::with_capacity(fields.len());
+	for field in fields {
+		built.push(build(field)?);
 	}
+	Ok(Node {
+		fields: built,
+	})
 }
 
-fn build_change(plan: &SubscriptionPlan, results: &[Outcome], change: &Change, fields: &[ChangeField]) -> Node {
-	let build = |field: &ChangeField| {
+fn build_change(
+	plan: &SubscriptionPlan,
+	results: &[Outcome],
+	change: &Change,
+	fields: &[ChangeField],
+	size: &mut AnswerSize,
+) -> Result<Node, ReadStop> {
+	let mut build = |field: &ChangeField| {
 		let answer = match (&field.source, change.row) {
 			(ChangeSource::Op, _) => Answer::Value(Value::Utf8(op_name(change.op).to_string())),
 			(ChangeSource::Id, _) => Answer::Value(Value::Utf8(change.id.to_string())),
 			(ChangeSource::Row(fields), Some(row)) => {
-				Answer::One(build_row(&plan.reads, results, 0, row, fields))
+				Answer::One(build_row(&plan.reads, results, 0, row, fields, size)?)
 			}
 			(ChangeSource::Row(_), None) => Answer::None,
 			(ChangeSource::TypeName(name), _) => Answer::Value(Value::Utf8(name.clone())),
 		};
-		(field.key.clone(), answer)
+		size.field(&field.key, answer)
 	};
-	Node {
-		fields: fields.iter().map(build).collect(),
+	let mut built = Vec::with_capacity(fields.len());
+	for field in fields {
+		built.push(build(field)?);
 	}
+	Ok(Node {
+		fields: built,
+	})
 }
 
 fn op_name(op: ChangeOp) -> &'static str {

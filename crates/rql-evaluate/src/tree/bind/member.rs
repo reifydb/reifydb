@@ -104,6 +104,13 @@ fn members_of(target: ValueType, items: &[Node]) -> Result<Members, ValueError> 
 	})
 }
 
+fn add_to_group(groups: &mut Vec<(ValueType, Vec<Node>)>, target: ValueType, item: Node) {
+	match groups.iter_mut().find(|(group, _)| *group == target) {
+		Some((_, items)) => items.push(item),
+		None => groups.push((target, vec![item])),
+	}
+}
+
 impl Binder<'_, '_> {
 	pub(crate) fn membership(&mut self, e: &InExpression) -> Result<Node, ValueError> {
 		if let Some(values) = self.list_values(&e.list)? {
@@ -172,49 +179,13 @@ impl Binder<'_, '_> {
 			let Some(constant) = plain_constant(node)? else {
 				return Ok(None);
 			};
-			match groups.iter_mut().find(|(group, _)| *group == target) {
-				Some((_, constants)) => constants.push(constant),
-				None => groups.push((target, vec![constant])),
-			}
+			add_to_group(&mut groups, target, constant);
 		}
 		if value_type.is_none() {
 			return Ok(Some(none_bool(name)?));
 		}
-		let field = bool_field(name, value.is_nullable() || has_none);
-		if groups.len() < 2 {
-			let members = match groups.pop() {
-				Some((target, constants)) => members_of(target, &constants)?,
-				None => Members::Never,
-			};
-			return Ok(Some(Node::new(
-				Kind::Member {
-					value: Box::new(value),
-					members,
-					has_none,
-					negated: e.negated,
-				},
-				field,
-			)?));
-		}
-		let mut tests = Vec::with_capacity(groups.len());
-		for (target, constants) in groups {
-			tests.push(Node::new(
-				Kind::Member {
-					value: Box::new(self.node(&e.value)?),
-					members: members_of(target, &constants)?,
-					has_none,
-					negated: false,
-				},
-				field.clone(),
-			)?);
-		}
-		Ok(Some(Node::new(
-			Kind::AnyOf {
-				tests,
-				negated: e.negated,
-			},
-			field,
-		)?))
+		let nullable = value.is_nullable();
+		Ok(Some(self.grouped_membership(e, value, groups, nullable, has_none)?))
 	}
 
 	fn list_values(&self, list: &Expression) -> Result<Option<Vec<Value>>, ValueError> {
@@ -258,8 +229,7 @@ impl Binder<'_, '_> {
 		let value_type = value.inner_type()?;
 		let mut nullable = value.is_nullable();
 		let mut has_none = false;
-		let mut target = None;
-		let mut columns = Vec::with_capacity(values.len());
+		let mut groups = Vec::new();
 		let mut enum_items = Vec::new();
 		for item in values {
 			let node = constant_of(name, item)?;
@@ -310,26 +280,65 @@ impl Binder<'_, '_> {
 				has_none = true;
 				continue;
 			}
-			if target.get_or_insert_with(|| item_target.clone()) != &item_target {
-				return Err(not_applicable(BinaryOp::Equal, value_type, item_type, e.fragment.clone())
-					.into());
-			}
 			nullable |= node.is_nullable();
-			columns.push(node);
+			add_to_group(&mut groups, item_target, node);
 		}
-		let members = match target {
-			_ if !enum_items.is_empty() => Members::EnumText(enum_items),
-			Some(target) => members_of(target, &columns)?,
-			None => Members::Never,
-		};
+		if enum_items.is_empty() {
+			return self.grouped_membership(e, value, groups, nullable, has_none);
+		}
 		Ok(Node::new(
 			Kind::Member {
 				value: Box::new(value),
-				members,
+				members: Members::EnumText(enum_items),
 				has_none,
 				negated: e.negated,
 			},
 			bool_field(name, nullable || has_none),
+		)?)
+	}
+
+	fn grouped_membership(
+		&mut self,
+		e: &InExpression,
+		value: Node,
+		mut groups: Vec<(ValueType, Vec<Node>)>,
+		nullable: bool,
+		has_none: bool,
+	) -> Result<Node, ValueError> {
+		let field = bool_field(e.fragment.text(), nullable || has_none);
+		if groups.len() < 2 {
+			let members = match groups.pop() {
+				Some((target, items)) => members_of(target, &items)?,
+				None => Members::Never,
+			};
+			return Ok(Node::new(
+				Kind::Member {
+					value: Box::new(value),
+					members,
+					has_none,
+					negated: e.negated,
+				},
+				field,
+			)?);
+		}
+		let mut tests = Vec::with_capacity(groups.len());
+		for (target, items) in groups {
+			tests.push(Node::new(
+				Kind::Member {
+					value: Box::new(self.node(&e.value)?),
+					members: members_of(target, &items)?,
+					has_none,
+					negated: false,
+				},
+				field.clone(),
+			)?);
+		}
+		Ok(Node::new(
+			Kind::AnyOf {
+				tests,
+				negated: e.negated,
+			},
+			field,
 		)?)
 	}
 

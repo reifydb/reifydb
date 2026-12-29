@@ -11,7 +11,6 @@ use std::{
 	},
 };
 
-use axum::{serve, serve::Listener};
 use reifydb_model::{
 	error::CoreError,
 	interface::version::{ComponentType, HasVersion, SystemVersion},
@@ -22,7 +21,7 @@ use reifydb_runtime::{
 };
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
 use reifydb_sub_server::{
-	accept::{PermittedStream, accept_admitted},
+	serve::{LimitedListener, serve_http},
 	state::AppState,
 };
 use reifydb_value::error::ValueError;
@@ -137,11 +136,16 @@ impl HttpSubsystem {
 		let (shutdown_tx, shutdown_rx) = oneshot::channel();
 		let (complete_tx, complete_rx) = oneshot::channel();
 		let server_state = HttpServerState::new(self.state.clone());
-		let semaphore = self.connection_semaphore.clone();
+		let listener = LimitedListener {
+			listener,
+			semaphore: self.connection_semaphore.clone(),
+			client_wait_max: self.state.client_wait_max(),
+			name: "HTTP server",
+		};
 		let running = self.running.clone();
 		self.handle.spawn(async move {
 			running.store(true, Ordering::SeqCst);
-			let served = serve_http(listener, server_state, semaphore, shutdown_rx, "HTTP server").await;
+			let served = serve_http(listener, router(server_state), shutdown_rx).await;
 			running.store(false, Ordering::SeqCst);
 			let _ = complete_tx.send(served);
 			info!("HTTP server stopped");
@@ -187,16 +191,14 @@ impl HttpSubsystem {
 		let admin_config = self.state.config().clone().admin_enabled(true);
 		let admin_app_state = self.state.clone_with_config(admin_config);
 		let admin_server_state = HttpServerState::new(admin_app_state);
-		let semaphore = self.connection_semaphore.clone();
+		let listener = LimitedListener {
+			listener,
+			semaphore: self.connection_semaphore.clone(),
+			client_wait_max: self.state.client_wait_max(),
+			name: "HTTP admin server",
+		};
 		self.handle.spawn(async move {
-			let served = serve_http(
-				listener,
-				admin_server_state,
-				semaphore,
-				admin_shutdown_rx,
-				"HTTP admin server",
-			)
-			.await;
+			let served = serve_http(listener, router(admin_server_state), admin_shutdown_rx).await;
 			let _ = admin_complete_tx.send(served);
 			info!("HTTP admin server stopped");
 		});
@@ -317,51 +319,4 @@ fn local_addr_or_err(listener: &TcpListener) -> Result<SocketAddr, ValueError> {
 		}
 		.into()
 	})
-}
-
-async fn serve_http(
-	listener: TcpListener,
-	server_state: HttpServerState,
-	semaphore: Arc<Semaphore>,
-	shutdown_rx: oneshot::Receiver<()>,
-	name: &'static str,
-) -> io::Result<()> {
-	let app = router(server_state);
-	let listener = LimitedListener::new(listener, semaphore, name);
-	serve(listener, app)
-		.with_graceful_shutdown(async move {
-			shutdown_rx.await.ok();
-			info!("{} received shutdown signal", name);
-		})
-		.await
-}
-
-pub struct LimitedListener {
-	listener: TcpListener,
-	semaphore: Arc<Semaphore>,
-	name: &'static str,
-}
-
-impl LimitedListener {
-	pub fn new(listener: TcpListener, semaphore: Arc<Semaphore>, name: &'static str) -> Self {
-		Self {
-			listener,
-			semaphore,
-			name,
-		}
-	}
-}
-
-impl Listener for LimitedListener {
-	type Io = PermittedStream;
-	type Addr = SocketAddr;
-
-	async fn accept(&mut self) -> (Self::Io, Self::Addr) {
-		let (stream, permit, peer) = accept_admitted(&self.listener, &self.semaphore, self.name).await;
-		(PermittedStream::new(stream, permit), peer)
-	}
-
-	fn local_addr(&self) -> io::Result<Self::Addr> {
-		self.listener.local_addr()
-	}
 }

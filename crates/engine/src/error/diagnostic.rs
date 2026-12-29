@@ -107,6 +107,25 @@ impl IntoDiagnostic for EngineError {
 				cause: None,
 				operator_chain: None,
 			},
+			EngineError::SeriesTagRequired {
+				fragment,
+				series,
+				sumtype,
+			} => Diagnostic {
+				code: "CONSTRAINT_007".to_string(),
+				rql: None,
+				message: format!(
+					"Cannot insert into series {} without a tag. Every row needs a variant of {}.",
+					series, sumtype
+				),
+				column: None,
+				fragment,
+				label: Some("constraint violation".to_string()),
+				help: Some(format!("Set `tag` to the name of a variant of {}.", sumtype)),
+				notes: vec![],
+				cause: None,
+				operator_chain: None,
+			},
 			EngineError::UnknownCallable {
 				name,
 				fragment,

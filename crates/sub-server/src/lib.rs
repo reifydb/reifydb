@@ -20,5 +20,7 @@ pub mod interceptor;
 pub mod login;
 pub mod response;
 pub mod rql_length;
+#[cfg(not(reifydb_single_threaded))]
+pub mod serve;
 pub mod state;
 pub mod wire;

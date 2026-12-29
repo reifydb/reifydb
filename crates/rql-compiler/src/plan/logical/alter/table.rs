@@ -50,7 +50,7 @@ impl Compiler {
 	pub(crate) fn compile_alter_table(
 		&self,
 		ast: AstAlterTable,
-		_tx: &mut Transaction<'_>,
+		tx: &mut Transaction<'_>,
 	) -> Result<LogicalPlan, ValueError> {
 		let table = ast.table;
 
@@ -59,6 +59,7 @@ impl Compiler {
 				column,
 			} => {
 				reject_reserved_column_name(&column.name.to_owned())?;
+				self.refuse_enum_on_existing_table(tx, &column)?;
 				let constraint = convert_data_type_with_constraints(&column.ty)?;
 
 				let mut auto_increment = false;

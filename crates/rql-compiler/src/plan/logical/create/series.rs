@@ -40,6 +40,7 @@ impl Compiler {
 
 		for col in ast.columns.into_iter() {
 			reject_reserved_column_name(&col.name.to_owned())?;
+			self.refuse_enum_column(tx, &col, &CatalogObjectKind::Series)?;
 			let constraint = self.column_constraint(tx, &col.ty)?;
 
 			let name = col.name.to_owned();

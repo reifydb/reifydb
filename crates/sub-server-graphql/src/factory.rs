@@ -36,6 +36,7 @@ const POLL_BATCH_SIZE: usize = 100;
 pub struct GraphqlConfigurator {
 	pub(crate) bind_addr: Option<String>,
 	pub(crate) connections_max: Connections,
+	pub(crate) client_wait_max: Duration,
 	pub(crate) query_timeout: Duration,
 	pub(crate) limits: GraphqlLimits,
 	pub(crate) graphiql: bool,
@@ -54,6 +55,7 @@ impl GraphqlConfigurator {
 		Self {
 			bind_addr: None,
 			connections_max: Connections::new(10_000),
+			client_wait_max: Duration::from_seconds(30).unwrap(),
 			query_timeout: Duration::from_seconds(30).unwrap(),
 			limits: GraphqlLimits::default(),
 			graphiql: false,
@@ -69,6 +71,11 @@ impl GraphqlConfigurator {
 
 	pub fn connections_max(mut self, max: Connections) -> Self {
 		self.connections_max = max;
+		self
+	}
+
+	pub fn client_wait_max(mut self, max: Duration) -> Self {
+		self.client_wait_max = max;
 		self
 	}
 
@@ -94,6 +101,11 @@ impl GraphqlConfigurator {
 
 	pub fn rows_max(mut self, max: usize) -> Self {
 		self.limits.rows_max = max;
+		self
+	}
+
+	pub fn answer_bytes_max(mut self, max: usize) -> Self {
+		self.limits.answer_bytes_max = max;
 		self
 	}
 
@@ -152,6 +164,7 @@ impl SubsystemFactory for GraphqlSubsystemFactory {
 		let config = StateConfig::new()
 			.query_timeout(configured.query_timeout)
 			.connections_max(configured.connections_max)
+			.client_wait_max(configured.client_wait_max)
 			.keepalive_interval(configured.keepalive_interval);
 		let clock = ioc.resolve::<Clock>()?;
 		let (shutdown_tx, shutdown) = watch::channel(false);

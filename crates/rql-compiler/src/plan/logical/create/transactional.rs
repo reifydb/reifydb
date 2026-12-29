@@ -22,7 +22,7 @@ impl Compiler {
 		tx: &mut Transaction<'_>,
 	) -> Result<LogicalPlan, ValueError> {
 		let view_ns_segments: Vec<&str> = ast.view.namespace.iter().map(|n| n.text()).collect();
-		let columns = self.compile_view_columns(ast.columns, &view_ns_segments, tx)?;
+		let columns = self.compile_view_columns(ast.columns, &view_ns_segments, CatalogObjectKind::View, tx)?;
 
 		let partition_by: &[AstPartitionColumn] = match &ast.storage_kind {
 			AstViewStorageKind::Table {

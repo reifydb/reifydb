@@ -110,6 +110,22 @@ pub enum CatalogError {
 		fragment: Fragment,
 	},
 
+	#[error("column `{column}` has the enum type `{sumtype}`, which a {owner} does not support")]
+	EnumColumnUnsupported {
+		owner: CatalogObjectKind,
+		column: String,
+		sumtype: String,
+		optional: bool,
+		fragment: Fragment,
+	},
+
+	#[error("column `{column}` has the enum type `{sumtype}`, which cannot be added to an existing table")]
+	EnumColumnOnExistingTable {
+		column: String,
+		sumtype: String,
+		fragment: Fragment,
+	},
+
 	#[error("dictionary `{dictionary}` does not support type `{ty}`")]
 	DictionaryTypeUnsupported {
 		dictionary: String,

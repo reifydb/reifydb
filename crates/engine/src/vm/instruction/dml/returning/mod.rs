@@ -19,9 +19,11 @@ use reifydb_model::{
 		column::Column,
 		config::{ConfigKey, GetConfig},
 		dictionary::Dictionary,
+		series::Series,
 		table::Table,
 	},
 	internal_err, internal_error,
+	key::any::TaggedKey,
 };
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::query::QueryPlan;
@@ -31,8 +33,12 @@ use reifydb_value::{
 	error::ValueError,
 	params::Params,
 	value::{
-		Value, dictionary::DictionaryEntryId, identity::IdentityId, row_number::RowNumber,
-		system_columns::SystemColumn, value_type::field::FieldType,
+		Value,
+		dictionary::DictionaryEntryId,
+		identity::IdentityId,
+		row_number::RowNumber,
+		system_columns::SystemColumn,
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use smallvec::{SmallVec, smallvec};
@@ -175,10 +181,11 @@ impl ImageRows {
 		field_type: FieldType,
 		values: impl IntoIterator<Item = Value>,
 	) -> Result<Self, ValueError> {
-		let overlay = self
-			.layout
-			.columns()
-			.iter()
+		let posts = self.layout.columns();
+		let pres = self.pre.iter().flat_map(|pre| pre.columns());
+		let overlay = pres
+			.filter(|column| !posts.iter().any(|post| post.slot == column.slot))
+			.chain(posts)
 			.filter(|column| matches!(column.slot, RowSlot::Overlay(_)))
 			.count();
 		let mut columns = self.layout.columns().to_vec();
@@ -208,6 +215,40 @@ impl ImageRows {
 			pre: self.pre,
 			rows,
 		})
+	}
+}
+
+impl ImageRows {
+	pub(crate) fn with_series_tag(self, series: &Series, tags: &[Option<u8>]) -> Result<Self, ValueError> {
+		let Some(sumtype) = series.tag else {
+			return Ok(self);
+		};
+		if tags.len() != self.rows.len() {
+			return internal_err!("{} series tags for {} image rows", tags.len(), self.rows.len());
+		}
+		let field_type = FieldType {
+			sumtype: Some(sumtype),
+			..FieldType::from(ValueType::Uint8)
+		};
+		let tags = tags.iter().map(|tag| Value::Uint8(tag.unwrap_or(0)));
+		let mut images = self.with_column("tag", field_type, tags)?;
+		if let (Some(pre), Some(column)) = (&images.pre, images.layout.columns().last()) {
+			let mut columns = pre.columns().to_vec();
+			columns.push(LayoutColumn {
+				name: "tag_tag".to_string(),
+				..column.clone()
+			});
+			images.pre = Some(RowLayout::new(columns));
+		}
+		Ok(images)
+	}
+}
+
+pub(crate) fn series_tag(key: &TaggedKey) -> Option<u8> {
+	match key {
+		TaggedKey::SeriesRow(key) => key.variant_tag,
+		TaggedKey::PartitionedSeriesRow(key) => key.variant_tag,
+		_ => None,
 	}
 }
 

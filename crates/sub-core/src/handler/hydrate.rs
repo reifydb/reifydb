@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease};
 use reifydb_model::{common::CommitVersion, interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId};
+use reifydb_subscription::delivery::EphemeralSubscriptionDelivery;
 use reifydb_transaction::{multi::lease::VersionLeaseGuard, staged::StagedCommit};
 use reifydb_value::{
 	error::ValueError,
@@ -25,6 +26,8 @@ use crate::{
 	registry::{EphemeralSubscriptionRegistry, PromoteResult},
 	wire_sink::{ChangeDelivery, WireSink},
 };
+
+const ENDED_BY_THE_SERVER: &str = "ESUBS_";
 
 #[inline]
 #[allow(clippy::too_many_arguments)]
@@ -118,8 +121,17 @@ async fn run_ephemeral_subscription_hydrate<S: WireSink>(
 
 	let (version, batches, total): (CommitVersion, StagedCommit, Duration) = match hydrated {
 		Ok(t) => t,
-		Err(err) => {
+		Err(HydrateError::Engine(reason)) if reason.0.code.starts_with(ENDED_BY_THE_SERVER) => {
+			registry.terminate(&ephemeral_subscription_id, *reason.0);
 			abort_warming(ctx.engine(), registry, ephemeral_subscription_id).await?;
+			return Ok(Ok(()));
+		}
+		Err(err) => {
+			let is_open = registry.ephemeral_unsubscribe(ephemeral_subscription_id);
+			abort_warming(ctx.engine(), registry, ephemeral_subscription_id).await?;
+			if !is_open {
+				return Ok(Ok(()));
+			}
 			return Ok(Err(EphemeralSubscriptionHydrateError {
 				kind: EphemeralSubscriptionHydrateErrorKind::Failed(err),
 			}));

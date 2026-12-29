@@ -80,6 +80,7 @@ impl GraphqlActor {
 		let plan = plan_query(&schema, &document, operation, &request.variables, self.limits.plan)?;
 		let limits = ReadLimits {
 			rows_max: self.limits.rows_max,
+			answer_bytes_max: self.limits.answer_bytes_max,
 			deadline: Some(Deadline {
 				started,
 				budget: self.query_timeout,

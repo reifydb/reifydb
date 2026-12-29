@@ -182,6 +182,9 @@ impl From<ReadStop> for GraphqlResponse {
 		let outcome = match stop {
 			ReadStop::TooManyRows {
 				..
+			}
+			| ReadStop::AnswerTooLarge {
+				..
 			} => Outcome::Refused,
 			ReadStop::TimedOut => Outcome::TimedOut,
 			ReadStop::Unexpected {

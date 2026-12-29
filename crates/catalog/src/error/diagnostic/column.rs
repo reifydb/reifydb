@@ -370,3 +370,57 @@ pub(crate) fn table_alter_in_use(
 		operator_chain: None,
 	}
 }
+
+pub(crate) fn enum_column_unsupported(
+	owner: CatalogObjectKind,
+	column: String,
+	sumtype: String,
+	optional: bool,
+	fragment: Fragment,
+) -> Diagnostic {
+	let number = if optional {
+		"Option(uint8)"
+	} else {
+		"uint8"
+	};
+	let help = match owner {
+		CatalogObjectKind::Series => {
+			format!("a series holds one enum, declare it with `WITH {{ tag: {} }}`", sumtype)
+		}
+		CatalogObjectKind::Queue => format!("store the name of the variant, declare `{}: utf8`", column),
+		_ => format!("carry the enum as its number, declare `{}_tag: {}`", column, number),
+	};
+	Diagnostic {
+		code: "CA_156".to_string(),
+		rql: None,
+		message: format!(
+			"column `{}` has the enum type `{}`, which a {} does not support",
+			column, sumtype, owner
+		),
+		fragment,
+		label: Some("enum column not supported here".to_string()),
+		help: Some(help),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}
+
+pub(crate) fn enum_column_on_existing_table(column: String, sumtype: String, fragment: Fragment) -> Diagnostic {
+	Diagnostic {
+		code: "CA_157".to_string(),
+		rql: None,
+		message: format!(
+			"column `{}` has the enum type `{}`, which cannot be added to an existing table",
+			column, sumtype
+		),
+		fragment,
+		label: Some("enum column on an existing table".to_string()),
+		help: Some("create a new table with this column and copy the rows".to_string()),
+		column: None,
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}

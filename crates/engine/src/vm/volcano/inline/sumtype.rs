@@ -7,7 +7,7 @@ use reifydb_model::{
 	error::diagnostic::catalog::{enum_value_expected, sumtype_variant_not_found},
 	interface::{
 		catalog::sumtype::{Field, SumType, Variant},
-		resolved::object::ObjectColumns,
+		resolved::object::{ObjectColumns, ResolvedObject},
 	},
 };
 use reifydb_rql_compiler::expression::variant::{check_enum, declared_sumtype_id};
@@ -22,7 +22,7 @@ use reifydb_value::{
 	error::{ValueError, diagnostic::query::duplicate_field},
 	fragment::Fragment,
 	return_error,
-	value::{Value, sumtype::SumTypeId},
+	value::{Value, sumtype::SumTypeId, value_type::ValueType},
 };
 
 use crate::vm::volcano::{
@@ -101,8 +101,8 @@ pub(crate) fn expand_sumtype_none(
 	};
 	let sumtype = ctx.services.catalog.get_sumtype(txn, id)?;
 	let col_name = alias_expr.alias.0.text();
-	push_none_columns(expanded, col_name, &sumtype, &alias_expr.fragment);
-	mark_tag(marks, col_name, &sumtype);
+	push_none_columns(source, expanded, col_name, &sumtype, &alias_expr.fragment);
+	mark_tag(marks, source, col_name, &sumtype);
 	Ok(())
 }
 
@@ -120,7 +120,13 @@ fn keep_alias(expanded: &mut Vec<AliasExpression>, alias_expr: AliasExpression) 
 	Ok(())
 }
 
-fn push_none_columns(expanded: &mut Vec<AliasExpression>, column: &str, sumtype: &SumType, fragment: &Fragment) {
+fn push_none_columns(
+	source: Option<&ObjectColumns<'_>>,
+	expanded: &mut Vec<AliasExpression>,
+	column: &str,
+	sumtype: &SumType,
+	fragment: &Fragment,
+) {
 	let build_none = |column: String| AliasExpression {
 		alias: IdentExpression(Fragment::internal(column)),
 		expression: Box::new(Expression::Constant(ConstantExpression::None {
@@ -128,7 +134,7 @@ fn push_none_columns(expanded: &mut Vec<AliasExpression>, column: &str, sumtype:
 		})),
 		fragment: fragment.clone(),
 	};
-	expanded.push(build_none(format!("{column}_tag")));
+	expanded.push(build_none(tag_column(source, column)));
 	for variant in &sumtype.variants {
 		for field in &variant.fields {
 			expanded.push(build_none(format!(
@@ -192,7 +198,7 @@ impl AssignmentWriter<'_> {
 		if let Some(alias_expr) =
 			expand_enum_param(self.context, rx, object, alias_expr, self.expanded, self.marks)?
 		{
-			self.expanded.push(alias_expr);
+			expand_sumtype_none(self.context, rx, object, alias_expr, self.expanded, self.marks)?;
 		}
 		Ok(())
 	}
@@ -214,7 +220,7 @@ pub(crate) fn push_all_variant_columns(
 	let tag = sumtype.variants[variant].tag;
 	let alias = tag_alias(object, col_name, tag, fragment);
 	expanded.push(alias);
-	mark_tag(marks, col_name, sumtype);
+	mark_tag(marks, object, col_name, sumtype);
 	let mut columns = VariantColumns {
 		sumtype_column: col_name,
 		field_types,
@@ -276,14 +282,31 @@ fn build_alias(column: String, expression: Expression, fragment: &Fragment) -> A
 	}
 }
 
-fn mark_tag(marks: &mut HashMap<String, SumTypeId>, col_name: &str, sumtype: &SumType) {
-	marks.insert(format!("{col_name}_tag"), sumtype.id);
+fn mark_tag(
+	marks: &mut HashMap<String, SumTypeId>,
+	source: Option<&ObjectColumns<'_>>,
+	col_name: &str,
+	sumtype: &SumType,
+) {
+	marks.insert(tag_column(source, col_name), sumtype.id);
+}
+
+fn tag_column(source: Option<&ObjectColumns<'_>>, col_name: &str) -> String {
+	match source.map(|source| source.object()) {
+		Some(ResolvedObject::Series(_)) if col_name == "tag" => col_name.to_string(),
+		_ => format!("{col_name}_tag"),
+	}
 }
 
 fn tag_alias(source: Option<&ObjectColumns<'_>>, col_name: &str, tag: u8, fragment: &Fragment) -> AliasExpression {
-	let column = format!("{}_tag", col_name);
+	let column = tag_column(source, col_name);
 	let constant = tag_constant(tag);
-	let stored = cast_to_stored_type(source, &column, constant, fragment);
+	let stored = match source.map(|source| source.object()) {
+		Some(ResolvedObject::Series(_)) if column == col_name => {
+			cast_to(ValueType::Uint8, false, constant, fragment)
+		}
+		_ => cast_to_stored_type(source, &column, constant, fragment),
+	};
 	build_alias(column, stored, fragment)
 }
 
@@ -300,18 +323,25 @@ fn cast_to_stored_type(
 	fragment: &Fragment,
 ) -> Expression {
 	match source.and_then(|source| source.find(col_name)) {
-		Some(column) => Expression::Cast(CastExpression {
-			fragment: fragment.clone(),
-			expression: Box::new(expression),
-			to: TypeExpression {
-				fragment: Fragment::internal(column.constraint.get_type().to_string()),
-				ty: column.constraint.get_type(),
-				optional: column.constraint.is_optional(),
-				constraint: None,
-			},
-		}),
+		Some(column) => {
+			let constraint = &column.constraint;
+			cast_to(constraint.get_type(), constraint.is_optional(), expression, fragment)
+		}
 		None => expression,
 	}
+}
+
+fn cast_to(ty: ValueType, optional: bool, expression: Expression, fragment: &Fragment) -> Expression {
+	Expression::Cast(CastExpression {
+		fragment: fragment.clone(),
+		expression: Box::new(expression),
+		to: TypeExpression {
+			fragment: Fragment::internal(ty.to_string()),
+			ty,
+			optional,
+			constraint: None,
+		},
+	})
 }
 
 pub(crate) fn resolve_series_tag_name(

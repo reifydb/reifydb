@@ -172,14 +172,14 @@ impl SeriesInput<'_> {
 			}
 			None => None,
 		};
-		let mut resolver = self.tag.as_ref().map(VariantTags::new);
+		let mut resolver = self.tag.as_ref().map(|tag| VariantTags::new(&self.target.series.name, tag));
 		let mut cast = CastRows::default();
 		let mut tags = Vec::with_capacity(self.rows.len());
 		for row in self.rows {
 			self.pipeline.cast_row(row, slots, &mut cast)?;
 			tags.push(match (&mut resolver, tag_slot) {
 				(Some(resolver), Some(slot)) => Some(resolver.tag(row.value(slot))?),
-				(Some(_), None) => Some(0),
+				(Some(resolver), None) => Some(resolver.tag(Value::none())?),
 				(None, _) => None,
 			});
 		}

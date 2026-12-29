@@ -116,7 +116,7 @@ impl<'a> RowChecker<'a> {
 			checks,
 			key_index: checks.series.map(key_column_index).transpose()?,
 			populator: checks.find_populator(),
-			variant_tags: checks.sumtype.map(VariantTags::new),
+			variant_tags: checks.sumtype.map(|sumtype| VariantTags::new(checks.name, sumtype)),
 			tag_values: tags.into_iter(),
 			checked: Checked {
 				cast: CastRows::default(),
@@ -135,7 +135,7 @@ impl<'a> RowChecker<'a> {
 		};
 		self.check_columns(&row)?;
 		self.check_key(&row)?;
-		self.resolve_tag()?;
+		self.resolve_tag(index)?;
 		self.check_time(&row)?;
 		self.checked.cast.push(values, filled);
 		Ok(())
@@ -175,10 +175,12 @@ impl<'a> RowChecker<'a> {
 		Ok(())
 	}
 
-	fn resolve_tag(&mut self) -> Result<(), ValueError> {
+	fn resolve_tag(&mut self, row: usize) -> Result<(), ValueError> {
 		let value = self.tag_values.next();
 		self.checked.tags.push(match (&mut self.variant_tags, value) {
-			(Some(variant_tags), Some(value)) => Some(variant_tags.tag(value)?),
+			(Some(variant_tags), Some(value)) => Some(variant_tags
+				.tag(value)
+				.map_err(|error| with_row_note(error, self.checks.name, row))?),
 			_ => None,
 		});
 		Ok(())

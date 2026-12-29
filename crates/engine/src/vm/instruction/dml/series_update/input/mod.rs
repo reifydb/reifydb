@@ -97,6 +97,7 @@ pub(crate) struct UpdatedSeriesRows {
 	row_numbers: Vec<RowNumber>,
 	posts: Vec<EncodedBytes>,
 	pres: Vec<EncodedBytes>,
+	pub(crate) tags: Vec<Option<u8>>,
 }
 
 impl UpdatedSeriesRows {
@@ -350,6 +351,7 @@ impl UpdateInput<'_> {
 			row_numbers: rows.row_numbers,
 			posts,
 			pres: stamped.pres,
+			tags: rows.tags,
 		};
 		Ok(updated)
 	}

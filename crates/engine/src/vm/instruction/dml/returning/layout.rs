@@ -14,7 +14,9 @@ use reifydb_model::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{system_columns::SystemColumn, value_type::field::FieldType},
+	value::{
+		constraint::Constraint, sumtype::SumTypeId, system_columns::SystemColumn, value_type::field::FieldType,
+	},
 };
 
 use super::{Image, PreImage};
@@ -84,12 +86,20 @@ pub(crate) fn read_image_fields(
 			name: field.name.clone(),
 			field_type: FieldType {
 				optional: constraint.is_optional(),
+				sumtype: column.and_then(declared_sumtype),
 				..FieldType::from(constraint.get_type())
 			},
 			dictionary,
 		});
 	}
 	Ok(fields)
+}
+
+fn declared_sumtype(column: &Column) -> Option<SumTypeId> {
+	match column.constraint.constraint() {
+		Some(Constraint::SumType(id)) => Some(*id),
+		_ => None,
+	}
 }
 
 pub(crate) fn system_columns(posts: &[Image]) -> Result<Vec<SystemColumn>, ValueError> {

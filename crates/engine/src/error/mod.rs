@@ -43,6 +43,13 @@ pub enum EngineError {
 		column_type: ValueType,
 	},
 
+	#[error("Cannot insert into series {series} without a tag")]
+	SeriesTagRequired {
+		fragment: Fragment,
+		series: String,
+		sumtype: String,
+	},
+
 	#[error("Unknown callable: {name}")]
 	UnknownCallable {
 		name: String,

@@ -25,6 +25,7 @@ pub struct HttpConfigurator {
 	bind_addr: Option<String>,
 	admin_bind_addr: Option<String>,
 	connections_max: Connections,
+	client_wait_max: Duration,
 	query_timeout: Duration,
 	request_timeout: Duration,
 	claim_wait_max: Duration,
@@ -47,6 +48,7 @@ impl HttpConfigurator {
 			bind_addr: None,
 			admin_bind_addr: None,
 			connections_max: Connections::new(10_000),
+			client_wait_max: Duration::from_seconds(30).unwrap(),
 			query_timeout: Duration::from_seconds(30).unwrap(),
 			request_timeout: Duration::from_seconds(60).unwrap(),
 			claim_wait_max: Duration::from_seconds(60).unwrap(),
@@ -70,6 +72,11 @@ impl HttpConfigurator {
 
 	pub fn connections_max(mut self, max: Connections) -> Self {
 		self.connections_max = max;
+		self
+	}
+
+	pub fn client_wait_max(mut self, max: Duration) -> Self {
+		self.client_wait_max = max;
 		self
 	}
 
@@ -118,6 +125,7 @@ impl HttpConfigurator {
 			bind_addr: self.bind_addr,
 			admin_bind_addr: self.admin_bind_addr,
 			connections_max: self.connections_max,
+			client_wait_max: self.client_wait_max,
 			query_timeout: self.query_timeout,
 			request_timeout: self.request_timeout,
 			claim_wait_max: self.claim_wait_max,
@@ -137,6 +145,8 @@ pub struct HttpConfig {
 	pub admin_bind_addr: Option<String>,
 
 	pub connections_max: Connections,
+
+	pub client_wait_max: Duration,
 
 	pub query_timeout: Duration,
 
@@ -189,6 +199,7 @@ impl SubsystemFactory for HttpSubsystemFactory {
 			config.query_timeout,
 			config.request_timeout,
 			config.connections_max,
+			config.client_wait_max,
 			config.claim_wait_max,
 			config.claim_max_parked,
 			spawner,
@@ -247,6 +258,7 @@ impl HttpSubsystemFactory {
 		query_timeout: Duration,
 		request_timeout: Duration,
 		connections_max: Connections,
+		client_wait_max: Duration,
 		claim_wait_max: Duration,
 		claim_max_parked: usize,
 		spawner: ActorSpawner,
@@ -260,6 +272,7 @@ impl HttpSubsystemFactory {
 			.query_timeout(query_timeout)
 			.request_timeout(request_timeout)
 			.connections_max(connections_max)
+			.client_wait_max(client_wait_max)
 			.claim_wait_max(claim_wait_max)
 			.claim_max_parked(claim_max_parked);
 

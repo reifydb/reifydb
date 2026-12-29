@@ -2,9 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
-use reifydb_model::interface::catalog::{dictionary::Dictionary, property::ColumnPropertyKind};
+use reifydb_model::interface::catalog::{dictionary::Dictionary, property::ColumnPropertyKind, sumtype::SumTypeKind};
 use reifydb_rql_syntax::ast::{
-	ast::column::{AstColumnProperty, AstColumnToCreate},
+	ast::column::{AstColumnProperty, AstColumnToCreate, AstType},
 	identifier::MaybeQualifiedDictionaryIdentifier,
 };
 use reifydb_transaction::transaction::Transaction;
@@ -73,6 +73,66 @@ impl Compiler {
 			}
 		}
 		Ok(settings)
+	}
+
+	pub(crate) fn refuse_enum_column(
+		&self,
+		tx: &mut Transaction<'_>,
+		column: &AstColumnToCreate,
+		owner: &CatalogObjectKind,
+	) -> Result<(), ValueError> {
+		let Some(sumtype) = self.find_enum_type(tx, column)? else {
+			return Ok(());
+		};
+		Err(CatalogError::EnumColumnUnsupported {
+			owner: owner.clone(),
+			column: column.name.text().to_string(),
+			sumtype,
+			optional: matches!(column.ty, AstType::Optional(_)),
+			fragment: column.ty.name_fragment().to_owned(),
+		}
+		.into())
+	}
+
+	pub(crate) fn refuse_enum_on_existing_table(
+		&self,
+		tx: &mut Transaction<'_>,
+		column: &AstColumnToCreate,
+	) -> Result<(), ValueError> {
+		let Some(sumtype) = self.find_enum_type(tx, column)? else {
+			return Ok(());
+		};
+		Err(CatalogError::EnumColumnOnExistingTable {
+			column: column.name.text().to_string(),
+			sumtype,
+			fragment: column.ty.name_fragment().to_owned(),
+		}
+		.into())
+	}
+
+	fn find_enum_type(
+		&self,
+		tx: &mut Transaction<'_>,
+		column: &AstColumnToCreate,
+	) -> Result<Option<String>, ValueError> {
+		let ty = match &column.ty {
+			AstType::Optional(inner) => inner.as_ref(),
+			ty => ty,
+		};
+		let AstType::Qualified {
+			namespace,
+			name,
+		} = ty
+		else {
+			return Ok(None);
+		};
+		let Some(home) = self.catalog.find_namespace_by_segments(tx, &[namespace.text()])? else {
+			return Ok(None);
+		};
+		let sumtype = self.catalog.find_sumtype_by_name(tx, home.id(), name.text())?;
+		Ok(sumtype
+			.filter(|sumtype| sumtype.kind == SumTypeKind::Enum)
+			.map(|_| format!("{}::{}", namespace.text(), name.text())))
 	}
 
 	fn find_column_dictionary(

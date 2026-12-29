@@ -215,6 +215,7 @@ impl LiveSubscription {
 			let mut tx = engine.begin_query_at_version(lease, identity).map_err(without_data)?;
 			let limits = ReadLimits {
 				rows_max: state.limits.rows_max,
+				answer_bytes_max: state.limits.answer_bytes_max,
 				deadline: Some(Deadline {
 					started: state.state.clock().instant(),
 					budget: state.state.query_timeout(),

@@ -41,6 +41,7 @@ impl Compiler {
 
 		for col in ast.columns.into_iter() {
 			reject_reserved_column_name(&col.name.to_owned())?;
+			self.refuse_enum_column(tx, &col, &CatalogObjectKind::Queue)?;
 			let constraint = convert_data_type_with_constraints(&col.ty)?;
 
 			let name = col.name.to_owned();

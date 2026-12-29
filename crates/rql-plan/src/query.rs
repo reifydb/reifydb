@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_model::interface::resolved::object::ResolvedObject;
-use reifydb_rql_expression::{Expression, name::display_label};
+use reifydb_rql_expression::{Expression, constant::ConstantExpression, name::display_label};
 use reifydb_value::value::constraint::Constraint;
 
 use crate::nodes::{
@@ -138,6 +138,12 @@ pub fn extract_resolved_source(plan: &QueryPlan) -> Option<ResolvedObject> {
 			.as_ref()
 			.and_then(|p| extract_resolved_source(p))
 			.filter(|source| keeps_enum_columns(&node.map, source)),
+		QueryPlan::Patch(node) => node
+			.input
+			.as_ref()
+			.and_then(|p| extract_resolved_source(p))
+			.filter(|source| writes_enums_by_name(&node.assignments, source)),
+		QueryPlan::Extend(node) => node.input.as_ref().and_then(|p| extract_resolved_source(p)),
 		QueryPlan::Take(node) => extract_resolved_source(&node.input),
 		QueryPlan::Sort(node) => extract_resolved_source(&node.input),
 		_ => None,
@@ -155,6 +161,26 @@ fn keeps_enum_columns(map: &[Expression], source: &ResolvedObject) -> bool {
 		.iter()
 		.filter(|column| matches!(column.constraint.constraint(), Some(Constraint::SumType(_))))
 		.all(|tag| kept.get(tag.name.as_str()) == Some(&true))
+}
+
+fn writes_enums_by_name(assignments: &[Expression], source: &ResolvedObject) -> bool {
+	let is_enum = |label: &str| {
+		source.columns().iter().any(|column| {
+			matches!(column.constraint.constraint(), Some(Constraint::SumType(_)))
+				&& column.name.strip_suffix("_tag") == Some(label)
+		})
+	};
+	assignments.iter().all(|assignment| {
+		let Expression::Alias(alias) = assignment else {
+			return true;
+		};
+		!is_enum(alias.alias.0.text())
+			|| matches!(
+				alias.expression.as_ref(),
+				Expression::Constant(ConstantExpression::Text { .. } | ConstantExpression::None { .. })
+					| Expression::Parameter(_) | Expression::Variable(_)
+			)
+	})
 }
 
 fn reads_column(expr: &Expression, name: &str) -> bool {
