@@ -16,7 +16,6 @@ reifydb-build = { workspace = true }
 
 [features]
 default = []
-chaos = []
 scenario = []
 operator = ["dep:reifydb-routine-abi"]
 sdk = [
@@ -131,11 +130,6 @@ path = "tests/suite/main.rs"
 [[test]]
 name = "chaos_seed"
 path = "tests/chaos_seed.rs"
-
-[[test]]
-name = "sdk_chaos"
-path = "tests/sdk_chaos/main.rs"
-required-features = ["chaos"]
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

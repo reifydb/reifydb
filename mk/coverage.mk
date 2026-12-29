@@ -8,18 +8,10 @@
 #   make coverage-install                                    # one-time bootstrap
 #   make coverage                                            # whole workspace
 #   make coverage SUITE=store-multi                          # one crate
-#   make coverage-chaos SUITE=store-multi N=1000             # chaos, 1000 seeds
 #   make coverage-summary SUITE=store-multi
 #   make coverage-open
 #
-# N, FILTER, SEED and SUITE mean exactly what they mean in
-# mk/test-workspace-chaos.mk, and coverage-chaos reuses that file's test selection and
-# package list, so this file must be included after it. N is the per-workload
-# iteration count: each iteration draws its own seed, so raising N widens the
-# state space a single run explores. It is read at compile time and recompiles
-# the chaos crates.
-#
-# SUITE also scopes the report. Running only chaos tests leaves
+# SUITE scopes the report. Running the tests of one crate leaves
 # most of the workspace untouched, and those unhit crates would otherwise drown
 # the numbers for the crate under test, so every crate outside the selection is
 # filtered out of the report. The filter is built as the complement of the
@@ -29,8 +21,7 @@
 # A SUITE with no matching directory under crates/ is a hard error, because a
 # silently unmatched name filters out every real crate and reports nothing.
 #
-# `coverage` without SUITE covers the workspace; `coverage-chaos` without SUITE
-# takes the chaos crate list from mk/test-workspace-chaos.mk.
+# `coverage` without SUITE covers the workspace.
 #
 # Every llvm-cov invocation carries COVERAGE_PROFILE. The report step looks for
 # object files under the profile it is given, so a summary that omits the flag
@@ -58,7 +49,7 @@ COVERAGE_DROP_DIRS = $(filter-out $(COVERAGE_KEEP_DIRS),$(COVERAGE_ALL_DIRS))
 COVERAGE_DROP_RE = $(if $(COVERAGE_KEEP_DIRS),|crates/($(subst $(COVERAGE_SPACE),|,$(strip $(COVERAGE_DROP_DIRS))))/,)
 COVERAGE_IGNORE = --ignore-filename-regex '(^|/)(tests|benches|examples)/|/vendor/|/\.cargo/registry/$(COVERAGE_DROP_RE)'
 
-ifneq ($(filter coverage coverage-chaos coverage-summary,$(MAKECMDGOALS)),)
+ifneq ($(filter coverage coverage-summary,$(MAKECMDGOALS)),)
 COVERAGE_UNKNOWN := $(filter-out $(COVERAGE_ALL_DIRS),$(SUITE))
 ifneq ($(strip $(COVERAGE_UNKNOWN)),)
 $(error no crates/ directory for coverage suite: $(COVERAGE_UNKNOWN))
@@ -77,18 +68,6 @@ coverage:
 	cargo llvm-cov clean --workspace
 	cargo llvm-cov nextest $(COVERAGE_PROFILE) $(COV_SELECT) $(COVERAGE_IGNORE) \
 		--no-fail-fast --html $(CARGO_OFFLINE)
-	@echo "   report: $(COVERAGE_HTML)"
-
-.PHONY: coverage-chaos
-coverage-chaos: COV_PKGS = $(CHAOS_SELECTED)
-coverage-chaos:
-	@echo "📈 Chaos coverage (N=$(if $(ITERATIONS),$(ITERATIONS),32)$(if $(SEED), SEED=$(SEED),)$(if $(FILTER), FILTER=$(FILTER),))"
-	@echo "   packages: $(COV_PKGS)"
-	cargo llvm-cov clean --workspace
-	@$(if $(ITERATIONS),ITERATIONS=$(ITERATIONS),) $(if $(SEED),SEED=$(SEED),) \
-		cargo llvm-cov nextest $(COVERAGE_PROFILE) $(COV_SELECT) \
-		--features chaos -E '$(SELECT)' $(COVERAGE_IGNORE) \
-		--no-fail-fast --status-level fail --final-status-level fail --html $(CARGO_OFFLINE)
 	@echo "   report: $(COVERAGE_HTML)"
 
 .PHONY: coverage-summary

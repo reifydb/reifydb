@@ -70,14 +70,11 @@ help:
 	@printf "  %-25s %s\n" "test-sim" "Run deterministic simulation tests (../testsim)"
 	@printf "  %-25s %s\n" "test-chaos" "Run chaos mirror tests in ../testchaos (N= per workload, REPEAT=, SEED=, FILTER=, SUITE=)"
 	@printf "  %-25s %s\n" "test-fuzz" "Replay tracked fuzz crash files in ../testfuzz"
-	@printf "  %-25s %s\n" "test-workspace-chaos N=64" "Run workspace chaos tests (N= per workload, FILTER=, SEED=, SUITE=)"
-	@printf "  %-25s %s\n" "list-chaos" "List chaos tests (SUITE=, FILTER=)"
 	@echo ""
 	@echo "  📈 Coverage"
 	@echo "  ───────────────────────────────────────────────────────────────"
 	@printf "  %-25s %s\n" "coverage-install" "Install cargo-llvm-cov and llvm-tools-preview (one-time)"
 	@printf "  %-25s %s\n" "coverage" "Coverage for normal tests (SUITE=)"
-	@printf "  %-25s %s\n" "coverage-chaos N=1000" "Coverage for chaos tests (N=, FILTER=, SEED=, SUITE=)"
 	@printf "  %-25s %s\n" "coverage-summary" "Print the per-file coverage table (SUITE= to scope)"
 	@printf "  %-25s %s\n" "coverage-open" "Open the HTML coverage report"
 	@echo ""
@@ -165,7 +162,7 @@ LANES ?= 2
 
 .PHONY: all
 ifeq ($(LANES),1)
-all: pull-siblings precheck precheck-all build test-full-local test-chaos-ci test-crate-loom all-siblings push
+all: pull-siblings precheck precheck-all build test-full-local test-crate-loom all-siblings push
 else ifeq ($(LANES),2)
 all: pull-siblings format-check check-workspace check-code-quality precheck-all build
 	@./scripts/run-lanes.sh $(MAKE) lane-one lane-two
@@ -177,7 +174,7 @@ $(error LANES must be 1 or 2, got $(LANES))
 endif
 
 .PHONY: lane-one
-lane-one: test-workspace test-pkg-rust test-external test-chaos-ci test-crate-loom test-siblings
+lane-one: test-workspace test-pkg-rust test-external test-crate-loom test-siblings
 
 .PHONY: lane-two
 lane-two: test-fuzz test-pkg-typescript-run test-projects test-examples
@@ -217,10 +214,6 @@ precheck-all:
 		"$(MAKE) -C $(TEST_SIM_DIR) precheck-from-parent" \
 		"$(MAKE) -C $(TEST_REGRESSION_DIR) precheck-from-parent" \
 		"$(MAKE) -C $(TEST_FUZZ_DIR) precheck-from-parent"
-
-.PHONY: test-chaos-ci
-test-chaos-ci:
-	$(MAKE) test-workspace-chaos N=1
 
 .PHONY: pull-siblings
 pull-siblings:
@@ -369,7 +362,6 @@ include mk/test-pkg-typescript.mk
 include mk/test-wasm.mk
 include mk/test-projects.mk
 include mk/test-examples.mk
-include mk/test-workspace-chaos.mk
 include mk/test-chaos.mk
 include mk/coverage.mk
 include mk/mutants.mk

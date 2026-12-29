@@ -9,8 +9,7 @@
 # stopping at the first failure and reporting the iteration number.
 REPEAT ?= 1
 
-WORKSPACE_TEST_SET = --workspace --features "reifydb-testing/column $(foreach p,$(CHAOS_PACKAGES),$(p)/chaos)"
-CHAOS_BINARIES := binary(chaos) or binary(sdk_chaos)
+WORKSPACE_TEST_SET = --workspace --features "reifydb-testing/column"
 
 .PHONY: test-workspace
 test-workspace:
@@ -31,7 +30,7 @@ test-workspace:
 			exit $$rc; \
 		}; \
 		echo "🧪 Running workspace tests..."; \
-		MAKEFLAGS= cargo nextest run --cargo-profile $(PROFILE) $(if $(SUITE),-p reifydb-$(SUITE),$(WORKSPACE_TEST_SET) -E 'not ($(CHAOS_BINARIES))') --no-fail-fast --status-level fail --final-status-level fail $(CARGO_OFFLINE) || { \
+		MAKEFLAGS= cargo nextest run --cargo-profile $(PROFILE) $(if $(SUITE),-p reifydb-$(SUITE),$(WORKSPACE_TEST_SET)) --no-fail-fast --status-level fail --final-status-level fail $(CARGO_OFFLINE) || { \
 			rc=$$?; \
 			iter_end=$$(date +%s); \
 			total_end=$$(date +%s); \

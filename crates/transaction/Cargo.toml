@@ -14,7 +14,6 @@ doctest = false
 default = ["test-stress"]
 test-stress = []
 worker_pool = []
-chaos = []
 testing = ["reifydb-store-multi/testing"]
 
 [build-dependencies]

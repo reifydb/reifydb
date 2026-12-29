@@ -12,7 +12,6 @@ doctest = false
 
 [features]
 default = []
-chaos = []
 wasm = ["reifydb-flow-host/wasm"]
 
 [build-dependencies]
@@ -71,12 +70,3 @@ rand = { workspace = true }
 tempfile = { workspace = true }
 tracing-subscriber = { workspace = true }
 wat = { workspace = true }
-
-[[test]]
-name = "chaos"
-path = "tests/chaos/main.rs"
-
-[[test]]
-name = "chaos_regression"
-path = "tests/chaos_regression.rs"
-
