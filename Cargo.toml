@@ -325,7 +325,7 @@ reifydb-sub-subscription-ephemeral = { version = "0.10.6", path = "crates/sub-su
 reifydb-remote-proxy = { version = "0.10.6", path = "crates/remote-proxy" }
 reifydb-subscription = { version = "0.10.6", path = "crates/subscription" }
 reifydb-workspace-hack = { version = "0.10.6", path = "crates/workspace-hack" }
-reifydb-deps = { path = "pkg/rust/reifydb-deps" }
+reifydb-deps = { version = "0.10.6", path = "pkg/rust/reifydb-deps" }
 
 # External dependencies
 

@@ -1,6 +1,6 @@
 [package]
 name = "reifydb-deps"
-version = "0.0.0"
+version = "0.10.6"
 edition = "2024"
 license = "Apache-2.0"
 description = "Third-party dependencies of ReifyDB as one shared library for fast test rebuilds"
