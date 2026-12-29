@@ -9,7 +9,7 @@ use reifydb_codec::log::{
 	record::Record,
 	vote::State,
 };
-use reifydb_runtime::io::fs::{Create, Filesystem, Len, Mkdir, Open, OpenMut, ReadDir, Rename, SyncDir, Unlink};
+use reifydb_runtime::io::fs::{Create, Filesystem, Mkdir, Open, OpenMut, ReadDir, Rename, SyncDir, Unlink};
 use reifydb_value::{
 	byte_size::ByteSize,
 	clock::ClockNow,
@@ -255,15 +255,6 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 	pub fn seal(&mut self) -> Result<(), StoreLogError> {
 		self.index.seal(self.timestamps)?;
 		self.segment.seal()
-	}
-
-	pub fn bytes(&self) -> Result<ByteSize, StoreLogError> {
-		let mut total = ByteSize::from_bytes(self.segment.head().as_u64());
-		for base in &self.bases[..self.bases.len() - 1] {
-			let len = self.fs.open(&self.dir.join(log_name(*base)))?.len()?;
-			total = total.saturating_add(ByteSize::from_bytes(len));
-		}
-		Ok(total)
 	}
 
 	pub fn detach_below(&mut self, ceiling: LogIndex, pinned: Option<LogVersion>) -> Vec<LogVersion> {

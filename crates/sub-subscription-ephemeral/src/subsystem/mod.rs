@@ -80,10 +80,7 @@ use crate::{
 const EPHEMERAL_SUBSCRIPTION_READER: &str = "ephemeral_subscription";
 
 fn released_lsn(wal: &CommitWal) -> Lsn {
-	let cursors = wal.cursors().unwrap_or_else(|err| {
-		panic!("commit log cursors could not be read for the subscription reader: {err}")
-	});
-	cursors.appended.unwrap_or(Lsn::new(0))
+	wal.appended().unwrap_or(Lsn::new(0))
 }
 
 pub struct EphemeralSubscriptionSubsystem {

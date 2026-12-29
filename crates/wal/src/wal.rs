@@ -116,6 +116,10 @@ impl<T, L> Wal<T, L> {
 	pub(crate) fn durable_mark(&self) -> Option<Lsn> {
 		self.0.progress.lock().durable
 	}
+
+	pub fn appended(&self) -> Option<Lsn> {
+		self.0.appender.lock().last
+	}
 }
 
 impl<T, L: Mark> Wal<T, L> {
@@ -186,19 +190,9 @@ impl<T, L: Reclaim + Mark> Wal<T, L> {
 	}
 }
 
-impl<T: Body, L: ReadFrom + Reclaim> Wal<T, L> {
+impl<T: Body, L: ReadFrom> Wal<T, L> {
 	pub fn replay(&self, from: Lsn) -> Result<Replay<'_, T, L>, WalError> {
-		let oldest = self.0.device.start()?.and_then(Lsn::from_version);
-		let at = match oldest {
-			Some(oldest) if from < oldest => {
-				return Err(WalError::Purged {
-					requested: from,
-					oldest,
-				});
-			}
-			_ => from,
-		};
-		match self.0.device.read_from(at.into()) {
+		match self.0.device.read_from(from.into()) {
 			Ok(cursor) => Ok(Replay::new(cursor)),
 			Err(WalError::Log(StoreLogError::Purged {
 				oldest,

@@ -57,23 +57,11 @@ impl WalFloorCheckpoint for WalFloorCheckpointer {
 	}
 
 	fn durable_head(&self) -> Result<Option<Lsn>, ValueError> {
-		let cursors = self.wal.cursors().unwrap_or_else(|err| {
-			panic!(
-				"commit log durable head could not be read for the {} checkpoint: {err}",
-				self.floor.name()
-			)
-		});
-		Ok(cursors.durable)
+		Ok(self.wal.durable())
 	}
 
 	fn appended_head(&self) -> Result<Option<Lsn>, ValueError> {
-		let cursors = self.wal.cursors().unwrap_or_else(|err| {
-			panic!(
-				"commit log appended head could not be read for the {} checkpoint: {err}",
-				self.floor.name()
-			)
-		});
-		Ok(cursors.appended)
+		Ok(self.wal.appended())
 	}
 }
 
@@ -123,10 +111,7 @@ impl CommitFloor for WalCommitFloor {
 
 impl FloorTarget {
 	fn advance_to(&self, lsn: Lsn) {
-		let cursors = self.wal.cursors().unwrap_or_else(|err| {
-			panic!("commit log cursors could not be read for the {} log floor: {err}", self.floor.name())
-		});
-		let Some(target) = cursors.durable.map(|durable| durable.min(lsn)) else {
+		let Some(target) = self.wal.durable().map(|durable| durable.min(lsn)) else {
 			return;
 		};
 		if self.floor.position().is_some_and(|held| target <= held) {

@@ -265,7 +265,21 @@ where
 	}
 
 	pub fn bytes(&self, partition: u32) -> Result<ByteSize, StoreLogError> {
-		self.read(partition, |found| found.bytes())?
+		let dir = self.dir_of(partition)?;
+		let (head, old) = self.read(partition, |found| {
+			let bases = found.bases();
+			(found.segment().head(), bases[..bases.len() - 1].to_vec())
+		})?;
+		let mut total = ByteSize::from_bytes(head.as_u64());
+		for base in old {
+			let len = match self.fs.open(&dir.join(log_name(base))) {
+				Ok(file) => file.len()?,
+				Err(FsError::NotFound(_)) => continue,
+				Err(error) => return Err(error.into()),
+			};
+			total = total.saturating_add(ByteSize::from_bytes(len));
+		}
+		Ok(total)
 	}
 
 	pub fn read<R>(&self, partition: u32, act: impl FnOnce(&Partition<F, C>) -> R) -> Result<R, StoreLogError> {
