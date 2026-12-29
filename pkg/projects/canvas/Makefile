@@ -11,9 +11,17 @@ help:
 	@echo "make web              Start the vite dev server"
 	@echo "make test             Test the backend, build the bridge, run all web tests"
 
+ifdef WORKSPACE_TEST_SET
+BACKEND_TEST := cargo nextest run --cargo-profile gate $(WORKSPACE_TEST_SET) -E 'package($(PKG))'
+BRIDGE_BUILD := cargo build --profile gate -p reifydb-canvas-bridge -p reifydb-uptime-bridge
+else
+BACKEND_TEST := cargo test --profile gate -p $(PKG)
+BRIDGE_BUILD := cargo build --profile gate -p reifydb-canvas-bridge
+endif
+
 test:
-	cargo test --profile gate -p $(PKG)
-	cargo build --profile gate -p reifydb-canvas-bridge
+	$(BACKEND_TEST)
+	$(BRIDGE_BUILD)
 	cd web && pnpm install --frozen-lockfile && pnpm test
 
 backend:

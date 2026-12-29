@@ -16,13 +16,13 @@ build-workspace:
 	@echo "🏗️ Building Rust workspace..."
 	@if [ -d "vendor" ]; then \
 		echo "Using vendored dependencies (offline mode)"; \
-		MAKEFLAGS= cargo build --profile $(PROFILE) --workspace --offline; \
 	else \
 		echo "Using network dependencies"; \
-		MAKEFLAGS= cargo build --profile $(PROFILE) --workspace; \
 	fi
-	@echo "🔍 Checking all-features compile..."
-	@MAKEFLAGS= cargo check --profile gate-check --workspace --all-features
+	@echo "🔍 Checking all-features compile alongside..."
+	@MAKEFLAGS= cargo check --profile gate-check --workspace --all-features $(CARGO_OFFLINE) & check=$$!; \
+	MAKEFLAGS= cargo build --profile $(PROFILE) --workspace $(CARGO_OFFLINE); build=$$?; \
+	wait $$check && exit $$build
 
 check:
 	@echo "🔍 Checking all features compile..."

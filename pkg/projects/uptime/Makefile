@@ -22,9 +22,17 @@ help:
 	@echo "Run 'make service' first, then 'make probe-a' and 'make probe-b' in"
 	@echo "separate terminals. Tokens are hardcoded to match PROBES in backend/src/main.rs."
 
+ifdef WORKSPACE_TEST_SET
+BACKEND_TEST := cargo nextest run --cargo-profile gate $(WORKSPACE_TEST_SET) -E 'package($(PKG))'
+BRIDGE_BUILD := cargo build --profile gate -p reifydb-canvas-bridge -p reifydb-uptime-bridge
+else
+BACKEND_TEST := cargo test --profile gate -p $(PKG)
+BRIDGE_BUILD := cargo build --profile gate -p reifydb-uptime-bridge
+endif
+
 test:
-	cargo test --profile gate -p $(PKG)
-	cargo build --profile gate -p reifydb-uptime-bridge
+	$(BACKEND_TEST)
+	$(BRIDGE_BUILD)
 	cd web && pnpm install --frozen-lockfile && pnpm test
 
 service:

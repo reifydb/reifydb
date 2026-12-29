@@ -12,7 +12,7 @@ test-projects:
 	@for dir in pkg/projects/*/; do \
 		if [ -f "$$dir/Makefile" ]; then \
 			echo "🧪 Running tests in $$dir..."; \
-			$(MAKE) -C "$$dir" test || exit 1; \
+			$(MAKE) -C "$$dir" test WORKSPACE_TEST_SET='$(WORKSPACE_TEST_SET)' || exit 1; \
 		fi; \
 	done
 	@echo "✅ All pkg/projects tests completed!"
