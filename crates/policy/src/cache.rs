@@ -99,7 +99,7 @@ impl PolicyCache {
 	}
 
 	pub fn clear(&self) {
-		self.0.lru.invalidate();
+		self.0.lru.clear();
 	}
 }
 

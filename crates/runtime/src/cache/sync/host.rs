@@ -159,10 +159,6 @@ where
 		}
 	}
 
-	pub fn invalidate(&self) {
-		self.cache.invalidate_all();
-	}
-
 	pub fn len(&self) -> usize {
 		self.cache.entry_count() as usize
 	}

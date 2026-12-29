@@ -156,9 +156,9 @@ impl PlanCache {
 	}
 
 	pub(crate) fn clear(&self) {
-		self.guards.invalidate();
-		self.plans.invalidate();
-		self.exact.invalidate();
+		self.guards.clear();
+		self.plans.clear();
+		self.exact.clear();
 	}
 }
 

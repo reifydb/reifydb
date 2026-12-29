@@ -98,10 +98,6 @@ where
 		self.inner.clear();
 	}
 
-	pub fn invalidate(&self) {
-		self.inner.invalidate();
-	}
-
 	pub fn len(&self) -> usize {
 		self.inner.len()
 	}
