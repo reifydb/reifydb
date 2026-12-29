@@ -164,6 +164,10 @@ where
 		inner.weight = 0;
 	}
 
+	pub fn invalidate(&self) {
+		self.clear();
+	}
+
 	pub fn len(&self) -> usize {
 		self.inner.lock().unwrap().map.len()
 	}

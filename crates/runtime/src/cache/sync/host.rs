@@ -149,10 +149,18 @@ where
 
 	pub fn clear(&self) {
 		self.cache.invalidate_all();
-		self.cache.run_pending_tasks();
-		while self.cache.entry_count() > 0 {
+		loop {
+			let before = self.cache.entry_count();
 			self.cache.run_pending_tasks();
+			let after = self.cache.entry_count();
+			if after == 0 || after >= before {
+				return;
+			}
 		}
+	}
+
+	pub fn invalidate(&self) {
+		self.cache.invalidate_all();
 	}
 
 	pub fn len(&self) -> usize {
