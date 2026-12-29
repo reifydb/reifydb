@@ -7,12 +7,15 @@ use std::{
 		Arc,
 		atomic::{AtomicBool, AtomicU8, Ordering},
 	},
-	thread::spawn,
+	thread::{sleep, spawn},
+	time::Duration,
 };
 
 use crate::sync::mutex::Mutex;
 
 const ROUNDS: u32 = 50;
+const WON_AT_LEAST: u32 = 45;
+const PARK_PAUSE: Duration = Duration::from_micros(20);
 const PARKED_BIT: u8 = 0b10;
 
 fn parked<T>(mutex: &Mutex<T>) -> bool {
@@ -42,6 +45,8 @@ fn bump_lets_the_parked_waiter_in_on_most_rounds_of_a_busy_holder() {
 		while !parked(&mutex) {
 			spin_loop();
 		}
+		// The pause must stay far under half a millisecond, otherwise the lock turns fair by itself.
+		sleep(PARK_PAUSE);
 		let before = *guard;
 		guard.bump();
 		if *guard > before {
@@ -52,7 +57,7 @@ fn bump_lets_the_parked_waiter_in_on_most_rounds_of_a_busy_holder() {
 	drop(guard);
 	waiter.join().expect("the waiter must not panic");
 
-	assert!(yielded >= ROUNDS / 2, "the waiter got in on {yielded} of {ROUNDS} rounds");
+	assert!(yielded >= WON_AT_LEAST, "the waiter got in on {yielded} of {ROUNDS} rounds");
 }
 
 #[test]
