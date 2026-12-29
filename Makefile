@@ -327,19 +327,22 @@ test:
 	@./scripts/check-leftover-test-databases.sh $(MAKE) --no-print-directory test-full
 else
 test: build
-	@./scripts/check-leftover-test-databases.sh ./scripts/run-lanes.sh $(MAKE) test-lane-one test-lane-two test-lane-three
+	@./scripts/check-leftover-test-databases.sh ./scripts/run-lanes.sh $(MAKE) test-lane-one test-lane-two test-lane-three test-lane-four
 	@$(MAKE) --no-print-directory sweep-auto
 	@echo "✅ All tests completed successfully!"
 endif
 
 .PHONY: test-lane-one
-test-lane-one: test-workspace test-sim test-pkg-rust test-examples test-suite test-crate
+test-lane-one: test-workspace test-sim test-pkg-rust test-examples test-suite
 
 .PHONY: test-lane-two
-test-lane-two: test-regression test-query test-graphql
+test-lane-two: test-regression test-query test-graphql test-crate
 
 .PHONY: test-lane-three
-test-lane-three: test-chaos test-external test-pkg-typescript-run test-projects test-fuzz
+test-lane-three: test-chaos test-external test-pkg-typescript-run
+
+.PHONY: test-lane-four
+test-lane-four: test-projects test-fuzz
 
 test-full: test-workspace test-sim test-pkg-rust test-examples test-suite test-crate test-regression test-query test-graphql test-chaos test-external test-pkg-typescript test-projects test-fuzz
 	@echo "✅ All tests completed successfully!"
