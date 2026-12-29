@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{
-	layout::RowLayout,
+	layout::{RowLayout, border_layout},
 	shape::{RowFamily, id::RowShapeId},
 	view::Row,
 };
@@ -27,8 +27,7 @@ use reifydb_model::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 };
-use reifydb_routine_abi::value_call::border_layout;
-use reifydb_testing::flow::rows::{row_values, sparse_rows_of};
+use reifydb_testing_base::rows::{row_values, sparse_rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{

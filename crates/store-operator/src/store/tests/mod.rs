@@ -48,7 +48,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::actor::system::TestingSystem;
 use reifydb_sqlite::SqliteTempPathGuard;
-use reifydb_testing::keyspace::state_key;
+use reifydb_testing_base::keyspace::state_key;
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128};
 use reifydb_wal::lsn::Lsn;
 

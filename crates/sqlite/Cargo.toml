@@ -30,4 +30,4 @@ rusqlite = { workspace = true, features = ["bundled"] }
 reifydb-workspace-hack = { workspace = true }
 
 [dev-dependencies]
-reifydb-testing = { workspace = true }
+reifydb-testing-base = { workspace = true }

@@ -3,7 +3,10 @@
 
 use std::{collections::HashMap, mem::take, sync::Arc};
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::{RowLayout, rows_layout},
+	view::Row,
+};
 use reifydb_flow::{
 	aggregate::{AggregateContext, SlotKind},
 	context::FlowContext,
@@ -26,7 +29,7 @@ use reifydb_model::{
 	metrics::heap::OperatorSample,
 	state::timer::StateStore,
 };
-use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
+use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{

@@ -8,7 +8,6 @@ repository.workspace = true
 publish = false
 
 [dev-dependencies]
-reifydb-routine-abi = { workspace = true }
 bs58 = { workspace = true }
 ed25519-dalek = { workspace = true }
 reifydb-codec = { workspace = true }

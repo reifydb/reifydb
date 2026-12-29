@@ -11,8 +11,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::frame::Frame;
-use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_codec::{frame::Frame, row::layout::rows_layout};
 use reifydb_testing::{auth::AuthResponseAssert, db::TestDb, prelude::*};
 use reifydb_value::{
 	error::ValueError,

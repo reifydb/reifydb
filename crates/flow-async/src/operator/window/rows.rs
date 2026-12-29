@@ -3,7 +3,10 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::{RowLayout, rows_layout},
+	view::Row,
+};
 use reifydb_flow_window::{
 	coord::ByDateTime,
 	driver::rows::{RetractRows, WindowColumns, WindowDiff, WindowRows},
@@ -13,7 +16,6 @@ use reifydb_model::{
 	interface::change::{Change, Diff},
 	internal_err,
 };
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
 	util::hash::Hash128,

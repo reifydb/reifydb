@@ -37,4 +37,4 @@ reifydb-workspace-hack = { workspace = true }
 [dev-dependencies]
 test_each_file = { workspace = true }
 reifydb-model = { workspace = true, features = ["testing"] }
-reifydb-testing = { workspace = true }
+reifydb-testing-base = { workspace = true }

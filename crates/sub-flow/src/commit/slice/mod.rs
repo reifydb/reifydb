@@ -8,7 +8,7 @@ use std::{collections::BTreeSet, iter::once, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_codec::row::{
-	layout::{RowLayout, names::NameLookup},
+	layout::{RowLayout, names::NameLookup, rows_layout},
 	view::{Row, RowSlot},
 };
 use reifydb_core::interface::{commit::CommitEntry, operator::FlowCheckpoint};
@@ -34,7 +34,6 @@ use reifydb_model::{
 	},
 	internal_err, internal_error,
 };
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_store_operator::api::Checkpoints;
 use reifydb_transaction::transaction::Transaction;

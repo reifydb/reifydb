@@ -15,7 +15,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{
 		bytes::{SHAPE_HEADER_SIZE, read_storage_time},
-		layout::{RowLayout, names::NameLookup},
+		layout::{RowLayout, names::NameLookup, rows_layout},
 		view::{Row, RowSlot},
 	},
 };
@@ -26,7 +26,7 @@ use reifydb_model::{
 		write::check_digest_write_type,
 	},
 };
-use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
+use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::{expression::context::EvalContext, stack::SymbolTable};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{

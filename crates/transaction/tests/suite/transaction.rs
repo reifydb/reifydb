@@ -52,7 +52,7 @@ use reifydb_runtime::{
 	version_epoch::VersionEpoch,
 };
 use reifydb_store_multi::MultiStore;
-use reifydb_testing::testscript::{
+use reifydb_testing_base::testscript::{
 	command::Command,
 	runner::{Runner, run_path},
 };

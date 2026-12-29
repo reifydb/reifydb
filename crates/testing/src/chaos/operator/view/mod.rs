@@ -4,11 +4,10 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout},
+	layout::{LayoutColumn, RowLayout, rows_layout},
 	view::Row,
 };
 use reifydb_model::interface::change::{Change, Diff};
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,

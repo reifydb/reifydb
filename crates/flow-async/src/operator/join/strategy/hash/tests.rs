@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{envelope::Envelope, layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	envelope::Envelope,
+	layout::{RowLayout, rows_layout},
+	view::Row,
+};
 use reifydb_model::interface::catalog::flow::OperatorId;
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::{
 	Value,

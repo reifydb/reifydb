@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
-	layout::RowLayout,
+	layout::{RowLayout, rows_layout},
 	operator::state::{decode, encode},
 	pod::EncodedPodRow,
 	ringbuffer::EncodedRingBufferRow,
@@ -11,7 +11,6 @@ use reifydb_codec::row::{
 	view::{Row, RowBase, RowSlot},
 };
 use reifydb_model::internal_error;
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, row_number::RowNumber, system_columns::SystemColumn, value_type::ValueType},

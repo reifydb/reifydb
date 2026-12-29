@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::{RowLayout, rows_layout},
+	view::Row,
+};
 use reifydb_flow::error::FlowOperatorError;
 use reifydb_model::{
 	interface::{catalog::flow::OperatorId, change::ChangeOrigin},
 	internal_err, internal_error,
 };
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, datetime::DateTime, row_number::RowNumber, system_columns::SystemColumn},

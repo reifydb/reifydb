@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_codec::row::layout::rows_layout;
+
 use super::*;
 
 fn h(v: u128) -> Hash128 {
@@ -72,7 +74,6 @@ use reifydb_model::{
 	metrics::heap::DropCounts,
 	state::timer::TimerKind,
 };
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
 use reifydb_testing::{

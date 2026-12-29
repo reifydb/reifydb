@@ -10,7 +10,7 @@ use std::{
 };
 
 use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout, names::NameLookup},
+	layout::{LayoutColumn, RowLayout, border_layout, names::NameLookup},
 	shape::RowFamily,
 	view::{Row, RowSlot},
 };
@@ -33,7 +33,7 @@ use reifydb_model::{
 	},
 	internal_err,
 };
-use reifydb_routine_abi::value_call::{border_layout, storage_value};
+use reifydb_routine_abi::value_call::storage_value;
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

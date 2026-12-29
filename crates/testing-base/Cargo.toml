@@ -1,0 +1,29 @@
+[package]
+name = "reifydb-testing-base"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Test helpers for ReifyDB that need neither the engine nor the database"
+
+[lib]
+doctest = false
+
+[build-dependencies]
+reifydb-build = { workspace = true }
+
+[dependencies]
+reifydb-codec = { workspace = true }
+reifydb-model = { workspace = true }
+reifydb-runtime = { workspace = true }
+reifydb-testing-macro = { workspace = true }
+reifydb-value = { workspace = true }
+rand = { workspace = true }
+smallvec = { workspace = true }
+tokio = { workspace = true }
+uuid = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
+reifydb-workspace-hack = { workspace = true }

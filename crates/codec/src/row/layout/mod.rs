@@ -255,5 +255,18 @@ impl<'layout> Iterator for UserColumns<'layout> {
 	}
 }
 
+pub fn border_layout(layout: &RowLayout) -> Result<RowLayout, ValueError> {
+	RowLayout::overlay(layout.columns().iter().map(|column| (column.name.clone(), column.field_type.clone())))
+}
+
+pub fn rows_layout(layout: &RowLayout, rows: &[Row]) -> Result<RowLayout, ValueError> {
+	let bare = rows.first().is_some_and(|row| row.bases().is_empty());
+	let slotted = layout.columns().iter().any(|column| !matches!(column.slot, RowSlot::Overlay(_)));
+	match bare && slotted {
+		true => border_layout(layout),
+		false => Ok(layout.clone()),
+	}
+}
+
 #[cfg(test)]
 mod tests;

@@ -4,7 +4,7 @@
 use std::{collections::HashMap, iter::once, mem};
 
 use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout, names::NameLookup},
+	layout::{LayoutColumn, RowLayout, names::NameLookup, rows_layout},
 	shape::RowFamily,
 	view::{Row, RowSlot},
 };
@@ -23,7 +23,6 @@ use reifydb_model::{
 	partition::layout::DecodeIds,
 	value::rows::resolved_values,
 };
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_rql_expression::{
 	AliasExpression, Expression,
 	identifier::ColumnIdentifier,

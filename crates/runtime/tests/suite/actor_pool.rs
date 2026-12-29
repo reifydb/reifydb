@@ -24,7 +24,7 @@ use reifydb_runtime::{
 	},
 	pool::PoolConfig,
 };
-use reifydb_testing::run::TestRuntimeConfig;
+use reifydb_testing_base::run::TestRuntimeConfig;
 
 const BACKLOG: usize = 200;
 

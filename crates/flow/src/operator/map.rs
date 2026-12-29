@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::{RowLayout, rows_layout},
+	view::Row,
+};
 use reifydb_model::{
 	interface::{
 		catalog::flow::OperatorId,
@@ -11,7 +14,7 @@ use reifydb_model::{
 	},
 	internal_err,
 };
-use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
+use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};

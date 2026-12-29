@@ -6,7 +6,7 @@ use std::{collections::HashSet, sync::Arc};
 use reifydb_codec::{
 	key::serializer::KeySerializer,
 	row::{
-		layout::{LayoutColumn, RowLayout},
+		layout::{LayoutColumn, RowLayout, rows_layout},
 		view::{Row, RowSlot},
 	},
 };
@@ -15,7 +15,6 @@ use reifydb_flow::{
 	operator::source::{decode_ids, decoded_type, dictionary_column},
 };
 use reifydb_model::{interface::catalog::dictionary::Dictionary, internal_err, value::key::extend_key};
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_rql_expression::Expression;
 use reifydb_value::{

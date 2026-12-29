@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{layout::RowLayout, shape::RowShapeField};
+use reifydb_codec::row::{
+	layout::{RowLayout, rows_layout},
+	shape::RowShapeField,
+};
 use reifydb_model::interface::change::Change;
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, diff_type::DiffType, row_number::RowNumber, value_type::ValueType},

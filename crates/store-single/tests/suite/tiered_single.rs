@@ -15,7 +15,7 @@ use reifydb_store_single::{
 	store::StandardSingleStore,
 	tier::commit::buffer::SingleCommitBufferTier,
 };
-use reifydb_testing::{tempdir::temp_dir, testscript::runner::run_path};
+use reifydb_testing_base::{tempdir::temp_dir, testscript::runner::run_path};
 use reifydb_value::error::ValueError;
 use reifydb_wal::lsn::Lsn;
 use test_each_file::test_each_path;

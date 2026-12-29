@@ -31,4 +31,3 @@ zstd = { workspace = true }
 reifydb-workspace-hack = { workspace = true }
 
 [dev-dependencies]
-reifydb-testing = { workspace = true, features = ["flow"] }

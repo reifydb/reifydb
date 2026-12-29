@@ -9,7 +9,10 @@ use std::{
 };
 
 use reifydb_catalog::{interceptor::CatalogCacheInterceptor, system::ids::vtable::TABLES};
-use reifydb_codec::{frame::Frame, row::layout::RowLayout};
+use reifydb_codec::{
+	frame::Frame,
+	row::layout::{RowLayout, rows_layout},
+};
 use reifydb_core::event::EventBus;
 #[cfg(feature = "testing")]
 use reifydb_flow::backfill::testing::{InstalledScanHooks, ScanHooks};
@@ -26,7 +29,6 @@ use reifydb_model::{
 	key::row::RowKey,
 	value::rows::typed_rows,
 };
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::context::transaction::TransactionContext;
 #[cfg(feature = "testing")]
 use reifydb_runtime::sync::mutex::Mutex;

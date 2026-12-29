@@ -2,11 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{
-	layout::{LayoutColumn, RowLayout},
+	layout::{LayoutColumn, RowLayout, rows_layout},
 	view::{Row, RowOverlayIndex, RowSlot},
 };
 use reifydb_model::value::rows::typed_column;
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{
@@ -17,8 +16,6 @@ use reifydb_value::{
 	},
 };
 use smallvec::SmallVec;
-
-use crate::sdk::laid::assert_declared_optional;
 
 pub fn layout_of(columns: &[(&str, TypeSpec)]) -> RowLayout {
 	RowLayout::overlay(columns.iter().map(|(name, type_spec)| {
@@ -229,4 +226,35 @@ fn decimal_arrow_type(value_type: &ValueType) -> String {
 		false => 256,
 	};
 	format!("Decimal{width}({}, {})", precision.value(), scale.value())
+}
+
+pub fn assert_declared_optional(layout: &RowLayout, rows: &[Row]) {
+	let layout = rows_layout(layout, rows).unwrap_or_else(|err| panic!("rows read through their layout: {err:?}"));
+	for column in layout.columns().iter().filter(|column| !column.name.starts_with('#')) {
+		if column.field_type.optional {
+			continue;
+		}
+		let value_type = &column.field_type.value_type;
+		for (index, row) in rows.iter().enumerate() {
+			if holds_slot(row, column.slot) && matches!(row.value(column.slot), Value::None { .. }) {
+				panic!("column {} is declared {value_type} but row {index} holds none", column.name);
+			}
+		}
+	}
+}
+
+fn holds_slot(row: &Row, slot: RowSlot) -> bool {
+	match slot {
+		RowSlot::Overlay(index) => usize::from(index) < row.overlay().len(),
+		RowSlot::Base {
+			base,
+			index,
+		} => row.bases()
+			.get(usize::from(base))
+			.is_some_and(|base| usize::from(index) < base.shape().field_count()),
+		RowSlot::Header {
+			base,
+			..
+		} => row.bases().get(usize::from(base)).is_some(),
+	}
 }

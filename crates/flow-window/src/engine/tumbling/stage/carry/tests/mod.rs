@@ -25,7 +25,7 @@ use reifydb_model::{
 		timer::{GroupSweep, ScannedCell, StateStore, TimerKind, TimerStore},
 	},
 };
-use reifydb_testing::per_key;
+use reifydb_testing_base::per_key;
 use reifydb_value::{
 	error::ValueError,
 	factory::time::millis,

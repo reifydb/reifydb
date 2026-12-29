@@ -18,7 +18,7 @@ use reifydb_model::{
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_store_commit::MultiVersionScope;
 use reifydb_store_multi::store::StandardMultiStore;
-use reifydb_testing::chaos::fuzz::pick;
+use reifydb_testing_base::chaos::fuzz::pick;
 use reifydb_value::util::cowvec::CowVec;
 
 use crate::{

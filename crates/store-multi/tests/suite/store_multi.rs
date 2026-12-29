@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use reifydb_store_commit::store::CommitStore;
-use reifydb_testing::testscript::runner::run_path;
+use reifydb_testing_base::testscript::runner::run_path;
 use test_each_file::test_each_path;
 
 use crate::common::Runner;

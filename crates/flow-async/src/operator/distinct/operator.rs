@@ -12,7 +12,7 @@ use indexmap::{IndexMap, IndexSet};
 use reifydb_codec::{
 	key::{decode_u64_asc, encode_u64_asc},
 	row::{
-		layout::RowLayout,
+		layout::{RowLayout, rows_layout},
 		operator::state::{OperatorState, decode},
 		pod::EncodedPodRow,
 		view::Row,
@@ -30,7 +30,7 @@ use reifydb_model::{
 	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, mask::KeyspaceMask},
 	metrics::heap::{DropCounts, OperatorSample},
 };
-use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
+use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};

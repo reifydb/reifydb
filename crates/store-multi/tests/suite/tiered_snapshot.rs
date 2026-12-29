@@ -15,7 +15,7 @@ use reifydb_store_multi::{
 	store::StandardMultiStore,
 	tier::{point::MultiPointConfig, range::MultiRangeConfig},
 };
-use reifydb_testing::{tempdir::temp_dir, testscript::runner::run_path};
+use reifydb_testing_base::{tempdir::temp_dir, testscript::runner::run_path};
 use test_each_file::test_each_path;
 
 use crate::common::{Runner, without_wal};

@@ -4,7 +4,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::{RowLayout, rows_layout},
+	view::Row,
+};
 use reifydb_model::{
 	interface::{
 		catalog::{
@@ -18,7 +21,6 @@ use reifydb_model::{
 };
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
-	value_call::rows_layout,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

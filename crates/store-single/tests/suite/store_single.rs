@@ -5,7 +5,7 @@ use std::path::Path;
 
 use common::Runner;
 use reifydb_store_single::tier::commit::buffer::SingleCommitBufferTier;
-use reifydb_testing::testscript::runner::run_path;
+use reifydb_testing_base::testscript::runner::run_path;
 use test_each_file::test_each_path;
 
 use super::common;

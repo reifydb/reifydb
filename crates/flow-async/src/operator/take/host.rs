@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::{RowLayout, rows_layout},
+	view::Row,
+};
 use reifydb_flow::operator::source::decode_change;
 use reifydb_model::{
 	interface::{
@@ -13,7 +16,6 @@ use reifydb_model::{
 	},
 	internal_err,
 };
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::error::ValueError;
 
 use crate::operator::{

@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, mem};
 
-use reifydb_codec::row::layout::RowLayout;
+use reifydb_codec::row::layout::{RowLayout, rows_layout};
 use reifydb_flow_window::timer::Timer;
 use reifydb_model::{
 	common::ChangeVersion,
@@ -15,7 +15,6 @@ use reifydb_model::{
 	internal_err,
 	metrics::heap::OperatorSample,
 };
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, datetime::DateTime, duration::Duration, system_columns::SystemColumn},

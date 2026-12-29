@@ -4,8 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_client::{Value, ValueType, WireFormat, WsClient};
-use reifydb_codec::frame::Frame;
-use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_codec::{frame::Frame, row::layout::rows_layout};
 use reifydb_value::{error::ValueError, value::value_type::type_spec::TypeSpec};
 use tokio::runtime::Runtime;
 

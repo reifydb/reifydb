@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, num::NonZeroU64, ops::Bound};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::interface::store::{RowLimit, WalkStep};
 use reifydb_model::key::operator::state::{GroupStateKey, KeyspaceId, group_key::GroupStateRange, mask::KeyspaceMask};
-use reifydb_testing::keyspace::suffix_bytes;
+use reifydb_testing_base::keyspace::suffix_bytes;
 
 use super::{
 	KEYSPACE, OP, all, body, encoded_order, flush, group, insert, per_group_pages, remove, row, seed_groups,

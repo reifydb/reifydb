@@ -43,7 +43,7 @@ moka = { workspace = true }
 rustls = { workspace = true }
 
 [dev-dependencies]
-reifydb-testing = { workspace = true }
+reifydb-testing-base = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

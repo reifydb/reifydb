@@ -6,7 +6,7 @@ use std::{collections::HashMap, iter::once, mem, sync::Arc};
 use reifydb_codec::{
 	frame::enum_names::name_enums,
 	row::{
-		layout::RowLayout,
+		layout::{RowLayout, rows_layout},
 		view::{Row, RowSlot},
 	},
 };
@@ -20,7 +20,6 @@ use reifydb_model::{
 	},
 	internal_err, internal_error,
 };
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::{
 	error::ValueError,

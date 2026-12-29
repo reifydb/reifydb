@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{ConfigKey, Frame, Value, value::value::duration::Duration};
-use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_codec::row::layout::rows_layout;
 use reifydb_testing::{db::TestDb, engine::AsEngine, prelude::*};
 use reifydb_value::error::ValueError;
 

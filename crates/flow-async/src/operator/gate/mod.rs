@@ -5,7 +5,10 @@ use std::{slice::from_ref, sync::Arc};
 
 use reifydb_codec::{
 	key::encode_u64_asc,
-	row::{layout::RowLayout, view::Row},
+	row::{
+		layout::{RowLayout, rows_layout},
+		view::Row,
+	},
 };
 use reifydb_flow::{context::FlowContext, operator::source::decode_change};
 use reifydb_flow_window::state_access::{get, remove, set};
@@ -22,7 +25,7 @@ use reifydb_model::{
 	},
 	metrics::heap::{HeapSize, OperatorSample},
 };
-use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
+use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::{expression::context::EvalContext, tree::row::RowExpr};
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};

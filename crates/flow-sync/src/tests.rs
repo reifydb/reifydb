@@ -44,7 +44,7 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
-use reifydb_testing::flow::rows::{layout_of, row_values, rows_of};
+use reifydb_testing_base::rows::{layout_of, row_values, rows_of};
 use reifydb_value::{
 	error::ValueError,
 	factory::time::at_millis,

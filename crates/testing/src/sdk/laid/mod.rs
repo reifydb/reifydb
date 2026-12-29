@@ -4,17 +4,13 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	row::{
-		layout::RowLayout,
-		view::{Row, RowSlot},
-	},
+	row::{layout::RowLayout, view::Row},
 	tag::ValueKind,
 };
 use reifydb_model::{
 	common::ChangeVersion,
 	interface::change::{Change, ChangeOrigin, Diff},
 };
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_sdk::flow::operator::{
 	column::{
 		operator::OperatorColumn,
@@ -22,9 +18,10 @@ use reifydb_sdk::flow::operator::{
 	},
 	view::in_process::InProcessColumnsView,
 };
+use reifydb_testing_base::rows::assert_declared_optional;
 use reifydb_value::{
 	error::ValueError,
-	value::{Value, datetime::DateTime, diff_type::DiffType, value_type::field::FieldType},
+	value::{datetime::DateTime, diff_type::DiffType, value_type::field::FieldType},
 };
 
 #[derive(Debug, Clone)]
@@ -168,21 +165,6 @@ impl LaidChange {
 	}
 }
 
-pub fn assert_declared_optional(layout: &RowLayout, rows: &[Row]) {
-	let layout = rows_layout(layout, rows).unwrap_or_else(|err| panic!("rows read through their layout: {err:?}"));
-	for column in layout.columns().iter().filter(|column| !column.name.starts_with('#')) {
-		if column.field_type.optional {
-			continue;
-		}
-		let value_type = &column.field_type.value_type;
-		for (index, row) in rows.iter().enumerate() {
-			if holds_slot(row, column.slot) && matches!(row.value(column.slot), Value::None { .. }) {
-				panic!("column {} is declared {value_type} but row {index} holds none", column.name);
-			}
-		}
-	}
-}
-
 pub fn assert_change_declared_optional(layout: &RowLayout, change: &Change) {
 	for diff in change.diffs.iter() {
 		if let Some(pre) = diff.pre() {
@@ -191,22 +173,6 @@ pub fn assert_change_declared_optional(layout: &RowLayout, change: &Change) {
 		if let Some(post) = diff.post() {
 			assert_declared_optional(layout, post);
 		}
-	}
-}
-
-fn holds_slot(row: &Row, slot: RowSlot) -> bool {
-	match slot {
-		RowSlot::Overlay(index) => usize::from(index) < row.overlay().len(),
-		RowSlot::Base {
-			base,
-			index,
-		} => row.bases()
-			.get(usize::from(base))
-			.is_some_and(|base| usize::from(index) < base.shape().field_count()),
-		RowSlot::Header {
-			base,
-			..
-		} => row.bases().get(usize::from(base)).is_some(),
 	}
 }
 

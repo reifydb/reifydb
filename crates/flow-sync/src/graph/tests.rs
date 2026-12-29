@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{
+	layout::border_layout,
 	shape::{RowFamily, id::RowShapeId},
 	view::Row,
 };
@@ -27,7 +28,7 @@ use reifydb_model::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 };
-use reifydb_routine_abi::{registry::Routines, value_call::border_layout};
+use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::{
@@ -35,7 +36,7 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	spawner::Spawner,
 };
-use reifydb_testing::flow::rows::{row_values, sparse_rows_of};
+use reifydb_testing_base::rows::{row_values, sparse_rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{

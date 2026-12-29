@@ -3,7 +3,10 @@
 
 use std::{collections::HashSet, sync::Arc};
 
-use reifydb_codec::row::{layout::RowLayout, view::Row};
+use reifydb_codec::row::{
+	layout::{RowLayout, rows_layout},
+	view::Row,
+};
 use reifydb_model::{
 	error::diagnostic::query::extend_duplicate_column,
 	interface::{
@@ -12,7 +15,7 @@ use reifydb_model::{
 	},
 	internal_err,
 };
-use reifydb_routine_abi::{registry::Routines, value_call::rows_layout};
+use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::expression::context::EvalContext;
 use reifydb_rql_expression::{Expression, name::display_label};
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};

@@ -2,8 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::value::value::datetime::DateTime;
-use reifydb_codec::frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions};
-use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_codec::{
+	frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions},
+	row::layout::rows_layout,
+};
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::{Value, system_columns::SystemColumn};
 

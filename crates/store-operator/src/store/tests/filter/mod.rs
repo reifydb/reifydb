@@ -12,7 +12,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock, shutdown::Shutdown};
 use reifydb_sqlite::SqliteConfig;
-use reifydb_testing::prelude::*;
+use reifydb_testing_base::prelude::*;
 use reifydb_value::{util::hash::Hash128, value::duration::Duration};
 
 use crate::{

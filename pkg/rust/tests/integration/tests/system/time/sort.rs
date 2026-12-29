@@ -6,8 +6,7 @@
 //! a length that no longer matches the row count (loud), and a right length with shuffled entries.
 
 use reifydb::value::value::datetime::DateTime;
-use reifydb_codec::frame::Frame;
-use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_codec::{frame::Frame, row::layout::rows_layout};
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{
 	error::ValueError,

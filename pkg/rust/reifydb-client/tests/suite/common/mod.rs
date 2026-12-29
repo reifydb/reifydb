@@ -8,7 +8,7 @@ use reifydb::{Database, ServerRuntimeConfig, WithSubsystem, server};
 use reifydb_client::{Frame, Params, Value};
 use reifydb_codec::json::from::parse_json_value;
 use reifydb_sub_server::wire::resolve_type;
-use reifydb_testing::testscript::command::Command;
+use reifydb_testing_base::testscript::command::Command;
 #[cfg(not(reifydb_single_threaded))]
 use tokio::runtime::Runtime;
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_codec::row::layout::rows_layout;
 use reifydb_testing::{db::TestDb, prelude::*};
 
 const ROWS: u64 = 1_000;

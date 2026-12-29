@@ -2,8 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_client::{ChangeKind, EphemeralSubscribeItem, EphemeralSubscriptionConfig, Value};
-use reifydb_codec::frame::Frame;
-use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_codec::{frame::Frame, row::layout::rows_layout};
 use reifydb_value::error::ValueError;
 
 use super::{EphemeralSubscriptionTestHarness, recv_with_timeout};

@@ -34,7 +34,7 @@ use reifydb_runtime::{
 	shutdown::Shutdown,
 };
 use reifydb_sqlite::SqliteTempPathGuard;
-use reifydb_testing::prelude::*;
+use reifydb_testing_base::prelude::*;
 use reifydb_value::{
 	byte_size::ByteSize,
 	util::hash::Hash128,

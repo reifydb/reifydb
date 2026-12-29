@@ -7,7 +7,7 @@ use reifydb_model::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId},
 };
 use reifydb_runtime::context::clock::Clock;
-use reifydb_testing::keyspace::state_key;
+use reifydb_testing_base::keyspace::state_key;
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128};
 
 use super::{PointCache, admit::ReadGate};

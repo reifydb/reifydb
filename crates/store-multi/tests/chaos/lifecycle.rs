@@ -14,7 +14,7 @@ use reifydb_model::{
 	key::row::RowKey,
 };
 use reifydb_store_multi::store::StandardMultiStore;
-use reifydb_testing::chaos::fuzz::pick;
+use reifydb_testing_base::chaos::fuzz::pick;
 use reifydb_value::util::cowvec::CowVec;
 
 use crate::{

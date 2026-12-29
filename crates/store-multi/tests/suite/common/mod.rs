@@ -44,7 +44,7 @@ use reifydb_store_multi::{
 	store::StandardMultiStore,
 	tier::TierStorage,
 };
-use reifydb_testing::testscript;
+use reifydb_testing_base::testscript;
 use reifydb_value::{cow_vec, error::ValueError, util::cowvec::CowVec};
 use testscript::command::Command;
 

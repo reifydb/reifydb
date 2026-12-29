@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb::runtime::context::clock::Clock;
 use reifydb_client::{Frame, Value, WireFormat, WsClient};
-use reifydb_routine_abi::value_call::rows_layout;
+use reifydb_codec::row::layout::rows_layout;
 use reifydb_value::{error::ValueError, params::Params};
 use tokio::runtime::Runtime;
 

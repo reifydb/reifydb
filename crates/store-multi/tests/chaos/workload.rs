@@ -19,7 +19,7 @@ use reifydb_model::{
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_store_commit::VersionedGetResult;
 use reifydb_store_multi::store::StandardMultiStore;
-use reifydb_testing::chaos::fuzz::{pick, run_reported, split};
+use reifydb_testing_base::chaos::fuzz::{pick, run_reported, split};
 use reifydb_value::util::cowvec::CowVec;
 
 use crate::{

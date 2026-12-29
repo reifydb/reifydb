@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::{
-	layout::RowLayout,
+	layout::{RowLayout, rows_layout},
 	view::{Row, RowSlot},
 };
 use reifydb_model::{
@@ -13,7 +13,6 @@ use reifydb_model::{
 	},
 	internal_error,
 };
-use reifydb_routine_abi::value_call::rows_layout;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,
