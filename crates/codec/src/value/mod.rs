@@ -239,21 +239,30 @@ fn decode_value_body(r: &mut Reader) -> Result<Value, DecodeError> {
 		}
 		ValueKind::Type => Ok(Value::Type(decode_value_type(r)?)),
 		ValueKind::List => {
-			let ValueType::List(element) = decode_type_children(r, TypeTag::new(kind, false))? else {
+			let ValueType::List(element) = r.remembered(TypeTag::new(kind, false), |r| {
+				decode_type_children(r, TypeTag::new(kind, false))
+			})?
+			else {
 				panic!("kind {kind:?} decoded as a type that is not a list");
 			};
 			let items = decode_value_sequence(r)?;
 			r.check_fit(Value::List(items, element))
 		}
 		ValueKind::Tuple => {
-			let ValueType::Tuple(elements) = decode_type_children(r, TypeTag::new(kind, false))? else {
+			let ValueType::Tuple(elements) = r.remembered(TypeTag::new(kind, false), |r| {
+				decode_type_children(r, TypeTag::new(kind, false))
+			})?
+			else {
 				panic!("kind {kind:?} decoded as a type that is not a tuple");
 			};
 			let items = decode_value_sequence(r)?;
 			r.check_fit(Value::Tuple(items, elements))
 		}
 		ValueKind::Record => {
-			let ValueType::Record(types) = decode_type_children(r, TypeTag::new(kind, false))? else {
+			let ValueType::Record(types) = r.remembered(TypeTag::new(kind, false), |r| {
+				decode_type_children(r, TypeTag::new(kind, false))
+			})?
+			else {
 				panic!("kind {kind:?} decoded as a type that is not a record");
 			};
 			let count = r.u32()?;

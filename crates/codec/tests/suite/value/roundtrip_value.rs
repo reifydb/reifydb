@@ -251,3 +251,40 @@ fn enum_name_with_invalid_utf8_is_refused_at_decode() {
 	encoded[len - 1] = 0xFE;
 	assert!(matches!(decode_value(&encoded), Err(DecodeError::InvalidData(_))));
 }
+
+#[test]
+fn equal_records_with_nested_lists_decode_to_what_was_encoded() {
+	// Record and list types alternate here, so a decoder that takes a repeated type from the wrong place loses a
+	// field.
+	let record = |id: i32, tags: &[&str]| {
+		Value::record_literal(vec![
+			("id".to_string(), Value::Int32(id)),
+			(
+				"tags".to_string(),
+				Value::list_literal(tags.iter().map(|tag| Value::Utf8(tag.to_string())).collect()),
+			),
+			(
+				"pair".to_string(),
+				Value::tuple_literal(vec![Value::Bool(id % 2 == 0), Value::Int64(id as i64)]),
+			),
+		])
+	};
+	let other = Value::record_literal(vec![("id".to_string(), Value::Utf8("another shape".to_string()))]);
+	let items: Vec<Value> = (0..100)
+		.map(|id| match id % 10 {
+			9 => Value::Any(Box::new(other.clone())),
+			_ => Value::Any(Box::new(record(id, &["a", "b"]))),
+		})
+		.collect();
+	let value = Value::list_literal(items);
+
+	let bytes = encode_value(&value).unwrap();
+	assert_eq!(decode_value(&bytes).unwrap(), value);
+	for cut in [1, bytes.len() / 3, bytes.len() / 2, bytes.len() - 1] {
+		assert!(
+			decode_value(&bytes[..cut]).is_err(),
+			"a value cut at {cut} of {} must be refused",
+			bytes.len()
+		);
+	}
+}

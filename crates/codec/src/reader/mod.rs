@@ -3,10 +3,19 @@
 
 use reifydb_value::value::{
 	Value,
-	value_type::{name_length::TypeNameLength, size::TypeSize},
+	value_type::{ValueType, name_length::TypeNameLength, size::TypeSize},
 };
 
-use crate::{error::DecodeError, nesting_depth::NestingDepth};
+use crate::{error::DecodeError, nesting_depth::NestingDepth, tag::TypeTag};
+
+const SEEN_TYPES_MAX: usize = 8;
+
+struct SeenType<'a> {
+	tag: TypeTag,
+	bytes: &'a [u8],
+	depth: u16,
+	value_type: ValueType,
+}
 
 pub struct Reader<'a> {
 	bytes: &'a [u8],
@@ -15,6 +24,7 @@ pub struct Reader<'a> {
 	type_name_max: Option<TypeNameLength>,
 	type_size_max: Option<TypeSize>,
 	values_fit_type: bool,
+	seen: Vec<SeenType<'a>>,
 }
 
 impl<'a> Reader<'a> {
@@ -26,6 +36,7 @@ impl<'a> Reader<'a> {
 			type_name_max: None,
 			type_size_max: None,
 			values_fit_type: false,
+			seen: Vec::new(),
 		}
 	}
 
@@ -73,6 +84,37 @@ impl<'a> Reader<'a> {
 		let result = f(self);
 		self.depth -= 1;
 		result
+	}
+
+	pub(crate) fn remembered(
+		&mut self,
+		tag: TypeTag,
+		decode: impl FnOnce(&mut Self) -> Result<ValueType, DecodeError>,
+	) -> Result<ValueType, DecodeError> {
+		let rest = &self.bytes[self.pos..];
+		let hit = self
+			.seen
+			.iter()
+			.rev()
+			.find(|seen| seen.tag == tag && self.depth <= seen.depth && rest.starts_with(seen.bytes))
+			.map(|seen| (seen.bytes.len(), seen.value_type.clone()));
+		if let Some((len, value_type)) = hit {
+			self.pos += len;
+			return Ok(value_type);
+		}
+		let bytes = self.bytes;
+		let start = self.pos;
+		let value_type = decode(self)?;
+		if self.seen.len() == SEEN_TYPES_MAX {
+			self.seen.remove(0);
+		}
+		self.seen.push(SeenType {
+			tag,
+			bytes: &bytes[start..self.pos],
+			depth: self.depth,
+			value_type: value_type.clone(),
+		});
+		Ok(value_type)
 	}
 
 	pub fn offset(&self) -> usize {
@@ -147,3 +189,6 @@ impl<'a> Reader<'a> {
 		Ok(f64::from_le_bytes(self.take(8)?.try_into().unwrap()))
 	}
 }
+
+#[cfg(test)]
+mod tests;
