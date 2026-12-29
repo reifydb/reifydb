@@ -27,7 +27,7 @@ use crate::{
 		},
 		roll::Unfinished,
 	},
-	reader::{clamp, log_floor, record, register, unregister, version_of},
+	reader::{clamp, record, register, unregister, version_of},
 	segment::{Scan, Segment, Spare, Torn, parent, scan, sync_path},
 	vote::Vote,
 };
@@ -266,11 +266,7 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 		Ok(total)
 	}
 
-	pub fn detach_below(&mut self, ceiling: LogIndex) -> Result<Vec<LogVersion>, StoreLogError> {
-		if self.bases.len() <= 1 {
-			return Ok(Vec::new());
-		}
-		let pinned = log_floor(&self.fs, &self.dir)?;
+	pub fn detach_below(&mut self, ceiling: LogIndex, pinned: Option<LogVersion>) -> Vec<LogVersion> {
 		let mut dropped = Vec::new();
 		while self.bases.len() > 1 {
 			let base = self.bases[0];
@@ -287,7 +283,7 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 			self.base_indexes.remove(0);
 			dropped.push(base);
 		}
-		Ok(dropped)
+		dropped
 	}
 
 	pub fn register(&self, id: &str) -> Result<(), StoreLogError> {

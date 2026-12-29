@@ -21,8 +21,8 @@ use crate::{
 		files::{delete_bases, last_of},
 		log_name, sync,
 	},
-	reader::{readers, record, register, unregister, version_of},
-	segment::{Scan, discard, parent, scan_tail, staging, write_all},
+	reader::{log_floor, readers, record, register, unregister, version_of},
+	segment::{Scan, discard, parent, scan_tail, staging, sync_path, write_all},
 	writer::Writer,
 };
 
@@ -150,20 +150,22 @@ where
 		self.writer(partition)?.truncate_from(index)
 	}
 
-	pub fn compact_to(&self, partition: u32, index: LogIndex) -> Result<(), StoreLogError> {
-		self.maintain(partition, |found| found.compact_to(index))?
-	}
-
 	pub fn drop_below(&self, partition: u32, index: LogIndex) -> Result<Vec<LogVersion>, StoreLogError> {
-		let dropped = self.maintain(partition, |found| {
+		let dir = self.dir_of(partition)?;
+		let pinned = log_floor(&self.fs, &dir)?;
+		let (staged, dropped) = self.maintain(partition, |found| {
 			if index < found.commit_index() {
-				return Ok(Vec::new());
+				return Ok((None, Vec::new()));
 			}
 			found.commit(index)?;
-			found.compact_to(index)?;
-			found.detach_below(index)
+			let staged = found.compact_to(index)?;
+			Ok::<_, StoreLogError>((staged, found.detach_below(index, pinned)))
 		})??;
-		delete_bases(&self.fs, &self.dir_of(partition)?, &dropped)?;
+		if let Some(staged) = staged {
+			sync_path(&self.fs, &staged.path)?;
+			self.maintain(partition, |found| found.vote_synced(&staged))?;
+		}
+		delete_bases(&self.fs, &dir, &dropped)?;
 		Ok(dropped)
 	}
 

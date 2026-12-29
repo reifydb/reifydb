@@ -1,20 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
+use std::sync::{
+	Arc,
+	atomic::{AtomicU64, Ordering},
+};
 
 use reifydb_codec::log::{NodeId, RecordKind, Term};
 use reifydb_runtime::{
 	context::clock::{Clock, MockClock},
 	io::fs::{
-		Len, Open, Pwrite,
+		Len, Open,
 		memory::MemoryFs,
-		testing::{NoFaults, TestingFs},
+		testing::{FileId, NoFaults, ReadOutcome, TestingFs, TestingHooks},
 	},
 };
 
 use super::*;
-use crate::{cursor::tests::drain as drain_cursor, index::read, partition::files::remove};
+use crate::{cursor::tests::drain as drain_cursor, index::read, partition::files::remove, reader::log_floor};
 
 const DIR: &str = "/log/p0";
 const BASE: LogVersion = LogVersion::new(500);
@@ -318,8 +321,7 @@ fn dropping_from_a_single_segment_partition_costs_no_syscall_at_all() {
 	assert_eq!(partition.bases(), [BASE]);
 	let before = fs.calls();
 
-	assert_eq!(partition.detach_below(tail).unwrap(), []);
-	assert_eq!(drop_compacted(&mut partition).unwrap(), []);
+	assert_eq!(partition.detach_below(tail, None), []);
 
 	assert_eq!(fs.calls(), before, "a drop with nothing to drop reached the filesystem");
 }
@@ -933,7 +935,79 @@ where
 	// Detaching forgets the files and deleting unlinks them; a caller that skips the second half leaks them on
 	// disk.
 	let point = partition.vote().state().snapshot_index;
-	let bases = partition.detach_below(point)?;
+	let pinned = log_floor(&partition.fs, &partition.dir)?;
+	let bases = partition.detach_below(point, pinned);
 	files::delete_bases(&partition.fs, &partition.dir, &bases)?;
 	Ok(bases)
+}
+
+#[derive(Default)]
+struct Reads(AtomicU64);
+
+impl TestingHooks for Reads {
+	fn on_pread(&self, _file: FileId, _offset: u64, _len: usize) -> ReadOutcome {
+		self.0.fetch_add(1, Ordering::SeqCst);
+		ReadOutcome::Clean
+	}
+}
+
+fn one_file_with_one_anchor(reads: Arc<Reads>, records: u64) -> Partition<TestingFs, Clock> {
+	let fs = TestingFs::new(MemoryFs::new(), reads);
+	fs.mkdir(Path::new("/log")).unwrap();
+	let one_file_one_anchor = Config {
+		segment_bytes: ByteSize::from_bytes(1 << 20),
+		segment_age: Duration::from_seconds_const(60),
+		index_interval: ByteSize::from_bytes(1 << 20),
+	};
+	let mut partition = Partition::create(
+		fs,
+		Clock::Mock(MockClock::from_millis(1_000)),
+		Path::new(DIR),
+		one_file_one_anchor,
+		BASE,
+		BASE_INDEX,
+	)
+	.unwrap();
+	for at in 0..records {
+		partition.append(&record(BASE.as_u64() + at, &[7u8; 100])).unwrap();
+	}
+	assert_eq!(partition.bases(), [BASE], "precondition: every record sits in one file");
+	partition
+}
+
+fn reads_to_find_the_second_record(followers: u64) -> u64 {
+	let reads = Arc::new(Reads::default());
+	let partition = one_file_with_one_anchor(reads.clone(), 2 + followers);
+	reads.0.store(0, Ordering::SeqCst);
+
+	let found = partition.record_at(LogIndex::new(2)).unwrap().unwrap();
+
+	assert_eq!(found.version, LogVersion::new(501));
+	reads.0.load(Ordering::SeqCst)
+}
+
+#[test]
+fn finding_a_record_never_reads_the_records_that_follow_it_to_the_end_of_the_file() {
+	// The cleanup looks one record up under the log lock, so a lookup that reads on to the end of a full file
+	// stalls every commit.
+	let few = reads_to_find_the_second_record(100);
+	let many = reads_to_find_the_second_record(800);
+
+	assert_eq!(many, few, "the lookup read more of the file because more records followed the one it wanted");
+}
+
+#[test]
+fn a_record_far_past_its_index_entry_is_still_found_and_one_past_the_tail_is_absent() {
+	// The lookup reads in small steps, so a step that loses its place returns the wrong record or never ends.
+	let partition = one_file_with_one_anchor(Arc::new(Reads::default()), 100);
+
+	let found = partition.record_at(LogIndex::new(70)).unwrap().unwrap();
+
+	assert_eq!(found.version, LogVersion::new(569));
+	assert_eq!(found.index, LogIndex::new(70));
+	assert_eq!(
+		partition.record_at(LogIndex::new(100)).unwrap().map(|last| last.version),
+		Some(LogVersion::new(599))
+	);
+	assert!(partition.record_at(LogIndex::new(101)).unwrap().is_none());
 }

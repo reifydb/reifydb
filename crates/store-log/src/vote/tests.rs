@@ -2,9 +2,20 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::log::{LogIndex, NodeId, Term};
-use reifydb_runtime::io::fs::{Mkdir, Pwrite, memory::MemoryFs};
+use reifydb_runtime::{
+	io::fs::{
+		Mkdir, Pwrite,
+		memory::MemoryFs,
+		testing::{FileId, SyncOutcome, TestingFs, TestingHooks},
+	},
+	sync::{
+		Arc,
+		atomic::{AtomicU64, Ordering},
+	},
+};
 
 use super::*;
+use crate::segment::sync_path;
 
 const DIR: &str = "/log";
 
@@ -172,4 +183,85 @@ fn the_sequence_advances_by_one_on_every_save() {
 
 	assert_eq!(vote.seq(), VoteSeq::new(start.as_u64() + 4));
 	assert_eq!(Vote::<MemoryFs>::open(&fs, &dir).unwrap().seq(), VoteSeq::new(start.as_u64() + 4));
+}
+
+#[derive(Default)]
+struct Syncs(AtomicU64);
+
+impl TestingHooks for Syncs {
+	fn on_sync(&self, _file: FileId) -> SyncOutcome {
+		self.0.fetch_add(1, Ordering::SeqCst);
+		SyncOutcome::Honest
+	}
+}
+
+fn counted() -> (TestingFs, Arc<Syncs>, Vote<TestingFs>) {
+	let syncs = Arc::new(Syncs::default());
+	let fs = TestingFs::new(MemoryFs::new(), syncs.clone());
+	fs.mkdir(Path::new(DIR)).unwrap();
+	let vote = Vote::create(&fs, Path::new(DIR)).unwrap();
+	syncs.0.store(0, Ordering::SeqCst);
+	(fs, syncs, vote)
+}
+
+#[test]
+fn staging_a_vote_writes_it_without_a_sync() {
+	// The cleanup stages under the log lock, so a sync inside stage stalls every commit.
+	let (fs, syncs, mut vote) = counted();
+	let staged = vote.stage(state(3, 1, 7)).unwrap();
+
+	assert_eq!(syncs.0.load(Ordering::SeqCst), 0, "stage must leave the sync to its caller");
+	assert_eq!(vote.state(), state(3, 1, 7));
+	assert_eq!(read(&fs, Path::new(DIR)).unwrap(), state(3, 1, 7), "the staged slot must already hold the bytes");
+	assert_eq!(staged.path, slot_path(Path::new(DIR), 1), "the token must name the slot the caller has to sync");
+}
+
+#[test]
+fn a_second_stage_syncs_the_first_slot_before_it_overwrites_the_other() {
+	// Without this sync both slots are unsynced at once and one crash can tear the only two copies of the vote.
+	let (_fs, syncs, mut vote) = counted();
+	vote.stage(state(3, 1, 7)).unwrap();
+	vote.stage(state(4, 1, 8)).unwrap();
+
+	assert_eq!(
+		syncs.0.load(Ordering::SeqCst),
+		1,
+		"exactly the pending slot must be synced before the other is written"
+	);
+}
+
+#[test]
+fn a_save_behind_a_stage_syncs_the_staged_slot_first() {
+	// A save overwrites the older slot, so the staged one must be on disk first or no durable copy is left.
+	let (_fs, syncs, mut vote) = counted();
+	vote.stage(state(3, 1, 7)).unwrap();
+	vote.save(state(4, 1, 8)).unwrap();
+
+	assert_eq!(syncs.0.load(Ordering::SeqCst), 2, "the staged slot and the saved slot must each be synced once");
+}
+
+#[test]
+fn a_stage_marked_synced_never_costs_the_next_stage_a_sync() {
+	// Otherwise every cleanup pays the previous cleanup's sync under the log lock and the stall is back.
+	let (fs, syncs, mut vote) = counted();
+	let staged = vote.stage(state(3, 1, 7)).unwrap();
+	sync_path(&fs, &staged.path).unwrap();
+	vote.synced(&staged);
+	syncs.0.store(0, Ordering::SeqCst);
+	vote.stage(state(4, 1, 8)).unwrap();
+
+	assert_eq!(syncs.0.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_late_synced_mark_for_an_older_stage_never_clears_the_newer_pending_slot() {
+	// A stale mark that clears the newer slot lets the next write overwrite the only durable copy.
+	let (_fs, syncs, mut vote) = counted();
+	let older = vote.stage(state(3, 1, 7)).unwrap();
+	vote.stage(state(4, 1, 8)).unwrap();
+	vote.synced(&older);
+	syncs.0.store(0, Ordering::SeqCst);
+	vote.stage(state(5, 1, 9)).unwrap();
+
+	assert_eq!(syncs.0.load(Ordering::SeqCst), 1, "the newer staged slot was still pending and must be synced");
 }

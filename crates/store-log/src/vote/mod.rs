@@ -16,12 +16,19 @@ use crate::{
 
 pub const VOTE_NAMES: [&str; SLOTS] = ["vote.a", "vote.b"];
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Staged {
+	pub path: PathBuf,
+	pub seq: VoteSeq,
+}
+
 pub struct Vote<F: Filesystem> {
 	dir: PathBuf,
 	files: [F::FileMut; SLOTS],
 	state: State,
 	seq: VoteSeq,
 	next: usize,
+	pending: Option<Staged>,
 }
 
 impl<F: Filesystem> Vote<F> {
@@ -39,6 +46,7 @@ impl<F: Filesystem> Vote<F> {
 			state: State::EMPTY,
 			seq,
 			next: 1,
+			pending: None,
 		})
 	}
 
@@ -54,17 +62,44 @@ impl<F: Filesystem> Vote<F> {
 			state,
 			seq,
 			next: (winner + 1) % SLOTS,
+			pending: None,
 		})
 	}
 
 	pub fn save(&mut self, state: State) -> Result<(), StoreLogError> {
+		let staged = self.stage(state)?;
+		self.settle()?;
+		debug_assert!(self.pending.is_none(), "saved vote {staged:?} is still marked unsynced");
+		Ok(())
+	}
+
+	pub fn stage(&mut self, state: State) -> Result<Staged, StoreLogError> {
+		self.settle()?;
 		let seq = self.seq.next();
 		let path = self.dir.join(VOTE_NAMES[self.next]);
 		write_all(&self.files[self.next], &path, 0, &state.encode(seq))?;
-		self.files[self.next].sync_data()?;
 		self.state = state;
 		self.seq = seq;
 		self.next = (self.next + 1) % SLOTS;
+		let staged = Staged {
+			path,
+			seq,
+		};
+		self.pending = Some(staged.clone());
+		Ok(staged)
+	}
+
+	pub fn synced(&mut self, staged: &Staged) {
+		if self.pending.as_ref() == Some(staged) {
+			self.pending = None;
+		}
+	}
+
+	fn settle(&mut self) -> Result<(), StoreLogError> {
+		if self.pending.is_some() {
+			self.files[(self.next + SLOTS - 1) % SLOTS].sync_data()?;
+			self.pending = None;
+		}
 		Ok(())
 	}
 

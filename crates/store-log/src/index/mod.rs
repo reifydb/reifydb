@@ -19,8 +19,10 @@ use reifydb_value::byte_size::ByteSize;
 use crate::{
 	error::StoreLogError,
 	partition::index_base_of,
-	segment::{Scan, discard, read_exact, scan_from, scan_upto, staging, write_all},
+	segment::{Scan, Stop, discard, read_exact, scan_from, scan_upto, staging, write_all},
 };
+
+const FIND_BATCH: usize = 8;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Recovery {
@@ -241,8 +243,21 @@ pub fn find_at<F: Open>(
 	index: LogIndex,
 	end: Option<LogOffset>,
 ) -> Result<Option<Record>, StoreLogError> {
-	let scan = scan_upto(fs, path, offset_of_index(entries, index), None, usize::MAX, None, end)?;
-	Ok(scan.records.into_iter().find(|record| record.index == index))
+	let mut at = offset_of_index(entries, index);
+	let mut last = None;
+	loop {
+		let scan = scan_upto(fs, path, at, last, FIND_BATCH, None, end)?;
+		for record in scan.records {
+			if record.index == index {
+				return Ok(Some(record));
+			}
+			at = at.advance(record.encoded_len() as u64);
+			last = Some(record.version);
+		}
+		if scan.stop != Stop::Limit {
+			return Ok(None);
+		}
+	}
 }
 
 pub fn offset_of_index(entries: &[Entry], index: LogIndex) -> LogOffset {

@@ -15,6 +15,7 @@ use crate::{
 	},
 	reader::clamp,
 	segment::{Scan, Segment, Spare, scan},
+	vote::Staged,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,10 +27,10 @@ pub struct Unfinished {
 impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDir + Unlink, C: ClockNow>
 	Partition<F, C>
 {
-	pub fn compact_to(&mut self, index: LogIndex) -> Result<(), StoreLogError> {
+	pub fn compact_to(&mut self, index: LogIndex) -> Result<Option<Staged>, StoreLogError> {
 		let mut state = self.vote.state();
 		if index == state.snapshot_index {
-			return Ok(());
+			return Ok(None);
 		}
 		let low = state.snapshot_index;
 		let high = self.commit_index();
@@ -48,7 +49,11 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 		};
 		state.snapshot_index = index;
 		state.snapshot_term = record.term;
-		self.vote.save(state)
+		Ok(Some(self.vote.stage(state)?))
+	}
+
+	pub fn vote_synced(&mut self, staged: &Staged) {
+		self.vote.synced(staged);
 	}
 
 	pub fn rebase(&mut self, index: LogIndex, term: Term) -> Result<(), StoreLogError> {
