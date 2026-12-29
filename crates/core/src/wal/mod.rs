@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub mod encoded;
 mod reader;
 
 use reifydb_model::{
@@ -13,7 +12,7 @@ use reifydb_wal::{body::Body, error::WalError};
 
 use crate::{
 	interface::operator::{OperatorSection, OperatorStateWrite},
-	wal::{encoded::EncodedCommit, reader::Reader},
+	wal::reader::Reader,
 };
 
 const OP_SET: u8 = 0;
@@ -288,10 +287,6 @@ impl Body for WalRecord {
 	fn decode(kind: u32, bytes: &[u8]) -> Result<Self, WalError> {
 		match kind {
 			CommitRecord::KIND => Ok(WalRecord::Multi(CommitRecord::decode(kind, bytes)?)),
-			EncodedCommit::PACKED_KIND => {
-				let plain = EncodedCommit::unpack(bytes)?;
-				Ok(WalRecord::Multi(CommitRecord::decode(CommitRecord::KIND, &plain)?))
-			}
 			SingleRecord::KIND => Ok(WalRecord::Single(SingleRecord::decode(kind, bytes)?)),
 			kind => Err(WalError::Body(format!("unknown wal record kind {kind}"))),
 		}

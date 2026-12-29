@@ -11,7 +11,6 @@ use std::{
 use commit_queue::CommitQueue;
 #[cfg(not(reifydb_single_threaded))]
 use commit_queue::spawn_sequencer;
-use reifydb_core::wal::encoded::{EncodedCommit, OpenCommit};
 #[cfg(reifydb_assertions)]
 use reifydb_model::delta::SetPre;
 use reifydb_model::{
@@ -131,8 +130,8 @@ pub(crate) struct OracleState {
 pub(crate) type BeforeVisible = Box<dyn FnOnce(CommitVersion) + Send + Sync>;
 
 pub(crate) enum PreparedRecord {
-	Closed(EncodedCommit),
-	Open(OpenCommit),
+	Closed(Vec<u8>),
+	Open(Vec<u8>),
 }
 
 pub(crate) enum MergeOutcome {
@@ -349,7 +348,7 @@ where
 	pub(crate) fn commit_deferred_flow(
 		&self,
 		mut deltas: CowVec<Delta>,
-		encoded: Option<EncodedCommit>,
+		encoded: Option<Vec<u8>>,
 		source: Option<SourceVersion>,
 	) -> Result<(CommitVersion, Lsn, DateTime, CowVec<Delta>), ValueError> {
 		reifydb_assertions! {

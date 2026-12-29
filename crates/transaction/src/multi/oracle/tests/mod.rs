@@ -14,7 +14,7 @@ use std::{
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	interface::{operator::OperatorSection, store::MultiVersionGet},
-	wal::{CommitRecord, WalRecord, encoded::EncodedCommit},
+	wal::{CommitRecord, WalRecord},
 };
 use reifydb_model::{
 	default,
@@ -575,7 +575,7 @@ fn a_wal_off_commit_never_builds_a_log_record() {
 	);
 }
 
-fn deferred_flow_record(deltas: &CowVec<Delta>) -> EncodedCommit {
+fn deferred_flow_record(deltas: &CowVec<Delta>) -> Vec<u8> {
 	let refs: Vec<&Delta> = deltas.iter().collect();
 	let mut buf = Vec::new();
 	CommitRecord::encode_refs(
@@ -586,7 +586,7 @@ fn deferred_flow_record(deltas: &CowVec<Delta>) -> EncodedCommit {
 		&[],
 		&mut buf,
 	);
-	EncodedCommit::pack(buf)
+	buf
 }
 
 #[test]

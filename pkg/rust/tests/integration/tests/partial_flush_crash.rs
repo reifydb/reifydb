@@ -223,8 +223,8 @@ fn logged_bytes(db: &TestDb) -> u64 {
 }
 
 #[test]
-fn a_commit_of_repeated_rows_takes_less_log_than_its_rows() {
-	// Without packing on the real commit path the log alone doubles what a server writes to disk.
+fn a_commit_of_repeated_rows_takes_no_more_log_than_its_rows_and_a_small_overhead() {
+	// A record that encodes its rows twice must fail here, otherwise the log silently doubles what a server writes.
 	temp_dir(|dir| {
 		let mut db = open(dir);
 		db.admin("create namespace test");
@@ -237,7 +237,8 @@ fn a_commit_of_repeated_rows_takes_less_log_than_its_rows() {
 		db.stop();
 		let raw = (500 * text.len()) as u64;
 		assert!(logged > 0, "precondition: the commit must reach the log");
-		assert!(logged * 3 < raw, "{raw} bytes of rows took {logged} bytes of log");
+		assert!(logged >= raw, "the log must hold every row byte, got {logged} bytes for {raw}");
+		assert!(logged * 2 < raw * 3, "{raw} bytes of rows took {logged} bytes of log");
 		Ok(())
 	})
 	.unwrap();

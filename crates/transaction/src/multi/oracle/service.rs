@@ -8,7 +8,7 @@ use reifydb_core::{
 		operator::OperatorSection,
 		store::{MultiVersionCommit, MultiVersionGetPrevious},
 	},
-	wal::{CommitRecord, encoded::EncodedCommit},
+	wal::CommitRecord,
 };
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
@@ -237,24 +237,24 @@ where
 			None => (None, None, None),
 		};
 		let encoded = match buf {
-			Some(PreparedRecord::Open(open)) => {
+			Some(PreparedRecord::Open(mut buf)) => {
 				let mut tail = Vec::new();
 				CommitRecord::encode_tail(
 					&self.persistent(&deltas[deltas.len() - merged..]),
 					&mut tail,
 				);
-				let mut buf = open.close(&tail);
-				check_record_size(&self.wal, buf.as_bytes())?;
-				buf.stamp(commit_version, source);
+				buf.extend_from_slice(&tail);
+				check_record_size(&self.wal, &buf)?;
+				CommitRecord::stamp(&mut buf, commit_version, source);
 				buf
 			}
 			Some(PreparedRecord::Closed(mut buf)) => {
-				buf.stamp(commit_version, source);
+				CommitRecord::stamp(&mut buf, commit_version, source);
 				buf
 			}
 			None if self.wal.mode() == WalMode::Off => {
 				self.resolve_unknown_pres(deltas, commit_version)?;
-				EncodedCommit::pack(Vec::new())
+				Vec::new()
 			}
 			None => {
 				self.resolve_unknown_pres(deltas, commit_version)?;
@@ -269,7 +269,7 @@ where
 					&mut encoded,
 				);
 				check_record_size(&self.wal, &encoded)?;
-				EncodedCommit::pack(encoded)
+				encoded
 			}
 		};
 		self.query.register_in_flight(commit_version);
@@ -284,7 +284,7 @@ where
 			);
 		}
 		let at = self.clock.now();
-		let lsn = self.wal.append_encoded(at, encoded.kind(), encoded.into_bytes()).unwrap_or_else(|err| {
+		let lsn = self.wal.append_encoded(at, CommitRecord::KIND, encoded).unwrap_or_else(|err| {
 			panic!("commit {} failed to append to the commit log: {err}", commit_version.0)
 		});
 		let installed = match install {

@@ -420,7 +420,6 @@ futures-util = { version = "=0.3.34", features = ["sink"] }
 rusqlite = { version = "=0.40.2", features = ["bundled"] }
 
 # compression
-zstd = { version = "=0.14.0" }
 
 # hashing
 crc32fast = { version = "=1.5.2" }
@@ -451,7 +450,33 @@ hdrhistogram = { version = "=7.6.0" }
 # streaming quantile estimator
 
 # WASM runtime
-wasmtime = "=49.0.2"
+wasmtime = { version = "=49.0.2", default-features = false, features = [
+    "anyhow",
+    "async",
+    "backtrace",
+    "gc",
+    "gc-copying",
+    "gc-drc",
+    "gc-null",
+    "wat",
+    "profiling",
+    "parallel-compilation",
+    "cranelift",
+    "pooling-allocator",
+    "demangle",
+    "addr2line",
+    "coredump",
+    "debug-builtins",
+    "runtime",
+    "component-model",
+    "component-model-async",
+    "threads",
+    "stack-switching",
+    "std",
+    "debug",
+    "compile-time-builtins",
+    "wit-parser",
+] }
 wasmtime-wasi = "=49.0.2"
 
 # WASM test dependencies

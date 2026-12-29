@@ -7,7 +7,7 @@ use std::{
 };
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::wal::{CommitLayer, CommitRecord, encoded::EncodedCommit};
+use reifydb_core::wal::{CommitLayer, CommitRecord};
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	delta::{Delta, RemoveVisibility, SetPre},
@@ -28,7 +28,7 @@ use crate::{
 pub(crate) struct ResolvedWrites {
 	pub(crate) deltas: Vec<Delta>,
 	pub(crate) layers: Vec<CommitLayer>,
-	pub(crate) encoded: Option<EncodedCommit>,
+	pub(crate) encoded: Option<Vec<u8>>,
 }
 
 impl DeferredFlowCommit {
@@ -203,7 +203,7 @@ impl DeferredFlowCommit {
 				&mut buf,
 			);
 			check_record_size(&oracle.wal, &buf)?;
-			Some(EncodedCommit::pack(buf))
+			Some(buf)
 		};
 		Ok(ResolvedWrites {
 			deltas,

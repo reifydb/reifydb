@@ -4,14 +4,7 @@
 use core::mem;
 use std::collections::{BTreeMap, BTreeSet};
 
-use reifydb_core::{
-	event::transaction::PostCommitEvent,
-	interface::operator::OperatorSection,
-	wal::{
-		CommitRecord,
-		encoded::{EncodedCommit, OpenCommit},
-	},
-};
+use reifydb_core::{event::transaction::PostCommitEvent, interface::operator::OperatorSection, wal::CommitRecord};
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion, SourceVersion},
 	delta::{Delta, SetPre},
@@ -118,7 +111,7 @@ impl MultiWriteTransaction {
 			check_record_size(&self.oracle.wal, &head)?;
 			return Ok(Prepared {
 				snapshot_keys,
-				buf: Some(PreparedRecord::Open(OpenCommit::pack(head))),
+				buf: Some(PreparedRecord::Open(head)),
 				merges: self.merges.clone(),
 				install: None,
 				before_visible: None,
@@ -136,7 +129,7 @@ impl MultiWriteTransaction {
 		check_record_size(&self.oracle.wal, &buf)?;
 		Ok(Prepared {
 			snapshot_keys,
-			buf: Some(PreparedRecord::Closed(EncodedCommit::pack(buf))),
+			buf: Some(PreparedRecord::Closed(buf)),
 			merges: BTreeMap::new(),
 			install: None,
 			before_visible: None,
