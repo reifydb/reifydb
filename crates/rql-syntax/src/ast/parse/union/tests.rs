@@ -5,15 +5,15 @@ use std::sync::Arc;
 
 use crate::{
 	ast::{
-		ast::{Ast, dml::AstAppend, query::AstFrom},
+		ast::{Ast, dml::AstUnion, query::AstFrom},
 		parse::Parser,
 	},
 	token::tokenize,
 };
 
 #[test]
-fn test_append_query_basic() {
-	let source = "append { from test::orders }";
+fn test_union_query_basic() {
+	let source = "union { from test::orders }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
 	let mut parser = Parser::new(tokens);
@@ -22,7 +22,7 @@ fn test_append_query_basic() {
 
 	let result = result.pop().unwrap();
 	let node = result.nodes.first().unwrap();
-	if let Ast::Append(AstAppend::Query {
+	if let Ast::Union(AstUnion {
 		with,
 		..
 	}) = node
@@ -39,13 +39,13 @@ fn test_append_query_basic() {
 			panic!("Expected From node in subquery");
 		}
 	} else {
-		panic!("Expected Append::Query");
+		panic!("Expected Union");
 	}
 }
 
 #[test]
-fn test_append_query_with_from() {
-	let source = "from test::source1 append { from test::source2 }";
+fn test_union_query_with_from() {
+	let source = "from test::source1 union { from test::source2 }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
 	let mut parser = Parser::new(tokens);
@@ -57,7 +57,7 @@ fn test_append_query_with_from() {
 
 	assert!(matches!(statement.nodes[0], Ast::From(_)));
 
-	if let Ast::Append(AstAppend::Query {
+	if let Ast::Union(AstUnion {
 		with,
 		..
 	}) = &statement.nodes[1]
@@ -74,13 +74,13 @@ fn test_append_query_with_from() {
 			panic!("Expected From node in subquery");
 		}
 	} else {
-		panic!("Expected Append::Query");
+		panic!("Expected Union");
 	}
 }
 
 #[test]
-fn test_append_query_chained() {
-	let source = "from test::source1 append { from test::source2 } append { from test::source3 }";
+fn test_union_query_chained() {
+	let source = "from test::source1 union { from test::source2 } union { from test::source3 }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
 	let mut parser = Parser::new(tokens);
@@ -91,13 +91,13 @@ fn test_append_query_chained() {
 	assert_eq!(statement.nodes.len(), 3);
 
 	assert!(matches!(statement.nodes[0], Ast::From(_)));
-	assert!(matches!(statement.nodes[1], Ast::Append(AstAppend::Query { .. })));
-	assert!(matches!(statement.nodes[2], Ast::Append(AstAppend::Query { .. })));
+	assert!(matches!(statement.nodes[1], Ast::Union(AstUnion { .. })));
+	assert!(matches!(statement.nodes[2], Ast::Union(AstUnion { .. })));
 }
 
 #[test]
-fn test_append_query_without_ttl() {
-	let source = "append { from test::orders }";
+fn test_union_query_without_ttl() {
+	let source = "union { from test::orders }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
 	let mut parser = Parser::new(tokens);
@@ -105,40 +105,40 @@ fn test_append_query_without_ttl() {
 
 	let result = result.pop().unwrap();
 	let node = result.nodes.first().unwrap();
-	let Ast::Append(AstAppend::Query {
+	let Ast::Union(AstUnion {
 		..
 	}) = node
 	else {
-		panic!("Expected Append::Query");
+		panic!("Expected Union");
 	};
 }
 
 #[test]
-fn test_append_query_rejects_a_forget_duration() {
-	let source = "append { from test::orders } with { forget: 1h }";
+fn test_union_query_rejects_a_forget_duration() {
+	let source = "union { from test::orders } with { forget: 1h }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
 	let mut parser = Parser::new(tokens);
 
-	assert!(parser.parse().is_err(), "a forget on append must be rejected");
+	assert!(parser.parse().is_err(), "a forget on union must be rejected");
 }
 
 #[test]
-fn test_append_query_rejects_a_full_forget_config() {
-	let source = "append { from test::orders } with { forget: 30m, on: updated }";
+fn test_union_query_rejects_a_full_forget_config() {
+	let source = "union { from test::orders } with { forget: 30m, on: updated }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
 	let mut parser = Parser::new(tokens);
 
-	assert!(parser.parse().is_err(), "a forget on append must be rejected");
+	assert!(parser.parse().is_err(), "a forget on union must be rejected");
 }
 
 #[test]
-fn test_append_query_with_unknown_key_rejected() {
-	let source = "append { from test::orders } with { unknown: 'foo' }";
+fn test_union_query_with_unknown_key_rejected() {
+	let source = "union { from test::orders } with { unknown: 'foo' }";
 	let shared_source: Arc<str> = Arc::from(source);
 	let tokens = tokenize(Arc::clone(&shared_source)).unwrap();
 	let mut parser = Parser::new(tokens);
 	let result = parser.parse();
-	assert!(result.is_err(), "append should reject unknown WITH keys");
+	assert!(result.is_err(), "union should reject unknown WITH keys");
 }

@@ -373,6 +373,7 @@ fn ast_kind(ast: &Ast) -> &'static str {
 		Ast::DefFunction(_) => "DefFunction",
 		Ast::Return(_) => "Return",
 		Ast::Append(_) => "Append",
+		Ast::Union(_) => "Union",
 		Ast::Assert(_) => "Assert",
 		Ast::Match(_) => "Match",
 		Ast::Closure(_) => "Closure",

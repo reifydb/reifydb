@@ -9,9 +9,9 @@ use reifydb_flow::{
 	context::FlowContext,
 	error::FlowGraphError,
 	operator::{
-		append::AppendOperator, check_conditions, check_expressions, extend::ExtendOperator,
-		filter::FilterOperator, first_input, layout_context, map::MapOperator, parameters::check_parameters,
-		sort::SortOperator, source::expand_enum_groups,
+		check_conditions, check_expressions, extend::ExtendOperator, filter::FilterOperator, first_input,
+		layout_context, map::MapOperator, parameters::check_parameters, sort::SortOperator,
+		source::expand_enum_groups, union::UnionOperator,
 	},
 };
 use reifydb_model::{
@@ -280,7 +280,7 @@ impl FlowEngineInner {
 	}
 
 	#[inline]
-	pub(crate) fn add_append(
+	pub(crate) fn add_union(
 		&mut self,
 		flow: &FlowDag,
 		flow_id: FlowId,
@@ -304,7 +304,7 @@ impl FlowEngineInner {
 
 		self.operators.insert(
 			(flow_id, operator_id),
-			Box::new(AppendOperator::from_flow(flow, operator_id, inputs, parent_layouts)?),
+			Box::new(UnionOperator::from_flow(flow, operator_id, inputs, parent_layouts)?),
 		);
 		Ok(())
 	}

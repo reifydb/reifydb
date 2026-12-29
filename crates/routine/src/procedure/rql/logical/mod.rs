@@ -9,7 +9,7 @@ use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
 use reifydb_rql_compiler::plan::logical::{
-	AppendNode, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, LookupNode, PlanTarget, compile_logical,
+	JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, LookupNode, PlanTarget, UnionNode, compile_logical,
 };
 use reifydb_rql_syntax::ast::parse;
 use reifydb_value::value::{
@@ -165,7 +165,7 @@ impl LogicalWalker {
 					self.walk(child, depth, parent);
 				}
 			}
-			LogicalPlan::Append(AppendNode::Query {
+			LogicalPlan::Union(UnionNode {
 				with,
 				..
 			}) => {

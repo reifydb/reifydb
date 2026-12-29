@@ -73,6 +73,7 @@ impl Parser {
 			},
 			TokenKind::Keyword(keyword) => match keyword {
 				Keyword::Append => Ok(Ast::Append(self.parse_append()?)),
+				Keyword::Union => Ok(Ast::Union(self.parse_union()?)),
 				Keyword::Assert => Ok(Ast::Assert(self.parse_assert()?)),
 				Keyword::Require => {
 					let token = self.consume_keyword(Keyword::Require)?;

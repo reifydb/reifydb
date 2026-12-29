@@ -86,6 +86,7 @@ pub mod series_predicate;
 pub(crate) mod syntax;
 pub mod time_domain;
 pub mod tree;
+pub mod union;
 pub mod variable;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -193,6 +194,7 @@ pub enum LogicalPlan {
 	Declare(DeclareNode),
 	Assign(AssignNode),
 	Append(AppendNode),
+	Union(UnionNode),
 
 	Conditional(ConditionalNode),
 	Loop(LoopNode),
@@ -453,15 +455,15 @@ pub enum ScalarNode {
 pub struct EnvironmentNode {}
 
 #[derive(Debug)]
-pub enum AppendNode {
-	IntoVariable {
-		target: Fragment,
-		source: AppendSourcePlan,
-	},
-	Query {
-		fragment: Fragment,
-		with: Vec<LogicalPlan>,
-	},
+pub struct AppendNode {
+	pub target: Fragment,
+	pub source: AppendSourcePlan,
+}
+
+#[derive(Debug)]
+pub struct UnionNode {
+	pub fragment: Fragment,
+	pub with: Vec<LogicalPlan>,
 }
 
 #[derive(Debug)]

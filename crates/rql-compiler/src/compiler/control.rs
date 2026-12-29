@@ -14,10 +14,7 @@ use crate::{
 		materialize::{is_write, materialize_query_plan, refuse_non_query},
 	},
 	error::RqlError,
-	plan::{
-		physical,
-		physical::{AppendPhysicalNode, PhysicalPlan},
-	},
+	plan::{physical, physical::PhysicalPlan},
 };
 
 impl InstructionCompiler {
@@ -402,12 +399,8 @@ impl InstructionCompiler {
 				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Window(node))?));
 			}
 
-			PhysicalPlan::Append(
-				node @ AppendPhysicalNode::Query {
-					..
-				},
-			) => {
-				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Append(node))?));
+			PhysicalPlan::Union(node) => {
+				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Union(node))?));
 			}
 
 			other => return Err(refuse_non_query(&other)),

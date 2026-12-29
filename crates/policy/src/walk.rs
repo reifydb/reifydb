@@ -5,7 +5,7 @@ use std::mem;
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_rql_compiler::plan::logical::{
-	AppendNode, AppendSourcePlan, AssignValue, ElseIfBranch, LetValue, LogicalPlan, PipelineNode,
+	AppendNode, AppendSourcePlan, AssignValue, ElseIfBranch, LetValue, LogicalPlan, PipelineNode, UnionNode,
 	function::ReturnValue,
 };
 use reifydb_transaction::transaction::Transaction;
@@ -95,17 +95,17 @@ fn inject_plan(
 			};
 			Ok(LogicalPlan::Assign(node))
 		}
-		LogicalPlan::Append(AppendNode::IntoVariable {
+		LogicalPlan::Append(AppendNode {
 			target,
 			source: AppendSourcePlan::Statement(plans),
-		}) => Ok(LogicalPlan::Append(AppendNode::IntoVariable {
+		}) => Ok(LogicalPlan::Append(AppendNode {
 			target,
 			source: AppendSourcePlan::Statement(inject_plans(plans, catalog, tx, walk)?),
 		})),
-		LogicalPlan::Append(AppendNode::Query {
+		LogicalPlan::Union(UnionNode {
 			fragment,
 			with,
-		}) => Ok(LogicalPlan::Append(AppendNode::Query {
+		}) => Ok(LogicalPlan::Union(UnionNode {
 			fragment,
 			with: inject_plans(with, catalog, tx, walk)?,
 		})),
@@ -267,7 +267,7 @@ fn inject_plan(
 			}
 			Ok(LogicalPlan::CreateDeferredWindowedViewGroup(node))
 		}
-		plan @ LogicalPlan::Append(AppendNode::IntoVariable {
+		plan @ LogicalPlan::Append(AppendNode {
 			source: AppendSourcePlan::Inline(_),
 			..
 		}) => Ok(plan),

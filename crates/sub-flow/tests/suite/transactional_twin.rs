@@ -92,10 +92,10 @@ fn twin_filter_map() {
 }
 
 #[test]
-fn twin_append() {
+fn twin_union() {
 	// Both engines must stamp the same lane row numbers on the two merged inputs.
 	let statements: Vec<String> = dml("tw::src").into_iter().chain(dml("tw::src2")).collect();
-	twin(COLUMNS, "FROM tw::src | append { FROM tw::src2 }", &statements);
+	twin(COLUMNS, "FROM tw::src | union { FROM tw::src2 }", &statements);
 }
 
 #[test]

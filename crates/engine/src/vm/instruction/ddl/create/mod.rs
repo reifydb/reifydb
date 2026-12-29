@@ -147,7 +147,7 @@ fn plan_expressions_and_inputs(plan: &mut QueryPlan) -> (Vec<&mut Expression>, V
 		QueryPlan::JoinLeft(node) => (node.on.iter_mut().collect(), vec![&mut node.left, &mut node.right]),
 		QueryPlan::JoinNatural(node) => (Vec::new(), vec![&mut node.left, &mut node.right]),
 		QueryPlan::Lookup(node) => (node.on.iter_mut().collect(), vec![&mut node.left, &mut node.right]),
-		QueryPlan::Append(node) => (Vec::new(), vec![&mut node.left, &mut node.right]),
+		QueryPlan::Union(node) => (Vec::new(), vec![&mut node.left, &mut node.right]),
 		QueryPlan::Returning(node) => {
 			(Vec::new(), once(&mut *node.post).chain(node.pre.as_deref_mut()).collect())
 		}

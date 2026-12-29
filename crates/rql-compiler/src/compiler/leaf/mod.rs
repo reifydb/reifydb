@@ -385,6 +385,10 @@ impl InstructionCompiler {
 				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Lookup(node))?));
 				self.emit_output();
 			}
+			PhysicalPlan::Union(node) => {
+				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Union(node))?));
+				self.emit_output();
+			}
 			PhysicalPlan::Take(node) => {
 				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Take(node))?));
 				self.emit_output();

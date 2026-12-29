@@ -14,7 +14,6 @@ use reifydb::{
 use reifydb_store_operator::api::StateRead;
 use reifydb_testing::{db::TestDb, prelude::*};
 
-mod append;
 mod join_inner;
 mod join_inner_latest;
 mod join_inner_snapshot;
@@ -23,6 +22,7 @@ mod join_left;
 mod join_left_latest;
 mod join_left_snapshot;
 mod join_left_snapshot_latest;
+mod union;
 mod window_group;
 mod window_tumbling;
 mod window_tumbling_carry_guest;

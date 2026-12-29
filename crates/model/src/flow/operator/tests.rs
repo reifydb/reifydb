@@ -38,8 +38,8 @@ fn apply_always_requests_ticks() {
 }
 
 #[test]
-fn append_and_distinct_always_request_ticks() {
-	assert!(OperatorDef::Append {}.ticks());
+fn union_and_distinct_always_request_ticks() {
+	assert!(OperatorDef::Union {}.ticks());
 	assert!(OperatorDef::Distinct {
 		expressions: vec![],
 		with: DistinctWith {},

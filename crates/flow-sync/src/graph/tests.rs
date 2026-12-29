@@ -191,7 +191,7 @@ fn build_returns_every_parent_before_its_children_and_builds_the_sink_last() {
 				},
 			),
 			(5, source_table()),
-			(7, OperatorDef::Append {}),
+			(7, OperatorDef::Union {}),
 		],
 		&[(5, 7), (3, 7), (7, 2), (2, 1)],
 	);

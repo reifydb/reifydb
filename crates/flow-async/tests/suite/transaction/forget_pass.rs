@@ -99,7 +99,7 @@ fn count(txn: &mut DeferredTransaction, group: GroupId) -> usize {
 
 #[test]
 fn the_identity_forget_pass_erases_the_whole_range() {
-	// the append operator erases a removed source row's identity inline, so a surviving mapping row would strand it
+	// the union operator erases a removed source row's identity inline, so a surviving mapping row would strand it
 	let engine = TestEngine::new();
 	let mut txn = deferred(&engine);
 	let id = GroupId::of(&EncodedKey::new(b"a-group"));
@@ -114,7 +114,7 @@ fn the_identity_forget_pass_erases_the_whole_range() {
 
 #[test]
 fn a_bounded_identity_forget_pass_reports_that_rows_remain() {
-	// the append remove path runs with a small fixed limit, so a caller told "drained" too early strands the rest
+	// the union remove path runs with a small fixed limit, so a caller told "drained" too early strands the rest
 	let engine = TestEngine::new();
 	let mut txn = deferred(&engine);
 	let id = GroupId::of(&EncodedKey::new(b"chunky"));

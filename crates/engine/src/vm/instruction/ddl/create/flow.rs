@@ -154,7 +154,7 @@ fn transactional_unsupported(ty: &OperatorDef) -> Option<&'static str> {
 		| OperatorDef::Extend {
 			..
 		}
-		| OperatorDef::Append {}
+		| OperatorDef::Union {}
 		| OperatorDef::Sort {
 			..
 		}

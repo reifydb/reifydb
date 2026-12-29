@@ -44,32 +44,16 @@ pub struct AstUpdate {
 }
 
 #[derive(Debug, PartialEq)]
-pub enum AstAppend {
-	IntoVariable {
-		token: Fragment,
-		target: AstVariable,
-		source: AstAppendSource,
-	},
-
-	Query {
-		token: Fragment,
-		with: AstSubQuery,
-	},
+pub struct AstAppend {
+	pub token: Fragment,
+	pub target: AstVariable,
+	pub source: AstAppendSource,
 }
 
-impl AstAppend {
-	pub fn token(&self) -> &Fragment {
-		match self {
-			AstAppend::IntoVariable {
-				token,
-				..
-			} => token,
-			AstAppend::Query {
-				token,
-				..
-			} => token,
-		}
-	}
+#[derive(Debug, PartialEq)]
+pub struct AstUnion {
+	pub token: Fragment,
+	pub with: AstSubQuery,
 }
 
 #[derive(Debug, PartialEq)]

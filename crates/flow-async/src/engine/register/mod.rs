@@ -331,7 +331,7 @@ impl FlowEngineInner {
 				expressions,
 				with,
 			} => self.add_distinct(txn, flow_id, operator_id, &inputs, expressions, with, ctx)?,
-			OperatorDef::Append {} => self.add_append(flow, flow_id, operator_id, &inputs)?,
+			OperatorDef::Union {} => self.add_union(flow, flow_id, operator_id, &inputs)?,
 			OperatorDef::Apply {
 				operator,
 				params,

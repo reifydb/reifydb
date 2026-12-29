@@ -257,7 +257,7 @@ fn event_only(catalog: &Catalog, rx: &mut Transaction<'_>, plan: &QueryPlan) -> 
 		QueryPlan::JoinInner(node) => both(rx, &node.left, &node.right),
 		QueryPlan::JoinLeft(node) => both(rx, &node.left, &node.right),
 		QueryPlan::JoinNatural(node) => both(rx, &node.left, &node.right),
-		QueryPlan::Append(node) => both(rx, &node.left, &node.right),
+		QueryPlan::Union(node) => both(rx, &node.left, &node.right),
 		QueryPlan::RemoteScan(_)
 		| QueryPlan::TableVirtualScan(_)
 		| QueryPlan::DictionaryScan(_)

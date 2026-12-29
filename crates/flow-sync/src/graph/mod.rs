@@ -8,7 +8,6 @@ use reifydb_flow::{
 	context::FlowContext,
 	error::FlowGraphError,
 	operator::{
-		append::AppendOperator,
 		extend::ExtendOperator,
 		filter::FilterOperator,
 		first_input,
@@ -16,6 +15,7 @@ use reifydb_flow::{
 		sink::{enums::check_enum_columns, table::TableSink},
 		sort::SortOperator,
 		source::{SourceOperator, expand_enum_groups},
+		union::UnionOperator,
 	},
 };
 use reifydb_model::{
@@ -119,12 +119,12 @@ pub fn build<T: Lookup>(
 					.with_input_layout(parent_layout),
 				)
 			}
-			OperatorDef::Append {} => {
+			OperatorDef::Union {} => {
 				let mut parent_layouts = Vec::with_capacity(inputs.len());
 				for input_node_id in inputs {
 					parent_layouts.push(parent_layout(&nodes, *input_node_id)?);
 				}
-				Node::Append(AppendOperator::from_flow(flow, *operator_id, inputs, parent_layouts)?)
+				Node::Union(UnionOperator::from_flow(flow, *operator_id, inputs, parent_layouts)?)
 			}
 			OperatorDef::Sort {
 				by,

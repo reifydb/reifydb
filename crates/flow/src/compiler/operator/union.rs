@@ -2,19 +2,19 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::{flow::operator::OperatorDef, interface::catalog::flow::OperatorId};
-use reifydb_rql_plan::{nodes::AppendQueryNode, query::QueryPlan};
+use reifydb_rql_plan::{nodes::UnionQueryNode, query::QueryPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::compiler::{CompileOperator, FlowCompiler};
 
-pub(crate) struct AppendCompiler {
+pub(crate) struct UnionCompiler {
 	pub left: Box<QueryPlan>,
 	pub right: Box<QueryPlan>,
 }
 
-impl From<AppendQueryNode> for AppendCompiler {
-	fn from(node: AppendQueryNode) -> Self {
+impl From<UnionQueryNode> for UnionCompiler {
+	fn from(node: UnionQueryNode) -> Self {
 		Self {
 			left: node.left,
 			right: node.right,
@@ -22,12 +22,12 @@ impl From<AppendQueryNode> for AppendCompiler {
 	}
 }
 
-impl CompileOperator for AppendCompiler {
+impl CompileOperator for UnionCompiler {
 	fn compile(self, compiler: &mut FlowCompiler, txn: &mut Transaction<'_>) -> Result<OperatorId, ValueError> {
 		let left_node = compiler.compile_plan(txn, *self.left)?;
 		let right_node = compiler.compile_plan(txn, *self.right)?;
 
-		let node_id = compiler.add_node(txn, OperatorDef::Append {})?;
+		let node_id = compiler.add_node(txn, OperatorDef::Union {})?;
 
 		compiler.add_edge(txn, &left_node, &node_id)?;
 		compiler.add_edge(txn, &right_node, &node_id)?;

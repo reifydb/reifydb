@@ -339,14 +339,14 @@ fn a_transactional_map_and_extend_view_equals_its_query_inside_and_after_every_t
 }
 
 #[test]
-fn a_transactional_append_view_equals_its_query_inside_and_after_every_transaction() {
+fn a_transactional_union_view_equals_its_query_inside_and_after_every_transaction() {
 	// Without a row identity per branch two source rows of one row number overwrite each other in the view.
 	assert_views_match(
 		&Shape {
 			tables: &["l", "r"],
 			views: &[
-				"CREATE TRANSACTIONAL VIEW m::u { id: int32, k: Option(int32), v: int32 } AS { FROM m::l | append { FROM m::r } }",
-				"CREATE TRANSACTIONAL VIEW m::s { id: int32, k: Option(int32), v: int32 } AS { FROM m::l | filter { v > 30 } | append { FROM m::l | filter { v < 60 } } }",
+				"CREATE TRANSACTIONAL VIEW m::u { id: int32, k: Option(int32), v: int32 } AS { FROM m::l | union { FROM m::r } }",
+				"CREATE TRANSACTIONAL VIEW m::s { id: int32, k: Option(int32), v: int32 } AS { FROM m::l | filter { v > 30 } | union { FROM m::l | filter { v < 60 } } }",
 			],
 			checks: &[
 				("FROM m::u", "FROM m::l ;; FROM m::r"),
@@ -367,7 +367,7 @@ fn a_transactional_view_chain_equals_its_query_inside_and_after_every_transactio
 			views: &[
 				"CREATE TRANSACTIONAL VIEW m::a { id: int32, k: Option(int32), v: int32 } AS { FROM m::l | filter { v > 20 } }",
 				"CREATE TRANSACTIONAL VIEW m::b { id: int32, v: int32 } AS { FROM m::a | filter { v < 80 } | map { id, v } }",
-				"CREATE TRANSACTIONAL VIEW m::c { id: int32, v: int32 } AS { FROM m::b | append { FROM m::r | map { id, v } } }",
+				"CREATE TRANSACTIONAL VIEW m::c { id: int32, v: int32 } AS { FROM m::b | union { FROM m::r | map { id, v } } }",
 				"CREATE TRANSACTIONAL VIEW m::d { id: int32, v: int32 } AS { FROM m::c | sort { v } }",
 			],
 			checks: &[

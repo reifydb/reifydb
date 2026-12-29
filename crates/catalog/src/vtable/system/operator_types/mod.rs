@@ -22,7 +22,7 @@ const OPERATOR_TYPE_NAMES: [&str; 23] = [
 	"extend",
 	"join",
 	"aggregate",
-	"append",
+	"union",
 	"sort",
 	"take",
 	"distinct",

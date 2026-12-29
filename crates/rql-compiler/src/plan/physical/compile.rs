@@ -243,11 +243,11 @@ impl Compiler {
 				return Ok(PhysicalPlan::Environment(EnvironmentNode {}));
 			}
 
-			QueryTree::AppendQuery {
+			QueryTree::Union {
 				fragment,
 				input,
 				right,
-			} => self.compile_append_query(rx, fragment, input, right),
+			} => self.compile_union(rx, fragment, input, right),
 
 			QueryTree::Statement(plan) => self.compile_statement(rx, plan),
 		}

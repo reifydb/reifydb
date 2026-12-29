@@ -180,16 +180,16 @@ fn a_view_on_the_right_of_a_latest_emit_on_join_folds() {
 }
 
 #[test]
-fn an_append_of_two_tables_folds_its_backlog() {
-	// An append pairs nothing by version, so counting its two sources caps it at one commit per version.
+fn a_union_of_two_tables_folds_its_backlog() {
+	// A union pairs nothing by version, so counting its two sources caps it at one commit per version.
 	let db = memory_db();
-	create_price(&db, "app::src append { FROM app::src2 }", "backlog_commit_e4");
+	create_price(&db, "app::src union { FROM app::src2 }", "backlog_commit_e4");
 	db.await_all_flows_advancing(SETTLE);
 
 	let written = backlog(&db, "backlog_commit_e4", ROUNDS);
 	assert_backlog_formed(&written);
-	assert_eq!(db.row_count("FROM app::price"), 2, "precondition: the append saw both keys");
-	assert_eq!(price_commits_after(&db, written[0]), 1, "an append of two tables with no exact reader must fold");
+	assert_eq!(db.row_count("FROM app::price"), 2, "precondition: the union saw both keys");
+	assert_eq!(price_commits_after(&db, written[0]), 1, "a union of two tables with no exact reader must fold");
 }
 
 #[test]

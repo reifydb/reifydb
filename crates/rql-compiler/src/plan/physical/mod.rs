@@ -128,6 +128,7 @@ pub enum PhysicalPlan {
 	Declare(DeclareNode),
 	Assign(AssignNode),
 	Append(AppendPhysicalNode),
+	Union(UnionPhysicalNode),
 
 	Variable(VariableNode),
 	ReturningScan(nodes::ReturningScanNode),
@@ -259,16 +260,16 @@ pub enum AlterTableAction {
 }
 
 #[derive(Debug)]
-pub enum AppendPhysicalNode {
-	IntoVariable {
-		target: Fragment,
-		source: AppendPhysicalSource,
-	},
-	Query {
-		fragment: Fragment,
-		left: Box<PhysicalPlan>,
-		right: Box<PhysicalPlan>,
-	},
+pub struct AppendPhysicalNode {
+	pub target: Fragment,
+	pub source: AppendPhysicalSource,
+}
+
+#[derive(Debug)]
+pub struct UnionPhysicalNode {
+	pub fragment: Fragment,
+	pub left: Box<PhysicalPlan>,
+	pub right: Box<PhysicalPlan>,
 }
 
 #[derive(Debug)]

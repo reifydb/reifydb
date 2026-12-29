@@ -8,12 +8,12 @@ use reifydb_rql_expression::{Expression, constant::ConstantExpression, name::dis
 use reifydb_value::value::constraint::Constraint;
 
 use crate::nodes::{
-	AggregateNode, AppendQueryNode, ApplyNode, AssertNode, CallFunctionNode, ChangesNode, DictionaryScanNode,
-	DistinctNode, EnvironmentNode, ExtendNode, FilterNode, GateNode, GeneratorNode, IndexScanNode, InlineDataNode,
-	JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PartitionParameterScanNode, PatchNode,
-	QueueScanNode, RemoteScanNode, ReturningNode, ReturningScanNode, RingBufferScanNode, RowPointLookupNode,
-	RowRangeScanNode, RunTestsNode, SeriesParameterScanNode, SeriesScanNode, SortNode, TableScanNode,
-	TableVirtualScanNode, TakeNode, VariableNode, ViewScanNode, WindowNode, access::PendingAccessNode,
+	AggregateNode, ApplyNode, AssertNode, CallFunctionNode, ChangesNode, DictionaryScanNode, DistinctNode,
+	EnvironmentNode, ExtendNode, FilterNode, GateNode, GeneratorNode, IndexScanNode, InlineDataNode, JoinInnerNode,
+	JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PartitionParameterScanNode, PatchNode, QueueScanNode,
+	RemoteScanNode, ReturningNode, ReturningScanNode, RingBufferScanNode, RowPointLookupNode, RowRangeScanNode,
+	RunTestsNode, SeriesParameterScanNode, SeriesScanNode, SortNode, TableScanNode, TableVirtualScanNode, TakeNode,
+	UnionQueryNode, VariableNode, ViewScanNode, WindowNode, access::PendingAccessNode,
 };
 
 #[derive(Debug, Clone, PartialEq)]
@@ -48,7 +48,7 @@ pub enum QueryPlan {
 	JoinLeft(JoinLeftNode),
 	JoinNatural(JoinNaturalNode),
 	Lookup(LookupNode),
-	Append(AppendQueryNode),
+	Union(UnionQueryNode),
 	Take(TakeNode),
 	Sort(SortNode),
 	Map(MapNode),
@@ -100,7 +100,7 @@ impl QueryPlan {
 			QueryPlan::JoinLeft(_) => "join",
 			QueryPlan::JoinNatural(_) => "join",
 			QueryPlan::Lookup(_) => "lookup",
-			QueryPlan::Append(_) => "append",
+			QueryPlan::Union(_) => "union",
 			QueryPlan::Take(_) => "take",
 			QueryPlan::Sort(_) => "sort",
 			QueryPlan::Map(_) => "map",

@@ -27,12 +27,12 @@ use reifydb_value::value::{
 
 use super::{lane::*, lanes::Lanes, *};
 
-fn lanes(bits: u32, stamps: [Option<u64>; 2]) -> AppendLanes {
-	AppendLanes::new(OperatorId(1), bits, stamps)
+fn lanes(bits: u32, stamps: [Option<u64>; 2]) -> UnionLanes {
+	UnionLanes::new(OperatorId(1), bits, stamps)
 }
 
-fn op(bits: u32, stamps: [Option<u64>; 2]) -> AppendOperator {
-	AppendOperator::new(OperatorId(1), Some(layout()), vec![OperatorId(2), OperatorId(3)], lanes(bits, stamps))
+fn op(bits: u32, stamps: [Option<u64>; 2]) -> UnionOperator {
+	UnionOperator::new(OperatorId(1), Some(layout()), vec![OperatorId(2), OperatorId(3)], lanes(bits, stamps))
 }
 
 fn layout() -> RowLayout {
@@ -50,7 +50,7 @@ fn rows(source_rows: &[u64]) -> Vec<Row> {
 	rows_of(&layout(), rows)
 }
 
-fn translate(operator: &mut AppendOperator, input: usize, diff: Diff) -> Result<Option<Diff>, ValueError> {
+fn translate(operator: &mut UnionOperator, input: usize, diff: Diff) -> Result<Option<Diff>, ValueError> {
 	// Each input is told apart by its change origin, so the diff is sent from that input's node.
 	let from = [OperatorId(2), OperatorId(3)][input];
 	let change = Change::from_flow(from, CommitVersion(1).into(), vec![diff], DateTime::default());
@@ -241,8 +241,8 @@ impl Dag {
 		)
 	}
 
-	fn append(&mut self, id: u64, left: OperatorId, right: OperatorId) -> OperatorId {
-		let operator = self.node(id, OperatorDef::Append {});
+	fn union(&mut self, id: u64, left: OperatorId, right: OperatorId) -> OperatorId {
+		let operator = self.node(id, OperatorDef::Union {});
 		self.edge(left, operator);
 		self.edge(right, operator);
 		operator
@@ -263,10 +263,10 @@ fn a_two_branch_chain_uses_one_lane_bit_and_stamps_both_sides() {
 	let mut dag = Dag::new();
 	let a = dag.source(1);
 	let b = dag.source(2);
-	let append = dag.append(10, a, b);
+	let union = dag.union(10, a, b);
 	let dag = dag.build();
 
-	let lanes = assign_lanes(&dag, append).unwrap();
+	let lanes = assign_lanes(&dag, union).unwrap();
 
 	assert_eq!(lanes.bits(), 1);
 	assert_eq!(lanes.stamps(), &[Some(0), Some(1)]);
@@ -278,8 +278,8 @@ fn every_node_in_a_three_branch_chain_agrees_on_two_lane_bits() {
 	let a = dag.source(1);
 	let b = dag.source(2);
 	let c = dag.source(3);
-	let inner = dag.append(10, a, b);
-	let outer = dag.append(11, inner, c);
+	let inner = dag.union(10, a, b);
+	let outer = dag.union(11, inner, c);
 	let dag = dag.build();
 
 	let inner_lanes = assign_lanes(&dag, inner).unwrap();
@@ -298,9 +298,9 @@ fn a_balanced_tree_of_four_branches_uses_two_lane_bits() {
 	let b = dag.source(2);
 	let c = dag.source(3);
 	let d = dag.source(4);
-	let left = dag.append(10, a, b);
-	let right = dag.append(11, c, d);
-	let root = dag.append(12, left, right);
+	let left = dag.union(10, a, b);
+	let right = dag.union(11, c, d);
+	let root = dag.union(12, left, right);
 	let dag = dag.build();
 
 	assert_eq!(assign_lanes(&dag, left).unwrap().bits(), 2);
@@ -310,12 +310,12 @@ fn a_balanced_tree_of_four_branches_uses_two_lane_bits() {
 }
 
 #[test]
-fn a_map_between_two_appends_keeps_them_in_one_chain() {
+fn a_map_between_two_unions_keeps_them_in_one_chain() {
 	let mut dag = Dag::new();
 	let a = dag.source(1);
 	let b = dag.source(2);
 	let c = dag.source(3);
-	let inner = dag.append(10, a, b);
+	let inner = dag.union(10, a, b);
 	let mapped = dag.node(
 		20,
 		OperatorDef::Map {
@@ -323,7 +323,7 @@ fn a_map_between_two_appends_keeps_them_in_one_chain() {
 		},
 	);
 	dag.edge(inner, mapped);
-	let outer = dag.append(11, mapped, c);
+	let outer = dag.union(11, mapped, c);
 	let dag = dag.build();
 
 	let outer_lanes = assign_lanes(&dag, outer).unwrap();
@@ -333,12 +333,12 @@ fn a_map_between_two_appends_keeps_them_in_one_chain() {
 }
 
 #[test]
-fn a_distinct_between_two_appends_splits_them_into_separate_chains() {
+fn a_distinct_between_two_unions_splits_them_into_separate_chains() {
 	let mut dag = Dag::new();
 	let a = dag.source(1);
 	let b = dag.source(2);
 	let c = dag.source(3);
-	let inner = dag.append(10, a, b);
+	let inner = dag.union(10, a, b);
 	let distinct = dag.node(
 		20,
 		OperatorDef::Distinct {
@@ -347,7 +347,7 @@ fn a_distinct_between_two_appends_splits_them_into_separate_chains() {
 		},
 	);
 	dag.edge(inner, distinct);
-	let outer = dag.append(11, distinct, c);
+	let outer = dag.union(11, distinct, c);
 	let dag = dag.build();
 
 	let inner_lanes = assign_lanes(&dag, inner).unwrap();
@@ -365,8 +365,8 @@ fn stamping_is_injective_across_a_three_branch_chain() {
 	let a = dag.source(1);
 	let b = dag.source(2);
 	let c = dag.source(3);
-	let inner = dag.append(10, a, b);
-	let outer = dag.append(11, inner, c);
+	let inner = dag.union(10, a, b);
+	let outer = dag.union(11, inner, c);
 	let dag = dag.build();
 
 	let inner_lanes = assign_lanes(&dag, inner).unwrap();
@@ -386,8 +386,8 @@ fn every_branch_scales_by_the_same_factor() {
 	let a = dag.source(1);
 	let b = dag.source(2);
 	let c = dag.source(3);
-	let inner = dag.append(10, a, b);
-	let outer = dag.append(11, inner, c);
+	let inner = dag.union(10, a, b);
+	let outer = dag.union(11, inner, c);
 	let dag = dag.build();
 
 	let inner_lanes = assign_lanes(&dag, inner).unwrap();
@@ -402,7 +402,7 @@ fn every_branch_scales_by_the_same_factor() {
 
 #[test]
 fn a_pass_through_side_returns_the_source_row_unchanged() {
-	let lanes = AppendLanes::new(OperatorId(1), 2, [None, Some(3)]);
+	let lanes = UnionLanes::new(OperatorId(1), 2, [None, Some(3)]);
 
 	assert_eq!(lanes.stamp(0, RowNumber(9)), RowNumber(9));
 	assert_eq!(lanes.stamp(1, RowNumber(9)), RowNumber(39));
@@ -410,7 +410,7 @@ fn a_pass_through_side_returns_the_source_row_unchanged() {
 
 #[test]
 fn a_stamped_row_number_is_never_zero() {
-	let lanes = AppendLanes::new(OperatorId(1), 3, [Some(0), Some(1)]);
+	let lanes = UnionLanes::new(OperatorId(1), 3, [Some(0), Some(1)]);
 
 	assert_eq!(lanes.stamp(0, RowNumber(1)), RowNumber(8));
 	assert_ne!(lanes.stamp(0, RowNumber(1)), RowNumber(0));
@@ -419,7 +419,7 @@ fn a_stamped_row_number_is_never_zero() {
 #[test]
 #[should_panic(expected = "dropping high bits")]
 fn stamping_a_source_row_that_would_lose_high_bits_panics() {
-	let lanes = AppendLanes::new(OperatorId(7), 3, [Some(0), Some(1)]);
+	let lanes = UnionLanes::new(OperatorId(7), 3, [Some(0), Some(1)]);
 
 	lanes.stamp(0, RowNumber(1 << 62));
 }
@@ -430,7 +430,7 @@ fn a_chain_wider_than_the_lane_ceiling_is_rejected() {
 	let mut left = dag.source(0);
 	for id in 1..=Lanes::MAX.lanes() {
 		let branch = dag.source(id);
-		left = dag.append(1000 + id, left, branch);
+		left = dag.union(1000 + id, left, branch);
 	}
 	let dag = dag.build();
 
@@ -455,7 +455,7 @@ fn lane(columns: &[(&str, TypeSpec, Option<DictionaryId>)]) -> RowLayout {
 }
 
 #[test]
-fn append_lanes_must_agree_on_the_dictionary_of_every_shared_id_column() {
+fn union_lanes_must_agree_on_the_dictionary_of_every_shared_id_column() {
 	let (syms, other) = (Some(DictionaryId(1)), Some(DictionaryId(2)));
 	let ids = TypeSpec::bare(ValueType::DictionaryId(ScalarType::Utf8));
 	let optional_ids = TypeSpec::optional(ValueType::DictionaryId(ScalarType::Utf8));

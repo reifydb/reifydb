@@ -331,13 +331,13 @@ fn a_late_filter_then_map_view_equals_the_early_one() {
 }
 
 #[test]
-fn a_late_append_of_two_tables_equals_the_early_one() {
+fn a_late_union_of_two_tables_equals_the_early_one() {
 	// Both inputs must be scanned and get the lane row numbers live rows get, or rows collide or double.
 	let t = engine();
 	late_equals_early(
 		&t,
 		COLUMNS,
-		"FROM bf::src | append { FROM bf::src2 }",
+		"FROM bf::src | union { FROM bf::src2 }",
 		&["bf::src", "bf::src2"],
 		history,
 		&[1, 1, 2, 2, 4, 4, 6, 6, 7, 7],
@@ -346,13 +346,13 @@ fn a_late_append_of_two_tables_equals_the_early_one() {
 }
 
 #[test]
-fn a_late_append_of_a_table_with_itself_equals_the_early_one() {
+fn a_late_union_of_a_table_with_itself_equals_the_early_one() {
 	// Both source operators read the scanned table; feeding only the first one leaves the second lane empty.
 	let t = engine();
 	late_equals_early(
 		&t,
 		COLUMNS,
-		"FROM bf::src | append { FROM bf::src }",
+		"FROM bf::src | union { FROM bf::src }",
 		&["bf::src"],
 		history,
 		&[1, 1, 2, 2, 4, 4, 6, 6, 7, 7],
@@ -361,7 +361,7 @@ fn a_late_append_of_a_table_with_itself_equals_the_early_one() {
 }
 
 #[test]
-fn a_late_append_of_a_table_with_a_filtered_copy_of_itself_is_complete_in_chunks() {
+fn a_late_union_of_a_table_with_a_filtered_copy_of_itself_is_complete_in_chunks() {
 	// Every chunk must reach both branches, so the filtered lane holds exactly the rows its filter keeps.
 	let t = engine_with_batch(1);
 	let mut want: Vec<i32> = bulk_ids().into_iter().chain([11, 12, 13, 14]).collect();
@@ -369,7 +369,7 @@ fn a_late_append_of_a_table_with_a_filtered_copy_of_itself_is_complete_in_chunks
 	late_equals_early(
 		&t,
 		COLUMNS,
-		"FROM bf::src | append { FROM bf::src | filter { v > 50 } }",
+		"FROM bf::src | union { FROM bf::src | filter { v > 50 } }",
 		&["bf::src"],
 		bulk,
 		&want,
@@ -506,14 +506,14 @@ fn a_late_filter_view_over_a_source_that_is_not_a_multiple_of_the_batch_is_compl
 }
 
 #[test]
-fn a_late_append_over_two_sources_larger_than_the_batch_is_complete() {
+fn a_late_union_over_two_sources_larger_than_the_batch_is_complete() {
 	// Chunks of the second source must not reset or reuse the first source's lane row numbers.
 	let t = engine_with_batch(1);
 	let want: Vec<i32> = bulk_ids().into_iter().flat_map(|id| [id, id]).collect();
 	late_equals_early(
 		&t,
 		COLUMNS,
-		"FROM bf::src | append { FROM bf::src2 }",
+		"FROM bf::src | union { FROM bf::src2 }",
 		&["bf::src", "bf::src2"],
 		bulk,
 		&want,
@@ -869,15 +869,15 @@ mod scan_hooks {
 	}
 
 	#[test]
-	fn a_late_append_of_a_table_with_itself_scans_the_table_once_and_feeds_both_branches() {
+	fn a_late_union_of_a_table_with_itself_scans_the_table_once_and_feeds_both_branches() {
 		// One scan per branch would feed each branch every row twice, and upserts by row number would hide it.
 		let t = engine();
-		create(&t, "bf::early", COLUMNS, "FROM bf::src | append { FROM bf::src }");
+		create(&t, "bf::early", COLUMNS, "FROM bf::src | union { FROM bf::src }");
 		for rql in history("bf::src") {
 			write(&t, &rql);
 		}
 		let recorder = install(&t, Refuse::Never);
-		create(&t, "bf::late", COLUMNS, "FROM bf::src | append { FROM bf::src }");
+		create(&t, "bf::late", COLUMNS, "FROM bf::src | union { FROM bf::src }");
 		assert_eq!(*recorder.opens.lock(), vec![table_object(&t, "src")], "a table read twice is scanned once");
 		assert_eq!(ids(&t.query("FROM bf::late")), vec![1, 1, 2, 2, 4, 4, 6, 6, 7, 7]);
 		agree(&t, &[("bf::early", "bf::late")], &[rows], "right after the late create");

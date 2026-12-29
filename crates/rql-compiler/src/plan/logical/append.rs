@@ -28,42 +28,28 @@ impl Compiler {
 		ast: AstAppend,
 		tx: &mut Transaction<'_>,
 	) -> Result<LogicalPlan, ValueError> {
-		match ast {
-			AstAppend::IntoVariable {
-				target,
-				source,
-				..
-			} => {
-				let target = target.token;
+		let AstAppend {
+			target,
+			source,
+			..
+		} = ast;
+		let target = target.token;
 
-				let source = match source {
-					AstAppendSource::Statement(statement) => {
-						let plans = self.compile(statement, tx)?;
-						AppendSourcePlan::Statement(plans)
-					}
-					AstAppendSource::Inline(list) => {
-						let inline = compile_inline_list(list)?;
-						AppendSourcePlan::Inline(inline)
-					}
-				};
+		let source = match source {
+			AstAppendSource::Statement(statement) => {
+				let plans = self.compile(statement, tx)?;
+				AppendSourcePlan::Statement(plans)
+			}
+			AstAppendSource::Inline(list) => {
+				let inline = compile_inline_list(list)?;
+				AppendSourcePlan::Inline(inline)
+			}
+		};
 
-				Ok(LogicalPlan::Append(AppendNode::IntoVariable {
-					target: target.to_owned(),
-					source,
-				}))
-			}
-			AstAppend::Query {
-				token,
-				with,
-			} => {
-				let fragment = token.to_owned();
-				let with = self.compile(with.statement, tx)?;
-				Ok(LogicalPlan::Append(AppendNode::Query {
-					fragment,
-					with,
-				}))
-			}
-		}
+		Ok(LogicalPlan::Append(AppendNode {
+			target: target.to_owned(),
+			source,
+		}))
 	}
 }
 

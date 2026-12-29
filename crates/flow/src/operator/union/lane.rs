@@ -9,16 +9,16 @@ use reifydb_model::{
 };
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
-use crate::{error::FlowGraphError, operator::append::lanes::Lanes};
+use crate::{error::FlowGraphError, operator::union::lanes::Lanes};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AppendLanes {
+pub struct UnionLanes {
 	operator: OperatorId,
 	bits: u32,
 	stamps: [Option<u64>; 2],
 }
 
-impl AppendLanes {
+impl UnionLanes {
 	pub fn new(operator: OperatorId, bits: u32, stamps: [Option<u64>; 2]) -> Self {
 		Self {
 			operator,
@@ -41,7 +41,7 @@ impl AppendLanes {
 			Some(lane) => {
 				assert!(
 					self.bits > 0 && source.0 >> (64 - self.bits) == 0,
-					"append operator {:?} cannot widen source row {} by {} lane bits without \
+					"union operator {:?} cannot widen source row {} by {} lane bits without \
 					 dropping high bits, which would alias two source rows onto one output row",
 					self.operator,
 					source.0,
@@ -65,8 +65,8 @@ fn preserves_row_numbers(ty: &OperatorDef) -> bool {
 	)
 }
 
-fn is_append(dag: &FlowDag, node: OperatorId) -> bool {
-	matches!(dag.get_operator(&node).map(|n| &n.ty), Some(OperatorDef::Append { .. }))
+fn is_union(dag: &FlowDag, node: OperatorId) -> bool {
+	matches!(dag.get_operator(&node).map(|n| &n.ty), Some(OperatorDef::Union { .. }))
 }
 
 fn resolve_down(dag: &FlowDag, mut node: OperatorId) -> Result<OperatorId, ValueError> {
@@ -93,13 +93,13 @@ fn chain_parent(dag: &FlowDag, node: OperatorId) -> Result<Option<OperatorId>, V
 				pending.push(*output);
 				continue;
 			}
-			if !matches!(target.ty, OperatorDef::Append { .. }) {
+			if !matches!(target.ty, OperatorDef::Union { .. }) {
 				continue;
 			}
 			if parent.is_some_and(|existing| existing != *output) {
 				return Err(ValueError::from(FlowGraphError::NodeInputArity {
-					operator: "Append",
-					expected: "one append consumer per append chain",
+					operator: "Union",
+					expected: "one union consumer per union chain",
 					found: 2,
 				}));
 			}
@@ -118,7 +118,7 @@ fn chain_root(dag: &FlowDag, node: OperatorId) -> Result<OperatorId, ValueError>
 }
 
 fn count_leaves(dag: &FlowDag, node: OperatorId) -> Result<u64, ValueError> {
-	if !is_append(dag, node) {
+	if !is_union(dag, node) {
 		return Ok(1);
 	}
 	let found = dag.get_operator(&node).ok_or_else(|| missing(node))?;
@@ -138,7 +138,7 @@ fn walk(
 	let found = dag.get_operator(&node).ok_or_else(|| missing(node))?;
 	if found.inputs.len() != 2 {
 		return Err(ValueError::from(FlowGraphError::NodeInputArity {
-			operator: "Append",
+			operator: "Union",
 			expected: "exactly 2",
 			found: found.inputs.len(),
 		}));
@@ -146,7 +146,7 @@ fn walk(
 	let mut stamps = [None, None];
 	for (index, input) in found.inputs.iter().enumerate() {
 		let resolved = resolve_down(dag, *input)?;
-		if is_append(dag, resolved) {
+		if is_union(dag, resolved) {
 			walk(dag, resolved, next_lane, out)?;
 			continue;
 		}
@@ -163,13 +163,13 @@ fn missing(node: OperatorId) -> ValueError {
 	})
 }
 
-pub fn assign_lanes(dag: &FlowDag, node: OperatorId) -> Result<AppendLanes, ValueError> {
+pub fn assign_lanes(dag: &FlowDag, node: OperatorId) -> Result<UnionLanes, ValueError> {
 	let root = chain_root(dag, node)?;
 	let leaves = count_leaves(dag, root)?;
 	if leaves > Lanes::MAX.lanes() {
 		return Err(ValueError::from(FlowGraphError::NodeInputArity {
-			operator: "Append",
-			expected: "at most 256 branches per append chain",
+			operator: "Union",
+			expected: "at most 256 branches per union chain",
 			found: leaves as usize,
 		}));
 	}
@@ -180,5 +180,5 @@ pub fn assign_lanes(dag: &FlowDag, node: OperatorId) -> Result<AppendLanes, Valu
 	walk(dag, root, &mut next_lane, &mut lanes)?;
 
 	let stamps = lanes.get(&node).copied().ok_or_else(|| missing(node))?;
-	Ok(AppendLanes::new(node, bits, stamps))
+	Ok(UnionLanes::new(node, bits, stamps))
 }

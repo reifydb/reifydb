@@ -266,14 +266,14 @@ fn a_view_reading_another_transactional_view_is_maintained_in_the_same_pass_even
 }
 
 #[test]
-fn an_append_diamond_writes_one_view_row_per_branch_and_source_row_and_emits_each_once() {
+fn a_union_diamond_writes_one_view_row_per_branch_and_source_row_and_emits_each_once() {
 	let diamond = flow(
 		1,
 		vec![
 			(1, source_table()),
 			(2, filter("v > 0")),
 			(3, filter("v > 5")),
-			(4, OperatorDef::Append {}),
+			(4, OperatorDef::Union {}),
 			(5, sink(VIEW)),
 		],
 		&[(1, 2), (1, 3), (2, 4), (3, 4), (4, 5)],

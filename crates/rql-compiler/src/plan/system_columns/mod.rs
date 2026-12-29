@@ -14,7 +14,7 @@ use reifydb_rql_plan::nodes::{ReturningScanNode, ScalarNode};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::system_columns::SystemColumn};
 
 use crate::plan::physical::{
-	AppendPhysicalNode, AppendPhysicalSource, PhysicalPlan,
+	AppendPhysicalNode, AppendPhysicalSource, PhysicalPlan, UnionPhysicalNode,
 	scripting::{AssignValue, LetValue, ReturnValue},
 };
 
@@ -271,12 +271,12 @@ fn visit(plan: &mut PhysicalPlan, scope: Scope) -> Result<Found, ValueError> {
 		PhysicalPlan::JoinLeft(node) => join(&mut node.left, &mut node.right, &node.on, scope),
 		PhysicalPlan::JoinNatural(node) => join(&mut node.left, &mut node.right, &[], scope),
 		PhysicalPlan::Lookup(node) => join(&mut node.left, &mut node.right, &node.on, scope),
-		PhysicalPlan::Append(AppendPhysicalNode::Query {
+		PhysicalPlan::Union(UnionPhysicalNode {
 			left,
 			right,
 			..
 		}) => Ok(visit(left, scope.clone())?.merge(visit(right, scope)?)),
-		PhysicalPlan::Append(AppendPhysicalNode::IntoVariable {
+		PhysicalPlan::Append(AppendPhysicalNode {
 			source: AppendPhysicalSource::Statement(plans),
 			..
 		}) => statements(plans, &scope),

@@ -80,15 +80,15 @@ fn a_transactional_view_over_a_deferred_view_is_refused_with_flow_085() {
 }
 
 #[test]
-fn a_transactional_view_appending_a_deferred_view_is_refused_with_flow_085() {
+fn a_transactional_view_unioning_a_deferred_view_is_refused_with_flow_085() {
 	// The check must cover every source of the flow, not only the first one.
 	let db = setup();
 	db.admin("CREATE DEFERRED VIEW ns::up { id: int32, v: int32 } AS { FROM ns::src }");
 
 	let Err(err) = db.try_admin(
-		"CREATE TRANSACTIONAL VIEW ns::down { id: int32, v: int32 } AS { FROM ns::src | append { FROM ns::up } }",
+		"CREATE TRANSACTIONAL VIEW ns::down { id: int32, v: int32 } AS { FROM ns::src | union { FROM ns::up } }",
 	) else {
-		panic!("a transactional view appending a deferred view must be refused, but the create succeeded");
+		panic!("a transactional view unioning a deferred view must be refused, but the create succeeded");
 	};
 	let diagnostic = err.diagnostic();
 	assert_eq!(diagnostic.code, "FLOW_085", "got: {diagnostic:?}");

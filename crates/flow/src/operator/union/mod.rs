@@ -28,13 +28,13 @@ use smallvec::SmallVec;
 
 use crate::{
 	error::FlowGraphError,
-	operator::append::lane::{AppendLanes, assign_lanes},
+	operator::union::lane::{UnionLanes, assign_lanes},
 };
 
 pub mod lane;
 pub mod lanes;
 
-pub struct AppendOperator {
+pub struct UnionOperator {
 	operator: OperatorId,
 
 	parent_layout: Option<RowLayout>,
@@ -43,7 +43,7 @@ pub struct AppendOperator {
 
 	input_nodes: Vec<OperatorId>,
 
-	lanes: AppendLanes,
+	lanes: UnionLanes,
 }
 
 fn check_lanes(first: &RowLayout, second: &RowLayout) -> Result<(), ValueError> {
@@ -54,7 +54,7 @@ fn check_lanes(first: &RowLayout, second: &RowLayout) -> Result<(), ValueError> 
 		if let (Some(expected), Some(found)) = (lane_type(&column.field_type), lane_type(&other.field_type))
 			&& expected != found
 		{
-			return Err(ValueError::from(FlowGraphError::AppendLaneMismatch {
+			return Err(ValueError::from(FlowGraphError::UnionLaneMismatch {
 				column: column.name.clone(),
 				expected: describe(&expected),
 				found: describe(&found),
@@ -92,17 +92,17 @@ fn describe((value_type, dictionary): &(ValueType, Option<DictionaryId>)) -> Str
 	}
 }
 
-impl AppendOperator {
+impl UnionOperator {
 	pub fn new(
 		operator: OperatorId,
 		parent_layout: Option<RowLayout>,
 		input_nodes: Vec<OperatorId>,
-		lanes: AppendLanes,
+		lanes: UnionLanes,
 	) -> Self {
 		reifydb_assertions! {
 			assert!(
 				input_nodes.len() == 2,
-				"append is binary: the lane assignment gives each chain leaf exactly one lane, and a \
+				"union is binary: the lane assignment gives each chain leaf exactly one lane, and a \
 				 wider node would leave its extra inputs unstamped"
 			);
 		}
@@ -124,7 +124,7 @@ impl AppendOperator {
 	) -> Result<Self, ValueError> {
 		if inputs.len() != 2 {
 			return Err(ValueError::from(FlowGraphError::NodeInputArity {
-				operator: "Append",
+				operator: "Union",
 				expected: "exactly 2",
 				found: inputs.len(),
 			}));
@@ -147,9 +147,9 @@ impl AppendOperator {
 			})
 			.transpose()?;
 		let lanes = assign_lanes(flow, operator)?;
-		let mut append = Self::new(operator, parent_layout, inputs.to_vec(), lanes);
-		append.input_layouts = input_layouts;
-		Ok(append)
+		let mut union = Self::new(operator, parent_layout, inputs.to_vec(), lanes);
+		union.input_layouts = input_layouts;
+		Ok(union)
 	}
 
 	pub fn output_layout(&self) -> Result<Option<RowLayout>, ValueError> {
@@ -165,10 +165,10 @@ impl AppendOperator {
 
 	fn restamped(&self, parent_index: usize, rows: &[Row], numbering: &[Row]) -> Result<Vec<Row>, ValueError> {
 		let Some(input) = self.input_layouts[parent_index].as_ref() else {
-			return Err(internal_error!("append input {} has no layout", parent_index));
+			return Err(internal_error!("union input {} has no layout", parent_index));
 		};
 		let Some(output) = self.parent_layout.as_ref() else {
-			return Err(internal_error!("append {} has no output layout", self.operator.0));
+			return Err(internal_error!("union {} has no output layout", self.operator.0));
 		};
 		let input = rows_layout(input, rows)?;
 		let row_numbers = input
@@ -176,7 +176,7 @@ impl AppendOperator {
 			.iter()
 			.find(|column| column.name == SystemColumn::RowNumbers.name())
 			.map(|column| column.slot)
-			.ok_or_else(|| internal_error!("append input {} rows carry no row numbers", parent_index))?;
+			.ok_or_else(|| internal_error!("union input {} rows carry no row numbers", parent_index))?;
 		let sources: Vec<Option<RowSlot>> = output
 			.columns()
 			.iter()
@@ -190,7 +190,7 @@ impl AppendOperator {
 			.map(|(row, numbered)| {
 				let Value::Uint64(source_row) = numbered.value(row_numbers) else {
 					return Err(internal_error!(
-						"append input {} row number is not a uint64",
+						"union input {} row number is not a uint64",
 						parent_index
 					));
 				};
@@ -214,7 +214,7 @@ impl AppendOperator {
 	}
 }
 
-impl AppendOperator {
+impl UnionOperator {
 	pub fn id(&self) -> OperatorId {
 		self.operator
 	}
@@ -227,7 +227,7 @@ impl AppendOperator {
 			let diff_origin = diff.origin().cloned().unwrap_or_else(|| parent_origin.clone());
 			let parent_index = self.parent_index_for_origin(&diff_origin).ok_or_else(|| {
 				ValueError::from(FlowGraphError::UnknownDiffOrigin {
-					operator: "Append",
+					operator: "Union",
 					origin: Some(format!("{:?}", diff_origin)),
 				})
 			})?;

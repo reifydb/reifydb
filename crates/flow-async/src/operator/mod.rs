@@ -24,7 +24,6 @@ use reifydb_value::{
 use crate::operator::host::HostContext;
 
 pub mod aggregation;
-pub mod append;
 pub mod apply;
 pub mod changes;
 pub mod distinct;
@@ -43,6 +42,7 @@ pub mod sort;
 pub mod source;
 pub mod state;
 pub mod take;
+pub mod union;
 pub mod window;
 
 pub(crate) const DERIVED_SYSTEM_COLUMNS: [SystemColumn; 2] = [SystemColumn::RowNumbers, SystemColumn::Time];

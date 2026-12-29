@@ -272,7 +272,7 @@ fn visit_query(plan: &mut QueryPlan, visitor: &mut dyn PlanVisitor) -> Result<()
 			visit_query(&mut node.left, visitor)?;
 			visit_query(&mut node.right, visitor)
 		}
-		QueryPlan::Append(node) => {
+		QueryPlan::Union(node) => {
 			visit_query(&mut node.left, visitor)?;
 			visit_query(&mut node.right, visitor)
 		}

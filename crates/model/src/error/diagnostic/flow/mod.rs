@@ -189,14 +189,14 @@ pub fn flow_operator_input_arity(operator: &str, expected: &str, found: usize) -
 	)
 }
 
-pub fn flow_append_lane_mismatch(column: &str, expected: &str, found: &str) -> Diagnostic {
+pub fn flow_union_lane_mismatch(column: &str, expected: &str, found: &str) -> Diagnostic {
 	flow_diagnostic(
 		"FLOW_089",
 		format!(
-			"append lanes disagree on column '{}': the first lane is {}, the second is {}",
+			"union lanes disagree on column '{}': the first lane is {}, the second is {}",
 			column, expected, found
 		),
-		"Every lane of an append must carry a column with the same type and dictionary, otherwise rows of one lane \
+		"Every lane of a union must carry a column with the same type and dictionary, otherwise rows of one lane \
 		 would land in a column typed by the other.",
 	)
 }
@@ -340,7 +340,7 @@ pub fn flow_transactional_not_supported(what: &str) -> Diagnostic {
 		"FLOW_084",
 		format!("not supported in transactional views: {}", what),
 		"Transactional views support table sources, transactional view sources, filter, map, extend and \
-		 append, with table storage and no ttl.",
+		 union, with table storage and no ttl.",
 	)
 }
 

@@ -204,7 +204,7 @@ impl Compiler {
 				rows: InlineRows::Rows(inline.rows),
 			}),
 		};
-		return Ok(PhysicalPlan::Append(AppendPhysicalNode::IntoVariable {
+		return Ok(PhysicalPlan::Append(AppendPhysicalNode {
 			target: target.to_owned(),
 			source,
 		}));

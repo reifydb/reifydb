@@ -19,7 +19,6 @@ use smallvec::SmallVec;
 
 use crate::{context::FlowContext, error::FlowGraphError};
 
-pub mod append;
 pub(crate) mod dictionary;
 pub mod extend;
 pub mod filter;
@@ -28,6 +27,7 @@ pub mod parameters;
 pub mod sink;
 pub mod sort;
 pub mod source;
+pub mod union;
 
 const FORWARDED_SYSTEM_COLUMNS: [SystemColumn; 4] =
 	[SystemColumn::RowNumbers, SystemColumn::Time, SystemColumn::CommitVersion, SystemColumn::Sequence];

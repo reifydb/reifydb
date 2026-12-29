@@ -22,7 +22,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 use crate::plan::{
 	logical,
 	logical::{ScanPolicy, tree::QueryTree},
-	physical::{AppendPhysicalNode, Compiler, PhysicalPlan, ReturningNode},
+	physical::{Compiler, PhysicalPlan, ReturningNode, UnionPhysicalNode},
 };
 
 fn require_policy(policy: ScanPolicy, source: &ResolvedObject) -> Result<(), ValueError> {
@@ -220,7 +220,7 @@ impl Compiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_append_query(
+	pub(crate) fn compile_union(
 		&mut self,
 		rx: &mut Transaction<'_>,
 		fragment: Fragment,
@@ -229,7 +229,7 @@ impl Compiler {
 	) -> Result<PhysicalPlan, ValueError> {
 		let left = self.compile_tree(rx, *input)?;
 		let right = self.compile_tree(rx, *right)?;
-		return Ok(PhysicalPlan::Append(AppendPhysicalNode::Query {
+		return Ok(PhysicalPlan::Union(UnionPhysicalNode {
 			fragment: fragment.to_owned(),
 			left: Box::new(left),
 			right: Box::new(right),

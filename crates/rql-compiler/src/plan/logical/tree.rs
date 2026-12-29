@@ -17,9 +17,9 @@ use reifydb_value::{error, error::ValueError, fragment::Fragment};
 use crate::{
 	error::RqlError,
 	plan::logical::{
-		AggregateNode, AppendNode, ApplyNode, AssertNode, ChangesNode, DistinctNode, EnvironmentNode,
-		ExtendNode, FilterNode, GateNode, GeneratorNode, InlineDataNode, LogicalPlan, MapNode, ObjectScanNode,
-		OrderNode, PatchNode, RemoteScanNode, TakeNode, VariableSourceNode, query::window::WindowNode,
+		AggregateNode, ApplyNode, AssertNode, ChangesNode, DistinctNode, EnvironmentNode, ExtendNode,
+		FilterNode, GateNode, GeneratorNode, InlineDataNode, LogicalPlan, MapNode, ObjectScanNode, OrderNode,
+		PatchNode, RemoteScanNode, TakeNode, UnionNode, VariableSourceNode, query::window::WindowNode,
 		returning::ReturningScanNode,
 	},
 };
@@ -135,7 +135,7 @@ pub enum QueryTree {
 		input: Input,
 		right: Input,
 	},
-	AppendQuery {
+	Union {
 		fragment: Fragment,
 		input: Input,
 		right: Input,
@@ -315,12 +315,12 @@ fn build(plan: LogicalPlan, roots: &mut Vec<QueryTree>) -> Result<QueryTree, Val
 				with: node.with,
 			}
 		}
-		LogicalPlan::Append(AppendNode::Query {
+		LogicalPlan::Union(UnionNode {
 			fragment,
 			with,
-		}) => QueryTree::AppendQuery {
-			input: optional().ok_or_else(|| missing_input("append"))?,
-			right: subtree(with, "append")?,
+		}) => QueryTree::Union {
+			input: optional().ok_or_else(|| missing_input("union"))?,
+			right: subtree(with, "union")?,
 			fragment,
 		},
 		LogicalPlan::DeleteTable(node) => QueryTree::DeleteTable {

@@ -33,7 +33,7 @@ fn diamond() -> TestEngine {
 	t.admin("CREATE TRANSACTIONAL VIEW ns::lo { id: int32, v: int32 } AS { FROM ns::src | filter { v < 50 } }");
 	t.admin("CREATE TRANSACTIONAL VIEW ns::hi { id: int32, v: int32 } AS { FROM ns::src | filter { v > 20 } }");
 	t.admin(
-		"CREATE TRANSACTIONAL VIEW ns::both { id: int32, v: int32 } AS { FROM ns::lo | append { FROM ns::hi } }",
+		"CREATE TRANSACTIONAL VIEW ns::both { id: int32, v: int32 } AS { FROM ns::lo | union { FROM ns::hi } }",
 	);
 	t
 }

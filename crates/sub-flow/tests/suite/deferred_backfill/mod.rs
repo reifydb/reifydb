@@ -568,14 +568,14 @@ fn a_late_extend_view_equals_an_early_one() {
 }
 
 #[test]
-fn a_late_append_view_equals_an_early_one() {
+fn a_late_union_view_equals_an_early_one() {
 	// Both sources must be scanned, and each branch must stamp the lane row numbers the live path stamps.
 	let db = memory();
 	let (past, future) = both();
 	late_equals_early(
 		&db,
 		COLUMNS,
-		"FROM bf::src | append { FROM bf::src2 }",
+		"FROM bf::src | union { FROM bf::src2 }",
 		Cols::WithRownum,
 		&past,
 		&[

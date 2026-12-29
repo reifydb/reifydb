@@ -15,10 +15,10 @@ use reifydb_rql_compiler::{
 	plan::{
 		logical::{PlanTarget, compile_logical},
 		physical::{
-			AggregateNode, AppendPhysicalNode, ApplyNode, AssertNode, DistinctNode, ExtendNode, FilterNode,
-			GateNode, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode,
-			PartitionParameterScanNode, PatchNode, PhysicalPlan, SeriesParameterScanNode, SortNode,
-			TakeNode, compile_physical,
+			AggregateNode, ApplyNode, AssertNode, DistinctNode, ExtendNode, FilterNode, GateNode,
+			JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PartitionParameterScanNode,
+			PatchNode, PhysicalPlan, SeriesParameterScanNode, SortNode, TakeNode, UnionPhysicalNode,
+			compile_physical,
 		},
 		system_columns::check_system_columns,
 	},
@@ -284,7 +284,7 @@ impl PhysicalWalker {
 					self.walk(child, depth, parent);
 				}
 			}
-			PhysicalPlan::Append(AppendPhysicalNode::Query {
+			PhysicalPlan::Union(UnionPhysicalNode {
 				left,
 				right,
 				..

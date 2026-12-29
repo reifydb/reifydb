@@ -30,7 +30,7 @@ use crate::ast::{
 		create::AstCreate,
 		create_object::AstRunTests,
 		create_view::AstSubQuery,
-		dml::{AstAppend, AstDelete, AstInsert, AstUpdate},
+		dml::{AstAppend, AstDelete, AstInsert, AstUnion, AstUpdate},
 		drop::AstDrop,
 		expression::{
 			AstBetween, AstClosure, AstEnvironment, AstIdentity, AstInfix, AstMatch, AstPrefix, AstRequire,
@@ -90,6 +90,7 @@ impl IntoIterator for AstStatement {
 pub enum Ast {
 	Aggregate(AstAggregate),
 	Append(AstAppend),
+	Union(AstUnion),
 	Assert(AstAssert),
 	Apply(AstApply),
 	Between(AstBetween),
@@ -159,7 +160,8 @@ impl Ast {
 	pub fn token(&self) -> &Fragment {
 		match self {
 			Ast::Inline(node) => &node.token,
-			Ast::Append(node) => node.token(),
+			Ast::Append(node) => &node.token,
+			Ast::Union(node) => &node.token,
 			Ast::Assert(node) => &node.token,
 			Ast::Apply(node) => &node.token,
 			Ast::Between(node) => &node.token,

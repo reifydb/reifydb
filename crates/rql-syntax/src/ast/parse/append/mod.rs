@@ -23,25 +23,6 @@ impl Parser {
 
 		self.advance()?;
 
-		if !self.is_eof() && self.current()?.is_operator(Operator::OpenCurly) {
-			let with = self.parse_sub_query()?;
-			if !self.is_eof() && self.current()?.is_keyword(Keyword::With) {
-				let fragment = self.current().map(|t| self.tokens.fragment(&t))?;
-				return Err(ValueError::from(TypeError::Ast {
-					kind: AstErrorKind::UnexpectedToken {
-						expected: "no with-clause; append keeps no state to configure"
-							.to_string(),
-					},
-					message: "append does not take a with-clause".to_string(),
-					fragment,
-				}));
-			}
-			return Ok(AstAppend::Query {
-				token: self.tokens.fragment(&token),
-				with,
-			});
-		}
-
 		let variable_token = self.current()?;
 		if !matches!(variable_token.kind, TokenKind::Variable) {
 			let fragment = self.tokens.fragment(&variable_token);
@@ -110,13 +91,10 @@ impl Parser {
 			AstAppendSource::Statement(statement)
 		};
 
-		Ok(AstAppend::IntoVariable {
+		Ok(AstAppend {
 			token: self.tokens.fragment(&token),
 			target,
 			source,
 		})
 	}
 }
-
-#[cfg(test)]
-pub mod tests;

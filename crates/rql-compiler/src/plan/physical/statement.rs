@@ -151,7 +151,7 @@ impl Compiler {
 
 			LogicalPlan::Assign(assign_node) => self.compile_assign(rx, assign_node),
 
-			LogicalPlan::Append(logical::AppendNode::IntoVariable {
+			LogicalPlan::Append(logical::AppendNode {
 				target,
 				source,
 			}) => self.compile_append(rx, target, source),

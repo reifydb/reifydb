@@ -3,8 +3,8 @@
 
 use reifydb_model::{
 	error::diagnostic::flow::{
-		flow_append_lane_mismatch, flow_extern_unsupported_on_wasm, flow_missing_input_edge,
-		flow_operator_input_arity, flow_parent_operator_not_found, flow_unknown_diff_origin,
+		flow_extern_unsupported_on_wasm, flow_missing_input_edge, flow_operator_input_arity,
+		flow_parent_operator_not_found, flow_union_lane_mismatch, flow_unknown_diff_origin,
 		flow_unknown_operator, flow_unsupported_operator,
 		operator::flow_operator_row_without_time,
 		parameter::{
@@ -42,8 +42,8 @@ pub enum FlowGraphError {
 		found: usize,
 	},
 
-	#[error("append lanes disagree on column '{column}': the first lane is {expected}, the second is {found}")]
-	AppendLaneMismatch {
+	#[error("union lanes disagree on column '{column}': the first lane is {expected}, the second is {found}")]
+	UnionLaneMismatch {
 		column: String,
 		expected: String,
 		found: String,
@@ -83,11 +83,11 @@ impl IntoDiagnostic for FlowGraphError {
 				expected,
 				found,
 			} => flow_operator_input_arity(operator, expected, found),
-			FlowGraphError::AppendLaneMismatch {
+			FlowGraphError::UnionLaneMismatch {
 				column,
 				expected,
 				found,
-			} => flow_append_lane_mismatch(&column, &expected, &found),
+			} => flow_union_lane_mismatch(&column, &expected, &found),
 			FlowGraphError::ParentOperatorNotFound {
 				input,
 			} => flow_parent_operator_not_found(input),

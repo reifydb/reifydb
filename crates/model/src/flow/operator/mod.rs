@@ -69,7 +69,7 @@ pub enum OperatorDef {
 		map: Vec<Expression>,
 		with: AggregateWith,
 	},
-	Append {},
+	Union {},
 	Sort {
 		by: Vec<SortKey>,
 	},
@@ -168,8 +168,7 @@ impl OperatorDef {
 					..
 				},
 				..
-			} | OperatorDef::Append { .. }
-				| OperatorDef::Distinct { .. }
+			} | OperatorDef::Union { .. } | OperatorDef::Distinct { .. }
 				| OperatorDef::Window { .. } | OperatorDef::Apply { .. }
 				| OperatorDef::Join { .. } | OperatorDef::Lookup { .. }
 				| OperatorDef::Aggregate { .. }
@@ -217,9 +216,9 @@ impl OperatorDef {
 			OperatorDef::Aggregate {
 				..
 			} => "Aggregate".into(),
-			OperatorDef::Append {
+			OperatorDef::Union {
 				..
-			} => "Append".into(),
+			} => "Union".into(),
 			OperatorDef::Sort {
 				..
 			} => "Sort".into(),
@@ -283,7 +282,7 @@ impl OperatorDef {
 			OperatorDef::Aggregate {
 				..
 			} => 8,
-			OperatorDef::Append {
+			OperatorDef::Union {
 				..
 			} => 9,
 			OperatorDef::Sort {
@@ -375,7 +374,7 @@ impl OperatorDef {
 			| OperatorDef::Aggregate {
 				..
 			}
-			| OperatorDef::Append {
+			| OperatorDef::Union {
 				..
 			}
 			| OperatorDef::Sort {

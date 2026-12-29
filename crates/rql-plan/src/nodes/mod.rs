@@ -212,7 +212,7 @@ pub struct LookupNode {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct AppendQueryNode {
+pub struct UnionQueryNode {
 	pub fragment: Fragment,
 	pub left: Box<QueryPlan>,
 	pub right: Box<QueryPlan>,

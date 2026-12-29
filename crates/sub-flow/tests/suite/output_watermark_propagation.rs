@@ -24,7 +24,7 @@ fn settle_round(db: &TestDb, table: &str, id: i32, g: i32) {
 	db.await_all_flows_advancing(TIMEOUT);
 }
 
-/// A busy table and a table nobody writes to, each behind its own view, appended into one tumbling
+/// A busy table and a table nobody writes to, each behind its own view, unioned into one tumbling
 /// window, so the window's watermark is a min over two view sources and the silent side can only
 /// move through the output watermark its producing view publishes.
 fn window_behind_two_view_hops(db: &TestDb) {
@@ -38,7 +38,7 @@ fn window_behind_two_view_hops(db: &TestDb) {
 		"CREATE DEFERRED VIEW sil::mid_quiet { id: int32, g: int32, v: int32, ts: datetime } AS { FROM sil::quiet }",
 	);
 	db.admin(r#"CREATE DEFERRED VIEW sil::w { g: int32, total: int64 } AS {
-			FROM sil::mid_busy APPEND { FROM sil::mid_quiet }
+			FROM sil::mid_busy UNION { FROM sil::mid_quiet }
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 0s }
 					by { g }
@@ -52,7 +52,7 @@ fn window_over_two_tables(db: &TestDb) {
 	db.admin("CREATE TABLE dir::busy { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db.admin("CREATE TABLE dir::quiet { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(r#"CREATE DEFERRED VIEW dir::w { g: int32, total: int64 } AS {
-			FROM dir::busy APPEND { FROM dir::quiet }
+			FROM dir::busy UNION { FROM dir::quiet }
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 0s }
 					by { g }
@@ -147,7 +147,7 @@ fn window_behind_a_two_view_chain(db: &TestDb) {
 	);
 	db.admin("CREATE DEFERRED VIEW deep::q2 { id: int32, g: int32, v: int32, ts: datetime } AS { FROM deep::q1 }");
 	db.admin(r#"CREATE DEFERRED VIEW deep::w { g: int32, total: int64 } AS {
-			FROM deep::mid_busy APPEND { FROM deep::q2 }
+			FROM deep::mid_busy UNION { FROM deep::q2 }
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 0s }
 					by { g }

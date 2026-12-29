@@ -27,14 +27,14 @@ fn setup() -> TestDb {
 	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
-/// Two tables feeding one tumbling window through APPEND, so the flow watermark is a real
+/// Two tables feeding one tumbling window through UNION, so the flow watermark is a real
 /// min-merge rather than a single source's own progress.
 fn two_source_window(db: &TestDb) {
 	db.admin("CREATE NAMESPACE app");
 	db.admin("CREATE TABLE app::fast { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db.admin("CREATE TABLE app::slow { id: int32, g: int32, v: int32, ts: datetime } with { time: event(ts) }");
 	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, total: int64 } AS {
-			FROM app::fast APPEND { FROM app::slow }
+			FROM app::fast UNION { FROM app::slow }
 				| window tumbling { total: math::sum(v) }
 					with { duration: 1s, drop: 0s }
 					by { g }

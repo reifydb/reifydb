@@ -4,13 +4,13 @@
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::{
 	operator::{
-		append::AppendOperator,
 		extend::ExtendOperator,
 		filter::FilterOperator,
 		map::MapOperator,
 		sink::table::TableSink,
 		sort::SortOperator,
 		source::{SourceOperator, decode_change},
+		union::UnionOperator,
 	},
 	txn::{Emit, FlowStorageTransaction, Intern},
 };
@@ -25,7 +25,7 @@ pub enum Node {
 	Filter(FilterOperator),
 	Map(MapOperator),
 	Extend(ExtendOperator),
-	Append(AppendOperator),
+	Union(UnionOperator),
 	Sort(SortOperator),
 	Sink(TableSink),
 }
@@ -37,7 +37,7 @@ impl Node {
 			Node::Filter(filter) => filter.id(),
 			Node::Map(map) => map.id(),
 			Node::Extend(extend) => extend.id(),
-			Node::Append(append) => append.id(),
+			Node::Union(union) => union.id(),
 			Node::Sort(sort) => sort.id(),
 			Node::Sink(sink) => sink.id(),
 		}
@@ -58,7 +58,7 @@ impl Node {
 			Node::Filter(filter) => filter.output_layout(),
 			Node::Map(map) => map.output_layout(),
 			Node::Extend(extend) => extend.output_layout(),
-			Node::Append(append) => append.output_layout(),
+			Node::Union(union) => union.output_layout(),
 			Node::Sort(sort) => sort.output_layout(),
 			Node::Sink(_) => Ok(None),
 		}
@@ -74,7 +74,7 @@ impl Node {
 			Node::Filter(filter) => filter.apply(txn, change),
 			Node::Map(map) => map.apply(txn, change),
 			Node::Extend(extend) => extend.apply(txn, change),
-			Node::Append(append) => append.apply(change),
+			Node::Union(union) => union.apply(change),
 			Node::Sort(sort) => Ok(sort.apply(change)),
 			Node::Sink(sink) => {
 				let version = change.version;

@@ -8,8 +8,8 @@ use reifydb_model::{
 	interface::{catalog::partition::PartitionColumn, resolved::object::ResolvedObject},
 };
 use reifydb_rql_compiler::plan::physical::{
-	AggregateNode, AppendPhysicalNode, ApplyNode, AssertNode, DistinctNode, ExtendNode, FilterNode, GateNode,
-	JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PatchNode, PhysicalPlan, SortNode, TakeNode,
+	AggregateNode, ApplyNode, AssertNode, DistinctNode, ExtendNode, FilterNode, GateNode, JoinInnerNode,
+	JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PatchNode, PhysicalPlan, SortNode, TakeNode,
 };
 use reifydb_rql_plan::nodes::{PartitionKey, RowKey, ScalarNode, SeriesBound, create::AlterSequenceNode};
 use reifydb_rql_syntax::print::printer::print;
@@ -363,15 +363,8 @@ pub(crate) fn describe(plan: &PhysicalPlan) -> (&'static str, String) {
 			let args: Vec<String> = call.arguments.iter().map(|a| format!("{}", a)).collect();
 			("CallFunction", format!("{}({})", call.name.text(), args.join(", ")))
 		}
-		PhysicalPlan::Append(node) => match node {
-			AppendPhysicalNode::IntoVariable {
-				target,
-				..
-			} => ("Append", format!("${}", target.text())),
-			AppendPhysicalNode::Query {
-				..
-			} => ("Append", String::new()),
-		},
+		PhysicalPlan::Append(node) => ("Append", format!("${}", node.target.text())),
+		PhysicalPlan::Union(_) => ("Union", String::new()),
 		PhysicalPlan::DefineClosure(node) => {
 			let params: Vec<String> = node
 				.parameters

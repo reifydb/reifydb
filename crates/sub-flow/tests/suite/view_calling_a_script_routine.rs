@@ -70,8 +70,8 @@ fn a_deferred_view_calling_a_script_udf_is_refused_in_every_expression_place() {
 			"CREATE DEFERRED VIEW app::v { g: int32, a: int32, s_g: int32, s_x: int32 } AS { FROM app::t INNER JOIN { FROM app::u | map { g, x: twice(c) } } AS s USING (g, s.g) }",
 		),
 		(
-			"appended side",
-			"CREATE DEFERRED VIEW app::v { g: int32, a: int32 } AS { FROM app::t APPEND { FROM app::u | map { g, a: twice(c) } } }",
+			"unioned side",
+			"CREATE DEFERRED VIEW app::v { g: int32, a: int32 } AS { FROM app::t UNION { FROM app::u | map { g, a: twice(c) } } }",
 		),
 	];
 	let misses: Vec<String> = places

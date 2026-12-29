@@ -782,7 +782,7 @@ fn every_operator_whose_final_state_ignores_in_between_versions_marks_its_flow_c
 fn an_operator_that_needs_every_version_keeps_its_flow_from_collapsing() {
 	let span = second;
 	let refused = vec![
-		("append", OperatorDef::Append {}),
+		("union", OperatorDef::Union {}),
 		(
 			"aggregate",
 			OperatorDef::Aggregate {
@@ -1041,7 +1041,7 @@ fn a_view_feeding_only_a_lookup_right_side_is_not_a_from_read() {
 			view: ViewId(501),
 		},
 	));
-	builder.add_node(FlowNode::new(OperatorId(5), OperatorDef::Append {}));
+	builder.add_node(FlowNode::new(OperatorId(5), OperatorDef::Union {}));
 	builder.add_edge(FlowEdge::new(1, FlowId(1), OperatorId(1), OperatorId(3))).unwrap();
 	builder.add_edge(FlowEdge::new(2, FlowId(1), OperatorId(2), OperatorId(3))).unwrap();
 	builder.add_edge(FlowEdge::new(3, FlowId(1), OperatorId(3), OperatorId(5))).unwrap();
@@ -1054,6 +1054,6 @@ fn a_view_feeding_only_a_lookup_right_side_is_not_a_from_read() {
 	assert_eq!(
 		graph.from_views,
 		BTreeMap::from([(ViewId(501), vec![FlowId(1)])]),
-		"only the appended view is read from, the looked up view is not"
+		"only the unioned view is read from, the looked up view is not"
 	);
 }

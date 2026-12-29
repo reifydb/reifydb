@@ -193,11 +193,11 @@ pub(crate) fn materialize_query_plan_with(
 			fragment: node.fragment,
 		}),
 
-		PhysicalPlan::Append(physical::AppendPhysicalNode::Query {
+		PhysicalPlan::Union(physical::UnionPhysicalNode {
 			fragment,
 			left,
 			right,
-		}) => QueryPlan::Append(nodes::AppendQueryNode {
+		}) => QueryPlan::Union(nodes::UnionQueryNode {
 			fragment,
 			left: Box::new(materialize_query_plan(*left)?),
 			right: Box::new(materialize_query_plan(*right)?),

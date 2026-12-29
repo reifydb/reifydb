@@ -34,10 +34,10 @@ use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use crate::{
 	compiler::{
 		operator::{
-			aggregate::AggregateCompiler, append::AppendCompiler, apply::ApplyCompiler,
-			changes::ChangesCompiler, distinct::DistinctCompiler, extend::ExtendCompiler,
-			filter::FilterCompiler, gate::GateCompiler, join::JoinCompiler, lookup::LookupCompiler,
-			map::MapCompiler, sort::SortCompiler, take::TakeCompiler, window::WindowCompiler,
+			aggregate::AggregateCompiler, apply::ApplyCompiler, changes::ChangesCompiler,
+			distinct::DistinctCompiler, extend::ExtendCompiler, filter::FilterCompiler, gate::GateCompiler,
+			join::JoinCompiler, lookup::LookupCompiler, map::MapCompiler, sort::SortCompiler,
+			take::TakeCompiler, union::UnionCompiler, window::WindowCompiler,
 		},
 		source::{
 			inline_data::InlineDataCompiler, ringbuffer_scan::RingBufferScanCompiler,
@@ -309,7 +309,7 @@ impl FlowCompiler {
 			QueryPlan::JoinLeft(join) => JoinCompiler::from(join).compile(self, txn),
 			QueryPlan::JoinNatural(join) => JoinCompiler::from(join).compile(self, txn),
 			QueryPlan::Lookup(lookup) => LookupCompiler::from(lookup).compile(self, txn),
-			QueryPlan::Append(append) => AppendCompiler::from(append).compile(self, txn),
+			QueryPlan::Union(union) => UnionCompiler::from(union).compile(self, txn),
 			QueryPlan::Patch(_) => Err(FlowGraphError::UnsupportedNode {
 				kind: "patch",
 			}
@@ -417,7 +417,7 @@ pub fn child_plans(plan: &QueryPlan) -> Vec<&QueryPlan> {
 		QueryPlan::JoinLeft(n) => vec![&n.left, &n.right],
 		QueryPlan::JoinNatural(n) => vec![&n.left, &n.right],
 		QueryPlan::Lookup(n) => vec![&n.left, &n.right],
-		QueryPlan::Append(n) => vec![&n.left, &n.right],
+		QueryPlan::Union(n) => vec![&n.left, &n.right],
 		QueryPlan::Returning(n) => once(&*n.post).chain(n.pre.as_deref()).collect(),
 		QueryPlan::RemoteScan(_)
 		| QueryPlan::TableScan(_)

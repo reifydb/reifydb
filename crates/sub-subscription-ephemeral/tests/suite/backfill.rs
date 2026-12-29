@@ -590,12 +590,12 @@ fn a_late_filter_then_take_ephemeral_subscription_equals_an_early_one() {
 }
 
 #[test]
-fn a_late_ephemeral_subscription_over_an_append_view_equals_an_early_one() {
-	// Both append branches reach the view, so a backfill that scans the view short or twice breaks the pair.
+fn a_late_ephemeral_subscription_over_a_union_view_equals_an_early_one() {
+	// Both union branches reach the view, so a backfill that scans the view short or twice breaks the pair.
 	late_equals_early(Case {
 		flows: false,
 		ddl: &[
-			"CREATE TRANSACTIONAL VIEW app::both { id: int32, grp: int32, qty: int32 } AS { FROM app::t | append { FROM app::t | filter { qty > 50 } } }",
+			"CREATE TRANSACTIONAL VIEW app::both { id: int32, grp: int32, qty: int32 } AS { FROM app::t | union { FROM app::t | filter { qty > 50 } } }",
 		],
 		rql: "from app::both",
 		history: HISTORY,

@@ -150,6 +150,9 @@ impl Printer<'_> {
 			Ast::Append(_) => Err(PrintError::Unsupported {
 				construct: "append",
 			}),
+			Ast::Union(_) => Err(PrintError::Unsupported {
+				construct: "union",
+			}),
 			Ast::Assert(assert) => self.assert(assert),
 			Ast::Apply(apply) => self.apply(apply),
 			Ast::Between(between) => {

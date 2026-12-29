@@ -243,11 +243,11 @@ fn map_inputs(tree: QueryTree) -> QueryTree {
 			input: opt(input),
 			right: opt(right),
 		},
-		QueryTree::AppendQuery {
+		QueryTree::Union {
 			fragment,
 			input,
 			right,
-		} => QueryTree::AppendQuery {
+		} => QueryTree::Union {
 			fragment,
 			input: opt(input),
 			right: opt(right),

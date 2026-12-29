@@ -5,7 +5,7 @@ use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::nodes::ScalarNode;
 
 use crate::plan::physical::{
-	AppendPhysicalNode, AppendPhysicalSource, PhysicalPlan,
+	AppendPhysicalSource, PhysicalPlan,
 	scripting::{AssignValue, LetValue, ReturnValue},
 };
 
@@ -168,26 +168,17 @@ pub fn walk_expressions_mut(
 			AssignValue::Expression(e) => internal(e),
 			AssignValue::Statement(plan) => walk_expressions_mut(plan, internal, projection),
 		},
-		PhysicalPlan::Append(n) => match n {
-			AppendPhysicalNode::Query {
-				left,
-				right,
-				..
-			} => {
-				walk_expressions_mut(left, internal, projection);
-				walk_expressions_mut(right, internal, projection);
-			}
-			AppendPhysicalNode::IntoVariable {
-				source,
-				..
-			} => match source {
-				AppendPhysicalSource::Statement(plans) => {
-					for child in plans {
-						walk_expressions_mut(child, internal, projection);
-					}
+		PhysicalPlan::Union(n) => {
+			walk_expressions_mut(&mut n.left, internal, projection);
+			walk_expressions_mut(&mut n.right, internal, projection);
+		}
+		PhysicalPlan::Append(n) => match &mut n.source {
+			AppendPhysicalSource::Statement(plans) => {
+				for child in plans {
+					walk_expressions_mut(child, internal, projection);
 				}
-				AppendPhysicalSource::Inline(_) => {}
-			},
+			}
+			AppendPhysicalSource::Inline(_) => {}
 		},
 		PhysicalPlan::CallFunction(n) => {
 			for arg in &mut n.arguments {

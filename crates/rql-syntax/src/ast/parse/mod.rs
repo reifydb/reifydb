@@ -57,6 +57,7 @@ pub mod statement_count;
 pub mod sub_query;
 pub mod take;
 pub mod tuple;
+pub mod union;
 pub mod update;
 pub mod window;
 

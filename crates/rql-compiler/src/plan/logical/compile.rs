@@ -95,6 +95,7 @@ impl Compiler {
 			Ast::Insert(node) => self.compile_insert(node, tx),
 			Ast::Update(node) => self.compile_update(node, tx),
 			Ast::Append(node) => self.compile_append(node, tx),
+			Ast::Union(node) => self.compile_union(node, tx),
 			Ast::If(node) => self.compile_if(node, tx),
 			Ast::Match(node) => self.compile_match(node, tx),
 			Ast::Loop(node) => self.compile_loop(node, tx),

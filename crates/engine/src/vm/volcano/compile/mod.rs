@@ -182,6 +182,6 @@ fn compile_plan<'a>(
 		RqlQueryPlan::Apply(node) => unsupported::compile_apply(node),
 		RqlQueryPlan::Window(node) => unsupported::compile_window(node),
 		RqlQueryPlan::Changes(node) => unsupported::compile_changes(node),
-		RqlQueryPlan::Append(node) => unsupported::compile_append(node),
+		RqlQueryPlan::Union(node) => unsupported::compile_union(node),
 	}
 }

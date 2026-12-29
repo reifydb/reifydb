@@ -7,8 +7,8 @@ use reifydb_testing::engine::TestEngine;
 use reifydb_value::params::Params;
 
 #[test]
-fn a_batch_query_with_append_reports_an_error_instead_of_panicking() {
-	// Append runs only in deferred views, so a batch query must refuse it with a diagnostic, never a panic.
+fn a_batch_query_with_union_reports_an_error_instead_of_panicking() {
+	// Union runs only in deferred views, so a batch query must refuse it with a diagnostic, never a panic.
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE TABLE test::a { id: int32 }");
@@ -17,7 +17,7 @@ fn a_batch_query_with_append_reports_an_error_instead_of_panicking() {
 	t.command("INSERT test::b [{ id: 2 }]");
 
 	let outcome = catch_unwind(AssertUnwindSafe(|| {
-		t.inner().query_as(TestEngine::identity(), "FROM test::a | append { FROM test::b }", Params::None)
+		t.inner().query_as(TestEngine::identity(), "FROM test::a | union { FROM test::b }", Params::None)
 	}));
 
 	let result = outcome.unwrap_or_else(|payload| {
@@ -26,15 +26,12 @@ fn a_batch_query_with_append_reports_an_error_instead_of_panicking() {
 			.cloned()
 			.or_else(|| payload.downcast_ref::<&str>().map(|s| s.to_string()))
 			.unwrap_or_default();
-		panic!("append in a batch query panicked instead of returning an error: {message}")
+		panic!("union in a batch query panicked instead of returning an error: {message}")
 	});
 	let Some(err) = result.error else {
-		panic!("append is not supported in a batch query, so it must be an error, got {:?}", result.frames);
+		panic!("union is not supported in a batch query, so it must be an error, got {:?}", result.frames);
 	};
 	let diagnostic = err.diagnostic();
 	assert!(!diagnostic.code.is_empty(), "the error must carry a code, got: {diagnostic:?}");
-	assert!(
-		diagnostic.message.to_lowercase().contains("append"),
-		"the error must name append, got: {diagnostic:?}"
-	);
+	assert!(diagnostic.message.to_lowercase().contains("union"), "the error must name union, got: {diagnostic:?}");
 }

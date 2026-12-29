@@ -3,7 +3,6 @@
 
 pub mod aggregate;
 pub mod aggregate_validation;
-pub mod append;
 pub mod apply;
 pub mod changes;
 pub mod distinct;
@@ -15,4 +14,5 @@ pub mod lookup;
 pub mod map;
 pub mod sort;
 pub mod take;
+pub mod union;
 pub mod window;

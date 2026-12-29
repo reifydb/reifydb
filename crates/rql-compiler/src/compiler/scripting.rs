@@ -62,32 +62,6 @@ impl InstructionCompiler {
 	}
 
 	#[inline(never)]
-	pub(crate) fn compile_append_plan(&mut self, node: physical::AppendPhysicalNode) -> Result<(), ValueError> {
-		match node {
-			physical::AppendPhysicalNode::IntoVariable {
-				..
-			} => {
-				self.compile_append(node)?;
-			}
-			physical::AppendPhysicalNode::Query {
-				fragment,
-				left,
-				right,
-			} => {
-				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Append(
-					physical::AppendPhysicalNode::Query {
-						fragment,
-						left,
-						right,
-					},
-				))?));
-				self.emit_output();
-			}
-		}
-		Ok(())
-	}
-
-	#[inline(never)]
 	pub(crate) fn compile_define_function(
 		&mut self,
 		node: physical::scripting::DefineFunctionNode,
@@ -166,49 +140,26 @@ impl InstructionCompiler {
 		Ok(())
 	}
 
-	fn compile_append(&mut self, node: physical::AppendPhysicalNode) -> Result<(), ValueError> {
-		match node {
-			physical::AppendPhysicalNode::IntoVariable {
-				target,
-				source,
-			} => {
-				match source {
-					physical::AppendPhysicalSource::Statement(plans) => {
-						for plan in plans {
-							match plan {
-								PhysicalPlan::Scalar(_) => {
-									self.emit(Instruction::Query(
-										materialize_query_plan(plan)?,
-									));
-								}
-								plan => self.compile_plan_for_iterable(plan)?,
-							}
+	#[inline(never)]
+	pub(crate) fn compile_append_plan(&mut self, node: physical::AppendPhysicalNode) -> Result<(), ValueError> {
+		match node.source {
+			physical::AppendPhysicalSource::Statement(plans) => {
+				for plan in plans {
+					match plan {
+						PhysicalPlan::Scalar(_) => {
+							self.emit(Instruction::Query(materialize_query_plan(plan)?));
 						}
-					}
-					physical::AppendPhysicalSource::Inline(inline) => {
-						self.emit(Instruction::Query(QueryPlan::InlineData(inline)));
+						plan => self.compile_plan_for_iterable(plan)?,
 					}
 				}
-				self.emit(Instruction::Append {
-					target,
-				});
-				Ok(())
 			}
-			physical::AppendPhysicalNode::Query {
-				fragment,
-				left,
-				right,
-			} => {
-				self.emit(Instruction::Query(materialize_query_plan(PhysicalPlan::Append(
-					physical::AppendPhysicalNode::Query {
-						fragment,
-						left,
-						right,
-					},
-				))?));
-				self.emit_output();
-				Ok(())
+			physical::AppendPhysicalSource::Inline(inline) => {
+				self.emit(Instruction::Query(QueryPlan::InlineData(inline)));
 			}
 		}
+		self.emit(Instruction::Append {
+			target: node.target,
+		});
+		Ok(())
 	}
 }

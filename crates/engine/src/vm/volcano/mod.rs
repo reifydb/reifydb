@@ -30,7 +30,6 @@ impl QueryNode for NoopNode {
 }
 
 pub mod aggregate;
-pub mod append;
 pub mod apply;
 pub mod assert;
 pub(crate) mod branch_count;
@@ -62,5 +61,6 @@ pub mod top_k;
 pub(crate) mod udf;
 pub(crate) mod udf_inline;
 pub(crate) mod udf_splice;
+pub mod union;
 pub mod variable;
 pub mod window;

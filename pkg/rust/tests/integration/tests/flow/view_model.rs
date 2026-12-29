@@ -566,13 +566,13 @@ fn tiny_optional_value(rng: &mut Rng) -> String {
 }
 
 #[test]
-fn an_append_view_equals_the_append_recomputed_after_every_batch() {
+fn a_union_view_equals_the_union_recomputed_after_every_batch() {
 	// Without keeping the two inputs apart a row removed from one table takes its twin from the other with it.
 	let shape = Shape {
 		ddl: &[
 			LEFT_TABLE,
 			RIGHT_TABLE,
-			"CREATE DEFERRED VIEW m::u { id: int32, k: Option(int32), v: int32 } AS { FROM m::l | append { FROM m::r } }",
+			"CREATE DEFERRED VIEW m::u { id: int32, k: Option(int32), v: int32 } AS { FROM m::l | union { FROM m::r } }",
 		],
 		tables: &["l", "r"],
 		view: "FROM m::u",
