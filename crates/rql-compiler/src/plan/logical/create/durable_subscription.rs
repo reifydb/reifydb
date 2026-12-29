@@ -27,12 +27,7 @@ impl Compiler {
 		tx: &mut Transaction<'_>,
 	) -> Result<LogicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = ast.subscription.namespace.iter().map(|n| n.text()).collect();
-		let mut columns = self.compile_view_columns(
-			ast.columns,
-			&ns_segments,
-			CatalogObjectKind::DurableSubscription,
-			tx,
-		)?;
+		let mut columns = self.compile_view_columns(ast.columns, &ns_segments, tx)?;
 
 		reject_reserved_queue_view_columns(
 			CatalogObjectKind::DurableSubscription,

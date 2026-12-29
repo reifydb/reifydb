@@ -88,7 +88,6 @@ impl Compiler {
 			owner: owner.clone(),
 			column: column.name.text().to_string(),
 			sumtype,
-			optional: matches!(column.ty, AstType::Optional(_)),
 			fragment: column.ty.name_fragment().to_owned(),
 		}
 		.into())

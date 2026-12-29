@@ -115,7 +115,6 @@ pub enum CatalogError {
 		owner: CatalogObjectKind,
 		column: String,
 		sumtype: String,
-		optional: bool,
 		fragment: Fragment,
 	},
 

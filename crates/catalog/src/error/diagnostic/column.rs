@@ -375,21 +375,9 @@ pub(crate) fn enum_column_unsupported(
 	owner: CatalogObjectKind,
 	column: String,
 	sumtype: String,
-	optional: bool,
 	fragment: Fragment,
 ) -> Diagnostic {
-	let number = if optional {
-		"Option(uint8)"
-	} else {
-		"uint8"
-	};
-	let help = match owner {
-		CatalogObjectKind::Series => {
-			format!("a series holds one enum, declare it with `WITH {{ tag: {} }}`", sumtype)
-		}
-		CatalogObjectKind::Queue => format!("store the name of the variant, declare `{}: utf8`", column),
-		_ => format!("carry the enum as its number, declare `{}_tag: {}`", column, number),
-	};
+	let help = format!("store the name of the variant, declare `{}: utf8`", column);
 	Diagnostic {
 		code: "CA_156".to_string(),
 		rql: None,

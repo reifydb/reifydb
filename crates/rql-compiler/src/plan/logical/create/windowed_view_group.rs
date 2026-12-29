@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::error::kind::CatalogObjectKind;
 use reifydb_model::interface::catalog::ringbuffer::EvictionVisibility;
 use reifydb_rql_syntax::ast::ast::{
 	Ast, AstStatement,
@@ -38,12 +37,7 @@ impl Compiler {
 		}
 
 		let group_ns_segments: Vec<&str> = ast.group.namespace.iter().map(|n| n.text()).collect();
-		let columns = self.compile_view_columns(
-			ast.columns,
-			&group_ns_segments,
-			CatalogObjectKind::WindowedViewGroup,
-			tx,
-		)?;
+		let columns = self.compile_view_columns(ast.columns, &group_ns_segments, tx)?;
 		check_view_partition(&columns, &ast.storage_kind, &group_ns_segments)?;
 
 		let mut durations: Vec<Duration> = Vec::with_capacity(ast.members.len());

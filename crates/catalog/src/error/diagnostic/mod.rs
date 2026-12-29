@@ -21,8 +21,8 @@ use crate::error::{
 			dictionary_id_type_unsupported, dictionary_type_mismatch, dictionary_type_unsupported,
 			dictionary_value_type_optional, enum_column_on_existing_table, enum_column_unsupported,
 			partition_column_type_unsupported, partition_columns_mismatch, primary_key_already_exists,
-			primary_key_column_not_found, primary_key_empty, primary_key_not_found, required_column_on_rows,
-			table_alter_in_use, table_not_partitioned,
+			primary_key_column_not_found, primary_key_empty, primary_key_not_found,
+			required_column_on_rows, table_alter_in_use, table_not_partitioned,
 		},
 		config::{
 			config_invalid_value, config_storage_key_not_found, config_type_mismatch, config_value_invalid,
@@ -127,9 +127,8 @@ impl IntoDiagnostic for CatalogError {
 				owner,
 				column,
 				sumtype,
-				optional,
 				fragment,
-			} => enum_column_unsupported(owner, column, sumtype, optional, fragment),
+			} => enum_column_unsupported(owner, column, sumtype, fragment),
 			CatalogError::EnumColumnOnExistingTable {
 				column,
 				sumtype,
