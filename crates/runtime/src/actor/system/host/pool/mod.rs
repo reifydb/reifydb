@@ -89,6 +89,7 @@ where
 {
 	let prev = cell.schedule_state.fetch_max(SCHEDULED, Ordering::AcqRel);
 	if prev == IDLE {
+		cell.ctx.system().note_wake();
 		cell.schedule.enqueue(Arc::clone(cell) as Arc<dyn Runnable>);
 	}
 }
@@ -352,6 +353,16 @@ where
 		actor_ref.set_system(system.spawner());
 	}
 	system.register_waker(cell.id, notify_fn);
+	let probed = Arc::downgrade(cell);
+	system.register_probe(
+		cell.id,
+		cell.name.clone(),
+		Arc::new(move || {
+			probed.upgrade().is_none_or(|cell| {
+				cell.schedule_state.load(Ordering::Acquire) == IDLE && cell.tx.is_empty()
+			})
+		}),
+	);
 
 	system.register_keepalive(cell.id, Box::new(Arc::clone(cell)));
 }

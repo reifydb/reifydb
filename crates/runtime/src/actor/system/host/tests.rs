@@ -8,12 +8,14 @@ use crate::{
 	actor::{
 		context::Context,
 		mailbox::{ActorRef, SendError},
-		system::ActorConfig,
+		system::{ActorConfig, host::idle::StillBusy},
 		traits::Directive,
 	},
 	context::spawner::TaskError,
 	pool::{PoolConfig, Pools},
 };
+
+const WAIT: Duration = Duration::from_secs(5);
 
 fn test_system() -> ActorSystem {
 	let pools = Pools::new(PoolConfig::default());
@@ -566,4 +568,188 @@ fn a_detached_testing_system_keeps_running_until_it_is_shut_down() {
 
 	spawner.shutdown();
 	assert!(!spawner.is_alive(), "a shut down system must leave its parent and be freed");
+}
+
+#[derive(Debug)]
+enum SlowMessage {
+	Work(Duration),
+	Forward(ActorRef<SlowMessage>, Duration),
+	Hold(sync::mpsc::Sender<()>, sync::mpsc::Receiver<()>),
+	Arm(Duration),
+	Fired,
+}
+
+struct SlowActor {
+	done: Arc<AtomicU64>,
+}
+
+impl Actor for SlowActor {
+	type State = ();
+	type Message = SlowMessage;
+
+	fn init(&self, _ctx: &Context<Self::Message>) -> Self::State {}
+
+	fn handle(&self, _state: &mut Self::State, msg: Self::Message, ctx: &Context<Self::Message>) -> Directive {
+		match msg {
+			SlowMessage::Work(took) => {
+				thread::sleep(took);
+				self.done.fetch_add(1, Ordering::SeqCst);
+			}
+			SlowMessage::Forward(next, took) => next.send(SlowMessage::Work(took)).unwrap(),
+			SlowMessage::Hold(started, release) => {
+				let _ = started.send(());
+				let _ = release.recv();
+			}
+			SlowMessage::Arm(delay) => {
+				ctx.schedule_once(delay, || SlowMessage::Fired);
+			}
+			SlowMessage::Fired => {
+				self.done.fetch_add(1, Ordering::SeqCst);
+			}
+		}
+		Directive::Continue
+	}
+}
+
+fn spawn_slow(system: &ActorSystem, name: &str) -> (ActorRef<SlowMessage>, Arc<AtomicU64>) {
+	let done = Arc::new(AtomicU64::new(0));
+	let handle = system.spawn_signal(
+		name,
+		SlowActor {
+			done: done.clone(),
+		},
+	);
+	(handle.actor_ref().clone(), done)
+}
+
+#[test]
+fn waiting_for_idle_returns_only_after_a_slow_handler_has_finished() {
+	// A wait that returns while a handler still runs lets a test assert on work that has not happened yet.
+	let system = test_system();
+	let (slow, done) = spawn_slow(&system, "slow");
+	slow.send(SlowMessage::Work(Duration::from_millis(150))).unwrap();
+
+	assert_eq!(system.wait_until_idle(WAIT), Ok(()));
+	assert_eq!(done.load(Ordering::SeqCst), 1, "the wait returned before the handler finished");
+	system.shutdown();
+}
+
+#[test]
+fn waiting_for_idle_covers_a_message_one_actor_hands_to_another() {
+	// Between the hand over and the second actor starting, both look idle, so one glance must never be trusted.
+	let system = test_system();
+	let (first, _) = spawn_slow(&system, "first");
+	let (second, done) = spawn_slow(&system, "second");
+	for _ in 0..20 {
+		first.send(SlowMessage::Forward(second.clone(), Duration::from_millis(5))).unwrap();
+	}
+
+	assert_eq!(system.wait_until_idle(WAIT), Ok(()));
+	assert_eq!(done.load(Ordering::SeqCst), 20, "the wait returned with handed over messages still unhandled");
+	system.shutdown();
+}
+
+#[test]
+fn waiting_for_idle_covers_the_actors_of_a_child_scope() {
+	// A database spawns its actors in scopes, so a wait that only looks at its own actors proves nothing.
+	let system = test_system();
+	let scope = system.scope();
+	let (slow, done) = spawn_slow(&scope, "scoped");
+	slow.send(SlowMessage::Work(Duration::from_millis(150))).unwrap();
+
+	assert_eq!(system.wait_until_idle(WAIT), Ok(()));
+	assert_eq!(done.load(Ordering::SeqCst), 1, "the wait ignored an actor of a child scope");
+	system.shutdown();
+}
+
+#[test]
+fn waiting_for_idle_names_the_actor_still_busy_when_the_time_runs_out() {
+	// A wait that never gives up hangs the test run, and one that gives up silently hides which actor is stuck.
+	let system = test_system();
+	let (stuck, _) = spawn_slow(&system, "stuck");
+	let (_idle, _) = spawn_slow(&system, "idle");
+	let (started_tx, started) = sync::mpsc::channel();
+	let (release, release_rx) = sync::mpsc::channel();
+	stuck.send(SlowMessage::Hold(started_tx, release_rx)).unwrap();
+	started.recv_timeout(WAIT).expect("the actor starts its handler");
+
+	let waited = system.wait_until_idle(Duration::from_millis(100));
+	release.send(()).unwrap();
+
+	assert_eq!(
+		waited,
+		Err(StillBusy {
+			actors: vec!["stuck".to_string()]
+		})
+	);
+	assert_eq!(system.wait_until_idle(WAIT), Ok(()), "the system must be idle once the handler was released");
+	system.shutdown();
+}
+
+#[test]
+fn waiting_for_idle_never_reports_an_actor_that_has_stopped() {
+	// A stopped actor never goes idle again, so a probe left behind would make every later wait time out.
+	let system = test_system();
+	let handle = system.spawn_signal("counter", CounterActor);
+	handle.actor_ref().send(CounterMessage::Stop).unwrap();
+	handle.join().unwrap();
+
+	assert_eq!(system.wait_until_idle(WAIT), Ok(()));
+	system.shutdown();
+}
+
+#[test]
+fn a_timer_made_due_by_a_clock_jump_is_handled_before_the_wait_returns() {
+	// This is the reason the wait exists: after a jump of the mock clock a test must see the timer work done.
+	let clock = MockClock::from_millis(1_000);
+	let system = ActorSystem::new(Pools::new(PoolConfig::default()), Clock::Mock(clock.clone()));
+	let (timed, done) = spawn_slow(&system, "timed");
+	timed.send(SlowMessage::Arm(Duration::from_secs(3600))).unwrap();
+	assert_eq!(system.wait_until_idle(WAIT), Ok(()));
+	assert_eq!(done.load(Ordering::SeqCst), 0, "precondition: the timer is armed and not due");
+
+	clock.advance_secs(3600);
+
+	assert_eq!(system.wait_until_idle(WAIT), Ok(()));
+	assert_eq!(done.load(Ordering::SeqCst), 1, "the wait returned before the due timer was handled");
+	system.shutdown();
+}
+
+fn hand_over_behind_the_scan(scope: &ActorSystem) -> Arc<AtomicU64> {
+	let (slow, done) = spawn_slow(scope, "slow");
+	assert_eq!(scope.wait_until_idle(WAIT), Ok(()), "precondition: the actor has started and is idle");
+	let sent = sync::atomic::AtomicBool::new(false);
+	scope.register_probe(
+		scope.next_actor_id(),
+		"late sender".to_string(),
+		Arc::new(move || {
+			if !sent.swap(true, Ordering::SeqCst) {
+				slow.send(SlowMessage::Work(Duration::from_millis(150))).unwrap();
+			}
+			true
+		}),
+	);
+	done
+}
+
+#[test]
+fn work_handed_to_an_actor_the_scan_already_passed_is_still_waited_for() {
+	// The scan reads the actors one by one, so an actor it already saw idle can be given work behind its back.
+	let system = test_system();
+	let done = hand_over_behind_the_scan(&system);
+
+	assert_eq!(system.wait_until_idle(WAIT), Ok(()));
+	assert_eq!(done.load(Ordering::SeqCst), 1, "the wait trusted one glance and returned with work still running");
+	system.shutdown();
+}
+
+#[test]
+fn work_handed_over_behind_the_scan_inside_a_child_scope_is_still_waited_for() {
+	// A database runs its actors in scopes, so a hand over there must also make the outer wait look again.
+	let system = test_system();
+	let done = hand_over_behind_the_scan(&system.scope());
+
+	assert_eq!(system.wait_until_idle(WAIT), Ok(()));
+	assert_eq!(done.load(Ordering::SeqCst), 1, "the wait ignored a hand over inside a child scope");
+	system.shutdown();
 }

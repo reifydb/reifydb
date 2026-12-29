@@ -3,6 +3,7 @@
 
 #![allow(clippy::disallowed_types)]
 
+pub mod idle;
 mod pool;
 
 use std::{
@@ -24,7 +25,10 @@ use crossbeam_channel::{Receiver, RecvTimeoutError as CcRecvTimeoutError};
 use crate::{
 	actor::{
 		context::CancellationToken,
-		system::{host::pool::PoolActorHandle, testing::TestingSystem},
+		system::{
+			host::{idle::Probe, pool::PoolActorHandle},
+			testing::TestingSystem,
+		},
 		timers::scheduler::SchedulerHandle,
 		traits::Actor,
 	},
@@ -47,6 +51,8 @@ struct ActorSystemInner {
 	wakers: Mutex<BTreeMap<ActorId, Arc<dyn Fn() + Send + Sync>>>,
 	keepalive: Mutex<BTreeMap<ActorId, Box<dyn Any + Send + Sync>>>,
 	done_rxs: Mutex<BTreeMap<ActorId, Receiver<Result<(), String>>>>,
+	probes: Mutex<BTreeMap<ActorId, Probe>>,
+	wakes: AtomicU64,
 	children: Mutex<Vec<ActorSystem>>,
 	parent: Weak<ActorSystemInner>,
 }
@@ -73,6 +79,8 @@ impl ActorSystem {
 				wakers: Mutex::new(BTreeMap::new()),
 				keepalive: Mutex::new(BTreeMap::new()),
 				done_rxs: Mutex::new(BTreeMap::new()),
+				probes: Mutex::new(BTreeMap::new()),
+				wakes: AtomicU64::new(0),
 				children: Mutex::new(Vec::new()),
 				parent: Weak::new(),
 			}),
@@ -118,6 +126,8 @@ impl ActorSystem {
 				wakers: Mutex::new(BTreeMap::new()),
 				keepalive: Mutex::new(BTreeMap::new()),
 				done_rxs: Mutex::new(BTreeMap::new()),
+				probes: Mutex::new(BTreeMap::new()),
+				wakes: AtomicU64::new(0),
 				children: Mutex::new(Vec::new()),
 				parent: Arc::downgrade(&self.inner),
 			}),
@@ -190,7 +200,8 @@ impl ActorSystem {
 		let waker = self.inner.wakers.lock().remove(&id);
 		let cell = self.inner.keepalive.lock().remove(&id);
 		let done_rx = self.inner.done_rxs.lock().remove(&id);
-		drop((waker, cell, done_rx));
+		let probe = self.inner.probes.lock().remove(&id);
+		drop((waker, cell, done_rx, probe));
 	}
 
 	pub fn join(&self) -> Result<(), JoinError> {

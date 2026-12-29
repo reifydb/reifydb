@@ -29,6 +29,8 @@ mod wait;
 
 const POLL_STEP: Duration = Duration::from_milliseconds_const(20);
 const NO_WAIT: Duration = Duration::from_milliseconds_const(0);
+#[cfg(not(reifydb_dst))]
+const SETTLE_WAIT: Duration = Duration::from_seconds_const(10);
 
 pub struct TestDb {
 	db: Database,
@@ -321,6 +323,19 @@ pub trait DbExt: AsDatabase {
 			}
 			wait.step();
 		}
+	}
+
+	#[cfg(not(reifydb_dst))]
+	fn settle(&self) {
+		let system = self.database().runtime().actor_system();
+		if let Err(busy) = system.wait_until_idle(SETTLE_WAIT.to_std()) {
+			panic!("actors were still busy after {SETTLE_WAIT}: {:?}", busy.actors);
+		}
+	}
+
+	#[cfg(reifydb_dst)]
+	fn settle(&self) {
+		self.database().spawner().system().run_until_idle_or_panic();
 	}
 
 	fn poll_until<T>(&self, poll: impl FnMut() -> Option<T>, timeout: impl Into<Duration>) -> Option<T> {
