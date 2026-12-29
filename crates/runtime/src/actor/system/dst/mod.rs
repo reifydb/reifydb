@@ -16,7 +16,7 @@ use crate::{
 	actor::{
 		context::{CancellationToken, Context},
 		mailbox::{ActorRef, create_dst_mailbox},
-		system::TestingSystem,
+		system::testing::TestingSystem,
 		timers::dst::{DstTimerHeap, new_timer_heap},
 		traits::{Actor, Directive},
 	},

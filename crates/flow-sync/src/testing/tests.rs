@@ -28,7 +28,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_testing_base::rows::{layout_of, rows_of};
+use reifydb_testing_core::rows::{layout_of, rows_of};
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	util::cowvec::CowVec,

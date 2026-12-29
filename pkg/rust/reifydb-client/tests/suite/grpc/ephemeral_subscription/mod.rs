@@ -8,7 +8,7 @@ use reifydb_client::{
 	EphemeralSubscribeItem, EphemeralSubscriptionConfig, Frame, GrpcChange, GrpcClient, GrpcEphemeralSubscription,
 	WireFormat,
 };
-use reifydb_testing_base::rows::typed_columns;
+use reifydb_testing_core::rows::typed_columns;
 use reifydb_value::value::{Value, duration::Duration, value_type::type_spec::TypeSpec};
 use tokio::{runtime::Runtime, time::timeout};
 

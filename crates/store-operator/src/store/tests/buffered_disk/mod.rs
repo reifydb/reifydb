@@ -10,11 +10,11 @@ use reifydb_model::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, range::keyspace_range},
 };
 use reifydb_runtime::{
-	actor::system::{ActorSystem, TestingSystem},
+	actor::system::{ActorSystem, testing::TestingSystem},
 	context::clock::Clock,
 };
 use reifydb_sqlite::SqliteTempPathGuard;
-use reifydb_testing_base::keyspace::state_key;
+use reifydb_testing_core::keyspace::state_key;
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128, value::duration::Duration};
 use reifydb_wal::lsn::Lsn;
 

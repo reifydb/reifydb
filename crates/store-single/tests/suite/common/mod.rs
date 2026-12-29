@@ -41,7 +41,7 @@ use reifydb_store_single::{
 	store::StandardSingleStore,
 	tier::{TierStorage, commit::buffer::SingleCommitBufferTier},
 };
-use reifydb_testing_base::testscript;
+use reifydb_testing_core::testscript;
 use reifydb_value::{cow_vec, util::cowvec::CowVec};
 use testscript::command::Command;
 

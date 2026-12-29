@@ -19,9 +19,9 @@ use reifydb_model::{
 		block::Block,
 	},
 };
-use reifydb_runtime::actor::system::TestingSystem;
+use reifydb_runtime::actor::system::testing::TestingSystem;
 use reifydb_sqlite::SqliteTempPathGuard;
-use reifydb_testing_base::keyspace::suffix_bytes;
+use reifydb_testing_core::keyspace::suffix_bytes;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, row_number::RowNumber},

@@ -11,7 +11,7 @@ use reifydb_model::{
 		change::{Change, ChangeBatch, ChangeOrigin, Diff},
 	},
 };
-use reifydb_testing_base::rows::{layout_of, row_values, rows_of};
+use reifydb_testing_core::rows::{layout_of, row_values, rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{

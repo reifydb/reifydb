@@ -15,7 +15,7 @@ use crate::{
 	actor::{
 		context::{CancellationToken, Context},
 		mailbox::{ActorRef, Processor},
-		system::TestingSystem,
+		system::testing::TestingSystem,
 		traits::{Actor, Directive},
 	},
 	context::clock::Clock,

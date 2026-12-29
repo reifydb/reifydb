@@ -9,6 +9,6 @@ pub mod guest;
 pub mod harness;
 pub mod state;
 
-pub use reifydb_testing_base::rows;
+pub use reifydb_testing_core::rows;
 
 pub type GuestHarness = harness::Harness<ApplyOperator>;

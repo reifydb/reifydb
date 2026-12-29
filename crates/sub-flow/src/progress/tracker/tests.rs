@@ -19,7 +19,7 @@ use reifydb_runtime::{
 	actor::{
 		context::Context,
 		mailbox::ActorRef,
-		system::{ActorConfig, ActorSystem, TestingSystem},
+		system::{ActorConfig, ActorSystem, testing::TestingSystem},
 		traits::{Actor, Directive},
 	},
 	context::clock::{Clock, MockClock},

@@ -11,7 +11,7 @@ use reifydb_codec::{
 	},
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_testing_base::rows::normalized_columns;
+use reifydb_testing_core::rows::normalized_columns;
 use reifydb_value::value::{
 	Value,
 	datetime::DateTime,

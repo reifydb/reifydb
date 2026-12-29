@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_runtime::{Runtime, pool::PoolConfig};
-use reifydb_testing_base::run::TestRuntimeConfig;
+use reifydb_testing_core::run::TestRuntimeConfig;
 
 fn test_config() -> TestRuntimeConfig {
 	TestRuntimeConfig::default()

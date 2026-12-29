@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::{frame::Frame, row::layout::rows_layout};
-use reifydb_testing_base::rows::{layout_of, rows_of};
+use reifydb_testing_core::rows::{layout_of, rows_of};
 use reifydb_value::{
 	error::ValueError,
 	value::{

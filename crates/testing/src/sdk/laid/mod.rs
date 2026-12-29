@@ -18,7 +18,7 @@ use reifydb_sdk::flow::operator::{
 	},
 	view::in_process::InProcessColumnsView,
 };
-use reifydb_testing_base::rows::assert_declared_optional;
+use reifydb_testing_core::rows::assert_declared_optional;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, diff_type::DiffType, value_type::field::FieldType},

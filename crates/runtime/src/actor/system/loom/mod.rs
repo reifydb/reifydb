@@ -12,7 +12,7 @@ use crate::{
 	actor::{
 		context::CancellationToken,
 		mailbox::{ActorRef, create_mailbox},
-		system::TestingSystem,
+		system::testing::TestingSystem,
 		traits::Actor,
 	},
 	context::clock::Clock,

@@ -16,7 +16,7 @@ use reifydb_model::{
 		timer::{GroupSweep, TimerKind, TimerStore},
 	},
 };
-use reifydb_testing_base::per_key;
+use reifydb_testing_core::per_key;
 use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 
 use super::*;

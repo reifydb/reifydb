@@ -4,7 +4,7 @@
 use std::{error::Error, fmt::Write, path::Path, sync::Arc};
 
 use reifydb::{Database, EmbeddedRuntimeConfig, Params, embedded as db_embedded};
-use reifydb_testing_base::{testscript, testscript::command::Command};
+use reifydb_testing_core::{testscript, testscript::command::Command};
 use test_each_file::test_each_path;
 use tokio::runtime::Runtime;
 

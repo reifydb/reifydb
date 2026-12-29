@@ -27,7 +27,7 @@ use reifydb_model::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 };
-use reifydb_testing_base::rows::{row_values, sparse_rows_of};
+use reifydb_testing_core::rows::{row_values, sparse_rows_of};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{

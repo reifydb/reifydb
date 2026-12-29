@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_testing_base::tempdir::temp_dir;
+use reifydb_testing_core::tempdir::temp_dir;
 
 use super::*;
 

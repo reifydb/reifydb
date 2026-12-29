@@ -3,12 +3,12 @@
 
 #![cfg(feature = "chaos")]
 
-extern crate reifydb_testing_base as reifydb_testing;
+extern crate reifydb_testing_core as reifydb_testing;
 
 use std::collections::BTreeMap;
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
-use reifydb_testing_base::{
+use reifydb_testing_core::{
 	chaos::fuzz::{run_reported, split},
 	chaos_test,
 };

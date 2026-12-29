@@ -7,7 +7,7 @@
 //! store configurations, and every read is differentially checked. Flush collapses MVCC history below its
 //! cutoff, so the oracle is only queried at versions >= the high flush floor W (the max flush cutoff so far).
 
-extern crate reifydb_testing_base as reifydb_testing;
+extern crate reifydb_testing_core as reifydb_testing;
 
 mod concurrency;
 mod fixtures;
@@ -18,7 +18,7 @@ mod snapshot;
 mod workload;
 
 use reifydb_model::interface::catalog::{id::object::TableId, storage::StorageId};
-use reifydb_testing_base::chaos_test;
+use reifydb_testing_core::chaos_test;
 
 use crate::workload::{Params, drive};
 

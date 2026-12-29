@@ -24,7 +24,7 @@ use crossbeam_channel::{Receiver, RecvTimeoutError as CcRecvTimeoutError};
 use crate::{
 	actor::{
 		context::CancellationToken,
-		system::{TestingSystem, host::pool::PoolActorHandle},
+		system::{host::pool::PoolActorHandle, testing::TestingSystem},
 		timers::scheduler::SchedulerHandle,
 		traits::Actor,
 	},
@@ -221,7 +221,7 @@ impl ActorSystem {
 	}
 
 	#[allow(clippy::disallowed_methods)]
-	pub(super) fn stop_and_release(&self) -> Result<(), JoinError> {
+	pub(crate) fn stop_and_release(&self) -> Result<(), JoinError> {
 		let rxs = mem::take(&mut *self.inner.done_rxs.lock());
 		self.shutdown();
 		let deadline = time::Instant::now() + Duration::from_secs(5);

@@ -7,7 +7,7 @@ use std::{error::Error, path::Path, sync::Arc};
 use common::{cleanup_server, create_server_instance, start_server_and_get_ws_port};
 use reifydb::{Database, model::util::retry::retry};
 use reifydb_client::{WireFormat, WsClient};
-use reifydb_testing_base::{testscript, testscript::command::Command};
+use reifydb_testing_core::{testscript, testscript::command::Command};
 use test_each_file::test_each_path;
 use tokio::runtime::Runtime;
 

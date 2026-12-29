@@ -43,7 +43,7 @@ members = [
     "crates/store-operator",
     "crates/store-single",
     "crates/testing",
-    "crates/testing-base",
+    "crates/testing-core",
     "crates/testing-macro",
     "crates/transaction",
     "crates/value",
@@ -140,7 +140,7 @@ default-members = [
     "crates/store-operator",
     "crates/store-single",
     "crates/testing",
-    "crates/testing-base",
+    "crates/testing-core",
     "crates/testing-macro",
     "crates/transaction",
     "crates/value",
@@ -292,7 +292,7 @@ reifydb-store-multi = { version = "0.10.6", path = "crates/store-multi" }
 reifydb-store-operator = { version = "0.10.6", path = "crates/store-operator" }
 reifydb-store-single = { version = "0.10.6", path = "crates/store-single" }
 reifydb-testing = { version = "0.10.6", path = "crates/testing" }
-reifydb-testing-base = { version = "0.10.6", path = "crates/testing-base" }
+reifydb-testing-core = { version = "0.10.6", path = "crates/testing-core" }
 reifydb-testing-macro = { version = "0.10.6", path = "crates/testing-macro" }
 reifydb-routine-abi = { version = "0.10.6", path = "crates/routine-abi" }
 reifydb-transaction = { version = "0.10.6", path = "crates/transaction" }

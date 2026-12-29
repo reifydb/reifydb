@@ -21,7 +21,7 @@ fn stop(system: &ActorSystem) -> Result<(), JoinError> {
 pub struct TestingSystem(Option<ActorSystem>);
 
 impl TestingSystem {
-	pub(super) fn new(system: ActorSystem) -> Self {
+	pub(crate) fn new(system: ActorSystem) -> Self {
 		Self(Some(system))
 	}
 

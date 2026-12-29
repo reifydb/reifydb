@@ -9,12 +9,42 @@ use super::testing;
 
 pub const APPLY_ROWS_MAX: NonZeroUsize = NonZeroUsize::new(10_000).unwrap();
 
+pub const TICK: Duration = Duration::from_seconds_const(1);
+pub const TICK_TESTING: Duration = Duration::from_seconds_const(1);
+
+pub const SAMPLE_INTERVAL: Duration = Duration::from_seconds_const(60);
+pub const SAMPLE_INTERVAL_TESTING: Duration = Duration::from_seconds_const(60);
+
+pub const WAKE_COALESCE: Duration = Duration::from_milliseconds_const(20);
+pub const WAKE_COALESCE_TESTING: Duration = Duration::from_milliseconds_const(20);
+
+pub const FULL_WAKE_INTERVAL: Duration = Duration::from_milliseconds_const(100);
+pub const FULL_WAKE_INTERVAL_TESTING: Duration = Duration::from_milliseconds_const(1);
+
+pub const ACTOR_BATCH_SIZE: u16 = 8;
+pub const ACTOR_BATCH_SIZE_TESTING: u16 = 8;
+
+pub const PULL_BATCH: ByteSize = ByteSize::from_mib(8);
+pub const PULL_BATCH_TESTING: ByteSize = ByteSize::from_kib(16);
+
+pub const LOAD_BATCH: ByteSize = ByteSize::from_mib(8);
+pub const LOAD_BATCH_TESTING: ByteSize = ByteSize::from_kib(16);
+
+pub const BACKFILL_PIECE: ByteSize = ByteSize::from_mib(8);
+pub const BACKFILL_PIECE_TESTING: ByteSize = ByteSize::from_kib(16);
+
+pub const JOIN_PROBE_BLOCK_SIZE: u64 = 1024;
+pub const JOIN_PROBE_BLOCK_SIZE_TESTING: u64 = 16;
+
+pub const LOOKUP_TRACKER_ENTRIES: u64 = 1 << 20;
+pub const LOOKUP_TRACKER_ENTRIES_TESTING: u64 = 8;
+
+pub const LOOKUP_CACHE_ENTRIES: u64 = 1 << 18;
+pub const LOOKUP_CACHE_ENTRIES_TESTING: u64 = 8;
+
 pub fn apply_rows_max() -> NonZeroUsize {
 	APPLY_ROWS_MAX
 }
-
-pub const TICK: Duration = Duration::from_seconds_const(1);
-pub const TICK_TESTING: Duration = Duration::from_seconds_const(1);
 
 pub fn tick() -> Duration {
 	if testing() {
@@ -24,9 +54,6 @@ pub fn tick() -> Duration {
 	}
 }
 
-pub const SAMPLE_INTERVAL: Duration = Duration::from_seconds_const(60);
-pub const SAMPLE_INTERVAL_TESTING: Duration = Duration::from_seconds_const(60);
-
 pub fn sample_interval() -> Duration {
 	if testing() {
 		SAMPLE_INTERVAL_TESTING
@@ -34,9 +61,6 @@ pub fn sample_interval() -> Duration {
 		SAMPLE_INTERVAL
 	}
 }
-
-pub const WAKE_COALESCE: Duration = Duration::from_milliseconds_const(20);
-pub const WAKE_COALESCE_TESTING: Duration = Duration::from_milliseconds_const(20);
 
 pub fn wake_coalesce() -> Duration {
 	if testing() {
@@ -46,9 +70,6 @@ pub fn wake_coalesce() -> Duration {
 	}
 }
 
-pub const FULL_WAKE_INTERVAL: Duration = Duration::from_milliseconds_const(100);
-pub const FULL_WAKE_INTERVAL_TESTING: Duration = Duration::from_milliseconds_const(1);
-
 pub fn full_wake_interval() -> Duration {
 	if testing() {
 		FULL_WAKE_INTERVAL_TESTING
@@ -56,9 +77,6 @@ pub fn full_wake_interval() -> Duration {
 		FULL_WAKE_INTERVAL
 	}
 }
-
-pub const ACTOR_BATCH_SIZE: u16 = 8;
-pub const ACTOR_BATCH_SIZE_TESTING: u16 = 8;
 
 pub fn actor_batch_size() -> u16 {
 	if testing() {
@@ -68,9 +86,6 @@ pub fn actor_batch_size() -> u16 {
 	}
 }
 
-pub const PULL_BATCH: ByteSize = ByteSize::from_mib(8);
-pub const PULL_BATCH_TESTING: ByteSize = ByteSize::from_kib(16);
-
 pub fn pull_batch() -> ByteSize {
 	if testing() {
 		PULL_BATCH_TESTING
@@ -78,9 +93,6 @@ pub fn pull_batch() -> ByteSize {
 		PULL_BATCH
 	}
 }
-
-pub const LOAD_BATCH: ByteSize = ByteSize::from_mib(8);
-pub const LOAD_BATCH_TESTING: ByteSize = ByteSize::from_kib(16);
 
 pub fn load_batch() -> ByteSize {
 	if testing() {
@@ -90,9 +102,6 @@ pub fn load_batch() -> ByteSize {
 	}
 }
 
-pub const BACKFILL_PIECE: ByteSize = ByteSize::from_mib(8);
-pub const BACKFILL_PIECE_TESTING: ByteSize = ByteSize::from_kib(16);
-
 pub fn backfill_piece() -> ByteSize {
 	if testing() {
 		BACKFILL_PIECE_TESTING
@@ -100,9 +109,6 @@ pub fn backfill_piece() -> ByteSize {
 		BACKFILL_PIECE
 	}
 }
-
-pub const JOIN_PROBE_BLOCK_SIZE: u64 = 1024;
-pub const JOIN_PROBE_BLOCK_SIZE_TESTING: u64 = 16;
 
 pub fn join_probe_block_size() -> u64 {
 	if testing() {
@@ -112,9 +118,6 @@ pub fn join_probe_block_size() -> u64 {
 	}
 }
 
-pub const LOOKUP_TRACKER_ENTRIES: u64 = 1 << 20;
-pub const LOOKUP_TRACKER_ENTRIES_TESTING: u64 = 8;
-
 pub fn lookup_tracker_entries() -> u64 {
 	if testing() {
 		LOOKUP_TRACKER_ENTRIES_TESTING
@@ -122,9 +125,6 @@ pub fn lookup_tracker_entries() -> u64 {
 		LOOKUP_TRACKER_ENTRIES
 	}
 }
-
-pub const LOOKUP_CACHE_ENTRIES: u64 = 1 << 18;
-pub const LOOKUP_CACHE_ENTRIES_TESTING: u64 = 8;
 
 pub fn lookup_cache_entries() -> u64 {
 	if testing() {

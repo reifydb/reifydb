@@ -4,7 +4,7 @@
 use std::sync::atomic::AtomicUsize;
 
 use reifydb_runtime::{
-	actor::system::{ActorSystem, TestingSystem},
+	actor::system::{ActorSystem, testing::TestingSystem},
 	context::clock::Clock,
 };
 

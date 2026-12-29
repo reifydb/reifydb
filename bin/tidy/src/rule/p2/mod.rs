@@ -32,7 +32,7 @@ const FREE_CRATES: [&str; 38] = [
 	"crates/store-single/",
 	"crates/sub-server-graphql/",
 	"crates/testing/",
-	"crates/testing-base/",
+	"crates/testing-core/",
 	"crates/testing-chaos/",
 	"crates/testing-flow/",
 	"crates/testing-macro/",

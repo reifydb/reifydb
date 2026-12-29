@@ -38,7 +38,7 @@ use reifydb_model::{
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_runtime::{
 	Runtime,
-	actor::system::{ActorSystem, TestingSystem},
+	actor::system::{ActorSystem, testing::TestingSystem},
 	context::{
 		RuntimeContext,
 		clock::{Clock, MockClock},

@@ -16,7 +16,7 @@ use reifydb_model::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	metrics::scan::{DeadEntries, PageRequests, StoredRowsRead},
 };
-use reifydb_runtime::actor::system::TestingSystem;
+use reifydb_runtime::actor::system::testing::TestingSystem;
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_value::byte_size::ByteSize;
 

@@ -10,7 +10,7 @@ pub mod host;
 #[cfg(all(reifydb_loom, not(reifydb_single_threaded)))]
 pub mod loom;
 
-mod testing;
+pub mod testing;
 
 #[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
 pub mod wasm;
@@ -21,7 +21,6 @@ pub use dst::{ActorHandle, ActorSpawner, ActorSystem, JoinError};
 pub use host::{ActorHandle, ActorSpawner, ActorSystem, JoinError};
 #[cfg(all(reifydb_loom, not(reifydb_single_threaded)))]
 pub use loom::{ActorHandle, ActorSpawner, ActorSystem, JoinError};
-pub use testing::TestingSystem;
 #[cfg(all(reifydb_single_threaded, not(reifydb_dst)))]
 pub use wasm::{ActorHandle, ActorSpawner, ActorSystem, JoinError};
 

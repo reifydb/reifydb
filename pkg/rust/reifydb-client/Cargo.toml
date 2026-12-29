@@ -66,7 +66,7 @@ reifydb = { workspace = true, features = ["sub_server_http", "sub_server_ws", "s
 reifydb-client = { path = ".", features = ["grpc", "http", "ws", "dst"] }
 reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-sub-server = { workspace = true }
-reifydb-testing-base = { workspace = true }
+reifydb-testing-core = { workspace = true }
 rustls = { workspace = true }
 test_each_file = { version = "=0.3.7" }
 tokio = { workspace = true }

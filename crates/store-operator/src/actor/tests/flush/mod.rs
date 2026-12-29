@@ -27,14 +27,14 @@ use reifydb_model::{
 use reifydb_runtime::{
 	actor::{
 		context::{CancellationToken, Context},
-		system::{ActorSystem, TestingSystem},
+		system::{ActorSystem, testing::TestingSystem},
 		traits::{Actor, Directive},
 	},
 	context::clock::Clock,
 	shutdown::Shutdown,
 };
 use reifydb_sqlite::SqliteTempPathGuard;
-use reifydb_testing_base::prelude::*;
+use reifydb_testing_core::prelude::*;
 use reifydb_value::{
 	byte_size::ByteSize,
 	util::hash::Hash128,

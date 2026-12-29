@@ -28,7 +28,7 @@ pub mod scenario;
 #[cfg(feature = "sdk")]
 pub mod sdk;
 
-pub use reifydb_testing_base::{
+pub use reifydb_testing_core::{
 	assert, crash, frame, goldenfile, keyspace, network, per_key, run, seed, tempdir, testscript, util,
 };
 pub use reifydb_testing_macro::{chaos_test, test};

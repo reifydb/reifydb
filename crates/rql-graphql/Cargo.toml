@@ -29,7 +29,7 @@ tracing = { workspace = true }
 [dev-dependencies]
 reifydb = { workspace = true }
 reifydb-model = { workspace = true, features = ["testing"] }
-reifydb-testing-base = { workspace = true }
+reifydb-testing-core = { workspace = true }
 test_each_file = { workspace = true }
 tokio = { workspace = true }
 

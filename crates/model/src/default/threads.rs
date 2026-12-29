@@ -6,6 +6,33 @@ use super::testing;
 pub const ASYNC: u16 = 1;
 pub const ASYNC_TESTING: u16 = 1;
 
+pub const SIGNAL: u16 = 2;
+pub const SIGNAL_TESTING: u16 = 1;
+
+pub const STORAGE: u16 = 6;
+pub const STORAGE_TESTING: u16 = 1;
+
+pub const RELIEF: u16 = 1;
+pub const RELIEF_TESTING: u16 = 1;
+
+pub const FLOW: u16 = 2;
+pub const FLOW_TESTING: u16 = 2;
+
+pub const SUBSCRIPTION: u16 = 2;
+pub const SUBSCRIPTION_TESTING: u16 = 2;
+
+pub const TASK: u16 = 2;
+pub const TASK_TESTING: u16 = 1;
+
+pub const COMPUTE: u16 = 2;
+pub const COMPUTE_TESTING: u16 = 1;
+
+pub const MAINTENANCE: u16 = 1;
+pub const MAINTENANCE_TESTING: u16 = 1;
+
+pub const EPHEMERAL_SUBSCRIPTION_WORKER: u16 = 0;
+pub const EPHEMERAL_SUBSCRIPTION_WORKER_TESTING: u16 = 0;
+
 pub fn r#async() -> u16 {
 	if testing() {
 		ASYNC_TESTING
@@ -13,9 +40,6 @@ pub fn r#async() -> u16 {
 		ASYNC
 	}
 }
-
-pub const SIGNAL: u16 = 2;
-pub const SIGNAL_TESTING: u16 = 1;
 
 pub fn signal() -> u16 {
 	if testing() {
@@ -25,9 +49,6 @@ pub fn signal() -> u16 {
 	}
 }
 
-pub const STORAGE: u16 = 6;
-pub const STORAGE_TESTING: u16 = 1;
-
 pub fn storage() -> u16 {
 	if testing() {
 		STORAGE_TESTING
@@ -35,9 +56,6 @@ pub fn storage() -> u16 {
 		STORAGE
 	}
 }
-
-pub const RELIEF: u16 = 1;
-pub const RELIEF_TESTING: u16 = 1;
 
 pub fn relief() -> u16 {
 	if testing() {
@@ -47,9 +65,6 @@ pub fn relief() -> u16 {
 	}
 }
 
-pub const FLOW: u16 = 2;
-pub const FLOW_TESTING: u16 = 2;
-
 pub fn flow() -> u16 {
 	if testing() {
 		FLOW_TESTING
@@ -57,9 +72,6 @@ pub fn flow() -> u16 {
 		FLOW
 	}
 }
-
-pub const SUBSCRIPTION: u16 = 2;
-pub const SUBSCRIPTION_TESTING: u16 = 2;
 
 pub fn subscription() -> u16 {
 	if testing() {
@@ -69,9 +81,6 @@ pub fn subscription() -> u16 {
 	}
 }
 
-pub const TASK: u16 = 2;
-pub const TASK_TESTING: u16 = 1;
-
 pub fn task() -> u16 {
 	if testing() {
 		TASK_TESTING
@@ -79,9 +88,6 @@ pub fn task() -> u16 {
 		TASK
 	}
 }
-
-pub const COMPUTE: u16 = 2;
-pub const COMPUTE_TESTING: u16 = 1;
 
 pub fn compute() -> u16 {
 	if testing() {
@@ -91,9 +97,6 @@ pub fn compute() -> u16 {
 	}
 }
 
-pub const MAINTENANCE: u16 = 1;
-pub const MAINTENANCE_TESTING: u16 = 1;
-
 pub fn maintenance() -> u16 {
 	if testing() {
 		MAINTENANCE_TESTING
@@ -101,9 +104,6 @@ pub fn maintenance() -> u16 {
 		MAINTENANCE
 	}
 }
-
-pub const EPHEMERAL_SUBSCRIPTION_WORKER: u16 = 0;
-pub const EPHEMERAL_SUBSCRIPTION_WORKER_TESTING: u16 = 0;
 
 pub fn ephemeral_subscription_worker() -> u16 {
 	if testing() {

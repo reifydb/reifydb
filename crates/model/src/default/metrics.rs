@@ -8,6 +8,18 @@ use super::testing;
 pub const FLUSH_INTERVAL: Duration = Duration::from_seconds_const(10);
 pub const FLUSH_INTERVAL_TESTING: Duration = Duration::from_seconds_const(10);
 
+pub const SAMPLE_INTERVAL: Duration = Duration::from_seconds_const(10);
+pub const SAMPLE_INTERVAL_TESTING: Duration = Duration::from_seconds_const(10);
+
+pub const SNAPSHOT_INTERVAL: Option<Duration> = None;
+pub const SNAPSHOT_INTERVAL_TESTING: Option<Duration> = None;
+
+pub const SNAPSHOT_TTL: Duration = Duration::from_hours_const(168);
+pub const SNAPSHOT_TTL_TESTING: Duration = Duration::from_seconds_const(3600);
+
+pub const SMAPS_INTERVAL: Duration = Duration::from_seconds_const(60);
+pub const SMAPS_INTERVAL_TESTING: Duration = Duration::from_seconds_const(60);
+
 pub fn flush_interval() -> Duration {
 	if testing() {
 		FLUSH_INTERVAL_TESTING
@@ -15,9 +27,6 @@ pub fn flush_interval() -> Duration {
 		FLUSH_INTERVAL
 	}
 }
-
-pub const SAMPLE_INTERVAL: Duration = Duration::from_seconds_const(10);
-pub const SAMPLE_INTERVAL_TESTING: Duration = Duration::from_seconds_const(10);
 
 pub fn sample_interval() -> Duration {
 	if testing() {
@@ -27,9 +36,6 @@ pub fn sample_interval() -> Duration {
 	}
 }
 
-pub const SNAPSHOT_INTERVAL: Option<Duration> = None;
-pub const SNAPSHOT_INTERVAL_TESTING: Option<Duration> = None;
-
 pub fn snapshot_interval() -> Option<Duration> {
 	if testing() {
 		SNAPSHOT_INTERVAL_TESTING
@@ -38,9 +44,6 @@ pub fn snapshot_interval() -> Option<Duration> {
 	}
 }
 
-pub const SNAPSHOT_TTL: Duration = Duration::from_hours_const(168);
-pub const SNAPSHOT_TTL_TESTING: Duration = Duration::from_seconds_const(3600);
-
 pub fn snapshot_ttl() -> Duration {
 	if testing() {
 		SNAPSHOT_TTL_TESTING
@@ -48,9 +51,6 @@ pub fn snapshot_ttl() -> Duration {
 		SNAPSHOT_TTL
 	}
 }
-
-pub const SMAPS_INTERVAL: Duration = Duration::from_seconds_const(60);
-pub const SMAPS_INTERVAL_TESTING: Duration = Duration::from_seconds_const(60);
 
 pub fn smaps_interval() -> Duration {
 	if testing() {

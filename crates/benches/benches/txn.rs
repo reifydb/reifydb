@@ -31,7 +31,7 @@ use reifydb_model::{
 	testing::ProfileConfig,
 };
 use reifydb_runtime::{
-	actor::system::{ActorSystem, TestingSystem},
+	actor::system::{ActorSystem, testing::TestingSystem},
 	context::{clock::Clock, rng::Rng},
 	version_epoch::VersionEpoch,
 };

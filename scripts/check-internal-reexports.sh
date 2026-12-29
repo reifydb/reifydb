@@ -22,7 +22,7 @@ ALLOWED=(
     "wasmtime;"
     "wasmtime_wasi;"
     "reifydb_macro::"
-    "reifydb_testing_base::"
+    "reifydb_testing_core::"
     "reifydb_testing_macro::"
     "reifydb_codec as __codec;"
     "serde::"
