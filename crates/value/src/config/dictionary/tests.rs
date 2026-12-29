@@ -2,16 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::super::tests::{config, rejected};
-use crate::value::{
-	Value,
-	dictionary::DictionaryEntryId,
-	value_type::{ValueType, type_spec::TypeSpec},
-};
+use crate::value::{Value, dictionary::DictionaryEntryId, value_type::scalar::ScalarType};
 
 #[test]
 fn casts_dictionary_id_values() {
 	let id = DictionaryEntryId::U32(42);
-	let cfg = config(vec![("id", Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8)))]);
+	let cfg = config(vec![("id", Value::dictionary_id(id, ScalarType::Utf8))]);
 	assert_eq!(cfg.dictionary_id("id").unwrap(), Some(id));
 }
 
@@ -39,7 +35,7 @@ fn rejects_signed_and_non_numeric() {
 fn or_and_require_behavior() {
 	let id = DictionaryEntryId::U32(42);
 	let default = DictionaryEntryId::U8(0);
-	let cfg = config(vec![("present", Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8)))]);
+	let cfg = config(vec![("present", Value::dictionary_id(id, ScalarType::Utf8))]);
 	assert_eq!(cfg.dictionary_id_or("present", default).unwrap(), id);
 	assert_eq!(cfg.dictionary_id_or("absent", default).unwrap(), default);
 	assert_eq!(cfg.require_dictionary_id("present").unwrap(), id);

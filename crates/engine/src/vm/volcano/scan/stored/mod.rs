@@ -27,7 +27,7 @@ use reifydb_value::{
 		partition::Partition,
 		row_number::RowNumber,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use smallvec::SmallVec;
@@ -133,9 +133,15 @@ impl StoredRows {
 							let slot = RowSlot::Overlay(RowOverlayIndex::try_from(
 								stamp_count + dictionaries.len(),
 							)?);
-							let storage = ValueType::dictionary_id(TypeSpec::bare(
-								declared.clone(),
-							));
+							let storage = ValueType::DictionaryId(
+								column.decoded_type().map_err(|error| {
+									internal_error!(
+										"dictionary column {} cannot be scanned: {}",
+										index,
+										error
+									)
+								})?,
+							);
 							dictionaries.push(DictionaryRead {
 								position: columns.len(),
 								index,

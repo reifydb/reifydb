@@ -5,7 +5,7 @@ use reifydb_model::{interface::catalog::column_block::ColumnStats, value::stats:
 use reifydb_value::value::{
 	Value,
 	dictionary::DictionaryEntryId,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	value_type::{ValueType, field::FieldType, scalar::ScalarType},
 };
 
 use super::build_column_stats;
@@ -72,10 +72,10 @@ fn block_stats_cover_every_ordered_column_and_skip_the_rest() {
 #[test]
 fn a_dictionary_id_column_gets_no_stats() {
 	// A sealed dictionary column holds ids, so a range over ids would prune a filter on the decoded text.
-	let ty = ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8));
+	let ty = ValueType::DictionaryId(ScalarType::Utf8);
 	let ids = vec![
-		Value::dictionary_id(DictionaryEntryId::U32(9), TypeSpec::bare(ValueType::Utf8)),
-		Value::dictionary_id(DictionaryEntryId::U32(1), TypeSpec::bare(ValueType::Utf8)),
+		Value::dictionary_id(DictionaryEntryId::U32(9), ScalarType::Utf8),
+		Value::dictionary_id(DictionaryEntryId::U32(1), ScalarType::Utf8),
 	];
 	let columns = vec![column("d", FieldType::from(ty), ids)];
 	assert!(build_column_stats(&columns, &new_session()).unwrap().is_empty());

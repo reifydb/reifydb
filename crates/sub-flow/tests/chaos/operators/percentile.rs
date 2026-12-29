@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::{Value, digest::Digest, value_type::ValueType};
+use reifydb_value::value::{Value, digest::Digest, value_type::scalar::ScalarType};
 
 pub const PPM: u32 = 1_000;
 
@@ -19,7 +19,7 @@ pub fn median(values: &[i64]) -> Value {
 
 pub fn bucketed(value: i64) -> Value {
 	// One value in a fresh digest reads back its bucket representative with no merge, unmerge or remove.
-	let mut one = Digest::new(ValueType::Int64, PPM).expect("the oracle accuracy is in range");
+	let mut one = Digest::new(ScalarType::Int64, PPM).expect("the oracle accuracy is in range");
 	one.add_value(&Value::Int64(value)).expect("an int64 is a digest input");
 	one.percentile_value(1.0).expect("a one-value digest has a percentile")
 }

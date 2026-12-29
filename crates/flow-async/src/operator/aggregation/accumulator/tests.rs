@@ -710,7 +710,7 @@ fn f8(v: f64) -> Option<Value> {
 	Some(Value::float64(v))
 }
 
-fn oracle(inner: ValueType, accuracy: u32, values: &[Value]) -> Digest {
+fn oracle(inner: ScalarType, accuracy: u32, values: &[Value]) -> Digest {
 	let mut digest = Digest::new(inner, accuracy).unwrap();
 	for value in values {
 		digest.add_value(value).unwrap();
@@ -742,7 +742,7 @@ fn a_digest_slot_is_none_until_a_value_and_add_then_remove_restores_the_empty_st
 	let mut a = fresh.clone();
 	let probe = (at(0), slot_row(vec![f8(5.0)]));
 	drive(&mut a, &[Op::Add(probe.clone())]);
-	assert_eq!(a.finalize(), Some(vec![digest_value(oracle(ValueType::Float64, PPM, &[Value::float64(5.0)]))]));
+	assert_eq!(a.finalize(), Some(vec![digest_value(oracle(ScalarType::Float64, PPM, &[Value::float64(5.0)]))]));
 	drive(&mut a, &[Op::Remove(probe)]);
 	assert!(a.is_empty());
 	assert_eq!(a.finalize(), None);
@@ -782,7 +782,7 @@ fn a_digest_slot_skips_none_and_equals_an_oracle_through_seeded_add_remove_churn
 			let expected = if values.is_empty() {
 				Value::none()
 			} else {
-				digest_value(oracle(ValueType::Float64, PPM, &values))
+				digest_value(oracle(ScalarType::Float64, PPM, &values))
 			};
 			assert_eq!(a.slots[0].finalize(), expected, "digest diverged from the live rows at step {seq}");
 		}
@@ -826,14 +826,14 @@ fn unmerging_a_digest_slot_restores_the_running_state_and_merge_equals_one_accum
 
 #[test]
 fn a_digest_input_merges_on_add_and_unmerges_on_remove() {
-	let first = oracle(ValueType::Int32, PPM, &[Value::Int32(1), Value::Int32(2), Value::Int32(3)]);
-	let second = oracle(ValueType::Int32, PPM, &[Value::Int32(10), Value::Int32(2_000)]);
+	let first = oracle(ScalarType::Int32, PPM, &[Value::Int32(1), Value::Int32(2), Value::Int32(3)]);
+	let second = oracle(ScalarType::Int32, PPM, &[Value::Int32(10), Value::Int32(2_000)]);
 	let fresh = accumulator(&[digest_kind(None)]);
 	let mut a = fresh.clone();
 	a.add(one_row((at(0), slot_row(vec![Some(digest_value(first.clone()))]))).slice());
 	a.add(one_row((at(1), slot_row(vec![Some(digest_value(second.clone()))]))).slice());
 	let all = [1, 2, 3, 10, 2_000].map(Value::Int32);
-	assert_eq!(a.finalize(), Some(vec![digest_value(oracle(ValueType::Int32, PPM, &all))]));
+	assert_eq!(a.finalize(), Some(vec![digest_value(oracle(ScalarType::Int32, PPM, &all))]));
 	a.remove(one_row((at(0), slot_row(vec![Some(digest_value(first))]))).slice());
 	assert_eq!(a.finalize(), Some(vec![digest_value(second.clone())]));
 	a.remove(one_row((at(1), slot_row(vec![Some(digest_value(second))]))).slice());
@@ -846,12 +846,12 @@ fn merging_digests_of_different_accuracy_in_one_slot_is_a_named_failure() {
 	let mut a = accumulator(&[digest_kind(None)]);
 	a.add(one_row((
 		at(0),
-		slot_row(vec![Some(digest_value(oracle(ValueType::Float64, PPM, &[Value::float64(1.0)])))]),
+		slot_row(vec![Some(digest_value(oracle(ScalarType::Float64, PPM, &[Value::float64(1.0)])))]),
 	))
 	.slice());
 	a.add(one_row((
 		at(1),
-		slot_row(vec![Some(digest_value(oracle(ValueType::Float64, 50_000, &[Value::float64(1.0)])))]),
+		slot_row(vec![Some(digest_value(oracle(ScalarType::Float64, 50_000, &[Value::float64(1.0)])))]),
 	))
 	.slice());
 }
@@ -869,8 +869,8 @@ fn a_duration_digest_slot_keeps_its_duration_inner_type_through_remove() {
 	let Value::Digest(digest) = &out[0] else {
 		panic!("a digest slot must finalize a digest, got {:?}", out[0]);
 	};
-	assert_eq!(digest.inner(), &ValueType::Duration);
-	assert_eq!(**digest, oracle(ValueType::Duration, 1_000, &values[1..]));
+	assert_eq!(digest.inner(), ScalarType::Duration);
+	assert_eq!(**digest, oracle(ScalarType::Duration, 1_000, &values[1..]));
 }
 
 #[test]

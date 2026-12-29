@@ -6,40 +6,46 @@ use std::{
 	collections::HashMap,
 	fmt,
 	hash::{DefaultHasher, Hash, Hasher},
-	mem::forget,
+	ops::Deref,
 	ptr,
 	sync::{Arc, LazyLock, Mutex, Weak},
 };
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::value::value_type::{ValueType, type_spec::TypeSpec};
+use crate::value::value_type::type_spec::TypeSpec;
 
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-pub enum TypeEntry {
-	Spec(TypeSpec),
-	Fields(Vec<(String, TypeSpec)>),
-	Elements(Vec<TypeSpec>),
-	Name(String),
+pub type RecordFields = Vec<(String, TypeSpec)>;
+
+mod sealed {
+	pub trait Sealed {}
 }
 
-#[derive(Clone)]
-pub struct TypeRef(Repr);
-
-#[derive(Clone)]
-enum Repr {
-	Fixed(&'static TypeEntry),
-	Shared(Arc<Shared>),
+pub trait Intern: sealed::Sealed + Eq + Ord + Hash + fmt::Debug + Sized + 'static {
+	#[doc(hidden)]
+	fn index() -> &'static Index<Self>;
 }
 
-struct Shared {
-	entry: TypeEntry,
+pub struct Index<T: Intern> {
+	live: Mutex<HashMap<u64, Vec<Weak<Node<T>>>>>,
 }
 
-impl Drop for Shared {
+impl<T: Intern> Index<T> {
+	fn new() -> Self {
+		Self {
+			live: Mutex::new(HashMap::new()),
+		}
+	}
+}
+
+struct Node<T: Intern> {
+	part: T,
+}
+
+impl<T: Intern> Drop for Node<T> {
 	fn drop(&mut self) {
-		let key = content_hash(&self.entry);
-		let mut live = LIVE.live.lock().expect("the live type index lock is not poisoned");
+		let key = content_hash(&self.part);
+		let mut live = T::index().live.lock().expect("the live type index lock is not poisoned");
 		if let Some(notes) = live.get_mut(&key) {
 			notes.retain(|note| !ptr::eq(note.as_ptr(), self));
 			if notes.is_empty() {
@@ -49,270 +55,143 @@ impl Drop for Shared {
 	}
 }
 
-fn content_hash(entry: &TypeEntry) -> u64 {
+fn content_hash<T: Hash>(part: &T) -> u64 {
 	let mut hasher = DefaultHasher::new();
-	entry.hash(&mut hasher);
+	part.hash(&mut hasher);
 	hasher.finish()
 }
 
-fn is_fixed(entry: &TypeEntry) -> bool {
-	match entry {
-		TypeEntry::Spec(spec) => {
-			!spec.optional
-				&& !matches!(
-					spec.value_type,
-					ValueType::Decimal { .. }
-						| ValueType::DictionaryId(_) | ValueType::List(_)
-						| ValueType::Record(_) | ValueType::Tuple(_)
-						| ValueType::Digest { .. } | ValueType::Enum(_)
-				)
-		}
-		_ => false,
-	}
-}
+pub struct Interned<T: Intern>(Arc<Node<T>>);
 
-struct TypeIndex {
-	live: Mutex<HashMap<u64, Vec<Weak<Shared>>>>,
-}
-
-static LIVE: LazyLock<TypeIndex> = LazyLock::new(|| TypeIndex {
-	live: Mutex::new(HashMap::new()),
-});
-
-impl TypeRef {
-	pub const BOOL: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Bool))));
-	pub const FLOAT32: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Float32))));
-	pub const FLOAT64: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Float64))));
-	pub const INT8: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Int8))));
-	pub const INT16: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Int16))));
-	pub const INT32: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Int32))));
-	pub const INT64: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Int64))));
-	pub const INT128: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Int128))));
-	pub const UINT8: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uint8))));
-	pub const UINT16: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uint16))));
-	pub const UINT32: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uint32))));
-	pub const UINT64: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uint64))));
-	pub const UINT128: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uint128))));
-	pub const UTF8: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Utf8))));
-	pub const DATE: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Date))));
-	pub const DATETIME: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::DateTime))));
-	pub const TIME: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Time))));
-	pub const DURATION: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Duration))));
-	pub const IDENTITY_ID: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::IdentityId))));
-	pub const UUID4: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uuid4))));
-	pub const UUID7: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Uuid7))));
-	pub const BLOB: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Blob))));
-	pub const ANY: TypeRef = TypeRef(Repr::Fixed(&TypeEntry::Spec(TypeSpec::bare(ValueType::Any))));
-
-	pub const fn bare(ty: ValueType) -> TypeRef {
-		let fixed = match &ty {
-			ValueType::Bool => TypeRef::BOOL,
-			ValueType::Float32 => TypeRef::FLOAT32,
-			ValueType::Float64 => TypeRef::FLOAT64,
-			ValueType::Int8 => TypeRef::INT8,
-			ValueType::Int16 => TypeRef::INT16,
-			ValueType::Int32 => TypeRef::INT32,
-			ValueType::Int64 => TypeRef::INT64,
-			ValueType::Int128 => TypeRef::INT128,
-			ValueType::Uint8 => TypeRef::UINT8,
-			ValueType::Uint16 => TypeRef::UINT16,
-			ValueType::Uint32 => TypeRef::UINT32,
-			ValueType::Uint64 => TypeRef::UINT64,
-			ValueType::Uint128 => TypeRef::UINT128,
-			ValueType::Utf8 => TypeRef::UTF8,
-			ValueType::Date => TypeRef::DATE,
-			ValueType::DateTime => TypeRef::DATETIME,
-			ValueType::Time => TypeRef::TIME,
-			ValueType::Duration => TypeRef::DURATION,
-			ValueType::IdentityId => TypeRef::IDENTITY_ID,
-			ValueType::Uuid4 => TypeRef::UUID4,
-			ValueType::Uuid7 => TypeRef::UUID7,
-			ValueType::Blob => TypeRef::BLOB,
-			ValueType::Any => TypeRef::ANY,
-			_ => panic!("only a bare scalar type has a fixed type entry"),
-		};
-		forget(ty);
-		fixed
-	}
-
-	pub fn of(entry: TypeEntry) -> Self {
-		if is_fixed(&entry) {
-			return match entry {
-				TypeEntry::Spec(spec) => TypeRef::bare(spec.value_type),
-				_ => unreachable!("only a spec entry is fixed"),
-			};
-		}
-		let key = content_hash(&entry);
-		let mut passed: Vec<Arc<Shared>> = Vec::new();
-		let mut live = LIVE.live.lock().expect("the live type index lock is not poisoned");
+impl<T: Intern> Interned<T> {
+	pub fn of(part: T) -> Self {
+		let key = content_hash(&part);
+		let mut passed: Vec<Arc<Node<T>>> = Vec::new();
+		let mut live = T::index().live.lock().expect("the live type index lock is not poisoned");
 		let notes = live.entry(key).or_default();
 		let mut found = None;
 		for note in notes.iter() {
 			match note.upgrade() {
-				Some(shared) if found.is_none() && shared.entry == entry => found = Some(shared),
-				Some(shared) => passed.push(shared),
+				Some(node) if found.is_none() && node.part == part => found = Some(node),
+				Some(node) => passed.push(node),
 				None => {}
 			}
 		}
-		let shared = match found {
-			Some(shared) => {
+		let node = match found {
+			Some(node) => {
 				drop(live);
-				drop(entry);
-				shared
+				drop(part);
+				node
 			}
 			None => {
-				let shared = Arc::new(Shared {
-					entry,
+				let node = Arc::new(Node {
+					part,
 				});
-				notes.push(Arc::downgrade(&shared));
+				notes.push(Arc::downgrade(&node));
 				drop(live);
-				shared
+				node
 			}
 		};
 		drop(passed);
-		TypeRef(Repr::Shared(shared))
-	}
-
-	pub fn get(&self) -> &TypeEntry {
-		match &self.0 {
-			Repr::Fixed(entry) => entry,
-			Repr::Shared(shared) => &shared.entry,
-		}
-	}
-
-	pub fn spec(&self) -> &TypeSpec {
-		match self.get() {
-			TypeEntry::Spec(spec) => spec,
-			other => panic!("type entry {other:?} is not a type spec"),
-		}
-	}
-
-	pub fn fields(&self) -> &[(String, TypeSpec)] {
-		match self.get() {
-			TypeEntry::Fields(fields) => fields,
-			other => panic!("type entry {other:?} is not a field list"),
-		}
-	}
-
-	pub fn elements(&self) -> &[TypeSpec] {
-		match self.get() {
-			TypeEntry::Elements(elements) => elements,
-			other => panic!("type entry {other:?} is not an element list"),
-		}
-	}
-
-	pub fn name(&self) -> &str {
-		match self.get() {
-			TypeEntry::Name(name) => name,
-			other => panic!("type entry {other:?} is not a name"),
-		}
+		Interned(node)
 	}
 }
 
-impl PartialEq for TypeRef {
+impl<T: Intern> Clone for Interned<T> {
+	fn clone(&self) -> Self {
+		Interned(self.0.clone())
+	}
+}
+
+impl<T: Intern> Deref for Interned<T> {
+	type Target = T;
+
+	fn deref(&self) -> &T {
+		&self.0.part
+	}
+}
+
+impl<T: Intern> PartialEq for Interned<T> {
 	fn eq(&self, other: &Self) -> bool {
-		ptr::eq(self.get(), other.get()) || self.get() == other.get()
+		Arc::ptr_eq(&self.0, &other.0) || self.0.part == other.0.part
 	}
 }
 
-impl Eq for TypeRef {}
+impl<T: Intern> Eq for Interned<T> {}
 
-impl Hash for TypeRef {
+impl<T: Intern> Hash for Interned<T> {
 	fn hash<H: Hasher>(&self, state: &mut H) {
-		self.get().hash(state);
+		self.0.part.hash(state);
 	}
 }
 
-impl PartialOrd for TypeRef {
+impl<T: Intern> PartialOrd for Interned<T> {
 	fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
 		Some(self.cmp(other))
 	}
 }
 
-impl Ord for TypeRef {
+impl<T: Intern> Ord for Interned<T> {
 	fn cmp(&self, other: &Self) -> Ordering {
-		if ptr::eq(self.get(), other.get()) {
+		if Arc::ptr_eq(&self.0, &other.0) {
 			return Ordering::Equal;
 		}
-		self.get().cmp(other.get())
+		self.0.part.cmp(&other.0.part)
 	}
 }
 
-impl fmt::Debug for TypeRef {
+impl<T: Intern> fmt::Debug for Interned<T> {
 	fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-		match self.get() {
-			TypeEntry::Spec(spec) => spec.fmt(f),
-			TypeEntry::Fields(fields) => fields.fmt(f),
-			TypeEntry::Elements(elements) => elements.fmt(f),
-			TypeEntry::Name(name) => name.fmt(f),
-		}
+		self.0.part.fmt(f)
 	}
 }
 
-pub(crate) mod spec_wire {
-	use super::*;
-
-	pub fn serialize<S: Serializer>(ty: &TypeRef, serializer: S) -> Result<S::Ok, S::Error> {
-		ty.spec().serialize(serializer)
-	}
-
-	pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<TypeRef, D::Error> {
-		TypeSpec::deserialize(deserializer).map(|spec| TypeRef::of(TypeEntry::Spec(spec)))
+impl<T: Intern + Serialize> Serialize for Interned<T> {
+	fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+		self.0.part.serialize(serializer)
 	}
 }
 
-pub(crate) mod bare_wire {
-	use serde::ser::Error;
-
-	use super::*;
-
-	pub fn serialize<S: Serializer>(ty: &TypeRef, serializer: S) -> Result<S::Ok, S::Error> {
-		let spec = ty.spec();
-		if spec.optional {
-			return Err(S::Error::custom(format!("type {spec} is not a bare type")));
-		}
-		spec.value_type.serialize(serializer)
-	}
-
-	pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<TypeRef, D::Error> {
-		ValueType::deserialize(deserializer).map(|ty| TypeRef::of(TypeEntry::Spec(TypeSpec::bare(ty))))
+impl<'de, T: Intern + Deserialize<'de>> Deserialize<'de> for Interned<T> {
+	fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+		T::deserialize(deserializer).map(Interned::of)
 	}
 }
 
-pub(crate) mod fields_wire {
-	use super::*;
+static SPECS: LazyLock<Index<TypeSpec>> = LazyLock::new(Index::new);
+static FIELDS: LazyLock<Index<RecordFields>> = LazyLock::new(Index::new);
+static ELEMENTS: LazyLock<Index<Vec<TypeSpec>>> = LazyLock::new(Index::new);
+static NAMES: LazyLock<Index<String>> = LazyLock::new(Index::new);
 
-	pub fn serialize<S: Serializer>(ty: &TypeRef, serializer: S) -> Result<S::Ok, S::Error> {
-		ty.fields().serialize(serializer)
-	}
+impl sealed::Sealed for TypeSpec {}
 
-	pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<TypeRef, D::Error> {
-		Vec::<(String, TypeSpec)>::deserialize(deserializer)
-			.map(|fields| TypeRef::of(TypeEntry::Fields(fields)))
-	}
-}
-
-pub(crate) mod elements_wire {
-	use super::*;
-
-	pub fn serialize<S: Serializer>(ty: &TypeRef, serializer: S) -> Result<S::Ok, S::Error> {
-		ty.elements().serialize(serializer)
-	}
-
-	pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<TypeRef, D::Error> {
-		Vec::<TypeSpec>::deserialize(deserializer).map(|elements| TypeRef::of(TypeEntry::Elements(elements)))
+impl Intern for TypeSpec {
+	fn index() -> &'static Index<Self> {
+		&SPECS
 	}
 }
 
-pub(crate) mod name_wire {
-	use super::*;
+impl sealed::Sealed for RecordFields {}
 
-	pub fn serialize<S: Serializer>(ty: &TypeRef, serializer: S) -> Result<S::Ok, S::Error> {
-		ty.name().serialize(serializer)
+impl Intern for RecordFields {
+	fn index() -> &'static Index<Self> {
+		&FIELDS
 	}
+}
 
-	pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<TypeRef, D::Error> {
-		String::deserialize(deserializer).map(|name| TypeRef::of(TypeEntry::Name(name)))
+impl sealed::Sealed for Vec<TypeSpec> {}
+
+impl Intern for Vec<TypeSpec> {
+	fn index() -> &'static Index<Self> {
+		&ELEMENTS
+	}
+}
+
+impl sealed::Sealed for String {}
+
+impl Intern for String {
+	fn index() -> &'static Index<Self> {
+		&NAMES
 	}
 }
 

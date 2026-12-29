@@ -135,7 +135,7 @@ fn a_stored_dictionary_key_encodes_as_its_id_like_the_writer() {
 	let symbols = symbols(vec![("pool", utf8("pool-a"))]);
 	let mut txn = Transaction::Admin(&mut admin);
 
-	let expected = ScanPartitions::One(partition_of_exact_values(&[id.to_value(TypeRef::UTF8)]).unwrap());
+	let expected = ScanPartitions::One(partition_of_exact_values(&[id.to_value(ScalarType::Utf8)]).unwrap());
 	assert_eq!(choose_partition(&constant, &catalog, &mut txn, &symbols).unwrap(), expected);
 	assert_eq!(choose_partition(&variable, &catalog, &mut txn, &symbols).unwrap(), expected);
 	assert_ne!(expected, ScanPartitions::One(partition_of_exact_values(&[utf8("pool-a")]).unwrap()));
@@ -183,7 +183,7 @@ fn a_dictionary_in_list_keeps_its_hits_and_drops_its_misses() {
 	let mut txn = Transaction::Admin(&mut admin);
 
 	let mut expected: Vec<Partition> =
-		ids.iter().map(|id| partition_of_exact_values(&[id.to_value(TypeRef::UTF8)]).unwrap()).collect();
+		ids.iter().map(|id| partition_of_exact_values(&[id.to_value(ScalarType::Utf8)]).unwrap()).collect();
 	expected.sort_unstable();
 	assert_eq!(
 		choose_partitions(&some, &catalog, &mut txn, &symbols(vec![])).unwrap(),

@@ -78,7 +78,7 @@ use reifydb_value::value::{
 	constraint::{Constraint, TypeConstraint, bytes::FieldBytes},
 	dictionary::DictionaryId,
 	sumtype::SumTypeId,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	value_type::{ValueType, field::FieldType, scalar::ScalarType},
 };
 
 use super::{Series, SeriesKey};
@@ -153,7 +153,7 @@ fn test_encoding_user_fields_keep_extension_tags() {
 		(
 			"region",
 			FieldType {
-				value_type: ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+				value_type: ValueType::DictionaryId(ScalarType::Utf8),
 				optional: false,
 				bytes_max: None,
 				dictionary_id: Some(DictionaryId(3)),
@@ -218,6 +218,6 @@ fn a_catalog_dictionary_column_lays_out_with_its_declared_type() {
 	let fields = series.encoding_user_fields();
 
 	let (_, token) = fields.iter().find(|(name, _)| name == "token").unwrap();
-	assert_eq!(token.value_type, ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
+	assert_eq!(token.value_type, ValueType::DictionaryId(ScalarType::Utf8));
 	assert_eq!((token.optional, token.dictionary_id), (true, Some(DictionaryId(4))));
 }

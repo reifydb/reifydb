@@ -4,19 +4,12 @@
 use reifydb_codec::key::{serializer::KeySerializer, value::extend_value_with_direction};
 use reifydb_model::{
 	interface::catalog::{column::Column, dictionary::Dictionary, view::ViewSortKey},
-	internal_err,
+	internal_err, internal_error,
 	key::sort_run::SortRun,
 };
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		Value,
-		dictionary::DictionaryEntryId,
-		value_type::{
-			interned::{TypeEntry, TypeRef},
-			type_spec::TypeSpec,
-		},
-	},
+	value::{Value, dictionary::DictionaryEntryId, value_type::scalar::ScalarType},
 };
 
 use crate::{
@@ -54,7 +47,9 @@ pub(crate) fn encode_dictionary_columns<'r, T: Intern + ?Sized>(
 	let mut replaced: Vec<(usize, Vec<Value>)> = Vec::new();
 	for (col_pos, dictionary) in &dict_columns {
 		let column = &columns[*col_pos];
-		let decoded = TypeRef::of(TypeEntry::Spec(TypeSpec::bare(column.constraint.get_type())));
+		let decoded = column.decoded_type().map_err(|error| {
+			internal_error!("dictionary column {} cannot be written: {}", column.name, error)
+		})?;
 		if (0..rows.len()).all(|row| is_stored_form(&rows.value(row, *col_pos), dictionary, decoded.clone())) {
 			continue;
 		}
@@ -118,7 +113,7 @@ fn found_ids<T: Intern + ?Sized>(
 		.collect()
 }
 
-fn entry_id(value: &Value, dictionary: &Dictionary, decoded: TypeRef) -> Result<Option<Value>, ValueError> {
+fn entry_id(value: &Value, dictionary: &Dictionary, decoded: ScalarType) -> Result<Option<Value>, ValueError> {
 	match value {
 		Value::DictionaryId(id, _) => {
 			Ok(Some(DictionaryEntryId::from_u128(id.to_u128(), dictionary.id_type.clone())?
@@ -131,7 +126,7 @@ fn entry_id(value: &Value, dictionary: &Dictionary, decoded: TypeRef) -> Result<
 	}
 }
 
-fn is_stored_form(value: &Value, dictionary: &Dictionary, decoded: TypeRef) -> bool {
+fn is_stored_form(value: &Value, dictionary: &Dictionary, decoded: ScalarType) -> bool {
 	match value {
 		Value::DictionaryId(id, given) => id.id_type() == dictionary.id_type && *given == decoded,
 		value => value.is_none(),

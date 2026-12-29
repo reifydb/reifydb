@@ -41,7 +41,7 @@ use crate::operator::{
 mod apply;
 
 fn ensure_distinct_keyable(name: &str, ty: &ValueType) -> Result<(), ValueError> {
-	if !ty.is_scalar() {
+	if !ty.is_key_type() {
 		return Err(error!(distinct_key_unkeyable(Fragment::internal(name), ty.clone())));
 	}
 	Ok(())

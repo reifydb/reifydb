@@ -19,7 +19,8 @@ use time::Time;
 use uuid::{Uuid4, Uuid7};
 use value_type::{
 	ValueType,
-	interned::{TypeEntry, TypeRef},
+	interned::{Interned, RecordFields},
+	scalar::ScalarType,
 	type_spec::TypeSpec,
 };
 
@@ -120,19 +121,19 @@ pub enum Value {
 
 	Any(Box<Value>),
 
-	DictionaryId(DictionaryEntryId, #[serde(with = "value_type::interned::spec_wire")] TypeRef),
+	DictionaryId(DictionaryEntryId, ScalarType),
 
 	Type(ValueType),
 
-	List(Vec<Value>, #[serde(with = "value_type::interned::spec_wire")] TypeRef),
+	List(Vec<Value>, Interned<TypeSpec>),
 
-	Record(Vec<(String, Value)>, #[serde(with = "value_type::interned::fields_wire")] TypeRef),
+	Record(Vec<(String, Value)>, Interned<RecordFields>),
 
-	Tuple(Vec<Value>, #[serde(with = "value_type::interned::elements_wire")] TypeRef),
+	Tuple(Vec<Value>, Interned<Vec<TypeSpec>>),
 
 	Digest(Box<Digest>),
 
-	Enum(EnumVariant, #[serde(with = "value_type::interned::name_wire")] TypeRef),
+	Enum(EnumVariant, Interned<String>),
 }
 
 impl Value {
@@ -291,24 +292,24 @@ impl Value {
 	}
 
 	pub fn list(items: Vec<Value>, element: TypeSpec) -> Self {
-		Value::List(items, TypeRef::of(TypeEntry::Spec(element)))
+		Value::List(items, Interned::of(element))
 	}
 
 	pub fn record(fields: Vec<(String, Value)>, types: Vec<(String, TypeSpec)>) -> Self {
-		Value::Record(fields, TypeRef::of(TypeEntry::Fields(types)))
+		Value::Record(fields, Interned::of(types))
 	}
 
 	pub fn tuple(items: Vec<Value>, types: Vec<TypeSpec>) -> Self {
-		Value::Tuple(items, TypeRef::of(TypeEntry::Elements(types)))
+		Value::Tuple(items, Interned::of(types))
 	}
 
 	pub fn enum_variant(variant: EnumVariant) -> Self {
-		let r#enum = TypeRef::of(TypeEntry::Name(variant.r#enum.clone()));
+		let r#enum = Interned::of(variant.r#enum.clone());
 		Value::Enum(variant, r#enum)
 	}
 
-	pub fn dictionary_id(entry: impl Into<DictionaryEntryId>, decoded: TypeSpec) -> Self {
-		Value::DictionaryId(entry.into(), TypeRef::of(TypeEntry::Spec(decoded)))
+	pub fn dictionary_id(entry: impl Into<DictionaryEntryId>, decoded: ScalarType) -> Self {
+		Value::DictionaryId(entry.into(), decoded)
 	}
 
 	pub fn to_usize(&self) -> Option<usize> {
@@ -389,7 +390,7 @@ impl Value {
 			Value::Blob(_) => ValueType::Blob,
 			Value::Decimal(v) => ValueType::decimal(v.precision(), Scale::new(v.scale())),
 			Value::Any(_) => ValueType::Any,
-			Value::DictionaryId(_, decoded) => ValueType::DictionaryId(decoded.clone()),
+			Value::DictionaryId(_, decoded) => ValueType::DictionaryId(*decoded),
 			Value::Type(t) => t.clone(),
 			Value::List(_, element) => ValueType::List(element.clone()),
 			Value::Record(_, fields) => ValueType::Record(fields.clone()),

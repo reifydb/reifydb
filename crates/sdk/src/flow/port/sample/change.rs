@@ -28,7 +28,7 @@ use reifydb_value::value::{
 	datetime::DateTime,
 	dictionary::{DictionaryEntryId, DictionaryId},
 	row_number::RowNumber,
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType},
 };
 
 use crate::flow::{
@@ -76,7 +76,7 @@ fn filled_row(family: RowFamily, first: u64) -> RowBase {
 		.collect();
 	fields.push(RowShapeField::new(
 		"short",
-		TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint8, TypeSpec::bare(ValueType::Utf8)),
+		TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint8, ScalarType::Utf8),
 	));
 	fields.push(RowShapeField::optional_of("missing", ValueType::Utf8));
 	let shape = RowShape::new(family, fields);
@@ -84,7 +84,7 @@ fn filled_row(family: RowFamily, first: u64) -> RowBase {
 }
 
 fn filled_bytes(shape: &RowShape, mut values: Vec<Value>) -> EncodedBytes {
-	values.push(Value::dictionary_id(DictionaryEntryId::U8(200), TypeSpec::bare(ValueType::Utf8)));
+	values.push(Value::dictionary_id(DictionaryEntryId::U8(200), ScalarType::Utf8));
 	values.push(Value::none_of(ValueType::Utf8));
 	match shape.family() {
 		RowFamily::Pod => {

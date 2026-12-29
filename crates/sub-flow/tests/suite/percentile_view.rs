@@ -29,7 +29,7 @@ use reifydb_value::value::{
 	digest::Digest,
 	duration::Duration,
 	row_number::RowNumber,
-	value_type::{ValueType, field::FieldType},
+	value_type::{field::FieldType, scalar::ScalarType},
 };
 
 const TIMEOUT: Duration = Duration::from_seconds_const(60);
@@ -148,7 +148,7 @@ fn digest_slot(ppm: Option<u32>, input: &str) -> (SlotKind, String) {
 }
 
 fn single(ppm: u32, value: f64) -> Digest {
-	let mut digest = Digest::new(ValueType::Float64, ppm).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, ppm).unwrap();
 	digest.add_value(&Value::float64(value)).unwrap();
 	digest
 }
@@ -345,7 +345,7 @@ fn every_runtime_digest_input_error_names_the_function_written_for_the_slot_that
 	// One node mixes both functions, so naming by node or by a fixed slot blames the call that did not fail.
 	let float = || Value::float64(1.5);
 	let digest = || {
-		let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+		let mut digest = Digest::new(ScalarType::Float64, 10_000).unwrap();
 		digest.add_value(&Value::float64(1.5)).unwrap();
 		Value::Digest(Box::new(digest))
 	};

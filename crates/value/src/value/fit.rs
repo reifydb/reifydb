@@ -25,7 +25,7 @@ impl Value {
 				value
 			}
 			(Value::List(items, _), ValueType::List(slot_element)) => {
-				let element = &slot_element.spec().value_type;
+				let element = &slot_element.value_type;
 				Value::List(
 					items.into_iter().map(|item| item.adopt(element)).collect::<Result<_, _>>()?,
 					slot_element.clone(),
@@ -33,14 +33,14 @@ impl Value {
 			}
 			(Value::Record(fields, _), ValueType::Record(slot_fields)) => Value::Record(
 				fields.into_iter()
-					.zip(slot_fields.fields())
+					.zip(slot_fields.iter())
 					.map(|((name, value), (_, spec))| Ok((name, value.adopt(&spec.value_type)?)))
 					.collect::<Result<_, ValueError>>()?,
 				slot_fields.clone(),
 			),
 			(Value::Tuple(items, _), ValueType::Tuple(slot_elements)) => Value::Tuple(
 				items.into_iter()
-					.zip(slot_elements.elements())
+					.zip(slot_elements.iter())
 					.map(|(item, spec)| item.adopt(&spec.value_type))
 					.collect::<Result<_, _>>()?,
 				slot_elements.clone(),
@@ -71,18 +71,18 @@ impl Value {
 				_,
 			) => true,
 			(Value::List(items, _), ValueType::List(element)) => {
-				let element = &element.spec().value_type;
+				let element = &element.value_type;
 				items.iter().all(|item| item.adoptable(element))
 			}
 			(Value::Record(fields, _), ValueType::Record(specs)) => {
-				let specs = specs.fields();
+				let specs = &**specs;
 				fields.len() == specs.len()
 					&& fields.iter().zip(specs).all(|((name, value), (declared_name, spec))| {
 						name == declared_name && value.adoptable(&spec.value_type)
 					})
 			}
 			(Value::Tuple(items, _), ValueType::Tuple(specs)) => {
-				let specs = specs.elements();
+				let specs = &**specs;
 				items.len() == specs.len()
 					&& items.iter().zip(specs).all(|(item, spec)| item.adoptable(&spec.value_type))
 			}
@@ -101,18 +101,18 @@ impl Value {
 				},
 			) => true,
 			(Value::List(items, _), ValueType::List(spec)) => {
-				let spec = spec.spec();
+				let spec = &**spec;
 				items.iter().all(|item| item.fits_spec(&spec))
 			}
 			(Value::Record(fields, _), ValueType::Record(specs)) => {
-				let specs = specs.fields();
+				let specs = &**specs;
 				fields.len() == specs.len()
 					&& fields.iter().zip(specs).all(|((name, value), (declared_name, spec))| {
 						name == declared_name && value.fits_spec(spec)
 					})
 			}
 			(Value::Tuple(items, _), ValueType::Tuple(specs)) => {
-				let specs = specs.elements();
+				let specs = &**specs;
 				items.len() == specs.len()
 					&& items.iter().zip(specs).all(|(item, spec)| item.fits_spec(spec))
 			}
@@ -134,18 +134,18 @@ impl Value {
 	pub fn fits_own_type(&self) -> bool {
 		match self {
 			Value::List(items, element) => {
-				let element = element.spec();
+				let element = &**element;
 				items.iter().all(|item| item.is_typed_as(&element)) || are_widened_to(items, &element)
 			}
 			Value::Record(fields, specs) => {
-				let specs = specs.fields();
+				let specs = &**specs;
 				fields.len() == specs.len()
 					&& fields.iter().zip(specs).all(|((name, value), (declared_name, spec))| {
 						name == declared_name && value.is_typed_as(spec)
 					})
 			}
 			Value::Tuple(items, specs) => {
-				let specs = specs.elements();
+				let specs = &**specs;
 				items.len() == specs.len()
 					&& items.iter().zip(specs).all(|(item, spec)| item.is_typed_as(spec))
 			}

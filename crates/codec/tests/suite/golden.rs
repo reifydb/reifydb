@@ -27,7 +27,7 @@ use reifydb_value::value::{
 	ordered_f64::OrderedF64,
 	time::Time,
 	uuid::{Uuid4, Uuid7},
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 };
 use smallvec::SmallVec;
 
@@ -95,10 +95,7 @@ fn value_cases() -> Vec<(&'static str, Value)> {
 		("value/decimal_pi.bin", Value::Decimal(Decimal::from_str("3.14159").unwrap())),
 		("value/any_int32.bin", Value::Any(Box::new(Value::Int32(5)))),
 		("value/any_none_duration.bin", Value::Any(Box::new(Value::none_of(ValueType::Duration)))),
-		(
-			"value/dictionary_id_u16.bin",
-			Value::dictionary_id(DictionaryEntryId::U16(300), TypeSpec::bare(ValueType::Utf8)),
-		),
+		("value/dictionary_id_u16.bin", Value::dictionary_id(DictionaryEntryId::U16(300), ScalarType::Utf8)),
 		(
 			"value/list_mixed.bin",
 			Value::list_literal(vec![
@@ -133,10 +130,7 @@ fn golden_key_codec() {
 		("key/utf8_escaped.bin", Value::Utf8("a\u{00}b".to_string())),
 		("key/blob_ff.bin", Value::Blob(Blob::new(vec![0xff, 0x00, 0xff]))),
 		("key/date.bin", Value::Date(Date::from_days_since_epoch(19_000).unwrap())),
-		(
-			"key/dictionary_id_u32.bin",
-			Value::dictionary_id(DictionaryEntryId::U32(70_000), TypeSpec::bare(ValueType::Utf8)),
-		),
+		("key/dictionary_id_u32.bin", Value::dictionary_id(DictionaryEntryId::U32(70_000), ScalarType::Utf8)),
 	];
 	for (path, value) in cases {
 		let mut ser = KeySerializer::new();

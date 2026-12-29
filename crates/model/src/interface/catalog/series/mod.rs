@@ -10,7 +10,7 @@ use reifydb_value::{
 		Value,
 		datetime::DateTime,
 		sumtype::SumTypeId,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType},
 	},
 };
 use serde::{Deserialize, Serialize};
@@ -281,9 +281,14 @@ impl Series {
 				column.name.clone(),
 				match column.dictionary_id {
 					Some(id) => FieldType {
-						value_type: ValueType::dictionary_id(TypeSpec::bare(
-							column.constraint.get_type(),
-						)),
+						value_type: ValueType::DictionaryId(
+							column.decoded_type().unwrap_or_else(|error| {
+								panic!(
+									"dictionary column {} cannot be laid out: {error}",
+									column.name
+								)
+							}),
+						),
 						optional,
 						bytes_max: None,
 						dictionary_id: Some(id),

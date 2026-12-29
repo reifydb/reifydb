@@ -33,7 +33,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		constraint::TypeConstraint,
-		value_type::{ValueType, field::FieldType, interned::TypeRef, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, interned::Interned, type_spec::TypeSpec},
 	},
 };
 
@@ -140,10 +140,10 @@ impl ArgumentCast<'_> {
 	}
 }
 
-fn coerced_list(cast: &ArgumentCast<'_>, items: Vec<Value>, item: TypeRef) -> Result<Value, ValueError> {
+fn coerced_list(cast: &ArgumentCast<'_>, items: Vec<Value>, item: Interned<TypeSpec>) -> Result<Value, ValueError> {
 	let coerced = items
 		.into_iter()
-		.map(|value| cast.coerce(value, &item.spec().value_type))
+		.map(|value| cast.coerce(value, &item.value_type))
 		.collect::<Result<Vec<_>, ValueError>>()?;
 	Ok(Value::List(coerced, item))
 }

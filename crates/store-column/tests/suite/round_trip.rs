@@ -28,7 +28,7 @@ use reifydb_value::{
 		system_columns::SystemColumn,
 		time::Time,
 		uuid::{Uuid4, Uuid7},
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 use uuid::Uuid;
@@ -187,11 +187,11 @@ fn uuid7_bits(i: u128) -> Uuid {
 }
 
 fn digest_type() -> ValueType {
-	ValueType::digest(ValueType::Float64, 10_000)
+	ValueType::digest(ScalarType::Float64, 10_000)
 }
 
 fn digest_of(values: &[f64]) -> Digest {
-	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, 10_000).unwrap();
 	for value in values {
 		digest.add_value(&Value::float64(*value)).unwrap();
 	}
@@ -249,11 +249,11 @@ fn decimal_value(text: &str) -> Value {
 }
 
 fn dictionary_type() -> ValueType {
-	ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8))
+	ValueType::DictionaryId(ScalarType::Utf8)
 }
 
 fn dictionary_value(entry: DictionaryEntryId) -> Value {
-	Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8))
+	Value::dictionary_id(entry, ScalarType::Utf8)
 }
 
 fn dictionary_ids(entries: impl IntoIterator<Item = DictionaryEntryId>) -> Column {

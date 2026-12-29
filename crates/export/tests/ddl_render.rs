@@ -35,7 +35,7 @@ use reifydb_value::value::{
 	dictionary::DictionaryId,
 	duration::Duration,
 	sumtype::SumTypeId,
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType},
 };
 
 const NS: u64 = 100;
@@ -150,11 +150,7 @@ fn table_with_dictionary_column_via_constraint() {
 		vec![column(
 			0,
 			"code",
-			TypeConstraint::dictionary(
-				DictionaryId(DICT),
-				ValueType::Uint32,
-				TypeSpec::bare(ValueType::Utf8),
-			),
+			TypeConstraint::dictionary(DictionaryId(DICT), ValueType::Uint32, ScalarType::Utf8),
 		)],
 	);
 	assert_eq!(

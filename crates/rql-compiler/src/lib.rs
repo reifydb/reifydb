@@ -19,7 +19,7 @@ use reifydb_value::{
 	value::{
 		constraint::{Constraint, TypeConstraint, precision::Precision, scale::Scale},
 		digest::{Digest, DigestError, literal::parse_accuracy},
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -209,7 +209,7 @@ fn convert_list_type(name: &Fragment, params: &[AstTypeParameter]) -> Result<Val
 		value_type: item_constraint.get_type(),
 		optional: item_constraint.is_optional(),
 	};
-	if !item.value_type.is_scalar() {
+	if !item.value_type.is_key_type() {
 		return Err(AstError::ListItemNotScalar {
 			fragment: item_type.name_fragment().to_owned(),
 		}
@@ -287,12 +287,17 @@ fn convert_digest_type(name: &Fragment, params: &[AstTypeParameter]) -> Result<V
 		other => internal_error!("digest accuracy parse failed: {}", other),
 	})?;
 
-	let inner = input_constraint.get_type();
-	Digest::new(inner.clone(), accuracy).map_err(|failure| match failure {
+	let inner = ScalarType::try_from(&input_constraint.get_type()).map_err(|refused| {
+		ValueError::from(AstError::DigestInputTypeUnsupported {
+			inner: TypeSpec::bare(refused.0),
+			fragment: input_type.name_fragment().to_owned(),
+		})
+	})?;
+	Digest::new(inner, accuracy).map_err(|failure| match failure {
 		DigestError::UnsupportedInnerType {
 			inner,
 		} => AstError::DigestInputTypeUnsupported {
-			inner: TypeSpec::bare(inner),
+			inner: TypeSpec::bare(inner.value_type()),
 			fragment: input_type.name_fragment().to_owned(),
 		}
 		.into(),

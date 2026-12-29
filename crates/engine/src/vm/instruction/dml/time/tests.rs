@@ -12,7 +12,7 @@ use reifydb_value::{
 		constraint::TypeConstraint,
 		datetime::DateTime,
 		dictionary::{DictionaryEntryId, DictionaryId},
-		value_type::{ValueType, interned::TypeRef, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType},
 	},
 };
 
@@ -274,19 +274,15 @@ fn the_row_resolver_answers_every_populator_case() {
 		RowFamily::Table,
 		vec![RowShapeField::new(
 			"at",
-			TypeConstraint::dictionary(
-				DictionaryId(1),
-				ValueType::Uint32,
-				TypeSpec::bare(ValueType::DateTime),
-			),
+			TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint32, ScalarType::DateTime),
 		)],
 	);
 	let ids = [DictionaryEntryId::U32(1), DictionaryEntryId::U32(2)];
-	let rows: Vec<Vec<Value>> = ids.iter().map(|id| vec![id.to_value(TypeRef::DATETIME)]).collect();
+	let rows: Vec<Vec<Value>> = ids.iter().map(|id| vec![id.to_value(ScalarType::DateTime)]).collect();
 	let found = ids.map(|id| {
 		format!(
 			"`trades.at` is the declared #time populator but holds {:?} on this row",
-			id.to_value(TypeRef::DATETIME)
+			id.to_value(ScalarType::DateTime)
 		)
 	});
 	assert_eq!(

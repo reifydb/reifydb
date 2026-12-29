@@ -11,7 +11,10 @@ use reifydb_model::{
 };
 use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
-use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
+use reifydb_value::value::{
+	constraint::TypeConstraint,
+	value_type::{ValueType, scalar::ScalarType},
+};
 
 use crate::{
 	CatalogStore,
@@ -232,8 +235,8 @@ fn test_digest_column_constraint_bytes_are_pinned() {
 		.unwrap()
 		.id
 	};
-	let plain = create("plain", TypeConstraint::of(ValueType::digest(ValueType::Duration, 10_000)));
-	let optional = create("optional", TypeConstraint::optional_of(ValueType::digest(ValueType::Uint128, 100_000)));
+	let plain = create("plain", TypeConstraint::of(ValueType::digest(ScalarType::Duration, 10_000)));
+	let optional = create("optional", TypeConstraint::optional_of(ValueType::digest(ScalarType::Uint128, 100_000)));
 
 	assert_eq!(stored_type_and_constraint(&mut txn, plain), (vec![30, 18, 0x10, 0x27, 0, 0], vec![0]));
 	assert_eq!(

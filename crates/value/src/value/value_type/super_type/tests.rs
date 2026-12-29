@@ -7,7 +7,7 @@ use crate::value::{
 	Value,
 	constraint::{precision::Precision, scale::Scale},
 	ordered_f64::OrderedF64,
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType},
 };
 
 #[test]
@@ -40,7 +40,7 @@ fn single_element_passes_through_for_all_representative_types() {
 		ValueType::Uuid7,
 		ValueType::Blob,
 		ValueType::IdentityId,
-		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+		ValueType::DictionaryId(ScalarType::Utf8),
 		ValueType::DECIMAL,
 		ValueType::Any,
 	];
@@ -278,7 +278,7 @@ fn non_numeric_pass_through() {
 		ValueType::Uuid7,
 		ValueType::Blob,
 		ValueType::IdentityId,
-		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+		ValueType::DictionaryId(ScalarType::Utf8),
 		ValueType::DECIMAL,
 	];
 	for ty in cases {

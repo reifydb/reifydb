@@ -11,7 +11,7 @@ use crate::{
 		constraint::bytes::FieldBytes,
 		dictionary::DictionaryId,
 		sumtype::SumTypeId,
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType},
 	},
 };
 
@@ -70,9 +70,9 @@ impl TypeConstraint {
 		}
 	}
 
-	pub fn dictionary(dictionary_id: DictionaryId, id_type: ValueType, decoded: TypeSpec) -> Self {
+	pub fn dictionary(dictionary_id: DictionaryId, id_type: ValueType, decoded: ScalarType) -> Self {
 		Self {
-			base_type: ValueType::dictionary_id(decoded),
+			base_type: ValueType::DictionaryId(decoded),
 			optional: false,
 			constraint: Some(Constraint::Dictionary(dictionary_id, id_type)),
 		}

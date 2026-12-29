@@ -4,7 +4,7 @@
 use reifydb_codec::json::wire_type::{WireValueType, from_json, to_json};
 use reifydb_value::value::{
 	constraint::{precision::Precision, scale::Scale},
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 };
 use serde_json::{Value as JsonValue, from_str, from_value, json, to_value};
 
@@ -119,7 +119,7 @@ fn every_type_the_wire_can_carry_survives_a_round_trip() {
 		ValueType::decimal(Precision::new(10), Scale::new(2)),
 		ValueType::decimal(Precision::new(76), Scale::new(76)),
 		ValueType::Any,
-		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+		ValueType::DictionaryId(ScalarType::Utf8),
 	] {
 		round_trip(bare(ty));
 	}

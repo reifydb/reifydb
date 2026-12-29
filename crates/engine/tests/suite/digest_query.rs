@@ -8,7 +8,7 @@ use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, digest::Digest, duration::Duration, value_type::ValueType},
+	value::{Value, digest::Digest, duration::Duration, value_type::scalar::ScalarType},
 };
 
 const ACCURACY: u32 = 10_000;
@@ -22,7 +22,7 @@ fn engine() -> TestEngine {
 }
 
 fn float_digest() -> Digest {
-	let mut digest = Digest::new(ValueType::Float64, ACCURACY).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, ACCURACY).unwrap();
 	for value in [10.0, 20.0, 30.0] {
 		digest.add_value(&Value::float64(value)).unwrap();
 	}
@@ -30,7 +30,7 @@ fn float_digest() -> Digest {
 }
 
 fn duration_digest() -> Digest {
-	let mut digest = Digest::new(ValueType::Duration, ACCURACY).unwrap();
+	let mut digest = Digest::new(ScalarType::Duration, ACCURACY).unwrap();
 	for ms in [5, 50, 500, 5000] {
 		digest.add_value(&Value::Duration(Duration::from_milliseconds(ms).unwrap())).unwrap();
 	}

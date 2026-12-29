@@ -53,7 +53,7 @@ use reifydb_value::value::{
 	dictionary::{DictionaryEntryId, DictionaryId},
 	identity::IdentityId,
 	system_columns::SystemColumn,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 };
 
 use super::DurableSink;
@@ -107,15 +107,13 @@ fn dictionary_columns(columns: &[(&str, DictionaryId, DictionaryEntryId)]) -> (R
 				name.to_string(),
 				FieldType {
 					dictionary_id: Some(dictionary),
-					..typed(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))
+					..typed(ValueType::DictionaryId(ScalarType::Utf8))
 				},
 			)
 		})
 		.collect();
-	let mut values: Vec<Value> = columns
-		.iter()
-		.map(|&(_, _, entry_id)| Value::dictionary_id(entry_id, TypeSpec::bare(ValueType::Utf8)))
-		.collect();
+	let mut values: Vec<Value> =
+		columns.iter().map(|&(_, _, entry_id)| Value::dictionary_id(entry_id, ScalarType::Utf8)).collect();
 	for (system, value_type, value) in [
 		(SystemColumn::RowNumbers, ValueType::Uint64, Value::Uint64(1)),
 		(SystemColumn::Time, ValueType::DateTime, stamp.clone()),

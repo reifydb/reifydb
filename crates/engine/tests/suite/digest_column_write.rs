@@ -11,7 +11,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, digest::Digest, value_type::ValueType},
+	value::{Value, digest::Digest, value_type::scalar::ScalarType},
 };
 
 const COLUMN: &str = "Digest(Float64, 0.01)";
@@ -29,7 +29,7 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn digest(inner: ValueType, accuracy: u32, values: &[Value]) -> Value {
+fn digest(inner: ScalarType, accuracy: u32, values: &[Value]) -> Value {
 	let mut digest = Digest::new(inner, accuracy).unwrap();
 	for value in values {
 		digest.add_value(value).unwrap();
@@ -39,9 +39,9 @@ fn digest(inner: ValueType, accuracy: u32, values: &[Value]) -> Value {
 
 fn params() -> Params {
 	Params::from(HashMap::from([
-		("right".to_string(), digest(ValueType::Float64, 10_000, &[Value::float64(1.5), Value::float64(3.0)])),
-		("wrong_accuracy".to_string(), digest(ValueType::Float64, 50_000, &[Value::float64(1.5)])),
-		("wrong_inner".to_string(), digest(ValueType::Int32, 10_000, &[Value::Int32(7)])),
+		("right".to_string(), digest(ScalarType::Float64, 10_000, &[Value::float64(1.5), Value::float64(3.0)])),
+		("wrong_accuracy".to_string(), digest(ScalarType::Float64, 50_000, &[Value::float64(1.5)])),
+		("wrong_inner".to_string(), digest(ScalarType::Int32, 10_000, &[Value::Int32(7)])),
 		("float".to_string(), Value::float64(1.5)),
 		("text".to_string(), Value::Utf8("abc".to_string())),
 	]))

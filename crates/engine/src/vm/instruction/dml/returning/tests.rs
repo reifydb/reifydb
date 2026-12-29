@@ -11,7 +11,7 @@ use reifydb_value::value::{
 	constraint::TypeConstraint,
 	dictionary::{DictionaryEntryId, DictionaryId},
 	row_number::RowNumber,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	value_type::{ValueType, field::FieldType, scalar::ScalarType},
 };
 
 use super::{Decoded, Image, entry_value};
@@ -31,7 +31,7 @@ fn image(cell: &Value) -> Image {
 		RowFamily::Table,
 		vec![RowShapeField::new(
 			"sym",
-			TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint64, TypeSpec::bare(ValueType::Utf8))
+			TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint64, ScalarType::Utf8)
 				.optional_if(true),
 		)],
 	);
@@ -55,7 +55,7 @@ fn field_type() -> FieldType {
 fn returning_a_dictionary_cell_whose_entry_is_missing_is_an_internal_error() {
 	// A defined id with no entry is corruption; returning it as none would hand a client a value that was
 	// never written.
-	let image = image(&Value::dictionary_id(DictionaryEntryId::U64(5), TypeSpec::bare(ValueType::Utf8)));
+	let image = image(&Value::dictionary_id(DictionaryEntryId::U64(5), ScalarType::Utf8));
 
 	let result = entry_value(&symbols(), &Decoded::new(), &image, 0, &field_type());
 

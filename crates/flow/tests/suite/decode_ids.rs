@@ -10,7 +10,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		dictionary::{DictionaryEntryId, DictionaryId},
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType},
 	},
 };
 
@@ -48,8 +48,8 @@ fn entries() -> Entries {
 fn a_flow_decode_of_an_id_its_dictionary_lacks_is_an_error() {
 	// A present id with no entry must fail the decode, never reach a typed column as a none.
 	let ids = [
-		Value::dictionary_id(DictionaryEntryId::U32(1), TypeSpec::bare(ValueType::Utf8)),
-		Value::dictionary_id(DictionaryEntryId::U32(9), TypeSpec::bare(ValueType::Utf8)),
+		Value::dictionary_id(DictionaryEntryId::U32(1), ScalarType::Utf8),
+		Value::dictionary_id(DictionaryEntryId::U32(9), ScalarType::Utf8),
 	];
 
 	let err = decode_ids(&mut entries(), &symbols(), &ids).unwrap_err();
@@ -61,9 +61,9 @@ fn a_flow_decode_of_an_id_its_dictionary_lacks_is_an_error() {
 fn a_flow_decode_reads_known_ids_and_keeps_a_none_id_a_none() {
 	// The twin of the refusal: known ids decode to their entries and a none id stays a none of the value type.
 	let ids = [
-		Value::dictionary_id(DictionaryEntryId::U32(2), TypeSpec::bare(ValueType::Utf8)),
-		Value::none_of(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8))),
-		Value::dictionary_id(DictionaryEntryId::U32(1), TypeSpec::bare(ValueType::Utf8)),
+		Value::dictionary_id(DictionaryEntryId::U32(2), ScalarType::Utf8),
+		Value::none_of(ValueType::DictionaryId(ScalarType::Utf8)),
+		Value::dictionary_id(DictionaryEntryId::U32(1), ScalarType::Utf8),
 	];
 
 	let values = decode_ids(&mut entries(), &symbols(), &ids).unwrap();

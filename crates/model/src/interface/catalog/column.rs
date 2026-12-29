@@ -12,7 +12,11 @@ use reifydb_value::{
 		constraint::{Constraint, TypeConstraint},
 		dictionary::DictionaryId,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{
+			ValueType,
+			field::FieldType,
+			scalar::{NotScalarType, ScalarType},
+		},
 	},
 };
 use serde::{Deserialize, Serialize};
@@ -35,6 +39,13 @@ pub struct Column {
 impl Column {
 	pub fn is_shown_as(&self, name: &str) -> bool {
 		self.name == name || shown_name(&self.name, &self.constraint) == name
+	}
+
+	pub fn decoded_type(&self) -> Result<ScalarType, NotScalarType> {
+		match self.constraint.get_type() {
+			ValueType::DictionaryId(decoded) => Ok(decoded),
+			declared => ScalarType::try_from(&declared),
+		}
 	}
 }
 
@@ -86,7 +97,13 @@ pub fn source_layout(
 		let declared = column.constraint.get_type();
 		let field_type = match column.dictionary_id {
 			Some(id) => FieldType {
-				value_type: ValueType::dictionary_id(TypeSpec::bare(declared)),
+				value_type: ValueType::DictionaryId(column.decoded_type().map_err(|error| {
+					internal_error!(
+						"dictionary column {} cannot be laid out: {}",
+						column.name,
+						error
+					)
+				})?),
 				optional: column.constraint.is_optional(),
 				bytes_max: None,
 				dictionary_id: Some(id),

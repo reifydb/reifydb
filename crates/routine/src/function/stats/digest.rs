@@ -18,7 +18,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		digest::{Digest, DigestError, literal::parse_accuracy},
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -89,8 +89,15 @@ impl Function for StatsDigest {
 					accuracy,
 				},
 				_,
-			) => digest_type(inner.spec().value_type.clone(), *accuracy),
-			(inner, Some(accuracy)) => digest_type(inner.clone(), accuracy),
+			) => ValueType::Digest {
+				inner: *inner,
+				accuracy: *accuracy,
+			},
+			(ValueType::Any, Some(accuracy)) => ValueType::Digest {
+				inner: None,
+				accuracy,
+			},
+			(inner, Some(accuracy)) => digest_type(inner_type(call, inner)?, accuracy),
 			(_, None) => {
 				return Err(error!(operation::aggregate_accuracy_required(call.clone(), call.text()))
 					.into());
@@ -120,9 +127,9 @@ impl Function for StatsDigest {
 		};
 		let declared = match ctx.input_types.first().map(|spec| &spec.value_type) {
 			Some(ValueType::Digest {
-				inner,
+				inner: Some(inner),
 				accuracy,
-			}) => Some((inner.spec().value_type.clone(), *accuracy)),
+			}) => Some((*inner, *accuracy)),
 			_ => None,
 		};
 		Ok(Some(Box::new(DigestAccumulator {
@@ -170,11 +177,11 @@ fn input_error(function: &Fragment, failure: DigestError) -> RoutineError {
 	let diagnostic = match failure {
 		DigestError::UnsupportedInnerType {
 			inner,
-		} => operation::aggregate_digest_unsupported_input(fragment, function.text(), inner),
+		} => operation::aggregate_digest_unsupported_input(fragment, function.text(), inner.value_type()),
 		DigestError::InputTypeMismatch {
 			expected,
 			actual,
-		} => operation::aggregate_digest_input_mismatch(fragment, expected, actual),
+		} => operation::aggregate_digest_input_mismatch(fragment, expected.value_type(), actual),
 		DigestError::MergeMismatch {
 			left_inner,
 			left_accuracy,
@@ -197,23 +204,33 @@ fn input_error(function: &Fragment, failure: DigestError) -> RoutineError {
 	RoutineError::from(error!(diagnostic))
 }
 
-fn digest_type(inner: ValueType, accuracy: u32) -> ValueType {
+fn digest_type(inner: ScalarType, accuracy: u32) -> ValueType {
 	ValueType::digest(inner, accuracy)
+}
+
+fn inner_type(function: &Fragment, ty: &ValueType) -> Result<ScalarType, RoutineError> {
+	ScalarType::try_from(ty).map_err(|refused| {
+		RoutineError::from(error!(operation::aggregate_digest_unsupported_input(
+			function.clone(),
+			function.text(),
+			refused.0
+		)))
+	})
 }
 
 struct DigestAccumulator {
 	function: Fragment,
 	accuracy: Option<u32>,
-	seen: Option<(ValueType, u32)>,
-	declared: Option<(ValueType, u32)>,
+	seen: Option<(ScalarType, u32)>,
+	declared: Option<(ScalarType, u32)>,
 	digests: GroupSlots<Option<Digest>>,
 }
 
 impl DigestAccumulator {
-	fn create(&mut self, inner: ValueType, accuracy: u32) -> Result<Digest, RoutineError> {
-		let (inner, accuracy) = self.seen.clone().unwrap_or((inner, accuracy));
+	fn create(&mut self, inner: ScalarType, accuracy: u32) -> Result<Digest, RoutineError> {
+		let (inner, accuracy) = self.seen.unwrap_or((inner, accuracy));
 		let digest = Digest::new(inner, accuracy).map_err(|failure| input_error(&self.function, failure))?;
-		self.seen = Some((digest.inner().clone(), digest.accuracy()));
+		self.seen = Some((digest.inner(), digest.accuracy()));
 		Ok(digest)
 	}
 
@@ -230,7 +247,10 @@ impl DigestAccumulator {
 		};
 		let digest = match slot {
 			Some(digest) => digest,
-			None => slot.insert(self.create(value.get_type(), accuracy)?),
+			None => {
+				let inner = inner_type(&self.function, &value.get_type())?;
+				slot.insert(self.create(inner, accuracy)?)
+			}
 		};
 		digest.add_value(value).map_err(|failure| input_error(&self.function, failure))
 	}
@@ -245,7 +265,7 @@ impl DigestAccumulator {
 		}
 		let digest = match slot {
 			Some(digest) => digest,
-			None => slot.insert(self.create(part.inner().clone(), part.accuracy())?),
+			None => slot.insert(self.create(part.inner(), part.accuracy())?),
 		};
 		digest.merge(part).map_err(|failure| input_error(&self.function, failure))
 	}
@@ -260,12 +280,12 @@ impl Accumulator for DigestAccumulator {
 		let value = &args[0];
 		if let Value::None {
 			inner: ValueType::Digest {
-				inner,
+				inner: Some(inner),
 				accuracy,
 			},
 		} = value && self.seen.is_none()
 		{
-			self.seen = Some((inner.spec().value_type.clone(), *accuracy));
+			self.seen = Some((*inner, *accuracy));
 		}
 		let mut slot = self.digests.remove(gid).flatten();
 		match value {
@@ -283,7 +303,7 @@ impl Accumulator for DigestAccumulator {
 		let digests = mem::take(&mut self.digests);
 		let output = match (self.seen.take().or_else(|| self.declared.take()), self.accuracy) {
 			(Some((inner, accuracy)), _) => digest_type(inner, accuracy),
-			(None, Some(accuracy)) => digest_type(ValueType::Float64, accuracy),
+			(None, Some(accuracy)) => digest_type(ScalarType::Float64, accuracy),
 			(None, None) => {
 				return Err(error!(operation::aggregate_accuracy_required(
 					self.function.clone(),

@@ -11,7 +11,7 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value, digest::Digest, duration::Duration, ephemeral_subscription::hydrate_rows::HydrateRows,
-		value_type::ValueType,
+		value_type::scalar::ScalarType,
 	},
 };
 
@@ -287,7 +287,7 @@ fn retracting_a_row_that_has_already_left_the_window_leaves_the_group_intact() {
 }
 
 fn bucketed(value: f64) -> Value {
-	let mut one = Digest::new(ValueType::Float64, PPM).expect("the accuracy is in range");
+	let mut one = Digest::new(ScalarType::Float64, PPM).expect("the accuracy is in range");
 	one.add_value(&Value::float64(value)).expect("a float64 is a digest input");
 	one.percentile_value(1.0).expect("a one-value digest has a percentile")
 }

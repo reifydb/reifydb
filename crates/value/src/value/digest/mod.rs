@@ -8,34 +8,38 @@ use libm::{ceil, log, pow};
 
 use crate::{
 	error::{TypeError, ValueError},
-	value::{Value, duration::Duration, value_type::ValueType},
+	value::{
+		Value,
+		duration::Duration,
+		value_type::{ValueType, scalar::ScalarType},
+	},
 };
 
 pub mod accuracy_ppm;
 mod encoding;
 pub mod literal;
 
-const INNER_TAGS: [(u8, ValueType); 13] = [
-	(2, ValueType::Float32),
-	(3, ValueType::Float64),
-	(4, ValueType::Int8),
-	(5, ValueType::Int16),
-	(6, ValueType::Int32),
-	(7, ValueType::Int64),
-	(8, ValueType::Int128),
-	(10, ValueType::Uint8),
-	(11, ValueType::Uint16),
-	(12, ValueType::Uint32),
-	(13, ValueType::Uint64),
-	(14, ValueType::Uint128),
-	(18, ValueType::Duration),
+const INNER_TAGS: [(u8, ScalarType); 13] = [
+	(2, ScalarType::Float32),
+	(3, ScalarType::Float64),
+	(4, ScalarType::Int8),
+	(5, ScalarType::Int16),
+	(6, ScalarType::Int32),
+	(7, ScalarType::Int64),
+	(8, ScalarType::Int128),
+	(10, ScalarType::Uint8),
+	(11, ScalarType::Uint16),
+	(12, ScalarType::Uint32),
+	(13, ScalarType::Uint64),
+	(14, ScalarType::Uint128),
+	(18, ScalarType::Duration),
 ];
 
 #[derive(Debug, thiserror::Error)]
 pub enum DigestError {
 	#[error("digest does not support {inner} input")]
 	UnsupportedInnerType {
-		inner: ValueType,
+		inner: ScalarType,
 	},
 
 	#[error("digest accuracy must be between 0.001 and 0.1")]
@@ -43,12 +47,12 @@ pub enum DigestError {
 
 	#[error("digest of {expected} cannot take none")]
 	NoneValue {
-		expected: ValueType,
+		expected: ScalarType,
 	},
 
 	#[error("digest of {expected} cannot take a {actual} value")]
 	InputTypeMismatch {
-		expected: ValueType,
+		expected: ScalarType,
 		actual: ValueType,
 	},
 
@@ -62,9 +66,9 @@ pub enum DigestError {
 		"cannot merge digest({left_inner}, {left_accuracy} ppm) with digest({right_inner}, {right_accuracy} ppm)"
 	)]
 	MergeMismatch {
-		left_inner: ValueType,
+		left_inner: ScalarType,
 		left_accuracy: u32,
-		right_inner: ValueType,
+		right_inner: ScalarType,
 		right_accuracy: u32,
 	},
 
@@ -126,7 +130,7 @@ pub enum DigestError {
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Digest {
-	inner: ValueType,
+	inner: ScalarType,
 	accuracy: u32,
 	value_type: ValueType,
 	negative: BTreeMap<i32, u64>,
@@ -145,8 +149,8 @@ enum Slot {
 }
 
 impl Digest {
-	pub fn new(inner: ValueType, accuracy: u32) -> Result<Self, DigestError> {
-		if inner_tag(&inner).is_none() {
+	pub fn new(inner: ScalarType, accuracy: u32) -> Result<Self, DigestError> {
+		if inner_tag(inner).is_none() {
 			return Err(DigestError::UnsupportedInnerType {
 				inner,
 			});
@@ -155,7 +159,7 @@ impl Digest {
 			return Err(DigestError::AccuracyOutOfRange);
 		}
 		Ok(Self {
-			value_type: ValueType::digest(inner.clone(), accuracy),
+			value_type: ValueType::digest(inner, accuracy),
 			inner,
 			accuracy,
 			negative: BTreeMap::new(),
@@ -166,8 +170,8 @@ impl Digest {
 		})
 	}
 
-	pub fn inner(&self) -> &ValueType {
-		&self.inner
+	pub fn inner(&self) -> ScalarType {
+		self.inner
 	}
 
 	pub fn accuracy(&self) -> u32 {
@@ -259,7 +263,7 @@ impl Digest {
 	}
 
 	pub fn percentile_value(&self, p: f64) -> Result<Value, DigestError> {
-		let is_duration = self.inner == ValueType::Duration;
+		let is_duration = self.inner == ScalarType::Duration;
 		match (self.percentile(p), is_duration) {
 			(None, true) => Ok(Value::none_of(ValueType::Duration)),
 			(None, false) => Ok(Value::none_of(ValueType::Float64)),
@@ -279,9 +283,9 @@ impl Digest {
 	fn check_compatible(&self, other: &Digest) -> Result<(), DigestError> {
 		if self.inner != other.inner || self.accuracy != other.accuracy {
 			return Err(DigestError::MergeMismatch {
-				left_inner: self.inner.clone(),
+				left_inner: self.inner,
 				left_accuracy: self.accuracy,
-				right_inner: other.inner.clone(),
+				right_inner: other.inner,
 				right_accuracy: other.accuracy,
 			});
 		}
@@ -291,28 +295,28 @@ impl Digest {
 	fn input(&self, value: &Value) -> Result<f64, DigestError> {
 		if value.is_none() {
 			return Err(DigestError::NoneValue {
-				expected: self.inner.clone(),
+				expected: self.inner,
 			});
 		}
-		match (&self.inner, value) {
-			(ValueType::Float32, Value::Float32(v)) => Ok(f64::from(v.value())),
-			(ValueType::Float64, Value::Float64(v)) => Ok(v.value()),
-			(ValueType::Int8, Value::Int8(v)) => Ok(f64::from(*v)),
-			(ValueType::Int16, Value::Int16(v)) => Ok(f64::from(*v)),
-			(ValueType::Int32, Value::Int32(v)) => Ok(f64::from(*v)),
-			(ValueType::Int64, Value::Int64(v)) => Ok(*v as f64),
-			(ValueType::Int128, Value::Int128(v)) => Ok(*v as f64),
-			(ValueType::Uint8, Value::Uint8(v)) => Ok(f64::from(*v)),
-			(ValueType::Uint16, Value::Uint16(v)) => Ok(f64::from(*v)),
-			(ValueType::Uint32, Value::Uint32(v)) => Ok(f64::from(*v)),
-			(ValueType::Uint64, Value::Uint64(v)) => Ok(*v as f64),
-			(ValueType::Uint128, Value::Uint128(v)) => Ok(*v as f64),
-			(ValueType::Duration, Value::Duration(v)) if v.get_months() != 0 => {
+		match (self.inner, value) {
+			(ScalarType::Float32, Value::Float32(v)) => Ok(f64::from(v.value())),
+			(ScalarType::Float64, Value::Float64(v)) => Ok(v.value()),
+			(ScalarType::Int8, Value::Int8(v)) => Ok(f64::from(*v)),
+			(ScalarType::Int16, Value::Int16(v)) => Ok(f64::from(*v)),
+			(ScalarType::Int32, Value::Int32(v)) => Ok(f64::from(*v)),
+			(ScalarType::Int64, Value::Int64(v)) => Ok(*v as f64),
+			(ScalarType::Int128, Value::Int128(v)) => Ok(*v as f64),
+			(ScalarType::Uint8, Value::Uint8(v)) => Ok(f64::from(*v)),
+			(ScalarType::Uint16, Value::Uint16(v)) => Ok(f64::from(*v)),
+			(ScalarType::Uint32, Value::Uint32(v)) => Ok(f64::from(*v)),
+			(ScalarType::Uint64, Value::Uint64(v)) => Ok(*v as f64),
+			(ScalarType::Uint128, Value::Uint128(v)) => Ok(*v as f64),
+			(ScalarType::Duration, Value::Duration(v)) if v.get_months() != 0 => {
 				Err(DigestError::DurationMonthPart)
 			}
-			(ValueType::Duration, Value::Duration(v)) => Ok(v.as_nanos()? as f64),
+			(ScalarType::Duration, Value::Duration(v)) => Ok(v.as_nanos()? as f64),
 			_ => Err(DigestError::InputTypeMismatch {
-				expected: self.inner.clone(),
+				expected: self.inner,
 				actual: value.get_type(),
 			}),
 		}
@@ -368,12 +372,12 @@ fn gamma(accuracy: u32) -> f64 {
 	(1.0 + accuracy) / (1.0 - accuracy)
 }
 
-fn inner_tag(inner: &ValueType) -> Option<u8> {
-	INNER_TAGS.iter().find(|(_, ty)| ty == inner).map(|(tag, _)| *tag)
+fn inner_tag(inner: ScalarType) -> Option<u8> {
+	INNER_TAGS.iter().find(|(_, ty)| *ty == inner).map(|(tag, _)| *tag)
 }
 
-fn inner_from_tag(tag: u64) -> Option<ValueType> {
-	INNER_TAGS.iter().find(|(t, _)| u64::from(*t) == tag).map(|(_, ty)| ty.clone())
+fn inner_from_tag(tag: u64) -> Option<ScalarType> {
+	INNER_TAGS.iter().find(|(t, _)| u64::from(*t) == tag).map(|(_, ty)| *ty)
 }
 
 fn increment(slot: &mut u64, count: u64, name: &str) {

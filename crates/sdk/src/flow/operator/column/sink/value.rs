@@ -11,7 +11,7 @@ use reifydb_value::value::{
 	dictionary::DictionaryEntryId,
 	duration::Duration,
 	time::Time,
-	value_type::interned::TypeRef,
+	value_type::scalar::ScalarType,
 };
 
 use crate::error::SdkError;
@@ -129,10 +129,10 @@ impl SinkValue for Decimal {
 impl sealed::Sealed for DictionaryEntryId {}
 
 impl SinkValue for DictionaryEntryId {
-	type Fit = TypeRef;
+	type Fit = ScalarType;
 
 	#[inline]
-	fn build_value(&self, decoded: TypeRef, _column: usize) -> Result<Value, SdkError> {
+	fn build_value(&self, decoded: ScalarType, _column: usize) -> Result<Value, SdkError> {
 		Ok(DictionaryEntryId::to_value(*self, decoded))
 	}
 }

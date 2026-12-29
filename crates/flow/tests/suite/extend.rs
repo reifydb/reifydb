@@ -26,7 +26,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		dictionary::DictionaryId,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -199,7 +199,7 @@ fn an_extend_types_system_columns_and_dictionary_ids_like_the_rows_it_evaluates(
 		(
 			"sym".to_string(),
 			FieldType {
-				value_type: ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+				value_type: ValueType::DictionaryId(ScalarType::Utf8),
 				optional: false,
 				bytes_max: None,
 				dictionary_id: Some(DictionaryId(7)),
@@ -220,7 +220,7 @@ fn an_extend_types_system_columns_and_dictionary_ids_like_the_rows_it_evaluates(
 			.map(|column| column.field_type.value_type.clone())
 	};
 
-	assert_eq!(field("sym"), Some(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8))));
+	assert_eq!(field("sym"), Some(ValueType::DictionaryId(ScalarType::Utf8)));
 	assert_eq!(field("v"), Some(ValueType::Uint64));
 	assert_eq!(field("lt"), Some(ValueType::Bool));
 }

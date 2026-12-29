@@ -8,7 +8,7 @@ use serde_bytes::ByteBuf;
 
 use crate::value::{
 	digest::{Digest, DigestError, inner_from_tag, inner_tag},
-	value_type::ValueType,
+	value_type::scalar::ScalarType,
 };
 
 const VERSION: u64 = 1;
@@ -17,7 +17,7 @@ impl Digest {
 	pub fn encode(&self) -> Vec<u8> {
 		let mut out = Vec::new();
 		write_varint(&mut out, VERSION);
-		write_varint(&mut out, u64::from(inner_tag(&self.inner).expect("digest inner type has a tag")));
+		write_varint(&mut out, u64::from(inner_tag(self.inner).expect("digest inner type has a tag")));
 		write_varint(&mut out, u64::from(self.accuracy));
 		write_varint(&mut out, self.zero);
 		write_varint(&mut out, self.negative_infinity);
@@ -54,7 +54,7 @@ impl Digest {
 				remaining: bytes.len() - reader.offset,
 			});
 		}
-		if digest.inner == ValueType::Duration
+		if digest.inner == ScalarType::Duration
 			&& (digest.negative_infinity != 0 || digest.positive_infinity != 0)
 		{
 			return Err(DigestError::NonFiniteDuration);

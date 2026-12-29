@@ -17,7 +17,7 @@ use reifydb_testing::flow::rows::typed_columns;
 use reifydb_value::value::{
 	Value,
 	dictionary::DictionaryEntryId,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	value_type::{ValueType, field::FieldType, scalar::ScalarType},
 };
 use smallvec::{SmallVec, smallvec};
 
@@ -55,7 +55,7 @@ fn uint128_values(values: Vec<u128>) -> Vec<Value> {
 }
 
 fn dictionary_values(entries: impl IntoIterator<Item = DictionaryEntryId>) -> Vec<Value> {
-	entries.into_iter().map(|entry| Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8))).collect()
+	entries.into_iter().map(|entry| Value::dictionary_id(entry, ScalarType::Utf8)).collect()
 }
 
 fn round_trip(frame: &Frame, encoding: Encoding) -> Frame {
@@ -122,11 +122,11 @@ fn uint128s(frame: &Frame) -> Vec<u128> {
 }
 
 fn dictionary_column(values: Vec<Value>) -> Frame {
-	frame(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)), values)
+	frame(ValueType::DictionaryId(ScalarType::Utf8), values)
 }
 
 fn dictionary_entries(frame: &Frame) -> Vec<DictionaryEntryId> {
-	fixed(frame, ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))
+	fixed(frame, ValueType::DictionaryId(ScalarType::Utf8))
 		.into_iter()
 		.map(|value| match value {
 			Value::DictionaryId(entry, _) => entry,
@@ -234,10 +234,7 @@ fn option_wrapped_columns_keep_their_none_row_through_every_encoding() {
 		}
 	}
 	let entries = [DictionaryEntryId::U32(0), DictionaryEntryId::U32(7), DictionaryEntryId::U32(u32::MAX)];
-	let column = with_none_at_row_one(
-		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
-		dictionary_values(entries),
-	);
+	let column = with_none_at_row_one(ValueType::DictionaryId(ScalarType::Utf8), dictionary_values(entries));
 	let decoded = round_trip(&column, Encoding::Plain);
 	assert_eq!(row_values(&decoded), row_values(&column));
 }

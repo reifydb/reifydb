@@ -10,7 +10,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		constraint::{precision::Precision, scale::Scale},
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -123,15 +123,21 @@ fn digest_types_from_the_input_and_the_accuracy_literal() {
 	else {
 		panic!("a float input with an accuracy literal must give a digest, got {digest_type:?}");
 	};
-	assert_eq!(inner.spec().value_type, ValueType::Float64);
+	assert_eq!(inner, Some(ScalarType::Float64));
 	assert_eq!(
 		output(&StatsDigest::new(), plain(optional(ValueType::Int32)), &[accuracy("0.01")]),
-		optional(digest(ValueType::Int32, ppm))
+		optional(digest(ScalarType::Int32, ppm))
 	);
-	assert_eq!(output(&StatsDigest::new(), untyped(), &[accuracy("0.01")]), optional(digest(ValueType::Any, ppm)));
 	assert_eq!(
-		output(&StatsDigest::new(), plain(bare(digest(ValueType::Int64, ppm))), &[]),
-		bare(digest(ValueType::Int64, ppm)),
+		output(&StatsDigest::new(), untyped(), &[accuracy("0.01")]),
+		optional(ValueType::Digest {
+			inner: None,
+			accuracy: ppm,
+		})
+	);
+	assert_eq!(
+		output(&StatsDigest::new(), plain(bare(digest(ScalarType::Int64, ppm))), &[]),
+		bare(digest(ScalarType::Int64, ppm)),
 		"a digest input keeps its digest type"
 	);
 	let missing = StatsDigest::new()

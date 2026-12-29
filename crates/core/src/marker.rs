@@ -5,13 +5,17 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use reifydb_model::{common::CommitVersion, interface::catalog::id::object::ViewId};
 use reifydb_runtime::context::clock::Instant;
-use reifydb_value::value::{digest::Digest, duration::Duration, value_type::ValueType};
+use reifydb_value::value::{
+	digest::Digest,
+	duration::Duration,
+	value_type::{ValueType, scalar::ScalarType},
+};
 
 pub const MARKER_T0_CAP: usize = 64;
 pub const LATENCY_DIGEST_ACCURACY_PPM: u32 = 10_000;
 
 pub fn latency_digest_type() -> ValueType {
-	ValueType::digest(ValueType::Duration, LATENCY_DIGEST_ACCURACY_PPM)
+	ValueType::digest(ScalarType::Duration, LATENCY_DIGEST_ACCURACY_PPM)
 }
 
 #[derive(Debug, Clone)]

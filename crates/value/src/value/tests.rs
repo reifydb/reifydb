@@ -315,7 +315,7 @@ fn test_value_every_arm_round_trips() {
 		Value::Blob(Blob::new(vec![1, 2, 3])),
 		Value::Decimal(Decimal::from_parts(I256::from(-12345i128), 3, Precision::new(5)).unwrap()),
 		Value::Any(Box::new(Value::Bool(false))),
-		Value::dictionary_id(DictionaryEntryId::U128(u128::MAX), TypeSpec::bare(ValueType::Utf8)),
+		Value::dictionary_id(DictionaryEntryId::U128(u128::MAX), ScalarType::Utf8),
 		Value::Type(ValueType::record(vec![("k".to_string(), TypeSpec::bare(ValueType::Int32))])),
 		Value::list(vec![Value::Int32(1), Value::Int32(2)], TypeSpec::bare(ValueType::Int32)),
 		Value::record(
@@ -340,7 +340,7 @@ fn test_value_every_arm_round_trips() {
 
 #[test]
 fn dictionary_ids_order_by_number_then_width_consistent_with_equality() {
-	let id = |entry| Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8));
+	let id = |entry| Value::dictionary_id(entry, ScalarType::Utf8);
 	assert_eq!(id(DictionaryEntryId::U64(1)).cmp(&id(DictionaryEntryId::U8(5))), Ordering::Less);
 	assert_eq!(id(DictionaryEntryId::U16(300)).cmp(&id(DictionaryEntryId::U32(1))), Ordering::Greater);
 	assert_ne!(id(DictionaryEntryId::U8(1)), id(DictionaryEntryId::U32(1)));

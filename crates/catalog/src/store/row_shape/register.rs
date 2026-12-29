@@ -4,15 +4,12 @@
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField, registered::RegisteredRowShape};
 use reifydb_model::{
 	interface::catalog::{change::CatalogTrackRowShapeChangeOperations, column::Column, series::SeriesKey},
-	internal_err,
+	internal_err, internal_error,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
-	value::{
-		constraint::TypeConstraint,
-		value_type::{ValueType, type_spec::TypeSpec},
-	},
+	value::{constraint::TypeConstraint, value_type::ValueType},
 };
 
 use crate::{
@@ -70,7 +67,13 @@ impl CatalogStore {
 					Some(dict) => TypeConstraint::dictionary(
 						dict_id,
 						dict.id_type,
-						TypeSpec::bare(col.constraint.get_type()),
+						col.decoded_type().map_err(|error| {
+							internal_error!(
+								"dictionary column {} cannot be shaped: {}",
+								col.name,
+								error
+							)
+						})?,
 					)
 					.optional_if(col.constraint.is_optional()),
 					None => col.constraint.clone(),

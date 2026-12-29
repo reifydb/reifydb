@@ -66,7 +66,7 @@ use reifydb_value::{
 		constraint::TypeConstraint,
 		dictionary::DictionaryEntryId,
 		row_number::RowNumber,
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType},
 	},
 };
 
@@ -174,7 +174,7 @@ impl Input {
 	}
 
 	fn by_id() -> Self {
-		let name = TypeConstraint::dictionary(NAMES, ValueType::Uint32, TypeSpec::bare(ValueType::Utf8));
+		let name = TypeConstraint::dictionary(NAMES, ValueType::Uint32, ScalarType::Utf8);
 		Self {
 			fields: vec![RowShapeField::new("name", name), RowShapeField::of("price", ValueType::Float64)],
 			names: Some(Vec::new()),
@@ -193,7 +193,7 @@ impl Input {
 			None => Value::utf8(name),
 			Some(ids) => {
 				let at = COINS.iter().position(|coin| *coin == name).unwrap();
-				Value::dictionary_id(ids[at], TypeSpec::bare(ValueType::Utf8))
+				Value::dictionary_id(ids[at], ScalarType::Utf8)
 			}
 		};
 		TestOperatorRowBuilder::new(number)

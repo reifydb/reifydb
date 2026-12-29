@@ -10,12 +10,11 @@ use reifydb_codec::row::{
 use reifydb_value::value::{
 	constraint::TypeConstraint,
 	dictionary::{DictionaryEntryId, DictionaryId},
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType},
 };
 
 fn dictionary_shape(id_type: ValueType) -> RowShape {
-	let constraint =
-		TypeConstraint::dictionary(DictionaryId::from(42u64), id_type, TypeSpec::bare(ValueType::Utf8));
+	let constraint = TypeConstraint::dictionary(DictionaryId::from(42u64), id_type, ScalarType::Utf8);
 	RowShape::new(RowFamily::Pod, vec![RowShapeField::new("status", constraint)])
 }
 

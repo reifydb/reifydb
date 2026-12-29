@@ -7,7 +7,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
-	value::{constraint::TypeConstraint, value_type::ValueType},
+	value::{constraint::TypeConstraint, value_type::scalar::ScalarType},
 };
 
 use crate::{
@@ -83,7 +83,7 @@ impl Compiler {
 	) -> Result<TypeConstraint, ValueError> {
 		let constraint = convert_data_type_with_constraints(ast_type)?;
 		let ty = constraint.get_type();
-		if matches!(ty, ValueType::Digest { .. }) {
+		if ScalarType::try_from(&ty).is_err() {
 			return Err(CatalogError::DictionaryTypeUnsupported {
 				dictionary: create.dictionary.name.text().to_string(),
 				ty,

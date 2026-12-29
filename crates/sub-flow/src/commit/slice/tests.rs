@@ -2263,7 +2263,7 @@ mod dictionary_ids {
 	use reifydb_transaction::dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore};
 	use reifydb_value::value::{
 		dictionary::{DictionaryEntryId, DictionaryId},
-		value_type::interned::TypeRef,
+		value_type::scalar::ScalarType,
 	};
 
 	use super::*;
@@ -2366,7 +2366,7 @@ mod dictionary_ids {
 		// Ids a head sink emits were checked or interned by that sink, so the feed must not read them back.
 		// Without the skip the feed checks sol again, one storage read once the shared cache is empty.
 		let mut fused = fused();
-		let emitted = sym(&fused, fused.sol.to_value(TypeRef::UTF8));
+		let emitted = sym(&fused, fused.sol.to_value(ScalarType::Utf8));
 		fused.registry.evict(fused.view_dictionary());
 		let layout = view_layout(&fused.view).unwrap();
 		let reads_before = fused.store.read_count();

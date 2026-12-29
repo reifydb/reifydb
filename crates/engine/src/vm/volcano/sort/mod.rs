@@ -106,7 +106,7 @@ fn bind_key(keys: &mut Vec<OrderKey>, key: &SortKey, layout: &RowLayout) -> Resu
 
 fn build_key(key: &SortKey, column: &LayoutColumn) -> Result<OrderKey, ValueError> {
 	let ty = column.field_type.value_type.clone();
-	if !column.name.starts_with('#') && !ty.is_scalar() {
+	if !column.name.starts_with('#') && !ty.is_key_type() {
 		return Err(error!(operation::sort_key_not_orderable(key.column.clone(), ty)));
 	}
 	Ok(OrderKey {

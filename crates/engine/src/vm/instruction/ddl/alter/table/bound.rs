@@ -17,7 +17,7 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{
 		Value,
-		value_type::{ValueType, interned::TypeRef},
+		value_type::{ValueType, scalar::ScalarType},
 	},
 };
 
@@ -98,6 +98,6 @@ impl BoundPartition<'_> {
 				internal_error!("Dictionary {:?} not found for column {}", dictionary_id, name)
 			})?;
 		let entry = transaction.find_in_dictionary(&dictionary, slice::from_ref(&value))?.remove(0);
-		Ok(entry.map(|entry_id| entry_id.to_value(TypeRef::UTF8)))
+		Ok(entry.map(|entry_id| entry_id.to_value(ScalarType::Utf8)))
 	}
 }

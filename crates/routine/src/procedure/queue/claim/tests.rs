@@ -5,7 +5,7 @@ use reifydb_model::interface::catalog::{dictionary::Dictionary, id::object::Name
 use reifydb_value::value::{
 	Value,
 	dictionary::{DictionaryEntryId, DictionaryId},
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 };
 
 use super::{columns::resolve_dictionary, payload::Payload};
@@ -21,8 +21,8 @@ fn claim_of_a_dictionary_cell_whose_entry_is_missing_is_an_internal_error() {
 		value_type: ValueType::Utf8,
 		id_type: ValueType::Uint64,
 	};
-	let mut payload = Payload::new(TypeSpec::bare(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8))), 1);
-	payload.push_value(Value::dictionary_id(DictionaryEntryId::U64(5), TypeSpec::bare(ValueType::Utf8)));
+	let mut payload = Payload::new(TypeSpec::bare(ValueType::DictionaryId(ScalarType::Utf8)), 1);
+	payload.push_value(Value::dictionary_id(DictionaryEntryId::U64(5), ScalarType::Utf8));
 
 	let result = resolve_dictionary(&symbols, payload, TypeSpec::optional(ValueType::Utf8), |_| Ok(vec![None]));
 

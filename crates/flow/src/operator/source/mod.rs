@@ -38,7 +38,7 @@ use reifydb_value::{
 		dictionary::{DictionaryEntryId, DictionaryId},
 		sumtype::SumTypeId,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType, interned::TypeRef, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType},
 	},
 };
 use smallvec::SmallVec;
@@ -196,7 +196,7 @@ fn decode_change_where<T: Resolve + ?Sized>(
 		.map(|(index, column)| {
 			let field_type = match decoded.binary_search_by_key(&index, |(at, _)| *at).is_ok() {
 				true => FieldType {
-					value_type: decoded_type(column)?.spec().value_type.clone(),
+					value_type: decoded_type(column)?.value_type(),
 					optional: column.field_type.optional,
 					bytes_max: None,
 					dictionary_id: None,
@@ -279,7 +279,7 @@ pub fn dictionary_column(field_type: &FieldType) -> Option<DictionaryId> {
 	}
 }
 
-pub fn decoded_type(column: &LayoutColumn) -> Result<TypeRef, ValueError> {
+pub fn decoded_type(column: &LayoutColumn) -> Result<ScalarType, ValueError> {
 	match column.field_type.value_type.clone() {
 		ValueType::DictionaryId(decoded) => Ok(decoded),
 		other => Err(internal_error!(
@@ -321,7 +321,7 @@ pub fn decoded_types(layout: &RowLayout) -> Result<RowLayout, ValueError> {
 		columns.push((
 			column.name.clone(),
 			FieldType {
-				value_type: decoded.spec().value_type.clone(),
+				value_type: decoded.value_type(),
 				optional: field_type.optional,
 				bytes_max: None,
 				dictionary_id: None,
@@ -433,7 +433,11 @@ fn column_field_type(column: &Column) -> FieldType {
 		};
 	};
 	FieldType {
-		value_type: ValueType::dictionary_id(TypeSpec::bare(column.constraint.get_type())),
+		value_type: ValueType::DictionaryId(
+			column.decoded_type().unwrap_or_else(|error| {
+				panic!("dictionary column {} cannot be read: {error}", column.name)
+			}),
+		),
 		optional: column.constraint.is_optional(),
 		bytes_max: None,
 		dictionary_id: Some(id),

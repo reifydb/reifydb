@@ -20,14 +20,14 @@ use reifydb_value::value::{
 	datetime::DateTime,
 	digest::Digest,
 	system_columns::SystemColumn,
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 };
 
 const SOURCE_OPERATOR: OperatorId = OperatorId(41);
 const AGGREGATE_OPERATOR: OperatorId = OperatorId(42);
 
 fn digest(values: &[f64]) -> Value {
-	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, 10_000).unwrap();
 	for value in values {
 		digest.add_value(&Value::float64(*value)).unwrap();
 	}
@@ -47,7 +47,7 @@ fn flow_aggregate_by_a_digest_column_is_an_error_like_the_batch_group_by() {
 		engine.executor().runtime_context.clone(),
 	)
 	.expect("the aggregate operator must build");
-	let ty = ValueType::digest(ValueType::Float64, 10_000);
+	let ty = ValueType::digest(ScalarType::Float64, 10_000);
 	let at = DateTime::from_millis(1_000_000);
 	let layout = layout_of(&[
 		("k", TypeSpec::bare(ValueType::Int32)),

@@ -55,7 +55,7 @@ use reifydb_value::{
 		dictionary::DictionaryId,
 		row_number::RowNumber,
 		system_columns::SystemColumn,
-		value_type::{ValueType, interned::TypeRef, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -403,8 +403,8 @@ fn a_dictionary_view_column_stores_the_interned_entry_id_and_emits_the_entry_id(
 	assert_ne!(sol, eth);
 	assert_eq!(txn.dictionary_values[&SYMBOLS], vec![utf8("eth"), utf8("sol")]);
 	let row_keys = RowKeys::new(storage);
-	assert_eq!(stored(&txn, &view, &row_keys.key(None, None, RowNumber(1)))[0], sol.to_value(TypeRef::UTF8));
-	assert_eq!(stored(&txn, &view, &row_keys.key(None, None, RowNumber(2)))[0], eth.to_value(TypeRef::UTF8));
+	assert_eq!(stored(&txn, &view, &row_keys.key(None, None, RowNumber(1)))[0], sol.to_value(ScalarType::Utf8));
+	assert_eq!(stored(&txn, &view, &row_keys.key(None, None, RowNumber(2)))[0], eth.to_value(ScalarType::Utf8));
 	let (
 		_,
 		Diff::Insert {
@@ -415,5 +415,5 @@ fn a_dictionary_view_column_stores_the_interned_entry_id_and_emits_the_entry_id(
 	else {
 		panic!("an insert must be emitted as an insert: {:?}", txn.emitted[0]);
 	};
-	assert_eq!(emitted(&view, post, "sym"), vec![sol.to_value(TypeRef::UTF8), eth.to_value(TypeRef::UTF8)]);
+	assert_eq!(emitted(&view, post, "sym"), vec![sol.to_value(ScalarType::Utf8), eth.to_value(ScalarType::Utf8)]);
 }

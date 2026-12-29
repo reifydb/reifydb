@@ -19,12 +19,7 @@ use reifydb_value::{
 		Value,
 		dictionary::{DictionaryEntryId, DictionaryId},
 		partition::Partition,
-		value_type::{
-			ValueType,
-			field::FieldType,
-			interned::{TypeEntry, TypeRef},
-			type_spec::TypeSpec,
-		},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType},
 	},
 };
 
@@ -95,7 +90,7 @@ enum SlotKey {
 struct PartitionSlot {
 	target: ValueType,
 	key: SlotKey,
-	decoded: TypeRef,
+	decoded: Option<ScalarType>,
 }
 
 pub struct PartitionLookup<'a> {
@@ -119,9 +114,7 @@ impl<'a> PartitionLookup<'a> {
 							SlotKey::Decoded(dictionary)
 						}
 					},
-					decoded: TypeRef::of(TypeEntry::Spec(TypeSpec::bare(
-						column.constraint.get_type(),
-					))),
+					decoded: column.decoded_type().ok(),
 				})
 			})
 			.collect();
@@ -167,11 +160,19 @@ impl<'a> PartitionLookup<'a> {
 			};
 			let value = cast_value(value.clone(), &slot.target)?;
 			match slot.key {
-				SlotKey::Id(dictionary) => match memo.find(host, dictionary, &[value], self.intern)?[0]
-				{
-					Some(id) => keyed.push(id.to_value(slot.decoded.clone())),
-					None => return Ok(None),
-				},
+				SlotKey::Id(dictionary) => {
+					let Some(decoded) = slot.decoded else {
+						return internal_err!(
+							"lookup partition column {} of type {} cannot be a dictionary id",
+							declared.name,
+							slot.target
+						);
+					};
+					match memo.find(host, dictionary, &[value], self.intern)?[0] {
+						Some(id) => keyed.push(id.to_value(decoded)),
+						None => return Ok(None),
+					}
+				}
 				SlotKey::Plain | SlotKey::Decoded(_) => keyed.push(value),
 			}
 		}
@@ -252,10 +253,16 @@ impl<'a> PartitionLookup<'a> {
 			}
 			match slot.key {
 				SlotKey::Id(dictionary) => {
+					let Some(decoded) = slot.decoded else {
+						return internal_err!(
+							"lookup partition column of type {} cannot be a dictionary id",
+							slot.target
+						);
+					};
 					let ids = memo.find(host, dictionary, &cast, self.intern)?;
 					for ((key, hit), id) in keyed.iter_mut().zip(matched.iter_mut()).zip(ids) {
 						match id {
-							Some(id) => key.push(id.to_value(slot.decoded.clone())),
+							Some(id) => key.push(id.to_value(decoded)),
 							None => *hit = false,
 						}
 					}

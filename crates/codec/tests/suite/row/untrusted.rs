@@ -14,7 +14,7 @@ use reifydb_value::value::{
 	constraint::{Constraint, TypeConstraint, precision::Precision, scale::Scale},
 	dictionary::DictionaryId,
 	digest::Digest,
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 };
 
 fn pod(field: RowShapeField) -> RowShape {
@@ -46,7 +46,7 @@ fn a_layout_the_engine_built_is_accepted() {
 		RowShapeField::optional_of("b", ValueType::Int128),
 		RowShapeField::new(
 			"c",
-			TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint8, TypeSpec::bare(ValueType::Utf8)),
+			TypeConstraint::dictionary(DictionaryId(1), ValueType::Uint8, ScalarType::Utf8),
 		),
 	];
 	for family in (0..=u8::MAX).filter_map(RowFamily::from_u8) {
@@ -92,7 +92,7 @@ fn a_type_no_row_can_store_is_refused() {
 		let text = relayout(RowShapeField::of("a", value_type.clone()), |_| {}).unwrap_err().to_string();
 		assert!(text.contains("cannot be stored in a row"), "{value_type}: {text}");
 	}
-	let decoded = ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8));
+	let decoded = ValueType::DictionaryId(ScalarType::Utf8);
 	let constraint = Constraint::Dictionary(DictionaryId(1), ValueType::Utf8);
 	let field = RowShapeField::new("a", TypeConstraint::with_constraint(decoded, constraint));
 	assert!(relayout(field, |_| {}).is_err(), "a dictionary id is always an unsigned number");
@@ -152,14 +152,14 @@ fn a_nested_value_must_decode() {
 	assert!(accepts(ValueType::Any, &any));
 	assert!(!accepts(ValueType::Any, &any[..1]));
 
-	let digest = Digest::new(ValueType::Float64, 10_000).unwrap().encode();
-	assert!(accepts(ValueType::digest(ValueType::Float64, 10_000), &digest));
+	let digest = Digest::new(ScalarType::Float64, 10_000).unwrap().encode();
+	assert!(accepts(ValueType::digest(ScalarType::Float64, 10_000), &digest));
 	assert!(
-		!accepts(ValueType::digest(ValueType::Float64, 20_000), &digest),
+		!accepts(ValueType::digest(ScalarType::Float64, 20_000), &digest),
 		"the reader panics on another accuracy"
 	);
-	assert!(!accepts(ValueType::digest(ValueType::Int64, 10_000), &digest), "the reader panics on another type");
-	assert!(!accepts(ValueType::digest(ValueType::Float64, 10_000), &digest[..digest.len() - 1]));
+	assert!(!accepts(ValueType::digest(ScalarType::Int64, 10_000), &digest), "the reader panics on another type");
+	assert!(!accepts(ValueType::digest(ScalarType::Float64, 10_000), &digest[..digest.len() - 1]));
 }
 
 #[test]

@@ -29,7 +29,7 @@ use reifydb_value::{
 		constraint::{precision::Precision, scale::Scale},
 		decimal::Decimal,
 		identity::IdentityId,
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -270,9 +270,9 @@ fn stats_digest_per_row_finalizes_with_the_declared_digest_type_when_no_row_arri
 	// type.
 	// Column form answers at 9e0748cb71, one per compared call in call order.
 	let _column = column_answers(&[
-		"(TypeSpec { value_type: Digest { inner: TypeSpec { value_type: Duration, optional: false }, accuracy: 30000 }, optional: false }, [])",
+		"(TypeSpec { value_type: Digest { inner: Some(Duration), accuracy: 30000 }, optional: false }, [])",
 	]);
-	let declared = bare(ValueType::digest(ValueType::Duration, 30000));
+	let declared = bare(ValueType::digest(ScalarType::Duration, 30000));
 	let finalized = per_row(&StatsDigest::new(), slice::from_ref(&declared), &[]);
 	assert_eq!(finalized, (declared.clone(), Vec::new()));
 	assert_eq!(format!("{finalized:?}"), column_answer());

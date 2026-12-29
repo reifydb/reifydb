@@ -30,7 +30,7 @@ use reifydb_value::{
 		digest::Digest,
 		duration::Duration,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -38,13 +38,13 @@ const SOURCE_OPERATOR: OperatorId = OperatorId(51);
 const SUBJECT: OperatorId = OperatorId(52);
 
 fn digest_type() -> ValueType {
-	ValueType::digest(ValueType::Float64, 10_000)
+	ValueType::digest(ScalarType::Float64, 10_000)
 }
 
 fn filled_key() -> (String, FieldType, Vec<Value>) {
 	let mut digests = Vec::new();
 	for values in [[1.0, 2.0], [3.0, 4.0]] {
-		let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+		let mut digest = Digest::new(ScalarType::Float64, 10_000).unwrap();
 		for value in values {
 			digest.add_value(&Value::float64(value)).unwrap();
 		}

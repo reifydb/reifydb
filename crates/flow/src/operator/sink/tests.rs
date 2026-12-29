@@ -18,7 +18,7 @@ use reifydb_value::value::{
 	datetime::DateTime,
 	dictionary::{DictionaryEntryId, DictionaryId},
 	system_columns::SystemColumn,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 };
 use smallvec::smallvec;
 
@@ -397,7 +397,7 @@ fn a_column_whose_values_all_fit_needs_no_change() {
 			..target("sym", ValueType::Utf8)
 		},
 	];
-	let id = Value::dictionary_id(DictionaryEntryId::U16(3), TypeSpec::bare(ValueType::Utf8));
+	let id = Value::dictionary_id(DictionaryEntryId::U16(3), ScalarType::Utf8);
 
 	let found = unfit(
 		&columns,

@@ -20,7 +20,7 @@ use reifydb_value::{
 		digest::Digest,
 		duration::Duration,
 		identity::IdentityId,
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -51,7 +51,7 @@ fn create_table_err(column_type: &str) -> Diagnostic {
 	*admin(&t, &rql).expect_err(&format!("{rql} must fail"))
 }
 
-fn digest(inner: ValueType, accuracy: u32) -> ValueType {
+fn digest(inner: ScalarType, accuracy: u32) -> ValueType {
 	ValueType::digest(inner, accuracy)
 }
 
@@ -94,9 +94,9 @@ fn reloaded_catalog(t: &TestEngine) -> CatalogCache {
 fn expected_digest_table() -> Vec<(String, TypeSpec)> {
 	vec![
 		("service".to_string(), TypeSpec::bare(ValueType::Utf8)),
-		("lat".to_string(), TypeSpec::bare(digest(ValueType::Duration, 10_000))),
-		("opt".to_string(), optional(digest(ValueType::Float64, 12_500))),
-		("padded".to_string(), TypeSpec::bare(digest(ValueType::Int32, 10_000))),
+		("lat".to_string(), TypeSpec::bare(digest(ScalarType::Duration, 10_000))),
+		("opt".to_string(), optional(digest(ScalarType::Float64, 12_500))),
+		("padded".to_string(), TypeSpec::bare(digest(ScalarType::Int32, 10_000))),
 	]
 }
 
@@ -107,7 +107,7 @@ fn a_digest_column_type_reads_back_from_the_catalog() {
 	admin(&t, DIGEST_TABLE).expect("create table with digest columns");
 
 	assert_eq!(table_types(t.catalog().cache(), "latency"), expected_digest_table());
-	assert_eq!(digest(ValueType::Duration, 10_000).to_string(), "Digest(Duration, 0.01)");
+	assert_eq!(digest(ScalarType::Duration, 10_000).to_string(), "Digest(Duration, 0.01)");
 }
 
 #[test]
@@ -261,16 +261,16 @@ fn every_column_ddl_form_keeps_a_digest_column_type_across_a_reload() {
 	for catalog in [t.catalog().cache(), &cold] {
 		let ns = test_namespace(catalog);
 		let table = catalog.find_table_by_name_at(ns, "src", CommitVersion(u64::MAX)).unwrap();
-		assert_eq!(column_type(&table.columns, "lat"), TypeSpec::bare(digest(ValueType::Float64, 10_000)));
-		assert_eq!(column_type(&table.columns, "opt"), optional(digest(ValueType::Uint16, 1_000)));
+		assert_eq!(column_type(&table.columns, "lat"), TypeSpec::bare(digest(ScalarType::Float64, 10_000)));
+		assert_eq!(column_type(&table.columns, "opt"), optional(digest(ScalarType::Uint16, 1_000)));
 		let view = catalog.find_view_by_name_at(ns, "dv", CommitVersion(u64::MAX)).unwrap();
-		assert_eq!(column_type(view.columns(), "lat"), TypeSpec::bare(digest(ValueType::Float64, 10_000)));
+		assert_eq!(column_type(view.columns(), "lat"), TypeSpec::bare(digest(ScalarType::Float64, 10_000)));
 		let ringbuffer = catalog.find_ringbuffer_by_name_at(ns, "rb", CommitVersion(u64::MAX)).unwrap();
-		assert_eq!(column_type(&ringbuffer.columns, "lat"), TypeSpec::bare(digest(ValueType::Int64, 50_000)));
+		assert_eq!(column_type(&ringbuffer.columns, "lat"), TypeSpec::bare(digest(ScalarType::Int64, 50_000)));
 		let series = catalog.find_series_by_name_at(ns, "s", CommitVersion(u64::MAX)).unwrap();
-		assert_eq!(column_type(&series.columns, "lat"), TypeSpec::bare(digest(ValueType::Duration, 100_000)));
+		assert_eq!(column_type(&series.columns, "lat"), TypeSpec::bare(digest(ScalarType::Duration, 100_000)));
 		let queue = catalog.find_queue_by_name_at(ns, "q", CommitVersion(u64::MAX)).unwrap();
-		assert_eq!(column_type(&queue.columns, "lat"), TypeSpec::bare(digest(ValueType::Float32, 20_000)));
+		assert_eq!(column_type(&queue.columns, "lat"), TypeSpec::bare(digest(ScalarType::Float32, 20_000)));
 	}
 }
 
@@ -292,11 +292,11 @@ fn procedure_parameters_and_variant_fields_keep_a_digest_type_across_a_reload() 
 	for catalog in [t.catalog().cache(), &cold] {
 		let ns = test_namespace(catalog);
 		let procedure = catalog.find_procedure_by_name_at(ns, "p", CommitVersion(u64::MAX)).unwrap();
-		assert_eq!(procedure.params()[0].param_type, TypeConstraint::of(digest(ValueType::Float64, 10_000)));
+		assert_eq!(procedure.params()[0].param_type, TypeConstraint::of(digest(ScalarType::Float64, 10_000)));
 		for (sumtype, expected) in [
-			("e", TypeConstraint::of(digest(ValueType::Int32, 20_000))),
-			("ev", TypeConstraint::of(digest(ValueType::Uint64, 30_000))),
-			("tg", TypeConstraint::optional_of(digest(ValueType::Duration, 40_000))),
+			("e", TypeConstraint::of(digest(ScalarType::Int32, 20_000))),
+			("ev", TypeConstraint::of(digest(ScalarType::Uint64, 30_000))),
+			("tg", TypeConstraint::optional_of(digest(ScalarType::Duration, 40_000))),
 		] {
 			let found = catalog.find_sumtype_by_name_at(ns, sumtype, CommitVersion(u64::MAX)).unwrap();
 			assert_eq!(found.variants[0].fields[0].field_type, expected);
@@ -352,9 +352,9 @@ fn a_digest_primary_key_error_names_the_digest() {
 	// (D21).
 	let t = engine();
 	admin(&t, DIGEST_TABLE).expect("create table with digest columns");
-	let mut lat = Digest::new(ValueType::Duration, 10_000).unwrap();
+	let mut lat = Digest::new(ScalarType::Duration, 10_000).unwrap();
 	lat.add_value(&Value::Duration(Duration::from_milliseconds(5).unwrap())).unwrap();
-	let padded = Digest::new(ValueType::Int32, 10_000).unwrap();
+	let padded = Digest::new(ScalarType::Int32, 10_000).unwrap();
 	let params = Params::from(HashMap::from([
 		("lat".to_string(), Value::Digest(Box::new(lat))),
 		("padded".to_string(), Value::Digest(Box::new(padded))),

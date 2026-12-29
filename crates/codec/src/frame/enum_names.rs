@@ -9,11 +9,7 @@ use reifydb_value::{
 		Value,
 		enum_variant::EnumVariant,
 		sumtype::SumTypeId,
-		value_type::{
-			ValueType,
-			field::FieldType,
-			interned::{TypeEntry, TypeRef},
-		},
+		value_type::{ValueType, field::FieldType, interned::Interned},
 	},
 };
 
@@ -65,8 +61,8 @@ pub fn name_enums(
 			slot: RowSlot::Overlay(RowOverlayIndex::try_from(start + offset)?),
 		};
 	}
-	let enum_types: Vec<TypeRef> =
-		named.iter().map(|(_, r#enum, _)| TypeRef::of(TypeEntry::Name(r#enum.to_string()))).collect();
+	let enum_types: Vec<Interned<String>> =
+		named.iter().map(|(_, r#enum, _)| Interned::of(r#enum.to_string())).collect();
 	let rows = rows
 		.into_iter()
 		.map(|row| {

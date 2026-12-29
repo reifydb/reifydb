@@ -22,9 +22,8 @@ fn every_displayed_type_parses_back_to_itself() {
 		ValueType::decimal(Precision::new(10), Scale::new(2)),
 		ValueType::list(TypeSpec::optional(ValueType::Int64)),
 		ValueType::enum_named("color"),
-		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
-		ValueType::dictionary_id(TypeSpec::optional(ValueType::Int32)),
-		ValueType::list_of(ValueType::list_of(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))),
+		ValueType::DictionaryId(ScalarType::Utf8),
+		ValueType::list_of(ValueType::list_of(ValueType::DictionaryId(ScalarType::Utf8))),
 		ValueType::tuple(vec![
 			TypeSpec::bare(ValueType::Int8),
 			TypeSpec::bare(ValueType::decimal(Precision::new(5), Scale::new(1))),
@@ -39,8 +38,8 @@ fn every_displayed_type_parses_back_to_itself() {
 			TypeSpec::optional(ValueType::tuple(vec![TypeSpec::bare(ValueType::enum_named("shape"))])),
 		)]),
 		ValueType::record(Vec::new()),
-		ValueType::digest(ValueType::Float64, 5_000_000),
-		ValueType::digest(ValueType::Float64, 950_000),
+		ValueType::digest(ScalarType::Float64, 5_000_000),
+		ValueType::digest(ScalarType::Float64, 950_000),
 	];
 	for ty in types {
 		assert_eq!(ValueType::from_str(&ty.to_string()), Ok(ty.clone()), "{ty}");
@@ -50,7 +49,7 @@ fn every_displayed_type_parses_back_to_itself() {
 #[test]
 fn every_nested_type_displays_with_its_inner_types() {
 	// Printing a nested type without its inner type would lose what the column holds.
-	assert_eq!(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)).to_string(), "DictionaryId(Utf8)");
+	assert_eq!(ValueType::DictionaryId(ScalarType::Utf8).to_string(), "DictionaryId(Utf8)");
 	assert_eq!(ValueType::list_of(ValueType::Int64).to_string(), "List(Int64)");
 	assert_eq!(ValueType::enum_named("color").to_string(), "Enum(color)");
 	assert_eq!(
@@ -61,11 +60,8 @@ fn every_nested_type_displays_with_its_inner_types() {
 		ValueType::tuple(vec![TypeSpec::bare(ValueType::Int8), TypeSpec::bare(ValueType::Bool)]).to_string(),
 		"Tuple(Int8, Bool)"
 	);
-	assert_eq!(ValueType::digest(ValueType::Duration, 10_000).to_string(), "Digest(Duration, 0.01)");
-	assert_eq!(
-		ValueType::from_str("DictionaryId(Utf8)"),
-		Ok(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))
-	);
+	assert_eq!(ValueType::digest(ScalarType::Duration, 10_000).to_string(), "Digest(Duration, 0.01)");
+	assert_eq!(ValueType::from_str("DictionaryId(Utf8)"), Ok(ValueType::DictionaryId(ScalarType::Utf8)));
 }
 
 #[test]
@@ -89,8 +85,8 @@ fn a_composite_value_reports_its_declared_type_not_its_items() {
 	// Rebuilding the type from items would drop an optional element declared on the column.
 	let list = Value::list(vec![Value::Int64(1)], TypeSpec::optional(ValueType::Int64));
 	assert_eq!(list.get_type(), ValueType::list(TypeSpec::optional(ValueType::Int64)));
-	let id = Value::dictionary_id(DictionaryEntryId::U32(3), TypeSpec::bare(ValueType::Utf8));
-	assert_eq!(id.get_type(), ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
+	let id = Value::dictionary_id(DictionaryEntryId::U32(3), ScalarType::Utf8);
+	assert_eq!(id.get_type(), ValueType::DictionaryId(ScalarType::Utf8));
 	let tuple = Value::tuple(vec![Value::Bool(true)], vec![TypeSpec::bare(ValueType::Bool)]);
 	assert_eq!(tuple.get_type(), ValueType::tuple(vec![TypeSpec::bare(ValueType::Bool)]));
 }

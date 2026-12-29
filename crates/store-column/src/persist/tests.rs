@@ -17,7 +17,7 @@ use reifydb_value::value::{
 	decimal::Decimal,
 	dictionary::{DictionaryEntryId, DictionaryId},
 	ordered_f64::OrderedF64,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	value_type::{ValueType, field::FieldType, scalar::ScalarType},
 };
 use vortex_array::{ArrayRef, IntoArray, arrays::PrimitiveArray};
 
@@ -192,12 +192,12 @@ fn optional_columns_keep_their_nones_and_field_type_through_persist() {
 			"k",
 			FieldType {
 				dictionary_id: Some(DictionaryId(7)),
-				..optional(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))
+				..optional(ValueType::DictionaryId(ScalarType::Utf8))
 			},
 			vec![
-				Value::dictionary_id(DictionaryEntryId::U32(1), TypeSpec::bare(ValueType::Utf8)),
-				Value::none_of(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8))),
-				Value::dictionary_id(DictionaryEntryId::U32(3), TypeSpec::bare(ValueType::Utf8)),
+				Value::dictionary_id(DictionaryEntryId::U32(1), ScalarType::Utf8),
+				Value::none_of(ValueType::DictionaryId(ScalarType::Utf8)),
+				Value::dictionary_id(DictionaryEntryId::U32(3), ScalarType::Utf8),
 			],
 		),
 	];

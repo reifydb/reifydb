@@ -73,7 +73,7 @@ fn add_key(keys: &mut BoundKeys, name: &Fragment, column: &LayoutColumn) -> Resu
 
 fn distinct_key(name: &Fragment, column: &LayoutColumn) -> Result<(RowSlot, ValueType), ValueError> {
 	let ty = column.field_type.value_type.clone();
-	if !ty.is_scalar() {
+	if !ty.is_key_type() {
 		return Err(error!(operation::distinct_key_unkeyable(name.clone(), ty)));
 	}
 	Ok((column.slot, ty))

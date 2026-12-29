@@ -174,7 +174,7 @@ fn normalized_column(column: &LayoutColumn, rows: &[Row]) -> (FieldType, Vec<Val
 			.into_iter()
 			.map(|value| match value {
 				Value::Utf8(variant) => {
-					Value::Enum(EnumVariant::new(name.name(), variant), name.clone())
+					Value::Enum(EnumVariant::new(name.as_str(), variant), name.clone())
 				}
 				_ => Value::none_of(ValueType::Enum(name.clone())),
 			})

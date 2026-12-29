@@ -27,7 +27,8 @@ use reifydb_testing::{
 	sdk::builders::row_layout,
 };
 use reifydb_value::value::{
-	Value, datetime::DateTime, digest::Digest, duration::Duration, row_number::RowNumber, value_type::ValueType,
+	Value, datetime::DateTime, digest::Digest, duration::Duration, row_number::RowNumber,
+	value_type::scalar::ScalarType,
 };
 
 const PPM: u32 = 10_000;
@@ -106,7 +107,7 @@ fn row(number: u64, slot_ms: i64, value: i64) -> Row {
 }
 
 fn frame_percentile(frame: &BTreeMap<u64, (i64, i64)>, p: f64) -> Value {
-	let mut digest = Digest::new(ValueType::Int64, PPM).unwrap();
+	let mut digest = Digest::new(ScalarType::Int64, PPM).unwrap();
 	for (_, value) in frame.values() {
 		digest.add_value(&Value::Int64(*value)).unwrap();
 	}
@@ -117,11 +118,11 @@ fn median_of_slot_medians(frame: &BTreeMap<u64, (i64, i64)>) -> Value {
 	let mut slots: BTreeMap<i64, Digest> = BTreeMap::new();
 	for (slot, value) in frame.values() {
 		slots.entry(*slot)
-			.or_insert_with(|| Digest::new(ValueType::Int64, PPM).unwrap())
+			.or_insert_with(|| Digest::new(ScalarType::Int64, PPM).unwrap())
 			.add_value(&Value::Int64(*value))
 			.unwrap();
 	}
-	let mut outer = Digest::new(ValueType::Float64, PPM).unwrap();
+	let mut outer = Digest::new(ScalarType::Float64, PPM).unwrap();
 	for slot in slots.values() {
 		outer.add_value(&slot.percentile_value(0.5).unwrap()).unwrap();
 	}

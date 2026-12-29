@@ -20,7 +20,11 @@ use reifydb_rql_syntax::{
 };
 use reifydb_value::{
 	fragment::Fragment,
-	value::{constraint::Constraint, system_columns::SystemColumn, value_type::ValueType},
+	value::{
+		constraint::Constraint,
+		system_columns::SystemColumn,
+		value_type::{ValueType, scalar::ScalarType},
+	},
 };
 
 use crate::{
@@ -310,7 +314,7 @@ fn cast_type(to: &TypeExpression, label: bool) -> Result<AstType, PrintError> {
 		) => {
 			let inner = TypeExpression {
 				fragment: op(""),
-				ty: inner.spec().value_type.clone(),
+				ty: inner.map_or(ValueType::Any, ScalarType::value_type),
 				optional: false,
 				constraint: None,
 			};

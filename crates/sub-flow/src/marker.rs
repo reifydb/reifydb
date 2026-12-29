@@ -36,7 +36,7 @@ use reifydb_runtime::{
 use reifydb_value::{
 	error::ValueError,
 	util::hex::display as hex_display,
-	value::{Value, digest::Digest, duration::Duration, value_type::ValueType},
+	value::{Value, digest::Digest, duration::Duration, value_type::scalar::ScalarType},
 };
 use tracing::trace_span;
 
@@ -218,7 +218,7 @@ fn empty_latency(view: ViewId) -> ViewLatency {
 }
 
 fn empty_digest() -> Digest {
-	match Digest::new(ValueType::Duration, LATENCY_DIGEST_ACCURACY_PPM) {
+	match Digest::new(ScalarType::Duration, LATENCY_DIGEST_ACCURACY_PPM) {
 		Ok(digest) => digest,
 		Err(e) => panic!("the latency digest accuracy of {LATENCY_DIGEST_ACCURACY_PPM} ppm must be valid: {e}"),
 	}

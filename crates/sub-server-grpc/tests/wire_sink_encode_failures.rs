@@ -25,7 +25,7 @@ use reifydb_value::value::{
 	digest::Digest,
 	duration::Duration,
 	uuid::Uuid7,
-	value_type::{ValueType, field::FieldType},
+	value_type::{ValueType, field::FieldType, scalar::ScalarType},
 };
 use tokio::sync::mpsc::unbounded_channel;
 
@@ -49,9 +49,9 @@ fn deliver(
 
 fn unencodable_digest() -> (RowLayout, Vec<Row>) {
 	// The Utf8 inner is what rbcf refuses, so the one row must be a real digest, not a none.
-	let digest_type = ValueType::digest(ValueType::Utf8, 10_000);
+	let digest_type = ValueType::digest(ScalarType::Utf8, 10_000);
 	let layout = RowLayout::overlay([("a".to_string(), FieldType::from(digest_type))]).unwrap();
-	let digest = Value::Digest(Box::new(Digest::new(ValueType::Float64, 10_000).unwrap()));
+	let digest = Value::Digest(Box::new(Digest::new(ScalarType::Float64, 10_000).unwrap()));
 	(layout, vec![Row::new(Default::default(), vec![digest].into())])
 }
 

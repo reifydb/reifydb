@@ -233,7 +233,7 @@ impl DictionaryBinding {
 		}
 		for (offset, index) in self.decoded.iter().enumerate() {
 			let column = &mut columns[*index];
-			let value_type = decoded_type(column)?.spec().value_type.clone();
+			let value_type = decoded_type(column)?.value_type();
 			column.field_type = FieldType {
 				value_type,
 				optional: column.field_type.optional,

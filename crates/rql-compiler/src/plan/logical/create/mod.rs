@@ -280,7 +280,7 @@ fn partition_key_type(constraint: &TypeConstraint) -> ValueType {
 
 fn decoded_key_type(constraint: &TypeConstraint) -> ValueType {
 	match constraint.get_type() {
-		ValueType::DictionaryId(decoded) => decoded.spec().value_type.clone(),
+		ValueType::DictionaryId(decoded) => decoded.value_type(),
 		declared => declared,
 	}
 }
@@ -293,9 +293,9 @@ fn holds_unsupported_partition_type(ty: &ValueType) -> bool {
 		| ValueType::Any
 		| ValueType::Enum(_)
 		| ValueType::Record(_) => true,
-		ValueType::List(element) => holds_unsupported_partition_type(&element.spec().value_type),
+		ValueType::List(element) => holds_unsupported_partition_type(&element.value_type),
 		ValueType::Tuple(elements) => {
-			elements.elements().iter().any(|spec| holds_unsupported_partition_type(&spec.value_type))
+			elements.iter().any(|spec| holds_unsupported_partition_type(&spec.value_type))
 		}
 		_ => false,
 	}

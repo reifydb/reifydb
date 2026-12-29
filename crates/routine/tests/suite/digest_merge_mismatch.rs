@@ -9,7 +9,7 @@ use reifydb_routine_abi::{Accumulator, Function, context::FunctionContext, error
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	fragment::Fragment,
-	value::{Value, digest::Digest, identity::IdentityId, value_type::ValueType},
+	value::{Value, digest::Digest, identity::IdentityId, value_type::scalar::ScalarType},
 };
 
 fn ctx() -> FunctionContext<'static> {
@@ -30,7 +30,7 @@ fn accumulator() -> Box<dyn Accumulator> {
 	StatsDigest::new().accumulator(&mut ctx(), &[]).unwrap().expect("stats::digest is an aggregate")
 }
 
-fn digest_value(inner: ValueType, accuracy: u32, value: Value) -> Vec<Value> {
+fn digest_value(inner: ScalarType, accuracy: u32, value: Value) -> Vec<Value> {
 	let mut digest = Digest::new(inner, accuracy).unwrap();
 	digest.add_value(&value).unwrap();
 	vec![Value::Digest(Box::new(digest))]
@@ -50,10 +50,10 @@ fn assert_merge_mismatch(result: Result<(), RoutineError>, message: &str) {
 fn merging_digests_with_different_accuracy_fails() {
 	// One output column can never hold two digest types, so a second accuracy into the same group must be rejected.
 	let mut acc = accumulator();
-	acc.update(GroupId(0), &digest_value(ValueType::Float64, 10_000, Value::float64(1.5))).unwrap();
+	acc.update(GroupId(0), &digest_value(ScalarType::Float64, 10_000, Value::float64(1.5))).unwrap();
 
 	assert_merge_mismatch(
-		acc.update(GroupId(0), &digest_value(ValueType::Float64, 50_000, Value::float64(7.0))),
+		acc.update(GroupId(0), &digest_value(ScalarType::Float64, 50_000, Value::float64(7.0))),
 		"cannot merge Digest(Float64, 0.01) with Digest(Float64, 0.05)",
 	);
 }
@@ -62,10 +62,10 @@ fn merging_digests_with_different_accuracy_fails() {
 fn merging_digests_with_different_input_types_fails() {
 	// An int32 digest and a float64 digest must not merge, or the output column would hold two digest types.
 	let mut acc = accumulator();
-	acc.update(GroupId(0), &digest_value(ValueType::Int32, 10_000, Value::Int32(3))).unwrap();
+	acc.update(GroupId(0), &digest_value(ScalarType::Int32, 10_000, Value::Int32(3))).unwrap();
 
 	assert_merge_mismatch(
-		acc.update(GroupId(0), &digest_value(ValueType::Float64, 10_000, Value::float64(7.0))),
+		acc.update(GroupId(0), &digest_value(ScalarType::Float64, 10_000, Value::float64(7.0))),
 		"cannot merge Digest(Int32, 0.01) with Digest(Float64, 0.01)",
 	);
 }

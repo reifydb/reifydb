@@ -58,7 +58,7 @@ impl RowShape {
 			ValueType::Digest {
 				inner,
 				accuracy,
-			} if inner.spec().value_type == *digest.inner() && *accuracy == digest.accuracy() => {}
+			} if *inner == Some(digest.inner()) && *accuracy == digest.accuracy() => {}
 			declared => panic!(
 				"column {:?} of type {declared} cannot hold a {}",
 				field.name,

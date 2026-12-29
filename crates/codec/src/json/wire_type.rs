@@ -6,7 +6,9 @@ use reifydb_value::{
 	value::{
 		constraint::{precision::Precision, scale::Scale},
 		digest::Digest,
-		value_type::{ValueType, name_length::TypeNameLength, size::TypeSize, type_spec::TypeSpec},
+		value_type::{
+			ValueType, name_length::TypeNameLength, scalar::ScalarType, size::TypeSize, type_spec::TypeSpec,
+		},
 	},
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as DeError, ser::Error as SerError};
@@ -168,17 +170,18 @@ fn value_type_json(ty: &ValueType) -> JsonValue {
 		ValueType::Enum(name) => {
 			let mut object = Map::new();
 			object.insert(ID.to_string(), JsonValue::String("Enum".to_string()));
-			object.insert(ENUM.to_string(), JsonValue::String(name.name().to_string()));
+			object.insert(ENUM.to_string(), JsonValue::String(name.as_str().to_string()));
 			JsonValue::Object(object)
 		}
-		ValueType::List(inner) => descriptor("List", Some(to_json(&inner.spec()))),
-		ValueType::DictionaryId(decoded) => descriptor("DictionaryId", Some(to_json(&decoded.spec()))),
+		ValueType::List(inner) => descriptor("List", Some(to_json(inner))),
+		ValueType::DictionaryId(decoded) => {
+			descriptor("DictionaryId", Some(value_type_json(&decoded.value_type())))
+		}
 		ValueType::Tuple(members) => {
-			descriptor("Tuple", Some(JsonValue::Array(members.elements().iter().map(to_json).collect())))
+			descriptor("Tuple", Some(JsonValue::Array(members.iter().map(to_json).collect())))
 		}
 		ValueType::Record(fields) => {
 			let entries = fields
-				.fields()
 				.iter()
 				.map(|(name, ty)| {
 					let mut field = Map::new();
@@ -193,7 +196,10 @@ fn value_type_json(ty: &ValueType) -> JsonValue {
 			inner,
 			accuracy,
 		} => {
-			let mut object = descriptor("Digest", Some(value_type_json(&inner.spec().value_type)));
+			let mut object = descriptor(
+				"Digest",
+				Some(value_type_json(&inner.map_or(ValueType::Any, ScalarType::value_type))),
+			);
 			if let JsonValue::Object(fields) = &mut object {
 				fields.insert(ACCURACY.to_string(), JsonValue::from(*accuracy));
 			}
@@ -263,6 +269,11 @@ pub fn from_json(value: &JsonValue) -> Result<TypeSpec, String> {
 		}
 	};
 
+	let scalar_child = || -> Result<ScalarType, String> {
+		let ty = bare_child()?;
+		ScalarType::try_from(&ty).map_err(|error| format!("`{id}` cannot hold it: {error}"))
+	};
+
 	let value_type = match id {
 		"Enum" => object
 			.get(ENUM)
@@ -283,7 +294,7 @@ pub fn from_json(value: &JsonValue) -> Result<TypeSpec, String> {
 		}
 		"Option" => return Ok(TypeSpec::optional(bare_child()?)),
 		"List" => ValueType::list(child()?),
-		"DictionaryId" => ValueType::dictionary_id(child()?),
+		"DictionaryId" => ValueType::DictionaryId(scalar_child()?),
 		"Tuple" => {
 			let members = underlying
 				.and_then(JsonValue::as_array)
@@ -309,14 +320,13 @@ pub fn from_json(value: &JsonValue) -> Result<TypeSpec, String> {
 				.map(ValueType::record)?
 		}
 		"Digest" => {
-			let inner = bare_child()?;
+			let inner = scalar_child()?;
 			let accuracy = object
 				.get(ACCURACY)
 				.and_then(JsonValue::as_u64)
 				.and_then(|accuracy| u32::try_from(accuracy).ok())
 				.ok_or_else(|| format!("`Digest` needs an unsigned 32-bit `{ACCURACY}`: {value}"))?;
-			Digest::new(inner.clone(), accuracy)
-				.map_err(|error| format!("invalid `Digest` type: {error}"))?;
+			Digest::new(inner, accuracy).map_err(|error| format!("invalid `Digest` type: {error}"))?;
 			ValueType::digest(inner, accuracy)
 		}
 		unknown => return Err(format!("unknown type id `{unknown}`")),

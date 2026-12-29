@@ -36,11 +36,11 @@ pub fn value_to_json(value: &Value, declared: &TypeSpec) -> JsonValue {
 			value_to_json(inner, declared)
 		}
 		Value::List(items, element) => {
-			let element = element.spec();
+			let element = &**element;
 			JsonValue::Array(items.iter().map(|item| value_to_json(item, &element)).collect())
 		}
 		Value::Record(fields, types) => {
-			let field_types = types.fields();
+			let field_types = &**types;
 			JsonValue::Object(
 				fields.iter()
 					.enumerate()

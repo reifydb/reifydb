@@ -17,7 +17,7 @@ use reifydb_value::value::{
 	row_number::RowNumber,
 	system_columns::SystemColumn,
 	time::Time,
-	value_type::{ValueType, interned::TypeRef},
+	value_type::{ValueType, scalar::ScalarType},
 };
 
 use crate::{
@@ -125,9 +125,9 @@ impl InProcessRowSink {
 		})
 	}
 
-	fn decoded(&self, col: usize) -> Result<TypeRef, SdkError> {
+	fn decoded(&self, col: usize) -> Result<ScalarType, SdkError> {
 		match self.types.get(col) {
-			Some(ValueType::DictionaryId(decoded)) => Ok(decoded.clone()),
+			Some(ValueType::DictionaryId(decoded)) => Ok(*decoded),
 			other => Err(SdkError::InvalidInput(format!(
 				"column {col} is {other:?}, not a dictionary id column"
 			))),

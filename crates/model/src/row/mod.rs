@@ -8,7 +8,6 @@ use reifydb_value::{
 		constraint::{Constraint, TypeConstraint},
 		datetime::TIME_COLUMN_NAME,
 		duration::Duration,
-		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
 use serde::{Deserialize, Serialize};
@@ -66,10 +65,12 @@ pub fn row_shape_from_columns(family: RowFamily, value: &[Column]) -> RowShape {
 			.map(|col| {
 				let constraint = match col.constraint.constraint() {
 					Some(Constraint::Dictionary(dict_id, id_type)) => {
-						let decoded = match col.constraint.get_type() {
-							ValueType::DictionaryId(decoded) => decoded.spec().clone(),
-							declared => TypeSpec::bare(declared),
-						};
+						let decoded = col.decoded_type().unwrap_or_else(|error| {
+							panic!(
+								"dictionary column {} cannot be shaped: {error}",
+								col.name
+							)
+						});
 						TypeConstraint::dictionary(*dict_id, id_type.clone(), decoded)
 							.optional_if(col.constraint.is_optional())
 					}

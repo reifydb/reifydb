@@ -60,8 +60,13 @@ pub(crate) fn claimed_columns(
 		.map(|(column, dictionary)| {
 			let stored = match dictionary {
 				Some(_) => TypeSpec {
-					value_type: ValueType::dictionary_id(TypeSpec::bare(
-						column.constraint.get_type(),
+					value_type: ValueType::DictionaryId(column.decoded_type().unwrap_or_else(
+						|error| {
+							panic!(
+								"dictionary column {} cannot be claimed: {error}",
+								column.name
+							)
+						},
 					)),
 					optional: column.constraint.is_optional(),
 				},

@@ -4,7 +4,10 @@
 use reifydb_model::interface::catalog::id::{column::ColumnId, object::TableId};
 use reifydb_testing::engine::create_test_admin_transaction;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
+use reifydb_value::value::{
+	constraint::TypeConstraint,
+	value_type::{ValueType, scalar::ScalarType},
+};
 
 use crate::{CatalogStore, test_utils::create_test_column};
 
@@ -39,8 +42,8 @@ fn test_not_found() {
 #[test]
 fn test_digest_column_type_round_trips() {
 	let mut txn = create_test_admin_transaction();
-	let plain = ValueType::digest(ValueType::Duration, 10_000);
-	let optional = ValueType::digest(ValueType::Float64, 12_500);
+	let plain = ValueType::digest(ScalarType::Duration, 10_000);
+	let optional = ValueType::digest(ScalarType::Float64, 12_500);
 	create_test_column(&mut txn, "plain", TypeConstraint::of(plain.clone()), vec![]);
 	create_test_column(&mut txn, "optional", TypeConstraint::optional_of(optional.clone()), vec![]);
 

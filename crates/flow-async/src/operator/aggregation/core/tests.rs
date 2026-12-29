@@ -3,7 +3,7 @@
 
 use std::{borrow::Cow, sync::Arc};
 
-use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
+use reifydb_value::value::{Value, datetime::DateTime, value_type::scalar::ScalarType};
 
 use super::{SlotColumn, SlotColumns, SlotRow};
 
@@ -30,7 +30,7 @@ use reifydb_value::value::{digest::Digest, duration::Duration};
 use super::check_digest_input;
 
 fn digest_of(values: &[f64]) -> Value {
-	let mut digest = Digest::new(ValueType::Float64, PPM).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, PPM).unwrap();
 	for v in values {
 		digest.add_value(&Value::float64(*v)).unwrap();
 	}

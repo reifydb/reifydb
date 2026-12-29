@@ -29,7 +29,8 @@ use crate::{
 		time::Time,
 		uuid::{Uuid4, Uuid7},
 		value_type::{
-			interned::{TypeEntry, TypeRef},
+			interned::{Interned, RecordFields},
+			scalar::ScalarType,
 			type_spec::TypeSpec,
 		},
 	},
@@ -90,26 +91,20 @@ pub enum ValueType {
 
 	Any,
 
-	#[serde(with = "interned::spec_wire")]
-	DictionaryId(TypeRef),
+	DictionaryId(ScalarType),
 
-	#[serde(with = "interned::spec_wire")]
-	List(TypeRef),
+	List(Interned<TypeSpec>),
 
-	#[serde(with = "interned::fields_wire")]
-	Record(TypeRef),
+	Record(Interned<RecordFields>),
 
-	#[serde(with = "interned::elements_wire")]
-	Tuple(TypeRef),
+	Tuple(Interned<Vec<TypeSpec>>),
 
 	Digest {
-		#[serde(with = "interned::bare_wire")]
-		inner: TypeRef,
+		inner: Option<ScalarType>,
 		accuracy: u32,
 	},
 
-	#[serde(with = "interned::name_wire")]
-	Enum(TypeRef),
+	Enum(Interned<String>),
 }
 
 impl ValueType {
@@ -150,32 +145,24 @@ impl ValueType {
 	}
 
 	pub fn list(element: TypeSpec) -> Self {
-		ValueType::List(TypeRef::of(TypeEntry::Spec(element)))
+		ValueType::List(Interned::of(element))
 	}
 
-	pub fn dictionary_id(decoded: TypeSpec) -> Self {
-		ValueType::DictionaryId(TypeRef::of(TypeEntry::Spec(decoded)))
-	}
-
-	pub const fn dictionary_id_bare(decoded: ValueType) -> Self {
-		ValueType::DictionaryId(TypeRef::bare(decoded))
-	}
-
-	pub fn record(fields: Vec<(String, TypeSpec)>) -> Self {
-		ValueType::Record(TypeRef::of(TypeEntry::Fields(fields)))
+	pub fn record(fields: RecordFields) -> Self {
+		ValueType::Record(Interned::of(fields))
 	}
 
 	pub fn tuple(elements: Vec<TypeSpec>) -> Self {
-		ValueType::Tuple(TypeRef::of(TypeEntry::Elements(elements)))
+		ValueType::Tuple(Interned::of(elements))
 	}
 
 	pub fn enum_named(name: impl Into<String>) -> Self {
-		ValueType::Enum(TypeRef::of(TypeEntry::Name(name.into())))
+		ValueType::Enum(Interned::of(name.into()))
 	}
 
-	pub fn digest(inner: ValueType, accuracy: u32) -> Self {
+	pub const fn digest(inner: ScalarType, accuracy: u32) -> Self {
 		ValueType::Digest {
-			inner: TypeRef::of(TypeEntry::Spec(TypeSpec::bare(inner))),
+			inner: Some(inner),
 			accuracy,
 		}
 	}

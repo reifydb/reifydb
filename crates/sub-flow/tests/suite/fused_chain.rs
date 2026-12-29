@@ -40,7 +40,12 @@ use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{
 	config::ExtensionParams,
 	error::ValueError,
-	value::{constraint::TypeConstraint, diff_type::DiffType, duration::Duration, value_type::ValueType},
+	value::{
+		constraint::TypeConstraint,
+		diff_type::DiffType,
+		duration::Duration,
+		value_type::{ValueType, scalar::ScalarType},
+	},
 };
 
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
@@ -267,7 +272,7 @@ impl OperatorMetadata for SymIds {
 		},
 		OperatorColumn {
 			name: "sym",
-			type_constraint: TypeConstraint::of(ValueType::dictionary_id_bare(ValueType::Utf8)),
+			type_constraint: TypeConstraint::of(ValueType::DictionaryId(ScalarType::Utf8)),
 			description: "the symbol as its dictionary entry id",
 			dictionary_of: None,
 		},

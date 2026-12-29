@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use reifydb_testing::{assert::rows, db::TestDb, prelude::*};
-use reifydb_value::value::{Value, digest::Digest, duration::Duration, value_type::ValueType};
+use reifydb_value::value::{Value, digest::Digest, duration::Duration, value_type::scalar::ScalarType};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(30);
 const PPM: u32 = 10_000;
@@ -15,7 +15,7 @@ fn memory() -> TestDb {
 }
 
 fn bucketed(value: f64) -> Value {
-	let mut one = Digest::new(ValueType::Float64, PPM).expect("the accuracy is in range");
+	let mut one = Digest::new(ScalarType::Float64, PPM).expect("the accuracy is in range");
 	one.add_value(&Value::float64(value)).expect("a float64 is a digest input");
 	one.percentile_value(1.0).expect("a one-value digest has a percentile")
 }

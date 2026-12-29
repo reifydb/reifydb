@@ -35,7 +35,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		digest::Digest,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -81,11 +81,11 @@ fn row_batch(user: &[(&str, ValueType)], rows: Vec<Vec<Value>>) -> (RowLayout, V
 }
 
 fn digest_type() -> ValueType {
-	ValueType::digest(ValueType::Float64, 10_000)
+	ValueType::digest(ScalarType::Float64, 10_000)
 }
 
 fn digest_value(values: &[f64]) -> Value {
-	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, 10_000).unwrap();
 	for value in values {
 		digest.add_value(&Value::float64(*value)).unwrap();
 	}
@@ -338,7 +338,7 @@ fn flow_join_on_a_digest_key_reports_the_batch_code_on_either_side() {
 fn flow_join_on_an_all_none_digest_key_is_an_error_like_the_batch_join() {
 	// Batch refuses the key by its type, so a digest column holding only nones must not join silently in flow.
 	let engine = TestEngine::new();
-	let ty = ValueType::digest(ValueType::Float64, 10_000);
+	let ty = ValueType::digest(ScalarType::Float64, 10_000);
 	let schema = schema(none_typed("k", ty.clone(), 1));
 	let mut operator = join(&engine, schema.clone());
 	let mut txn = engine.flow_txn().deferred();

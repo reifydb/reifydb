@@ -8,7 +8,7 @@ use reifydb_value::value::{
 	dictionary::DictionaryEntryId,
 	duration::Duration,
 	time::Time,
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType},
 };
 
 use super::*;
@@ -82,7 +82,7 @@ fn blob_renders_as_hex_constructor() {
 fn dictionary_id_value_is_rejected_since_scans_decode() {
 	let _ = ValueType::DictionaryId;
 	assert!(matches!(
-		render_value(&Value::dictionary_id(DictionaryEntryId::U8(1), TypeSpec::bare(ValueType::Utf8))),
+		render_value(&Value::dictionary_id(DictionaryEntryId::U8(1), ScalarType::Utf8)),
 		Err(RenderError::Unsupported(_))
 	));
 }

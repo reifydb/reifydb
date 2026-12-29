@@ -19,7 +19,7 @@ use reifydb_value::{
 		digest::Digest,
 		duration::Duration,
 		identity::IdentityId,
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -46,11 +46,11 @@ fn ctx() -> FunctionContext<'static> {
 	}
 }
 
-fn digest_type(inner: ValueType) -> ValueType {
+fn digest_type(inner: ScalarType) -> ValueType {
 	ValueType::digest(inner, ACCURACY)
 }
 
-fn digest_of(inner: ValueType, values: impl IntoIterator<Item = Value>) -> Digest {
+fn digest_of(inner: ScalarType, values: impl IntoIterator<Item = Value>) -> Digest {
 	let mut digest = Digest::new(inner, ACCURACY).unwrap();
 	for value in values {
 		digest.add_value(&value).unwrap();
@@ -59,21 +59,21 @@ fn digest_of(inner: ValueType, values: impl IntoIterator<Item = Value>) -> Diges
 }
 
 fn float_digest(values: impl IntoIterator<Item = f64>) -> Digest {
-	digest_of(ValueType::Float64, values.into_iter().map(Value::float64))
+	digest_of(ScalarType::Float64, values.into_iter().map(Value::float64))
 }
 
 fn duration_digest(millis: impl IntoIterator<Item = i64>) -> Digest {
 	digest_of(
-		ValueType::Duration,
+		ScalarType::Duration,
 		millis.into_iter().map(|ms| Value::Duration(Duration::from_milliseconds(ms).unwrap())),
 	)
 }
 
-fn digest_values(inner: ValueType, rows: &[Option<Digest>]) -> Vec<Value> {
+fn digest_values(inner: ScalarType, rows: &[Option<Digest>]) -> Vec<Value> {
 	rows.iter()
 		.map(|row| match row {
 			Some(digest) => Value::Digest(Box::new(digest.clone())),
-			None => Value::none_of(digest_type(inner.clone())),
+			None => Value::none_of(digest_type(inner)),
 		})
 		.collect()
 }
@@ -124,7 +124,7 @@ fn any_p_per_row_equals_the_digest_oracle_for_a_float64_digest() {
 		.collect();
 
 	let out = call(vec![
-		digest_values(ValueType::Float64, &digests),
+		digest_values(ScalarType::Float64, &digests),
 		ps.iter().map(|p| Value::float64(*p)).collect(),
 	])
 	.unwrap();
@@ -156,7 +156,7 @@ fn any_p_per_row_equals_the_digest_oracle_for_a_duration_digest_and_returns_dura
 		.collect();
 
 	let out = call(vec![
-		digest_values(ValueType::Duration, &digests),
+		digest_values(ScalarType::Duration, &digests),
 		ps.iter().map(|p| Value::float64(*p)).collect(),
 	])
 	.unwrap();
@@ -176,7 +176,7 @@ fn an_integer_p_column_is_read_as_a_number() {
 	let digests = vec![Some(digest.clone()), Some(digest.clone())];
 
 	let out =
-		call(vec![digest_values(ValueType::Float64, &digests), vec![Value::Int8(0), Value::Int8(1)]]).unwrap();
+		call(vec![digest_values(ScalarType::Float64, &digests), vec![Value::Int8(0), Value::Int8(1)]]).unwrap();
 
 	assert_eq!(out[0], digest.percentile_value(0.0).unwrap());
 	assert_eq!(out[1], digest.percentile_value(1.0).unwrap());
@@ -188,13 +188,13 @@ fn p_outside_zero_to_one_is_an_error_not_a_clamp() {
 	let digests = vec![Some(float_digest([1.0, 2.0])), Some(float_digest([1.0, 2.0]))];
 	for bad in [1.5, -0.01, f64::INFINITY] {
 		let err = call(vec![
-			digest_values(ValueType::Float64, &digests),
+			digest_values(ScalarType::Float64, &digests),
 			vec![Value::float64(0.5), Value::float64(bad)],
 		])
 		.unwrap_err();
 		assert_eq!(reason(err), "p must be between 0 and 1", "p {bad}");
 	}
-	let err = call(vec![digest_values(ValueType::Float64, &digests[..1]), vec![Value::Int8(2)]]).unwrap_err();
+	let err = call(vec![digest_values(ScalarType::Float64, &digests[..1]), vec![Value::Int8(2)]]).unwrap_err();
 	assert_eq!(reason(err), "p must be between 0 and 1");
 }
 
@@ -206,7 +206,7 @@ fn a_none_digest_or_a_none_p_gives_none_for_that_row_only() {
 	let ps =
 		vec![Value::float64(0.5), Value::float64(0.5), Value::none_of(ValueType::Float64), Value::float64(1.0)];
 
-	let out = call(vec![digest_values(ValueType::Duration, &digests), ps]).unwrap();
+	let out = call(vec![digest_values(ScalarType::Duration, &digests), ps]).unwrap();
 
 	assert_eq!(out.len(), 4);
 	assert_eq!(out[0], digest.percentile_value(0.5).unwrap());
@@ -224,7 +224,7 @@ fn a_none_p_that_is_out_of_range_underneath_is_not_checked() {
 	let digest = float_digest([1.0, 2.0]);
 
 	let out = call(vec![
-		digest_values(ValueType::Float64, &[Some(digest)]),
+		digest_values(ScalarType::Float64, &[Some(digest)]),
 		vec![Value::none_of(ValueType::Float64)],
 	])
 	.unwrap();
@@ -237,7 +237,8 @@ fn an_untyped_none_p_gives_a_none_column_typed_by_the_digest() {
 	// A literal none p carries no type, so the output type must still come from the digest.
 	let digests = vec![Some(duration_digest([1, 2])), Some(duration_digest([3]))];
 
-	let out = call(vec![digest_values(ValueType::Duration, &digests), vec![Value::none(), Value::none()]]).unwrap();
+	let out =
+		call(vec![digest_values(ScalarType::Duration, &digests), vec![Value::none(), Value::none()]]).unwrap();
 
 	assert_eq!(out.len(), 2);
 	assert!(is_none(&out[0]) && is_none(&out[1]));
@@ -251,7 +252,7 @@ fn an_empty_digest_gives_a_none_typed_like_a_filled_one() {
 	let digests = vec![Some(duration_digest([])), Some(duration_digest([40]))];
 
 	let out = call(vec![
-		digest_values(ValueType::Duration, &digests),
+		digest_values(ScalarType::Duration, &digests),
 		vec![Value::float64(0.5), Value::float64(0.5)],
 	])
 	.unwrap();
@@ -281,7 +282,7 @@ fn an_accuracy_argument_next_to_a_digest_input_is_an_error() {
 	// The digest type already fixes the accuracy, so a second one could only disagree with it.
 	let digests = vec![Some(float_digest([1.0]))];
 	let err = call(vec![
-		digest_values(ValueType::Float64, &digests),
+		digest_values(ScalarType::Float64, &digests),
 		vec![Value::float64(0.5)],
 		vec![Value::float64(0.01)],
 	])
@@ -292,7 +293,7 @@ fn an_accuracy_argument_next_to_a_digest_input_is_an_error() {
 #[test]
 fn a_non_numeric_p_and_a_wrong_arity_are_errors() {
 	let digests = vec![Some(float_digest([1.0]))];
-	let err = call(vec![digest_values(ValueType::Float64, &digests), vec![Value::Utf8("half".to_string())]])
+	let err = call(vec![digest_values(ScalarType::Float64, &digests), vec![Value::Utf8("half".to_string())]])
 		.unwrap_err();
 	assert!(
 		matches!(
@@ -323,12 +324,12 @@ fn a_non_numeric_p_and_a_wrong_arity_are_errors() {
 #[test]
 fn return_type_is_duration_only_for_a_duration_digest() {
 	let f = ApproxPercentile::new();
-	assert_eq!(f.return_type(&[digest_type(ValueType::Duration), ValueType::Float64]), ValueType::Duration);
+	assert_eq!(f.return_type(&[digest_type(ScalarType::Duration), ValueType::Float64]), ValueType::Duration);
 	assert_eq!(
-		f.return_type_of(&[TypeSpec::optional(digest_type(ValueType::Duration))]).value_type,
+		f.return_type_of(&[TypeSpec::optional(digest_type(ScalarType::Duration))]).value_type,
 		ValueType::Duration
 	);
-	assert_eq!(f.return_type(&[digest_type(ValueType::Int32), ValueType::Float64]), ValueType::Float64);
+	assert_eq!(f.return_type(&[digest_type(ScalarType::Int32), ValueType::Float64]), ValueType::Float64);
 }
 
 #[test]

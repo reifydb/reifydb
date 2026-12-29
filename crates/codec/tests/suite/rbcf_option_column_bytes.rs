@@ -18,7 +18,7 @@ use reifydb_value::value::{
 	Value,
 	dictionary::DictionaryEntryId,
 	digest::Digest,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	value_type::{ValueType, field::FieldType, scalar::ScalarType},
 };
 use smallvec::{SmallVec, smallvec};
 
@@ -115,7 +115,7 @@ fn utf8(values: &[&str]) -> Column {
 }
 
 fn float_digest(values: &[f64]) -> Digest {
-	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, 10_000).unwrap();
 	for value in values {
 		digest.add_value(&Value::float64(*value)).unwrap();
 	}
@@ -171,10 +171,10 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, (FieldType, Vec<Value>))> {
 			EncodeOptions::none(),
 			option(
 				(
-					ValueType::digest(ValueType::Float64, 10_000),
+					ValueType::digest(ScalarType::Float64, 10_000),
 					vec![
 						Value::Digest(Box::new(float_digest(&[1.0, 2.5]))),
-						Value::none_of(ValueType::digest(ValueType::Float64, 10_000)),
+						Value::none_of(ValueType::digest(ScalarType::Float64, 10_000)),
 						Value::Digest(Box::new(float_digest(&[-4.0]))),
 					],
 				),
@@ -186,20 +186,11 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, (FieldType, Vec<Value>))> {
 			EncodeOptions::none(),
 			option(
 				(
-					ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+					ValueType::DictionaryId(ScalarType::Utf8),
 					vec![
-						Value::dictionary_id(
-							DictionaryEntryId::U8(3),
-							TypeSpec::bare(ValueType::Utf8),
-						),
-						Value::dictionary_id(
-							DictionaryEntryId::U8(0),
-							TypeSpec::bare(ValueType::Utf8),
-						),
-						Value::dictionary_id(
-							DictionaryEntryId::U8(9),
-							TypeSpec::bare(ValueType::Utf8),
-						),
+						Value::dictionary_id(DictionaryEntryId::U8(3), ScalarType::Utf8),
+						Value::dictionary_id(DictionaryEntryId::U8(0), ScalarType::Utf8),
+						Value::dictionary_id(DictionaryEntryId::U8(9), ScalarType::Utf8),
 					],
 				),
 				&[true, false, true],

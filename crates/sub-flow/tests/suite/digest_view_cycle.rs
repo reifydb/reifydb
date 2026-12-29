@@ -154,7 +154,7 @@ fn keyed(frames: &[Frame], keys: &[&str], values: &[&str]) -> Vec<(Vec<String>, 
 fn canonical(value: &Value) -> Option<Canonical> {
 	match value {
 		Value::Digest(digest) => {
-			Some((digest.inner().clone(), digest.accuracy(), digest.count(), digest.encode()))
+			Some((digest.inner().value_type(), digest.accuracy(), digest.count(), digest.encode()))
 		}
 		Value::None {
 			..

@@ -18,7 +18,7 @@ use reifydb_value::{
 		dictionary::DictionaryId,
 		temporal::parse::{date::parse_date, datetime::parse_datetime},
 		uuid::parse::parse_uuid4,
-		value_type::type_spec::TypeSpec,
+		value_type::scalar::ScalarType,
 	},
 };
 
@@ -265,7 +265,7 @@ fn declines_blob() {
 
 #[test]
 fn declines_dictionary_encoded_column() {
-	let mut column = col("region", ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
+	let mut column = col("region", ValueType::DictionaryId(ScalarType::Utf8));
 	column.dictionary_id = Some(DictionaryId(1));
 	let condition = eq(column_ref("region"), text("east"));
 	assert_eq!(extract_partition(&condition, &[column], &by(&["region"])), None);
@@ -475,7 +475,7 @@ fn a_value_keyed_dictionary_in_list_is_never_wrapped_with_its_dictionary() {
 #[test]
 fn a_value_keyed_column_declared_as_a_dictionary_id_parses_constants_as_the_decoded_type() {
 	// the constant must be read as the decoded type, otherwise a column typed as an id never prunes.
-	let mut column = col("pool", ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
+	let mut column = col("pool", ValueType::DictionaryId(ScalarType::Utf8));
 	column.dictionary_id = Some(DictionaryId(7));
 	let condition = eq(column_ref("pool"), text("pool-a"));
 
@@ -532,7 +532,7 @@ fn a_range_on_a_value_keyed_column_does_not_prune() {
 #[test]
 fn an_unmarked_column_declared_as_a_dictionary_id_still_reads_constants_as_the_id_type() {
 	// the marker alone may change how a constant is read, otherwise unmarked columns start to prune differently.
-	let mut column = col("pool", ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
+	let mut column = col("pool", ValueType::DictionaryId(ScalarType::Utf8));
 	column.dictionary_id = Some(DictionaryId(7));
 	let condition = eq(column_ref("pool"), text("pool-a"));
 

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use reifydb_value::value::{
 	constraint::TypeConstraint,
 	dictionary::{DictionaryEntryId, DictionaryId},
-	value_type::{interned::TypeRef, type_spec::TypeSpec},
+	value_type::scalar::ScalarType,
 };
 
 use super::*;
@@ -68,11 +68,7 @@ fn columns() -> Vec<Column> {
 		Column {
 			id: ColumnId(1),
 			name: "mint".to_string(),
-			constraint: TypeConstraint::dictionary(
-				MINTS,
-				ValueType::Uint32,
-				TypeSpec::bare(ValueType::Utf8),
-			),
+			constraint: TypeConstraint::dictionary(MINTS, ValueType::Uint32, ScalarType::Utf8),
 			properties: vec![],
 			auto_increment: false,
 			dictionary_id: Some(MINTS),
@@ -89,7 +85,7 @@ fn columns() -> Vec<Column> {
 }
 
 fn id(id: u32) -> Value {
-	DictionaryEntryId::U32(id).to_value(TypeRef::UTF8)
+	DictionaryEntryId::U32(id).to_value(ScalarType::Utf8)
 }
 
 fn by_value() -> PartitionLayout {
@@ -160,7 +156,7 @@ fn a_decoder_that_answers_fewer_values_than_ids_is_an_error() {
 fn a_none_in_a_value_column_keys_a_none_of_the_decoded_type() {
 	// none must be typed as the decoded type, otherwise writer and decoder disagree on the none bytes.
 	let mut mints = Mints::of(&[]);
-	let none = Value::none_of(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
+	let none = Value::none_of(ValueType::DictionaryId(ScalarType::Utf8));
 	let layout = by_value();
 
 	let partition = layout.partitions(&mut mints, vec![vec![none]]).unwrap().rows.remove(0);

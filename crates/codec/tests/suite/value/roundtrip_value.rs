@@ -26,7 +26,7 @@ use reifydb_value::value::{
 	ordered_f64::OrderedF64,
 	time::Time,
 	uuid::{Uuid4, Uuid7},
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 };
 
 fn sample_values() -> Vec<Value> {
@@ -74,11 +74,11 @@ fn sample_values() -> Vec<Value> {
 		Value::Any(Box::new(Value::Int32(5))),
 		Value::Any(Box::new(Value::Any(Box::new(Value::Utf8("nested".to_string()))))),
 		Value::Any(Box::new(Value::none_of(ValueType::Duration))),
-		Value::dictionary_id(DictionaryEntryId::U8(1), TypeSpec::bare(ValueType::Utf8)),
-		Value::dictionary_id(DictionaryEntryId::U16(300), TypeSpec::bare(ValueType::Utf8)),
-		Value::dictionary_id(DictionaryEntryId::U32(70_000), TypeSpec::bare(ValueType::Utf8)),
-		Value::dictionary_id(DictionaryEntryId::U64(5_000_000_000), TypeSpec::bare(ValueType::Utf8)),
-		Value::dictionary_id(DictionaryEntryId::U128(u128::MAX), TypeSpec::bare(ValueType::Utf8)),
+		Value::dictionary_id(DictionaryEntryId::U8(1), ScalarType::Utf8),
+		Value::dictionary_id(DictionaryEntryId::U16(300), ScalarType::Utf8),
+		Value::dictionary_id(DictionaryEntryId::U32(70_000), ScalarType::Utf8),
+		Value::dictionary_id(DictionaryEntryId::U64(5_000_000_000), ScalarType::Utf8),
+		Value::dictionary_id(DictionaryEntryId::U128(u128::MAX), ScalarType::Utf8),
 		Value::Type(ValueType::Duration),
 		Value::Type(ValueType::record(vec![("x".to_string(), TypeSpec::bare(ValueType::Float64))])),
 		Value::list_literal(vec![]),
@@ -153,7 +153,7 @@ fn none_inner_matrix_round_trips() {
 		ValueType::decimal(Precision::new(10), Scale::new(2)),
 		ValueType::decimal(Precision::new(76), Scale::new(0)),
 		ValueType::Any,
-		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+		ValueType::DictionaryId(ScalarType::Utf8),
 	];
 	for inner in scalar_inners {
 		let value = Value::none_of(inner.clone());

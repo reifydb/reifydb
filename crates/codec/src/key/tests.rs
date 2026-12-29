@@ -21,7 +21,7 @@ use reifydb_value::{
 		ordered_f64::OrderedF64,
 		time::Time,
 		uuid::{Uuid4, Uuid7},
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 use uuid::{Builder, Uuid};
@@ -584,8 +584,8 @@ fn directed_samples() -> Vec<(Value, ValueType)> {
 		DictionaryEntryId::U64(u64::MAX),
 		DictionaryEntryId::U128(u128::MAX),
 	] {
-		samples.push(Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8)));
-		samples.push(Value::dictionary_id(id, TypeSpec::optional(ValueType::Int64)));
+		samples.push(Value::dictionary_id(id, ScalarType::Utf8));
+		samples.push(Value::dictionary_id(id, ScalarType::Int64));
 	}
 	let mut samples: Vec<(Value, ValueType)> = samples
 		.into_iter()
@@ -600,7 +600,7 @@ fn directed_samples() -> Vec<(Value, ValueType)> {
 		ValueType::Utf8,
 		ValueType::Blob,
 		ValueType::decimal(Precision::new(10), Scale::new(2)),
-		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+		ValueType::DictionaryId(ScalarType::Utf8),
 		ValueType::list_of(ValueType::Int32),
 		ValueType::tuple(vec![TypeSpec::bare(ValueType::Int8), TypeSpec::optional(ValueType::Utf8)]),
 		ValueType::record(vec![
@@ -1122,16 +1122,16 @@ fn scalar_samples() -> Vec<Vec<Value>> {
 		vec![Value::Uuid4(uuid4(0x00)), Value::Uuid4(uuid4(0x01)), Value::Uuid4(uuid4(0xff))],
 		vec![Value::Uuid7(uuid7(0, 0x00)), Value::Uuid7(uuid7(1, 0x00)), Value::Uuid7(uuid7(1, 0xff))],
 		vec![
-			Value::dictionary_id(DictionaryEntryId::U8(0), TypeSpec::bare(ValueType::Utf8)),
-			Value::dictionary_id(DictionaryEntryId::U8(u8::MAX), TypeSpec::bare(ValueType::Utf8)),
-			Value::dictionary_id(DictionaryEntryId::U16(3), TypeSpec::bare(ValueType::Utf8)),
-			Value::dictionary_id(DictionaryEntryId::U16(u16::MAX), TypeSpec::bare(ValueType::Utf8)),
-			Value::dictionary_id(DictionaryEntryId::U32(7), TypeSpec::bare(ValueType::Utf8)),
-			Value::dictionary_id(DictionaryEntryId::U32(u32::MAX), TypeSpec::bare(ValueType::Utf8)),
-			Value::dictionary_id(DictionaryEntryId::U64(0), TypeSpec::bare(ValueType::Utf8)),
-			Value::dictionary_id(DictionaryEntryId::U64(1 << 40), TypeSpec::bare(ValueType::Utf8)),
-			Value::dictionary_id(DictionaryEntryId::U128(0), TypeSpec::bare(ValueType::Utf8)),
-			Value::dictionary_id(DictionaryEntryId::U128(u128::MAX), TypeSpec::bare(ValueType::Utf8)),
+			Value::dictionary_id(DictionaryEntryId::U8(0), ScalarType::Utf8),
+			Value::dictionary_id(DictionaryEntryId::U8(u8::MAX), ScalarType::Utf8),
+			Value::dictionary_id(DictionaryEntryId::U16(3), ScalarType::Utf8),
+			Value::dictionary_id(DictionaryEntryId::U16(u16::MAX), ScalarType::Utf8),
+			Value::dictionary_id(DictionaryEntryId::U32(7), ScalarType::Utf8),
+			Value::dictionary_id(DictionaryEntryId::U32(u32::MAX), ScalarType::Utf8),
+			Value::dictionary_id(DictionaryEntryId::U64(0), ScalarType::Utf8),
+			Value::dictionary_id(DictionaryEntryId::U64(1 << 40), ScalarType::Utf8),
+			Value::dictionary_id(DictionaryEntryId::U128(0), ScalarType::Utf8),
+			Value::dictionary_id(DictionaryEntryId::U128(u128::MAX), ScalarType::Utf8),
 		],
 		vec![
 			Value::enum_variant(EnumVariant::new("color", "")),

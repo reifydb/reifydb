@@ -653,7 +653,7 @@ mod source {
 			datetime::DateTime,
 			dictionary::{DictionaryEntryId, DictionaryId},
 			system_columns::SystemColumn,
-			value_type::{ValueType, field::FieldType, interned::TypeRef, type_spec::TypeSpec},
+			value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 		},
 	};
 
@@ -719,7 +719,7 @@ mod source {
 	fn encoded(dictionary_id: DictionaryId, entry: &DictionaryEntryId) -> (RowLayout, Vec<Row>) {
 		let at = Value::DateTime(DateTime::from_millis(1_000_000));
 		let columns = [
-			("sym", ValueType::dictionary_id_bare(ValueType::Utf8), entry.to_value(TypeRef::UTF8)),
+			("sym", ValueType::DictionaryId(ScalarType::Utf8), entry.to_value(ScalarType::Utf8)),
 			(SystemColumn::RowNumbers.name(), ValueType::Uint64, Value::Uint64(1)),
 			(SystemColumn::Time.name(), ValueType::DateTime, at),
 		]
@@ -813,10 +813,14 @@ mod source {
 			let (pre, post) = super::sole_update(&layout, &out, kind);
 			assert_eq!(
 				pre,
-				vec![before.to_value(TypeRef::UTF8)],
+				vec![before.to_value(ScalarType::Utf8)],
 				"{kind}: the retracted half must carry the id it was given, not one rebuilt from the post"
 			);
-			assert_eq!(post, vec![after.to_value(TypeRef::UTF8)], "{kind}: and so must the published half");
+			assert_eq!(
+				post,
+				vec![after.to_value(ScalarType::Utf8)],
+				"{kind}: and so must the published half"
+			);
 		}
 	}
 
@@ -886,7 +890,7 @@ mod source {
 			let removed = out.diffs.iter().find_map(|diff| diff.pre()).expect("a remove carries a pre");
 			assert_eq!(
 				values(&layout, removed),
-				vec![entry.to_value(TypeRef::UTF8)],
+				vec![entry.to_value(ScalarType::Utf8)],
 				"{kind}: a removal must name the row it was given, since a consumer retracts from it verbatim"
 			);
 		}

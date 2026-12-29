@@ -12,7 +12,7 @@ use reifydb_value::value::{
 	Value,
 	constraint::TypeConstraint,
 	dictionary::{DictionaryEntryId, DictionaryId},
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType},
 };
 
 const MINTS: DictionaryId = DictionaryId(7);
@@ -20,16 +20,16 @@ const MINTS: DictionaryId = DictionaryId(7);
 fn batch() -> LaidRows {
 	let row = TestOperatorRowBuilder::new(1)
 		.with_values(vec![
-			Value::dictionary_id(DictionaryEntryId::U32(3), TypeSpec::bare(ValueType::Utf8)),
-			Value::dictionary_id(DictionaryEntryId::U32(4), TypeSpec::bare(ValueType::Utf8)),
+			Value::dictionary_id(DictionaryEntryId::U32(3), ScalarType::Utf8),
+			Value::dictionary_id(DictionaryEntryId::U32(4), ScalarType::Utf8),
 			Value::float64(1.5),
 		])
 		.with_fields(vec![
 			RowShapeField::new(
 				"quote",
-				TypeConstraint::dictionary(MINTS, ValueType::Uint32, TypeSpec::bare(ValueType::Utf8)),
+				TypeConstraint::dictionary(MINTS, ValueType::Uint32, ScalarType::Utf8),
 			),
-			RowShapeField::of("loose", ValueType::dictionary_id_bare(ValueType::Utf8)),
+			RowShapeField::of("loose", ValueType::DictionaryId(ScalarType::Utf8)),
 			RowShapeField::of("price", ValueType::Float64),
 		])
 		.build();

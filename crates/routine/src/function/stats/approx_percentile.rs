@@ -7,7 +7,7 @@ use reifydb_routine_abi::{
 use reifydb_value::value::{
 	Value,
 	digest::DigestError,
-	value_type::{ValueType, input_types::InputTypes, type_spec::TypeSpec},
+	value_type::{ValueType, input_types::InputTypes, scalar::ScalarType, type_spec::TypeSpec},
 };
 
 pub struct ApproxPercentile {
@@ -33,7 +33,7 @@ fn output_type(input: &ValueType) -> ValueType {
 		ValueType::Digest {
 			inner,
 			..
-		} if inner.spec().value_type == ValueType::Duration => ValueType::Duration,
+		} if *inner == Some(ScalarType::Duration) => ValueType::Duration,
 		_ => ValueType::Float64,
 	}
 }

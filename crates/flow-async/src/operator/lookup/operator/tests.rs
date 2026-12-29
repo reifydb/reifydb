@@ -57,7 +57,7 @@ use reifydb_value::{
 		identity::IdentityId,
 		partition::Partition,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -751,18 +751,14 @@ fn id_rows(dictionary: DictionaryId, id: DictionaryEntryId, number: u64, at: Dat
 			"lk".to_string(),
 			FieldType {
 				dictionary_id: Some(dictionary),
-				..typed(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))
+				..typed(ValueType::DictionaryId(ScalarType::Utf8))
 			},
 		),
 		(SystemColumn::RowNumbers.name().to_string(), typed(ValueType::Uint64)),
 		(SystemColumn::Time.name().to_string(), typed(ValueType::DateTime)),
 	])
 	.unwrap();
-	let values = vec![
-		Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8)),
-		Value::Uint64(number),
-		Value::DateTime(at),
-	];
+	let values = vec![Value::dictionary_id(id, ScalarType::Utf8), Value::Uint64(number), Value::DateTime(at)];
 	(layout, vec![Row::new(Default::default(), values.into())])
 }
 
@@ -790,7 +786,7 @@ fn a_left_key_in_the_right_dictionary_stays_an_id_and_still_finds_its_row() {
 
 	assert_eq!(
 		cell(&op, &out, "lk", 0),
-		Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8)),
+		Value::dictionary_id(id, ScalarType::Utf8),
 		"the left key must reach the output as its id"
 	);
 	assert_eq!(
@@ -836,7 +832,7 @@ fn a_left_key_in_another_dictionary_is_decoded_and_hashed_by_its_text() {
 	let keys = partitions.keys(&mut host, &mut memo, &[column], 1).unwrap();
 
 	let hashed_as_stored = PartitionLayout::of(&table.columns, &table.partition_by)
-		.partition_of_constants(&[Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8))])
+		.partition_of_constants(&[Value::dictionary_id(id, ScalarType::Utf8)])
 		.unwrap();
 	assert!(
 		!matches!(&keys[0], RowKey::Found(partition) if *partition == hashed_as_stored),

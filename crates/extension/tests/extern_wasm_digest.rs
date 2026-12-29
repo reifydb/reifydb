@@ -12,7 +12,7 @@ use reifydb_value::{
 		Value,
 		digest::Digest,
 		identity::IdentityId,
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -29,7 +29,7 @@ fn no_bind_module() -> ExternWasmModule {
 }
 
 fn digest_value() -> Value {
-	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, 10_000).unwrap();
 	for value in [1.0, 2.0, 3.0] {
 		digest.add_value(&Value::float64(value)).unwrap();
 	}

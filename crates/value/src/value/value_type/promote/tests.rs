@@ -3,7 +3,7 @@
 
 use crate::value::{
 	constraint::{precision::Precision, scale::Scale},
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType},
 };
 
 #[test]
@@ -330,7 +330,7 @@ fn test_promote_any_is_absorbing() {
 		ValueType::Uuid7,
 		ValueType::Blob,
 		ValueType::IdentityId,
-		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+		ValueType::DictionaryId(ScalarType::Utf8),
 		ValueType::DECIMAL,
 		ValueType::Any,
 	];

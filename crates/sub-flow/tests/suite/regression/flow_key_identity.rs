@@ -33,7 +33,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		digest::Digest,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -67,11 +67,11 @@ fn columns(user: &[(&str, TypeSpec)], rows: Vec<Vec<Value>>) -> (RowLayout, Vec<
 }
 
 fn digest_type() -> ValueType {
-	ValueType::digest(ValueType::Float64, 10_000)
+	ValueType::digest(ScalarType::Float64, 10_000)
 }
 
 fn digest_value(values: &[f64]) -> Value {
-	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, 10_000).unwrap();
 	for value in values {
 		digest.add_value(&Value::float64(*value)).unwrap();
 	}

@@ -23,7 +23,7 @@ use reifydb_value::{
 		sumtype::SumTypeId,
 		time::Time,
 		uuid::Uuid4,
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -110,13 +110,13 @@ pub(crate) fn stored_values() -> Vec<Value> {
 		Value::Blob(Blob::from_slice(&[0, 0xff])),
 		Value::Decimal(Decimal::from_i64(-12)),
 		Value::any(Value::Int8(3)),
-		Value::dictionary_id(DictionaryEntryId::U32(6), TypeSpec::bare(ValueType::Utf8)),
+		Value::dictionary_id(DictionaryEntryId::U32(6), ScalarType::Utf8),
 		Value::Digest(Box::new(digest())),
 	]
 }
 
 pub(crate) fn digest() -> Digest {
-	let mut digest = Digest::new(ValueType::Float64, DIGEST_ACCURACY).expect("the digest type is valid");
+	let mut digest = Digest::new(ScalarType::Float64, DIGEST_ACCURACY).expect("the digest type is valid");
 	digest.add_value(&Value::Float64(OrderedF64::zero())).expect("a float fits a float digest");
 	digest
 }
@@ -134,7 +134,7 @@ impl PortSample for TypeConstraint {
 			TypeConstraint::of(ValueType::Int32),
 			TypeConstraint::optional_of(decimal_type()),
 			TypeConstraint::with_constraint(ValueType::Utf8, Constraint::BytesMax(FieldBytes::new(16))),
-			TypeConstraint::dictionary(DictionaryId(4), ValueType::Uint16, TypeSpec::bare(ValueType::Utf8)),
+			TypeConstraint::dictionary(DictionaryId(4), ValueType::Uint16, ScalarType::Utf8),
 			TypeConstraint::sumtype(SumTypeId(5)),
 		]
 	}

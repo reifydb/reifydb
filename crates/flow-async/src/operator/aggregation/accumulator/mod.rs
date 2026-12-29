@@ -17,7 +17,7 @@ use reifydb_macro::operator_state;
 use reifydb_model::metrics::heap::HeapSize;
 use reifydb_value::{
 	reifydb_assertions,
-	value::{Value, digest::Digest, duration::Duration},
+	value::{Value, digest::Digest, duration::Duration, value_type::scalar::ScalarType},
 };
 
 use crate::operator::aggregation::{accumulator::keyed::KeyedExtremum, core::SlotRow};
@@ -103,7 +103,12 @@ impl DigestSlot {
 			(None, Value::Digest(part)) => self.merge_digest(part),
 			(Some(accuracy), value) => {
 				let digest = self.digest.get_or_insert_with(|| {
-					Digest::new(value.get_type(), accuracy).unwrap_or_else(|err| {
+					let inner = ScalarType::try_from(&value.get_type()).unwrap_or_else(|err| {
+						panic!(
+							"digest slot cannot start from {value}, which passed input checks: {err}"
+						)
+					});
+					Digest::new(inner, accuracy).unwrap_or_else(|err| {
 						panic!(
 							"digest slot cannot start from {value}, which passed input checks: {err}"
 						)

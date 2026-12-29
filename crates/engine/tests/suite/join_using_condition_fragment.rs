@@ -7,7 +7,7 @@ use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, digest::Digest, value_type::ValueType},
+	value::{Value, digest::Digest, value_type::scalar::ScalarType},
 };
 
 fn engine() -> TestEngine {
@@ -19,7 +19,7 @@ fn engine() -> TestEngine {
 }
 
 fn with_digest() -> Params {
-	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, 10_000).unwrap();
 	digest.add_value(&Value::float64(1.0)).unwrap();
 	Params::from(HashMap::from([("d".to_string(), Value::Digest(Box::new(digest)))]))
 }

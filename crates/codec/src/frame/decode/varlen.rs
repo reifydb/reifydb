@@ -61,7 +61,7 @@ pub(crate) fn decode_digest_plain(
 		}
 		let digest = Digest::decode(checked_span(data, start, end)?)
 			.map_err(|error| DecodeError::InvalidData(format!("invalid digest in row {i}: {error}")))?;
-		if *digest.inner() != inner || digest.accuracy() != accuracy {
+		if digest.inner() != inner || digest.accuracy() != accuracy {
 			return Err(DecodeError::InvalidData(format!(
 				"digest in row {i} is Digest({}, {}) but the column is Digest({inner}, {accuracy})",
 				digest.inner(),

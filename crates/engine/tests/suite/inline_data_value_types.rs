@@ -19,7 +19,7 @@ use reifydb_value::{
 		identity::IdentityId,
 		time::Time,
 		uuid::Uuid4,
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -69,7 +69,7 @@ fn assert_values_between_none_rows_keep_type(first: Value, second: Value, expect
 }
 
 fn digest_of(values: &[f64]) -> Value {
-	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, 10_000).unwrap();
 	for value in values {
 		digest.add_value(&Value::float64(*value)).unwrap();
 	}
@@ -259,7 +259,7 @@ fn uuid_column_with_an_uncastable_text_row_is_an_error_with_its_fragment() {
 #[test]
 fn digest_rows_with_different_accuracy_are_an_error_with_the_second_fragment() {
 	// Two digests of different accuracy cannot share a column, so the second must fail loud, not become none.
-	let mut other = Digest::new(ValueType::Float64, 20_000).unwrap();
+	let mut other = Digest::new(ScalarType::Float64, 20_000).unwrap();
 	other.add_value(&Value::float64(2.0)).unwrap();
 	let params = Params::from(HashMap::from([
 		("a".to_string(), digest_of(&[1.0])),

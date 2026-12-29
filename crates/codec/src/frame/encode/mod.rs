@@ -164,7 +164,11 @@ fn try_encode_with(
 			{
 				encode_digest_params(
 					&mut Writer::new(&mut extra),
-					&digest_inner.spec().value_type,
+					digest_inner.ok_or_else(|| {
+						EncodeError::UnsupportedType(
+							"a digest of an untyped input cannot be encoded".to_string(),
+						)
+					})?,
 					*accuracy,
 				)?;
 			}
@@ -190,7 +194,7 @@ fn try_encode_with(
 		enc.flags |= COL_FLAG_HAS_NONES;
 	}
 	if let ValueType::Enum(name) = base_type {
-		mark_enum(&mut enc, name.name())?;
+		mark_enum(&mut enc, name.as_str())?;
 	}
 	if matches!(
 		base_type,

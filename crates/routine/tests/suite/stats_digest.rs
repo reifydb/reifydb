@@ -10,7 +10,7 @@ use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
-	value::{Value, digest::Digest, identity::IdentityId, value_type::ValueType},
+	value::{Value, digest::Digest, identity::IdentityId, value_type::scalar::ScalarType},
 };
 
 fn ctx() -> FunctionContext<'static> {
@@ -58,7 +58,7 @@ fn merging_accumulator() -> Box<dyn Accumulator> {
 	StatsDigest::new().accumulator(&mut ctx(), &[]).unwrap().expect("stats::digest must be an aggregate")
 }
 
-fn digest(inner: ValueType, accuracy: u32, value: Value) -> Value {
+fn digest(inner: ScalarType, accuracy: u32, value: Value) -> Value {
 	let mut digest = Digest::new(inner, accuracy).unwrap();
 	digest.add_value(&value).unwrap();
 	Value::Digest(Box::new(digest))
@@ -73,8 +73,8 @@ fn merging_digests_with_different_accuracy_fails() {
 	// One output column can never hold two digest types, so the second accuracy must be refused by name.
 	let mut accumulator = merging_accumulator();
 
-	merge(&mut accumulator, digest(ValueType::Float64, 10_000, Value::float64(1.0))).unwrap();
-	let err = merge(&mut accumulator, digest(ValueType::Float64, 50_000, Value::float64(2.0))).unwrap_err();
+	merge(&mut accumulator, digest(ScalarType::Float64, 10_000, Value::float64(1.0))).unwrap();
+	let err = merge(&mut accumulator, digest(ScalarType::Float64, 50_000, Value::float64(2.0))).unwrap_err();
 
 	assert_eq!(err.0.code, "AGGREGATE_017", "got: {err:?}");
 	assert_eq!(err.0.message, "cannot merge Digest(Float64, 0.01) with Digest(Float64, 0.05)");
@@ -85,8 +85,8 @@ fn merging_digests_with_different_input_types_fails() {
 	// An int32 digest and a float64 digest must not merge, or the output column would hold two digest types.
 	let mut accumulator = merging_accumulator();
 
-	merge(&mut accumulator, digest(ValueType::Int32, 10_000, Value::Int32(1))).unwrap();
-	let err = merge(&mut accumulator, digest(ValueType::Float64, 10_000, Value::float64(2.0))).unwrap_err();
+	merge(&mut accumulator, digest(ScalarType::Int32, 10_000, Value::Int32(1))).unwrap();
+	let err = merge(&mut accumulator, digest(ScalarType::Float64, 10_000, Value::float64(2.0))).unwrap_err();
 
 	assert_eq!(err.0.code, "AGGREGATE_017", "got: {err:?}");
 	assert_eq!(err.0.message, "cannot merge Digest(Int32, 0.01) with Digest(Float64, 0.01)");

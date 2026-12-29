@@ -12,7 +12,7 @@ use reifydb_value::{
 		Value,
 		digest::Digest,
 		duration::Duration,
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -159,7 +159,7 @@ fn duration_values(group: Option<i32>) -> Vec<Value> {
 		.collect()
 }
 
-fn oracle(inner: ValueType, accuracy: u32, values: &[Value]) -> Option<Digest> {
+fn oracle(inner: ScalarType, accuracy: u32, values: &[Value]) -> Option<Digest> {
 	if values.is_empty() {
 		return None;
 	}
@@ -215,7 +215,7 @@ fn by_group(frames: &[Frame], name: &str) -> BTreeMap<i32, Value> {
 		.collect()
 }
 
-fn assert_groups_match_oracle(rql: &str, inner: ValueType, values: fn(Option<i32>) -> Vec<Value>) {
+fn assert_groups_match_oracle(rql: &str, inner: ScalarType, values: fn(Option<i32>) -> Vec<Value>) {
 	let t = engine();
 	let frames = query(&t, rql).unwrap();
 
@@ -223,7 +223,7 @@ fn assert_groups_match_oracle(rql: &str, inner: ValueType, values: fn(Option<i32
 	let reads = by_group(&frames, "p");
 	assert_eq!(digests.keys().copied().collect::<Vec<_>>(), vec![1, 2, 3], "every group must come back");
 	for (group, digest) in &digests {
-		match oracle(inner.clone(), 10_000, &values(Some(*group))) {
+		match oracle(inner, 10_000, &values(Some(*group))) {
 			Some(expected) => {
 				assert_eq!(reads[group], expected.percentile_value(0.99).unwrap(), "group {group} p99");
 				assert_eq!(digest, &Value::Digest(Box::new(expected)), "group {group} digest");
@@ -249,7 +249,7 @@ fn a_digest_without_by_equals_the_oracle_and_renders_its_count() {
 
 	let frames = query(&t, "FROM test::t | aggregate { d: stats::digest(f, 0.01) }").unwrap();
 
-	let expected = oracle(ValueType::Float64, 10_000, &float_values(None)).unwrap();
+	let expected = oracle(ScalarType::Float64, 10_000, &float_values(None)).unwrap();
 	assert_eq!(column_values(&frames, "d"), vec![Value::Digest(Box::new(expected))]);
 	assert!(frames[0].to_string().contains("digest(n: 6)"), "rendered:\n{}", frames[0]);
 }
@@ -259,7 +259,7 @@ fn float64_digests_by_group_read_like_the_oracle() {
 	// A value routed to the wrong group or a none counted as zero moves p99 or the digest away from the oracle.
 	assert_groups_match_oracle(
 		"FROM test::t | aggregate { d: stats::digest(f, 0.01) } by { g } | map { g, d, p: stats::approx_percentile(d, 0.99) }",
-		ValueType::Float64,
+		ScalarType::Float64,
 		float_values,
 	);
 }
@@ -269,7 +269,7 @@ fn int32_digests_by_group_read_like_the_oracle() {
 	// Negative and zero ints must land in the negative store and the zero count, not be dropped or mirrored.
 	assert_groups_match_oracle(
 		"FROM test::t | aggregate { d: stats::digest(i, 0.01) } by { g } | map { g, d, p: stats::approx_percentile(d, 0.99) }",
-		ValueType::Int32,
+		ScalarType::Int32,
 		int_values,
 	);
 }
@@ -279,7 +279,7 @@ fn duration_digests_by_group_read_back_as_duration_including_a_value_over_a_day(
 	// 25h must count as 90,000 s; a days part lost or rejected changes group 1's p99 or fails the query.
 	assert_groups_match_oracle(
 		"FROM test::t | aggregate { d: stats::digest(d, 0.01) } by { g } | map { g, d, p: stats::approx_percentile(d, 0.99) }",
-		ValueType::Duration,
+		ScalarType::Duration,
 		duration_values,
 	);
 	let t = engine();
@@ -309,7 +309,7 @@ fn merging_group_digests_equals_one_digest_built_from_every_raw_value() {
 	)
 	.unwrap();
 
-	let expected = oracle(ValueType::Float64, 10_000, &float_values(None)).unwrap();
+	let expected = oracle(ScalarType::Float64, 10_000, &float_values(None)).unwrap();
 	assert_eq!(column_values(&frames, "m"), vec![Value::Digest(Box::new(expected))]);
 }
 
@@ -342,8 +342,8 @@ fn two_accuracies_give_different_answers_that_each_match_their_own_oracle() {
 	)
 	.unwrap();
 
-	let fine = oracle(ValueType::Float64, 1_000, &float_values(None)).unwrap().percentile_value(0.5).unwrap();
-	let coarse = oracle(ValueType::Float64, 100_000, &float_values(None)).unwrap().percentile_value(0.5).unwrap();
+	let fine = oracle(ScalarType::Float64, 1_000, &float_values(None)).unwrap().percentile_value(0.5).unwrap();
+	let coarse = oracle(ScalarType::Float64, 100_000, &float_values(None)).unwrap().percentile_value(0.5).unwrap();
 	assert_ne!(fine, coarse, "the chosen values must separate the two accuracies");
 	assert_eq!(column_values(&frames, "fine"), vec![fine]);
 	assert_eq!(column_values(&frames, "coarse"), vec![coarse]);
@@ -358,7 +358,7 @@ fn an_accuracy_with_a_trailing_zero_builds_the_same_digest_type() {
 		.unwrap();
 
 	assert_eq!(column_values(&frames, "x"), column_values(&frames, "y"));
-	assert_eq!(column_type(&frames, "y"), TypeSpec::optional(ValueType::digest(ValueType::Float64, 10_000)));
+	assert_eq!(column_type(&frames, "y"), TypeSpec::optional(ValueType::digest(ScalarType::Float64, 10_000)));
 }
 
 #[test]
@@ -491,7 +491,7 @@ fn an_empty_raw_input_gives_a_digest_of_the_declared_input_type() {
 
 	assert_eq!(column_values(&frames, "d").len(), 1, "one group of none values must give one row");
 	assert!(matches!(column_values(&frames, "d")[0], Value::None { .. }), "an all-none group must give none");
-	let expected = ValueType::digest(ValueType::Duration, 50_000);
+	let expected = ValueType::digest(ScalarType::Duration, 50_000);
 	for (ty, input) in [(column_type(&frames, "d"), "an all-none group"), (column_type(&no_rows, "d"), "no rows")] {
 		assert!(
 			ty.value_type == expected,
@@ -525,7 +525,7 @@ fn a_merge_over_an_all_none_group_keeps_the_input_digest_type_and_reads_as_none(
 	let frames = query(&t, merge).unwrap();
 	let read = query(&t, &format!("{merge} | map {{ p: stats::approx_percentile(m, 0.5) }}")).unwrap();
 
-	let expected = ValueType::digest(ValueType::Int32, 20_000);
+	let expected = ValueType::digest(ScalarType::Int32, 20_000);
 	let ty = column_type(&frames, "m");
 	assert!(ty.value_type == expected, "an all-none merge must keep the input digest type, got {ty:?}");
 	assert_eq!(column_values(&frames, "m").len(), 1, "the one group must come back");
@@ -543,7 +543,7 @@ fn a_merge_after_a_filter_that_removes_every_row_keeps_the_input_digest_type() {
 	let frames = query(&t, merge).unwrap();
 	let read = query(&t, &format!("{merge} | map {{ p: stats::approx_percentile(m, 0.5) }}")).unwrap();
 
-	let expected = ValueType::digest(ValueType::Duration, 30_000);
+	let expected = ValueType::digest(ScalarType::Duration, 30_000);
 	let ty = column_type(&frames, "m");
 	assert!(ty.value_type == expected, "a merge over no rows must keep the input digest type, got {ty:?}");
 	assert!(column_values(&frames, "m").is_empty(), "a merge without by over no rows must give no row");

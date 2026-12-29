@@ -24,7 +24,7 @@ use reifydb_value::value::{
 	datetime::DateTime,
 	dictionary::DictionaryId,
 	system_columns::SystemColumn,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 };
 
 use crate::common::NoDictionaries;
@@ -274,7 +274,7 @@ fn dictionary_parent() -> RowLayout {
 	RowLayout::overlay([(
 		"sym".to_string(),
 		FieldType {
-			value_type: ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+			value_type: ValueType::DictionaryId(ScalarType::Utf8),
 			optional: false,
 			bytes_max: None,
 			dictionary_id: Some(DictionaryId(7)),
@@ -302,10 +302,7 @@ fn a_computed_use_of_a_dictionary_id_column_is_typed_through_its_decoded_type() 
 	)
 	.unwrap();
 
-	assert_eq!(
-		output_type(&operator, "sym"),
-		TypeSpec::bare(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)))
-	);
+	assert_eq!(output_type(&operator, "sym"), TypeSpec::bare(ValueType::DictionaryId(ScalarType::Utf8)));
 	assert_eq!(output_type(&operator, "lt"), TypeSpec::bare(ValueType::Bool));
 	assert_eq!(output_type(&operator, "up"), TypeSpec::bare(ValueType::Utf8));
 }

@@ -105,7 +105,7 @@ impl Aggregation {
 				let declared = Some(expr.field_type()?.value_type)
 					.filter(|value_type| *value_type != ValueType::Any);
 				if let Some(declared) = &declared
-					&& !declared.is_scalar()
+					&& !declared.is_key_type()
 				{
 					return Err(unkeyable(&expr, declared.clone()));
 				}
@@ -179,7 +179,7 @@ impl Aggregation {
 					(present, Some(_)) => present.clone(),
 					(present, None) => {
 						let ty = present.get_type();
-						if !ty.is_scalar() {
+						if !ty.is_key_type() {
 							return Err(unkeyable(expr, ty));
 						}
 						present.clone()

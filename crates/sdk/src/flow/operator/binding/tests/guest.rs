@@ -21,7 +21,7 @@ use reifydb_value::{
 		constraint::TypeConstraint,
 		datetime::DateTime,
 		dictionary::DictionaryEntryId,
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType},
 	},
 };
 
@@ -473,13 +473,11 @@ fn an_error_of_the_operator_ends_the_call_the_same_way_on_both_paths() {
 fn a_dictionary_column_reads_each_side_through_the_values_sent_for_it() {
 	// both sides hold the same id, so swapped or shared values show the wrong name
 	let id = DictionaryEntryId::U32(4);
-	let decoded = TypeSpec::bare(ValueType::Utf8);
-	let fields = || {
-		vec![RowShapeField::new("name", TypeConstraint::dictionary(NAMES, ValueType::Uint32, decoded.clone()))]
-	};
+	let decoded = ScalarType::Utf8;
+	let fields = || vec![RowShapeField::new("name", TypeConstraint::dictionary(NAMES, ValueType::Uint32, decoded))];
 	let row = || {
 		TestOperatorRowBuilder::new(1)
-			.with_values(vec![Value::dictionary_id(id, decoded.clone())])
+			.with_values(vec![Value::dictionary_id(id, decoded)])
 			.with_fields(fields())
 			.build()
 	};

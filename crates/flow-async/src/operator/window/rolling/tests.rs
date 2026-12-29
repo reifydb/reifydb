@@ -27,7 +27,11 @@ use reifydb_model::{
 };
 use reifydb_store_operator::operator_queue::map::OperatorQueue;
 use reifydb_testing::per_key;
-use reifydb_value::value::{datetime::DateTime, digest::Digest, value_type::ValueType};
+use reifydb_value::value::{
+	datetime::DateTime,
+	digest::Digest,
+	value_type::{ValueType, scalar::ScalarType},
+};
 
 use super::*;
 use crate::operator::{
@@ -332,7 +336,7 @@ fn assert_frame(kinds: &[SlotKind], output: &[Value], frame: &[Option<f64>], con
 			SlotKind::Digest {
 				..
 			} => {
-				let mut digest = Digest::new(ValueType::Float64, PPM).unwrap();
+				let mut digest = Digest::new(ScalarType::Float64, PPM).unwrap();
 				for v in &present {
 					digest.add_value(&Value::float64(*v)).unwrap();
 				}

@@ -3,7 +3,7 @@
 
 use reifydb_core::marker::{LATENCY_DIGEST_ACCURACY_PPM, ViewLatency};
 use reifydb_model::interface::catalog::id::object::ViewId;
-use reifydb_value::value::{digest::Digest, value_type::ValueType};
+use reifydb_value::value::{digest::Digest, value_type::scalar::ScalarType};
 
 use super::*;
 use crate::sampler::engine_rows::latency_measures;
@@ -24,7 +24,7 @@ fn smaps_is_read_on_the_first_tick_then_only_once_its_interval_has_passed() {
 #[test]
 fn a_digest_percentile_never_reads_above_the_exact_p100() {
 	let samples_ms = [3.1, 5.4, 9.8, 12.6, 13.0, 18.2, 27.5, 41.0, 54.133166];
-	let mut digest = Digest::new(ValueType::Duration, LATENCY_DIGEST_ACCURACY_PPM).unwrap();
+	let mut digest = Digest::new(ScalarType::Duration, LATENCY_DIGEST_ACCURACY_PPM).unwrap();
 	for ms in samples_ms {
 		digest.add_value(&Value::Duration(Duration::from_nanoseconds((ms * 1e6) as i64).unwrap())).unwrap();
 	}

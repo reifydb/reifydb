@@ -8,7 +8,11 @@ use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, digest::Digest, value_type::ValueType},
+	value::{
+		Value,
+		digest::Digest,
+		value_type::{ValueType, scalar::ScalarType},
+	},
 };
 
 fn command(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
@@ -99,7 +103,7 @@ fn a_digest_is_refused_by_a_utf8_dictionary_with_the_error_a_utf8_table_column_g
 	t.admin("CREATE NAMESPACE s");
 	t.admin("CREATE TABLE s::tu { value: utf8 }");
 	t.admin("CREATE DICTIONARY s::d FOR utf8 AS uint32");
-	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, 10_000).unwrap();
 	digest.add_value(&Value::float64(1.5)).unwrap();
 	let params = || Params::from(HashMap::from([("d".to_string(), Value::Digest(Box::new(digest.clone())))]));
 	let run = |rql: &str| t.inner().command_as(TestEngine::identity(), rql, params()).error.map(|e| e.diagnostic());

@@ -20,7 +20,7 @@ use reifydb_value::value::{
 	identity::IdentityId,
 	time::Time,
 	uuid::{Uuid4, Uuid7},
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType},
 };
 use uuid::Uuid;
 
@@ -63,7 +63,7 @@ fn one_of_each() -> Vec<Value> {
 		Value::Uuid7(Uuid7(Uuid::from_u128(7))),
 		Value::IdentityId(IdentityId(Uuid7(Uuid::from_u128(8)))),
 		Value::Decimal(Decimal::from_str("12.25").unwrap()),
-		Value::Digest(Box::new(Digest::new(ValueType::Float64, 10_000).unwrap())),
+		Value::Digest(Box::new(Digest::new(ScalarType::Float64, 10_000).unwrap())),
 		Value::Any(Box::new(Value::Int32(5))),
 	]
 }
@@ -137,7 +137,7 @@ fn writing_a_field_again_replaces_its_old_text() {
 }
 
 fn id_shape(id_type: ValueType) -> RowShape {
-	let id = TypeConstraint::dictionary(DictionaryId::from(42u64), id_type, TypeSpec::bare(ValueType::Utf8));
+	let id = TypeConstraint::dictionary(DictionaryId::from(42u64), id_type, ScalarType::Utf8);
 	RowShape::new(RowFamily::Pod, vec![RowShapeField::new("id", id), RowShapeField::of("next", ValueType::Uint8)])
 }
 
@@ -147,7 +147,7 @@ fn a_dictionary_id_takes_the_width_of_its_dictionary() {
 	for id_type in [ValueType::Uint8, ValueType::Uint16, ValueType::Uint32, ValueType::Uint64, ValueType::Uint128] {
 		let shape = id_shape(id_type);
 		let mut row = shape.allocate_pod();
-		let id = Value::dictionary_id(DictionaryEntryId::U128(200), TypeSpec::bare(ValueType::Utf8));
+		let id = Value::dictionary_id(DictionaryEntryId::U128(200), ScalarType::Utf8);
 
 		write_all(&writers(&shape), &mut row, &[id, Value::Uint8(7)]);
 
@@ -162,7 +162,7 @@ fn a_dictionary_id_too_wide_for_its_field_is_refused() {
 	// Cutting the id would store the id of another entry.
 	let shape = id_shape(ValueType::Uint8);
 	let mut row = shape.allocate_pod();
-	let id = Value::dictionary_id(DictionaryEntryId::U16(256), TypeSpec::bare(ValueType::Utf8));
+	let id = Value::dictionary_id(DictionaryEntryId::U16(256), ScalarType::Utf8);
 
 	shape.field_writer(0).write(&mut row, &id).unwrap();
 }

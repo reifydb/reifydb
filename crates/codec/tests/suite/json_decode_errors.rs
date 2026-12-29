@@ -13,7 +13,11 @@ use reifydb_codec::{
 };
 use reifydb_testing::flow::rows::normalized_columns;
 use reifydb_value::value::{
-	Value, datetime::DateTime, digest::Digest, system_columns::SystemColumn, value_type::ValueType,
+	Value,
+	datetime::DateTime,
+	digest::Digest,
+	system_columns::SystemColumn,
+	value_type::{ValueType, scalar::ScalarType},
 };
 use serde_json::{Value as JsonValue, from_str, json, to_string};
 use smallvec::{SmallVec, smallvec};
@@ -27,9 +31,9 @@ fn frame(name: &str, value_type: ValueType, value: Value) -> Frame {
 }
 
 fn digest_frame() -> Frame {
-	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, 10_000).unwrap();
 	digest.add_value(&Value::float64(1.0)).unwrap();
-	let value_type = ValueType::digest(ValueType::Float64, 10_000);
+	let value_type = ValueType::digest(ScalarType::Float64, 10_000);
 	frame("d", value_type, Value::Digest(Box::new(digest)))
 }
 

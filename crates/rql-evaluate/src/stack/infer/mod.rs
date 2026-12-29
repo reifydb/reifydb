@@ -376,7 +376,7 @@ pub(crate) fn sample_variable(typed: &Typed, samples: &mut Samples) -> Result<Op
 fn sample_of(value_type: &ValueType) -> Value {
 	match value_type {
 		ValueType::List(element) => {
-			let element = element.spec();
+			let element = &**element;
 			Value::list(vec![Value::none_of(element.value_type.clone())], element.clone())
 		}
 		other => Value::none_of(other.clone()),

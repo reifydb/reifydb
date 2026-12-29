@@ -19,7 +19,7 @@ use reifydb_value::{
 		ordered_f64::OrderedF64,
 		time::Time,
 		uuid::{Uuid4, Uuid7},
-		value_type::{ValueType, interned::TypeRef},
+		value_type::{ValueType, scalar::ScalarType},
 	},
 };
 
@@ -212,7 +212,7 @@ pub(crate) fn decode_dictionary_column(
 	encoding: Encoding,
 	row_count: usize,
 	data: &[u8],
-	decoded: TypeRef,
+	decoded: ScalarType,
 ) -> Result<Cells, DecodeError> {
 	match encoding {
 		Encoding::Plain | Encoding::BitPack => decode_dictionary_ids(data, row_count, decoded),
@@ -220,7 +220,7 @@ pub(crate) fn decode_dictionary_column(
 	}
 }
 
-fn decode_dictionary_ids(data: &[u8], row_count: usize, decoded: TypeRef) -> Result<Cells, DecodeError> {
+fn decode_dictionary_ids(data: &[u8], row_count: usize, decoded: ScalarType) -> Result<Cells, DecodeError> {
 	if row_count == 0 {
 		return Ok(Vec::new());
 	}

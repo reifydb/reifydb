@@ -22,7 +22,7 @@ use reifydb_value::value::{
 	dictionary::DictionaryId,
 	row_number::RowNumber,
 	system_columns::SystemColumn,
-	value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+	value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 };
 
 use super::{lane::*, lanes::Lanes, *};
@@ -457,8 +457,8 @@ fn lane(columns: &[(&str, TypeSpec, Option<DictionaryId>)]) -> RowLayout {
 #[test]
 fn append_lanes_must_agree_on_the_dictionary_of_every_shared_id_column() {
 	let (syms, other) = (Some(DictionaryId(1)), Some(DictionaryId(2)));
-	let ids = TypeSpec::bare(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
-	let optional_ids = TypeSpec::optional(ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)));
+	let ids = TypeSpec::bare(ValueType::DictionaryId(ScalarType::Utf8));
+	let optional_ids = TypeSpec::optional(ValueType::DictionaryId(ScalarType::Utf8));
 
 	assert!(check_lanes(&lane(&[("m", ids.clone(), syms)]), &lane(&[("m", ids.clone(), syms)])).is_ok());
 	assert!(check_lanes(&lane(&[("m", ids.clone(), syms)]), &lane(&[("m", optional_ids, syms)])).is_ok());

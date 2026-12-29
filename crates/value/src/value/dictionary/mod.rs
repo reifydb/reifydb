@@ -13,7 +13,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Visitor};
 
 use super::{
 	Value,
-	value_type::{ValueType, interned::TypeRef},
+	value_type::{ValueType, scalar::ScalarType},
 };
 use crate::{
 	error::{TypeError, ValueError},
@@ -105,7 +105,7 @@ impl DictionaryEntryId {
 		}
 	}
 
-	pub fn to_value(self, decoded: TypeRef) -> Value {
+	pub fn to_value(self, decoded: ScalarType) -> Value {
 		Value::DictionaryId(self, decoded)
 	}
 

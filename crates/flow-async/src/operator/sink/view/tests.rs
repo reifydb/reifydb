@@ -60,7 +60,7 @@ use reifydb_value::value::{
 	identity::IdentityId,
 	row_number::RowNumber,
 	system_columns::SystemColumn,
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 };
 
 use crate::{
@@ -381,7 +381,7 @@ fn named_diff(view: &View, diff: &Diff) -> (&'static str, Vec<Vec<(String, Value
 fn sym_values(v: f64, sym: u16, time: i64) -> Vec<(String, Value)> {
 	vec![
 		("v".to_string(), Value::float64(v)),
-		("sym".to_string(), Value::dictionary_id(DictionaryEntryId::U16(sym), TypeSpec::bare(ValueType::Utf8))),
+		("sym".to_string(), Value::dictionary_id(DictionaryEntryId::U16(sym), ScalarType::Utf8)),
 		(SystemColumn::RowNumbers.name().to_string(), Value::Uint64(1)),
 		(SystemColumn::Time.name().to_string(), Value::DateTime(DateTime::from_nanos(time))),
 		(SystemColumn::CommitVersion.name().to_string(), Value::none_of(ValueType::Uint64)),
@@ -446,7 +446,7 @@ fn a_non_capturing_transaction_builds_no_emitted_rows() {
 }
 
 fn sym_id(id: DictionaryEntryId) -> Value {
-	Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8))
+	Value::dictionary_id(id, ScalarType::Utf8)
 }
 
 fn id_rows(id: Value) -> (RowLayout, Vec<Row>) {
@@ -513,7 +513,7 @@ fn an_id_that_names_another_type_gets_the_type_of_the_column() {
 	let dictionary = syms_dictionary(&engine);
 	let view = sym_view_def(&dictionary);
 	let mut txn = engine.flow_txn().catalog(engine.catalog()).clock_millis(0).deferred();
-	let id = Value::dictionary_id(DictionaryEntryId::U16(3), TypeSpec::bare(ValueType::Int32));
+	let id = Value::dictionary_id(DictionaryEntryId::U16(3), ScalarType::Int32);
 	let (layout, input) = id_rows(id);
 	let rows = SinkRows::of(&input, layout.columns()[..2].iter().map(|column| column.slot).collect());
 

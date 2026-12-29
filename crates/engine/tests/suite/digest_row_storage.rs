@@ -9,7 +9,7 @@ use reifydb_value::{
 	params::Params,
 	value::{
 		Value,
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -70,7 +70,7 @@ fn column_type(frames: &[Frame], name: &str) -> TypeSpec {
 }
 
 fn digest_type() -> ValueType {
-	ValueType::digest(ValueType::Float64, 10_000)
+	ValueType::digest(ScalarType::Float64, 10_000)
 }
 
 #[test]

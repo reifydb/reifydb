@@ -6,7 +6,7 @@ use std::slice::from_ref;
 use reifydb_value::value::{
 	constraint::TypeConstraint,
 	dictionary::{DictionaryEntryId, DictionaryId},
-	value_type::interned::TypeRef,
+	value_type::scalar::ScalarType,
 };
 
 use super::*;
@@ -41,7 +41,7 @@ fn keyed(columns: &[Column], key: &[Value]) -> Partition {
 
 #[test]
 fn a_dictionary_partition_column_encodes_its_entry_id() {
-	let id = DictionaryEntryId::U32(7).to_value(TypeRef::UTF8);
+	let id = DictionaryEntryId::U32(7).to_value(ScalarType::Utf8);
 	let partition = keyed(&pool(Some(DictionaryId(1))), from_ref(&id));
 	assert_eq!(partition, partition_of_exact_values(&[id]).unwrap());
 }

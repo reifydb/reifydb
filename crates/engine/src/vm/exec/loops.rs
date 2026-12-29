@@ -38,7 +38,7 @@ impl Vm {
 					unwrapped = inner;
 				}
 				match unwrapped {
-					Value::List(items, element) => list_rows(items, element.spec().clone())?,
+					Value::List(items, element) => list_rows(items, TypeSpec::clone(element))?,
 					_ => (
 						Arc::new(RowLayout::overlay([("value".to_string(), field_type)])?),
 						Arc::new(vec![overlay_row([value])]),

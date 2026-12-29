@@ -102,7 +102,7 @@ fn keyed_by_id(col: &Column, declared: &PartitionColumn) -> bool {
 
 fn constant_type(col: &Column, declared: &PartitionColumn) -> ValueType {
 	match (declared.mode, col.constraint.get_type()) {
-		(PartitionMode::Value, ValueType::DictionaryId(decoded)) => decoded.spec().value_type.clone(),
+		(PartitionMode::Value, ValueType::DictionaryId(decoded)) => decoded.value_type(),
 		(_, stored) => stored,
 	}
 }

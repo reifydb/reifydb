@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use super::*;
-use crate::value::value_type::type_spec::TypeSpec;
+use crate::value::constraint::{precision::Precision, scale::Scale};
 
 const ACCURACIES: [u32; 3] = [1_000, 10_000, 100_000];
 
@@ -31,7 +31,7 @@ impl Rng {
 }
 
 pub fn float_digest(accuracy: u32) -> Digest {
-	Digest::new(ValueType::Float64, accuracy).unwrap()
+	Digest::new(ScalarType::Float64, accuracy).unwrap()
 }
 
 pub fn built(accuracy: u32, values: &[f64]) -> Digest {
@@ -102,38 +102,38 @@ fn new_digest_is_empty() {
 		assert_eq!(digest.bucket_count(), 0);
 		assert_eq!(digest.percentile(0.5), None);
 		assert_eq!(digest.accuracy(), accuracy);
-		assert_eq!(digest.inner(), &ValueType::Float64);
+		assert_eq!(digest.inner(), ScalarType::Float64);
 	}
 }
 
 #[test]
 fn new_rejects_accuracy_outside_range() {
 	for accuracy in [0, 999, 100_001, u32::MAX] {
-		assert!(matches!(Digest::new(ValueType::Float64, accuracy), Err(DigestError::AccuracyOutOfRange)));
+		assert!(matches!(Digest::new(ScalarType::Float64, accuracy), Err(DigestError::AccuracyOutOfRange)));
 	}
-	assert!(Digest::new(ValueType::Float64, 1_000).is_ok());
-	assert!(Digest::new(ValueType::Float64, 100_000).is_ok());
+	assert!(Digest::new(ScalarType::Float64, 1_000).is_ok());
+	assert!(Digest::new(ScalarType::Float64, 100_000).is_ok());
 }
 
 #[test]
 fn new_rejects_inner_types_outside_ints_floats_and_duration() {
 	let rejected = [
-		ValueType::Utf8,
-		ValueType::Bool,
-		ValueType::Date,
-		ValueType::DateTime,
-		ValueType::Time,
-		ValueType::IdentityId,
-		ValueType::Uuid4,
-		ValueType::Uuid7,
-		ValueType::Blob,
-		ValueType::DECIMAL,
-		ValueType::Any,
-		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
-		ValueType::list_of(ValueType::Float64),
+		ScalarType::Utf8,
+		ScalarType::Bool,
+		ScalarType::Date,
+		ScalarType::DateTime,
+		ScalarType::Time,
+		ScalarType::IdentityId,
+		ScalarType::Uuid4,
+		ScalarType::Uuid7,
+		ScalarType::Blob,
+		ScalarType::Decimal {
+			precision: Precision::MAX,
+			scale: Scale::new(10),
+		},
 	];
 	for inner in rejected {
-		let result = Digest::new(inner.clone(), 10_000);
+		let result = Digest::new(inner, 10_000);
 		assert!(
 			matches!(&result, Err(DigestError::UnsupportedInnerType { inner: got }) if *got == inner),
 			"{inner} must be rejected"
@@ -144,7 +144,7 @@ fn new_rejects_inner_types_outside_ints_floats_and_duration() {
 #[test]
 fn new_accepts_every_int_float_and_duration_type() {
 	for (_, inner) in INNER_TAGS {
-		assert_eq!(Digest::new(inner.clone(), 10_000).unwrap().inner(), &inner);
+		assert_eq!(Digest::new(inner, 10_000).unwrap().inner(), inner);
 	}
 	assert_eq!(INNER_TAGS.len(), 13);
 }
@@ -293,26 +293,26 @@ fn nan_input_panics_instead_of_landing_in_a_bucket() {
 #[test]
 fn add_value_converts_each_supported_type() {
 	let cases = [
-		(ValueType::Float32, Value::float32(1.5f32), 1.5),
-		(ValueType::Float64, Value::float64(-2.25), -2.25),
-		(ValueType::Float64, Value::float64(f64::INFINITY), f64::INFINITY),
-		(ValueType::Int8, Value::Int8(-7), -7.0),
-		(ValueType::Int16, Value::Int16(300), 300.0),
-		(ValueType::Int32, Value::Int32(-70_000), -70_000.0),
-		(ValueType::Int64, Value::Int64(1 << 40), (1u64 << 40) as f64),
-		(ValueType::Int128, Value::Int128(-(1i128 << 100)), -((1u128 << 100) as f64)),
-		(ValueType::Uint8, Value::Uint8(200), 200.0),
-		(ValueType::Uint16, Value::Uint16(60_000), 60_000.0),
-		(ValueType::Uint32, Value::Uint32(4_000_000_000), 4_000_000_000.0),
-		(ValueType::Uint64, Value::Uint64(u64::MAX), u64::MAX as f64),
-		(ValueType::Uint128, Value::Uint128(u128::MAX), u128::MAX as f64),
-		(ValueType::Duration, Value::Duration(Duration::from_milliseconds(1_500).unwrap()), 1.5e9),
-		(ValueType::Duration, Value::Duration(Duration::from_days(-2).unwrap()), -1.728e14),
+		(ScalarType::Float32, Value::float32(1.5f32), 1.5),
+		(ScalarType::Float64, Value::float64(-2.25), -2.25),
+		(ScalarType::Float64, Value::float64(f64::INFINITY), f64::INFINITY),
+		(ScalarType::Int8, Value::Int8(-7), -7.0),
+		(ScalarType::Int16, Value::Int16(300), 300.0),
+		(ScalarType::Int32, Value::Int32(-70_000), -70_000.0),
+		(ScalarType::Int64, Value::Int64(1 << 40), (1u64 << 40) as f64),
+		(ScalarType::Int128, Value::Int128(-(1i128 << 100)), -((1u128 << 100) as f64)),
+		(ScalarType::Uint8, Value::Uint8(200), 200.0),
+		(ScalarType::Uint16, Value::Uint16(60_000), 60_000.0),
+		(ScalarType::Uint32, Value::Uint32(4_000_000_000), 4_000_000_000.0),
+		(ScalarType::Uint64, Value::Uint64(u64::MAX), u64::MAX as f64),
+		(ScalarType::Uint128, Value::Uint128(u128::MAX), u128::MAX as f64),
+		(ScalarType::Duration, Value::Duration(Duration::from_milliseconds(1_500).unwrap()), 1.5e9),
+		(ScalarType::Duration, Value::Duration(Duration::from_days(-2).unwrap()), -1.728e14),
 	];
 	for (inner, value, expected) in cases {
-		let mut through_value = Digest::new(inner.clone(), 10_000).unwrap();
+		let mut through_value = Digest::new(inner, 10_000).unwrap();
 		through_value.add_value(&value).unwrap();
-		let mut direct = Digest::new(inner.clone(), 10_000).unwrap();
+		let mut direct = Digest::new(inner, 10_000).unwrap();
 		direct.add(expected);
 		assert_eq!(through_value, direct, "{inner} value {value:?}");
 		through_value.remove_value(&value).unwrap();
@@ -332,7 +332,7 @@ fn add_value_rejects_a_value_of_another_type() {
 	for (value, actual) in cases {
 		let added = digest.add_value(&value);
 		assert!(
-			matches!(&added, Err(DigestError::InputTypeMismatch { expected: ValueType::Float64, actual: got }) if *got == actual),
+			matches!(&added, Err(DigestError::InputTypeMismatch { expected: ScalarType::Float64, actual: got }) if *got == actual),
 			"{value:?} added as {added:?}"
 		);
 		assert!(matches!(digest.remove_value(&value), Err(DigestError::InputTypeMismatch { .. })));
@@ -341,13 +341,13 @@ fn add_value_rejects_a_value_of_another_type() {
 	assert!(matches!(
 		digest.add_value(&none),
 		Err(DigestError::NoneValue {
-			expected: ValueType::Float64
+			expected: ScalarType::Float64
 		})
 	));
 	assert!(matches!(
 		digest.remove_value(&none),
 		Err(DigestError::NoneValue {
-			expected: ValueType::Float64
+			expected: ScalarType::Float64
 		})
 	));
 	assert_eq!(digest, before);
@@ -363,7 +363,7 @@ fn duration_with_a_month_part_is_rejected() {
 		Duration::new(-1, -2, -5).unwrap(),
 		Duration::MAX,
 	];
-	let mut digest = Digest::new(ValueType::Duration, 10_000).unwrap();
+	let mut digest = Digest::new(ScalarType::Duration, 10_000).unwrap();
 	digest.add_value(&Value::Duration(Duration::from_days(30).unwrap())).unwrap();
 	let before = digest.clone();
 	for duration in rejected {
@@ -383,7 +383,7 @@ fn duration_with_a_day_part_counts_the_day_as_86400_seconds() {
 		for hours in [25, -25, 24 * 400] {
 			let duration = Duration::from_hours(hours).unwrap();
 			assert_eq!(duration.get_days(), (hours / 24) as i32, "{hours}h must carry a day part");
-			let mut digest = Digest::new(ValueType::Duration, accuracy).unwrap();
+			let mut digest = Digest::new(ScalarType::Duration, accuracy).unwrap();
 			digest.add_value(&Value::Duration(duration)).unwrap();
 			let Value::Duration(answer) = digest.percentile_value(0.5).unwrap() else {
 				panic!("duration digest must read back a duration");
@@ -409,7 +409,7 @@ fn duration_whose_nanoseconds_overflow_i64_fails() {
 		Duration::new(0, 106_751, 86_399_999_999_999).unwrap(),
 		Duration::from_days(i64::from(i32::MIN)).unwrap(),
 	];
-	let mut digest = Digest::new(ValueType::Duration, 10_000).unwrap();
+	let mut digest = Digest::new(ScalarType::Duration, 10_000).unwrap();
 	for nanos in [i64::MAX, i64::MIN] {
 		digest.add_value(&Value::Duration(Duration::from_nanoseconds(nanos).unwrap())).unwrap();
 	}
@@ -430,12 +430,12 @@ fn duration_whose_nanoseconds_overflow_i64_fails() {
 
 #[test]
 fn percentile_value_is_float64_or_duration_from_the_inner_type() {
-	let mut ints = Digest::new(ValueType::Int32, 10_000).unwrap();
+	let mut ints = Digest::new(ScalarType::Int32, 10_000).unwrap();
 	assert_eq!(ints.percentile_value(0.5).unwrap(), Value::none_of(ValueType::Float64));
 	ints.add_value(&Value::Int32(40)).unwrap();
 	assert_eq!(ints.percentile_value(0.5).unwrap(), Value::float64(ints.percentile(0.5).unwrap()));
 
-	let mut durations = Digest::new(ValueType::Duration, 10_000).unwrap();
+	let mut durations = Digest::new(ScalarType::Duration, 10_000).unwrap();
 	assert_eq!(durations.percentile_value(0.5).unwrap(), Value::none_of(ValueType::Duration));
 	for millis in 1..=100 {
 		durations.add_value(&Value::Duration(Duration::from_milliseconds(millis).unwrap())).unwrap();
@@ -451,7 +451,7 @@ fn percentile_value_is_float64_or_duration_from_the_inner_type() {
 #[test]
 fn percentile_value_saturates_a_duration_representative_past_i64() {
 	for accuracy in ACCURACIES {
-		let mut digest = Digest::new(ValueType::Duration, accuracy).unwrap();
+		let mut digest = Digest::new(ScalarType::Duration, accuracy).unwrap();
 		for nanos in [i64::MAX, i64::MIN] {
 			digest.add_value(&Value::Duration(Duration::from_nanoseconds(nanos).unwrap())).unwrap();
 		}
@@ -513,7 +513,7 @@ fn merge_and_unmerge_reject_another_accuracy_or_inner_type() {
 	let mut digest = built(10_000, &[1.0, 2.0]);
 	let before = digest.clone();
 	let other_accuracy = built(20_000, &[1.0]);
-	let other_inner = Digest::new(ValueType::Int32, 10_000).unwrap();
+	let other_inner = Digest::new(ScalarType::Int32, 10_000).unwrap();
 	for other in [&other_accuracy, &other_inner] {
 		assert!(matches!(digest.merge(other), Err(DigestError::MergeMismatch { .. })));
 		assert!(matches!(digest.unmerge(other), Err(DigestError::MergeMismatch { .. })));
@@ -529,7 +529,7 @@ fn merge_and_unmerge_reject_another_accuracy_or_inner_type() {
 	};
 	assert_eq!(
 		(left_inner, left_accuracy, right_inner, right_accuracy),
-		(ValueType::Float64, 10_000, ValueType::Int32, 10_000)
+		(ScalarType::Float64, 10_000, ScalarType::Int32, 10_000)
 	);
 	assert_eq!(digest, before);
 }

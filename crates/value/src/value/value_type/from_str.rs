@@ -6,8 +6,8 @@ use std::str::FromStr;
 use crate::value::{
 	constraint::{precision::Precision, scale::Scale},
 	value_type::{
-		TYPE_DEPTH_MAX, ValueType, field::FieldType, name_length::TypeNameLength, size::TypeSize,
-		type_spec::TypeSpec,
+		TYPE_DEPTH_MAX, ValueType, field::FieldType, name_length::TypeNameLength, scalar::ScalarType,
+		size::TypeSize, type_spec::TypeSpec,
 	},
 };
 
@@ -92,7 +92,7 @@ fn parse_type(s: &str, depth: u16) -> Result<ValueType, ()> {
 fn parse_composite(name: &str, args: &[&str], depth: u16) -> Result<ValueType, ()> {
 	match (name.to_uppercase().as_str(), args) {
 		("LIST", [inner]) => Ok(ValueType::list(parse_item(inner, depth)?)),
-		("DICTIONARYID" | "DICTIONARY_ID", [inner]) => Ok(ValueType::dictionary_id(parse_item(inner, depth)?)),
+		("DICTIONARYID" | "DICTIONARY_ID", [inner]) => parse_scalar(inner, depth).map(ValueType::DictionaryId),
 		("DECIMAL", [precision, scale]) => {
 			let precision = Precision::try_new(precision.parse().map_err(|_| ())?).map_err(|_| ())?;
 			let scale = Scale::try_new_with_precision(scale.parse().map_err(|_| ())?, precision)
@@ -116,10 +116,21 @@ fn parse_composite(name: &str, args: &[&str], depth: u16) -> Result<ValueType, (
 				.map(ValueType::record)
 		}
 		("DIGEST", [inner, accuracy]) => {
-			Ok(ValueType::digest(parse_type(inner, depth)?, parse_accuracy(accuracy)?))
+			let inner = match parse_type(inner, depth)? {
+				ValueType::Any => None,
+				inner => Some(ScalarType::try_from(&inner).map_err(|_| ())?),
+			};
+			Ok(ValueType::Digest {
+				inner,
+				accuracy: parse_accuracy(accuracy)?,
+			})
 		}
 		_ => Err(()),
 	}
+}
+
+fn parse_scalar(s: &str, depth: u16) -> Result<ScalarType, ()> {
+	ScalarType::try_from(&parse_type(s, depth)?).map_err(|_| ())
 }
 
 fn parse_name(name: &str) -> Result<String, ()> {

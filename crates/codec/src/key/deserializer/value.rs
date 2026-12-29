@@ -90,22 +90,22 @@ impl KeyDeserializer<'_> {
 					ValueType::List(element) => {
 						let mut items = Vec::new();
 						while self.remaining_bytes().first() != Some(&CONTAINER_END) {
-							items.push(self.read_value(&element.spec().value_type, true)?);
+							items.push(self.read_value(&element.value_type, true)?);
 						}
 						self.read_container_end()?;
 						Value::List(items, element)
 					}
 					ValueType::Tuple(elements) => {
-						let mut items = Vec::with_capacity(elements.elements().len());
-						for element in elements.elements() {
+						let mut items = Vec::with_capacity(elements.len());
+						for element in &*elements {
 							items.push(self.read_value(&element.value_type, true)?);
 						}
 						self.read_container_end()?;
 						Value::Tuple(items, elements)
 					}
 					ValueType::Record(fields) => {
-						let mut items = Vec::with_capacity(fields.fields().len());
-						for (_, field) in fields.fields() {
+						let mut items = Vec::with_capacity(fields.len());
+						for (_, field) in &*fields {
 							let name = self.read_str()?;
 							items.push((name, self.read_value(&field.value_type, true)?));
 						}
@@ -144,7 +144,7 @@ impl KeyDeserializer<'_> {
 						)));
 					}
 					ValueType::Enum(name) => {
-						Value::Enum(EnumVariant::new(name.name(), variant), name.clone())
+						Value::Enum(EnumVariant::new(name.as_str(), variant), name.clone())
 					}
 					other => {
 						return Err(key_error(format!(

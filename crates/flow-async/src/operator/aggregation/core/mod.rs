@@ -31,7 +31,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		digest::{Digest, DigestError},
 		row_number::RowNumber,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType},
 	},
 };
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -89,8 +89,20 @@ fn check_digest_input(function: &str, accuracy: Option<u32>, values: &[Value]) -
 			(Some(accuracy), value) => {
 				let digest = match &mut probe {
 					Some(digest) => digest,
-					None => probe.insert(Digest::new(value.get_type(), accuracy)
-						.map_err(|error| digest_input_error(function, error))?),
+					None => {
+						let inner =
+							ScalarType::try_from(&value.get_type()).map_err(|refused| {
+								ValueError(Box::new(flow_digest_input_rejected(
+									function,
+									format!(
+										"digest does not support {} input",
+										refused.0
+									),
+								)))
+							})?;
+						probe.insert(Digest::new(inner, accuracy)
+							.map_err(|error| digest_input_error(function, error))?)
+					}
 				};
 				digest.add_value(value).map_err(|error| digest_input_error(function, error))?;
 			}
@@ -245,7 +257,13 @@ fn declared_slot_type(
 				),
 				_,
 			) => Some(digest),
-			(Some(inner), Some(accuracy)) => Some(ValueType::digest(inner, accuracy)),
+			(Some(ValueType::Any), Some(accuracy)) => Some(ValueType::Digest {
+				inner: None,
+				accuracy,
+			}),
+			(Some(inner), Some(accuracy)) => {
+				ScalarType::try_from(&inner).ok().map(|inner| ValueType::digest(inner, accuracy))
+			}
 			_ => None,
 		},
 	})

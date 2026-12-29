@@ -8,10 +8,7 @@ use postcard::{from_bytes, to_allocvec};
 use super::*;
 use crate::value::{
 	decimal::Decimal,
-	value_type::{
-		interned::{TypeEntry, TypeRef},
-		type_spec::TypeSpec,
-	},
+	value_type::{interned::Interned, type_spec::TypeSpec},
 };
 
 const LONG: [u8; INLINE_CAP + 1] = [7u8; INLINE_CAP + 1];
@@ -105,15 +102,15 @@ fn equal_containers_of_decimals_of_different_precision_share_a_hash_key() {
 		|text: &str, precision: u8| Value::Decimal(Decimal::parse(text).unwrap().fits(precision, 1).unwrap());
 	let spec = |value: &Value| TypeSpec::bare(value.get_type());
 	let list = |item: Value| {
-		let element = TypeRef::of(TypeEntry::Spec(spec(&item)));
+		let element = Interned::of(spec(&item));
 		Value::List(vec![item], element)
 	};
 	let record = |item: Value| {
-		let fields = TypeRef::of(TypeEntry::Fields(vec![("a".to_string(), spec(&item))]));
+		let fields = Interned::of(vec![("a".to_string(), spec(&item))]);
 		Value::Record(vec![("a".to_string(), item)], fields)
 	};
 	let tuple = |item: Value| {
-		let elements = TypeRef::of(TypeEntry::Elements(vec![spec(&item)]));
+		let elements = Interned::of(vec![spec(&item)]);
 		Value::Tuple(vec![item], elements)
 	};
 	let (narrow, wide) = (decimal("1.5", 2), decimal("1.5", 20));

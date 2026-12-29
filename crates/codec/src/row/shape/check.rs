@@ -76,7 +76,7 @@ impl RowShape {
 				let digest =
 					self.untrusted_dynamic(row, index).and_then(|bytes| Digest::decode(bytes).ok());
 				digest.is_some_and(|digest| {
-					inner.spec().value_type == *digest.inner() && accuracy == digest.accuracy()
+					inner == Some(digest.inner()) && accuracy == digest.accuracy()
 				})
 			}
 			ValueType::Date => Date::from_days_since_epoch(i32::read_le(cell)).is_some(),

@@ -23,7 +23,7 @@ use reifydb_value::{
 		ordered_f64::OrderedF64,
 		time::Time,
 		uuid::{Uuid4, Uuid7},
-		value_type::{ValueType, interned::TypeRef},
+		value_type::ValueType,
 	},
 };
 
@@ -31,7 +31,9 @@ use crate::{
 	error::{DecodeError, EncodeError},
 	reader::Reader,
 	tag::{TypeTag, ValueKind},
-	typeinfo::{decode_type_children, decode_value_type, encode_type_children, encode_value_type},
+	typeinfo::{
+		decode_scalar_type, decode_type_children, decode_value_type, encode_type_children, encode_value_type,
+	},
 	writer::Writer,
 };
 
@@ -84,7 +86,7 @@ fn encode_value_body(w: &mut Writer, value: &Value) -> Result<(), EncodeError> {
 		}
 		Value::Any(inner) => encode_value_into(w, inner)?,
 		Value::DictionaryId(id, decoded) => {
-			encode_type_children(w, &ValueType::DictionaryId(decoded.clone()))?;
+			encode_type_children(w, &ValueType::DictionaryId(*decoded))?;
 			match id {
 				DictionaryEntryId::U8(v) => {
 					w.u8(1);
@@ -219,7 +221,7 @@ fn decode_value_body(r: &mut Reader) -> Result<Value, DecodeError> {
 		}
 		ValueKind::Any => Ok(Value::Any(Box::new(decode_value_from(r)?))),
 		ValueKind::DictionaryId => {
-			let decoded = decode_composite_type(r, kind)?;
+			let decoded = decode_scalar_type(r)?;
 			let width = r.u8()?;
 			let id = match width {
 				1 => DictionaryEntryId::U8(r.u8()?),
@@ -237,17 +239,23 @@ fn decode_value_body(r: &mut Reader) -> Result<Value, DecodeError> {
 		}
 		ValueKind::Type => Ok(Value::Type(decode_value_type(r)?)),
 		ValueKind::List => {
-			let element = decode_composite_type(r, kind)?;
+			let ValueType::List(element) = decode_type_children(r, TypeTag::new(kind, false))? else {
+				panic!("kind {kind:?} decoded as a type that is not a list");
+			};
 			let items = decode_value_sequence(r)?;
 			r.check_fit(Value::List(items, element))
 		}
 		ValueKind::Tuple => {
-			let elements = decode_composite_type(r, kind)?;
+			let ValueType::Tuple(elements) = decode_type_children(r, TypeTag::new(kind, false))? else {
+				panic!("kind {kind:?} decoded as a type that is not a tuple");
+			};
 			let items = decode_value_sequence(r)?;
 			r.check_fit(Value::Tuple(items, elements))
 		}
 		ValueKind::Record => {
-			let types = decode_composite_type(r, kind)?;
+			let ValueType::Record(types) = decode_type_children(r, TypeTag::new(kind, false))? else {
+				panic!("kind {kind:?} decoded as a type that is not a record");
+			};
 			let count = r.u32()?;
 			let mut fields = Vec::with_capacity((count as usize).min(r.remaining()).min(4096));
 			for _ in 0..count {
@@ -271,16 +279,6 @@ fn decode_i256(r: &mut Reader) -> Result<I256, DecodeError> {
 	let mut bytes = [0u8; 32];
 	bytes.copy_from_slice(r.take(32)?);
 	Ok(I256::from_le_bytes(bytes))
-}
-
-fn decode_composite_type(r: &mut Reader, kind: ValueKind) -> Result<TypeRef, DecodeError> {
-	match decode_type_children(r, TypeTag::new(kind, false))? {
-		ValueType::DictionaryId(inner)
-		| ValueType::List(inner)
-		| ValueType::Record(inner)
-		| ValueType::Tuple(inner) => Ok(inner),
-		other => panic!("kind {kind:?} decoded as the non-composite type {other}"),
-	}
 }
 
 fn decode_value_sequence(r: &mut Reader) -> Result<Vec<Value>, DecodeError> {

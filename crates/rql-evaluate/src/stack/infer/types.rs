@@ -127,7 +127,7 @@ pub(crate) fn column_of(typed: &Typed) -> Result<NamedType, ValueError> {
 pub(crate) fn is_record_list(field: &NamedType) -> Result<bool, ValueError> {
 	Ok(matches!(
 		&field.field_type.value_type,
-		ValueType::List(element) if matches!(element.spec().value_type, ValueType::Record(_))
+		ValueType::List(element) if matches!(element.value_type, ValueType::Record(_))
 	))
 }
 
@@ -142,7 +142,6 @@ pub(crate) fn field_of(typed: &Typed, variable: &str, name: &str) -> Result<Name
 		Typed::Column(field) if field.name == name => Some(field.clone()),
 		Typed::Column(field) => match &field.field_type.value_type {
 			ValueType::Record(fields) => fields
-				.fields()
 				.iter()
 				.find(|(key, _)| key == name)
 				.map(|(_, type_spec)| spec_field(name, type_spec.clone())),
@@ -156,7 +155,9 @@ pub(crate) fn field_of(typed: &Typed, variable: &str, name: &str) -> Result<Name
 pub(crate) fn element_of(typed: &Typed) -> Result<Typed, ValueError> {
 	match typed {
 		Typed::Column(field) => match &field.field_type.value_type {
-			ValueType::List(element) => Ok(Typed::Column(spec_field(&field.name, element.spec().clone()))),
+			ValueType::List(element) => {
+				Ok(Typed::Column(spec_field(&field.name, TypeSpec::clone(element))))
+			}
 			_ => Ok(Typed::Column(field.clone())),
 		},
 		Typed::Frame(schema) => {

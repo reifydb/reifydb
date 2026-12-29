@@ -13,7 +13,7 @@ use reifydb_value::{
 	value::{
 		Value,
 		digest::Digest,
-		value_type::{ValueType, field::FieldType},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType},
 	},
 };
 use serde_json::{Value as JsonValue, from_str};
@@ -21,7 +21,7 @@ use serde_json::{Value as JsonValue, from_str};
 const ACCURACY: u32 = 10_000;
 
 fn float_digest(values: &[f64]) -> Digest {
-	let mut digest = Digest::new(ValueType::Float64, ACCURACY).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, ACCURACY).unwrap();
 	for value in values {
 		digest.add_value(&Value::float64(*value)).unwrap();
 	}
@@ -33,7 +33,7 @@ fn hex_of(digest: &Digest) -> JsonValue {
 }
 
 fn digest_frame(rows: Vec<Option<Digest>>) -> Frame {
-	let digest_type = ValueType::digest(ValueType::Float64, ACCURACY);
+	let digest_type = ValueType::digest(ScalarType::Float64, ACCURACY);
 	let optional = rows.iter().any(Option::is_none);
 	let layout = RowLayout::overlay([(
 		"d".to_string(),

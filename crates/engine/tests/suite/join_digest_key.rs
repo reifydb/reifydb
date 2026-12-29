@@ -8,7 +8,7 @@ use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, digest::Digest, value_type::ValueType},
+	value::{Value, digest::Digest, value_type::scalar::ScalarType},
 };
 
 fn engine() -> TestEngine {
@@ -20,7 +20,7 @@ fn engine() -> TestEngine {
 }
 
 fn digest() -> Digest {
-	let mut digest = Digest::new(ValueType::Float64, 10_000).unwrap();
+	let mut digest = Digest::new(ScalarType::Float64, 10_000).unwrap();
 	for value in [1.0, 2.0, 3.0] {
 		digest.add_value(&Value::float64(value)).unwrap();
 	}

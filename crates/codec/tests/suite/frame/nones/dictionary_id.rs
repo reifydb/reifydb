@@ -4,15 +4,15 @@
 use reifydb_value::value::{
 	Value,
 	dictionary::DictionaryEntryId,
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType},
 };
 
 use crate::frame::common::{ColumnData, data};
 
 fn make(v: Vec<DictionaryEntryId>) -> ColumnData {
 	data(
-		ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
-		v.into_iter().map(|entry| Value::dictionary_id(entry, TypeSpec::bare(ValueType::Utf8))),
+		ValueType::DictionaryId(ScalarType::Utf8),
+		v.into_iter().map(|entry| Value::dictionary_id(entry, ScalarType::Utf8)),
 	)
 }
 
@@ -24,5 +24,5 @@ crate::nones_tests! {
 		DictionaryEntryId::U128(0),
 		DictionaryEntryId::U128(u16::MAX as u128),
 	],
-	inner_type: ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+	inner_type: ValueType::DictionaryId(ScalarType::Utf8),
 }

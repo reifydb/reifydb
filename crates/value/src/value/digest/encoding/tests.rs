@@ -61,24 +61,24 @@ fn canonical_bytes_are_pinned() {
 #[test]
 fn inner_type_tags_are_the_stable_type_numbers() {
 	let pinned = [
-		(ValueType::Float32, 2),
-		(ValueType::Float64, 3),
-		(ValueType::Int8, 4),
-		(ValueType::Int16, 5),
-		(ValueType::Int32, 6),
-		(ValueType::Int64, 7),
-		(ValueType::Int128, 8),
-		(ValueType::Uint8, 10),
-		(ValueType::Uint16, 11),
-		(ValueType::Uint32, 12),
-		(ValueType::Uint64, 13),
-		(ValueType::Uint128, 14),
-		(ValueType::Duration, 18),
+		(ScalarType::Float32, 2),
+		(ScalarType::Float64, 3),
+		(ScalarType::Int8, 4),
+		(ScalarType::Int16, 5),
+		(ScalarType::Int32, 6),
+		(ScalarType::Int64, 7),
+		(ScalarType::Int128, 8),
+		(ScalarType::Uint8, 10),
+		(ScalarType::Uint16, 11),
+		(ScalarType::Uint32, 12),
+		(ScalarType::Uint64, 13),
+		(ScalarType::Uint128, 14),
+		(ScalarType::Duration, 18),
 	];
 	for (inner, tag) in pinned {
-		let digest = Digest::new(inner.clone(), 10_000).unwrap();
+		let digest = Digest::new(inner, 10_000).unwrap();
 		assert_eq!(digest.encode()[1], tag, "{inner}");
-		assert_eq!(Digest::decode(&digest.encode()).unwrap().inner(), &inner);
+		assert_eq!(Digest::decode(&digest.encode()).unwrap().inner(), inner);
 	}
 }
 
@@ -110,10 +110,10 @@ fn round_trip_keeps_inner_type_accuracy_and_every_count() {
 	let mut rng = Rng::new(5);
 	for (_, inner) in INNER_TAGS {
 		for accuracy in [1_000, 12_345, 100_000] {
-			let mut digest = Digest::new(inner.clone(), accuracy).unwrap();
+			let mut digest = Digest::new(inner, accuracy).unwrap();
 			for _ in 0..500 {
 				let value = any_value(&mut rng);
-				if inner != ValueType::Duration || value.is_finite() {
+				if inner != ScalarType::Duration || value.is_finite() {
 					digest.add(value);
 				}
 			}
@@ -121,7 +121,7 @@ fn round_trip_keeps_inner_type_accuracy_and_every_count() {
 			assert_eq!(bytes[0], 1, "the version tag must be the first byte");
 			let decoded = Digest::decode(&bytes).unwrap();
 			assert_eq!(decoded, digest);
-			assert_eq!(decoded.inner(), &inner);
+			assert_eq!(decoded.inner(), inner);
 			assert_eq!(decoded.accuracy(), accuracy);
 			assert_eq!(decoded.encode(), bytes);
 		}

@@ -36,7 +36,7 @@ use reifydb_value::{
 		enum_variant::EnumVariant,
 		ordered_f64::OrderedF64,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -84,7 +84,7 @@ fn decimal_column(name: &str, precision: Precision, scale: Scale, values: Vec<De
 
 fn dictionary_column(name: &str, dictionary: u64, entries: Vec<u32>) -> Column {
 	let field = FieldType {
-		value_type: ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8)),
+		value_type: ValueType::DictionaryId(ScalarType::Utf8),
 		optional: false,
 		bytes_max: None,
 		dictionary_id: Some(DictionaryId(dictionary)),
@@ -93,7 +93,7 @@ fn dictionary_column(name: &str, dictionary: u64, entries: Vec<u32>) -> Column {
 	};
 	let values = entries
 		.into_iter()
-		.map(|entry| Value::dictionary_id(DictionaryEntryId::U32(entry), TypeSpec::bare(ValueType::Utf8)))
+		.map(|entry| Value::dictionary_id(DictionaryEntryId::U32(entry), ScalarType::Utf8))
 		.collect();
 	(name.to_string(), field, values)
 }

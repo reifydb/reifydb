@@ -12,7 +12,7 @@ use std::{collections::BTreeMap, sync::Arc};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_testing::chaos::operator::model::Model;
 use reifydb_value::value::{
-	Value, dictionary::DictionaryEntryId, row_number::RowNumber, value_type::interned::TypeRef,
+	Value, dictionary::DictionaryEntryId, row_number::RowNumber, value_type::scalar::ScalarType,
 };
 
 use crate::operators::source::workload::SourceRow;
@@ -39,7 +39,7 @@ impl SourceOracle {
 				let id = interned
 					.get(row.symbol)
 					.expect("the workload interned every symbol it emitted");
-				vec![id.to_value(TypeRef::UTF8), Value::Int64(row.value)]
+				vec![id.to_value(ScalarType::Utf8), Value::Int64(row.value)]
 			})
 			.collect();
 		rows.sort_by(|a, b| format!("{a:?}").cmp(&format!("{b:?}")));

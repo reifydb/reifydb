@@ -25,7 +25,7 @@ use reifydb_value::{
 		value_type::{
 			ValueType,
 			field::{FieldType, is_sumtype_tag_type},
-			interned::{TypeEntry, TypeRef},
+			interned::Interned,
 			type_spec::TypeSpec,
 		},
 	},
@@ -240,7 +240,7 @@ struct DefinedFunction {
 #[derive(Debug, Clone)]
 struct EnumNames {
 	name: String,
-	r#enum: TypeRef,
+	r#enum: Interned<String>,
 	variants: HashMap<u8, String>,
 }
 
@@ -420,7 +420,7 @@ impl SymbolTable {
 		Arc::make_mut(&mut self.inner).enums.insert(
 			id,
 			EnumNames {
-				r#enum: TypeRef::of(TypeEntry::Name(name.clone())),
+				r#enum: Interned::of(name.clone()),
 				name,
 				variants,
 			},

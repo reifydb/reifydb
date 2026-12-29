@@ -42,7 +42,7 @@ use reifydb_value::{
 		datetime::DateTime,
 		dictionary::{DictionaryEntryId, DictionaryId},
 		duration::Duration,
-		value_type::{ValueType, field::FieldType, type_spec::TypeSpec},
+		value_type::{ValueType, field::FieldType, scalar::ScalarType},
 	},
 };
 use reifydb_wal::lsn::Lsn;
@@ -206,11 +206,11 @@ fn utf8_dictionary(id: DictionaryId) -> Dictionary {
 }
 
 pub(crate) fn mint_id_type() -> ValueType {
-	ValueType::dictionary_id(TypeSpec::bare(ValueType::Utf8))
+	ValueType::DictionaryId(ScalarType::Utf8)
 }
 
 pub(crate) fn mint_cell(id: DictionaryEntryId) -> Value {
-	Value::dictionary_id(id, TypeSpec::bare(ValueType::Utf8))
+	Value::dictionary_id(id, ScalarType::Utf8)
 }
 
 pub(crate) fn group(id: u8) -> GroupId {

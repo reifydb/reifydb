@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use reifydb_codec::frame::Frame;
 use reifydb_model::{common::CommitVersion, interface::catalog::config::ConfigKey, metrics::heap::HeapSize};
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
-use reifydb_value::value::{Value, digest::Digest, duration::Duration, value_type::ValueType};
+use reifydb_value::value::{Value, digest::Digest, duration::Duration, value_type::scalar::ScalarType};
 
 const ROWS: &[Row] = &[
 	Row {
@@ -154,7 +154,7 @@ fn difference_values(group: Option<i32>) -> Vec<Value> {
 	ROWS.iter().filter(|row| in_group(row, group)).filter_map(|row| row.c.map(Value::Int64)).collect()
 }
 
-fn oracle(inner: ValueType, accuracy: u32, values: &[Value]) -> Option<Digest> {
+fn oracle(inner: ScalarType, accuracy: u32, values: &[Value]) -> Option<Digest> {
 	if values.is_empty() {
 		return None;
 	}
@@ -165,7 +165,7 @@ fn oracle(inner: ValueType, accuracy: u32, values: &[Value]) -> Option<Digest> {
 	Some(digest)
 }
 
-fn expected_read(inner: ValueType, accuracy: u32, values: &[Value], p: f64) -> Option<Value> {
+fn expected_read(inner: ScalarType, accuracy: u32, values: &[Value], p: f64) -> Option<Value> {
 	oracle(inner, accuracy, values).map(|digest| digest.percentile_value(p).unwrap())
 }
 
@@ -202,7 +202,7 @@ fn assert_read(actual: &Value, expected: Option<Value>, what: &str) {
 	}
 }
 
-fn assert_p50_and_p99_by_group_match_the_oracle(input: &str, inner: ValueType, values: fn(Option<i32>) -> Vec<Value>) {
+fn assert_p50_and_p99_by_group_match_the_oracle(input: &str, inner: ScalarType, values: fn(Option<i32>) -> Vec<Value>) {
 	let t = engine();
 	let frames = t.query(&format!(
 		"FROM test::t | aggregate {{ p50: stats::approx_percentile({input}, 0.5, 0.01), p99: stats::approx_percentile({input}, 0.99, 0.01) }} by {{ g }}"
@@ -215,12 +215,12 @@ fn assert_p50_and_p99_by_group_match_the_oracle(input: &str, inner: ValueType, v
 		let group_values = values(Some(group));
 		assert_read(
 			&p50[&group],
-			expected_read(inner.clone(), 10_000, &group_values, 0.5),
+			expected_read(inner, 10_000, &group_values, 0.5),
 			&format!("group {group} p50 of {input}"),
 		);
 		assert_read(
 			&p99[&group],
-			expected_read(inner.clone(), 10_000, &group_values, 0.99),
+			expected_read(inner, 10_000, &group_values, 0.99),
 			&format!("group {group} p99 of {input}"),
 		);
 	}
@@ -228,20 +228,20 @@ fn assert_p50_and_p99_by_group_match_the_oracle(input: &str, inner: ValueType, v
 	let all = t.query(&format!(
 		"FROM test::t | aggregate {{ p50: stats::approx_percentile({input}, 0.5, 0.01), p99: stats::approx_percentile({input}, 0.99, 0.01) }}"
 	));
-	assert_eq!(column_values(&all, "p50"), vec![expected_read(inner.clone(), 10_000, &values(None), 0.5).unwrap()]);
+	assert_eq!(column_values(&all, "p50"), vec![expected_read(inner, 10_000, &values(None), 0.5).unwrap()]);
 	assert_eq!(column_values(&all, "p99"), vec![expected_read(inner, 10_000, &values(None), 0.99).unwrap()]);
 }
 
 #[test]
 fn float64_percentiles_with_and_without_by_equal_the_oracle() {
 	// A row routed to the wrong group or a none counted as a value moves a read away from the oracle.
-	assert_p50_and_p99_by_group_match_the_oracle("f", ValueType::Float64, float_values);
+	assert_p50_and_p99_by_group_match_the_oracle("f", ScalarType::Float64, float_values);
 }
 
 #[test]
 fn int32_percentiles_with_and_without_by_equal_the_oracle() {
 	// Negative and zero ints must reach the digest as values, and the read must come back as float64.
-	assert_p50_and_p99_by_group_match_the_oracle("i", ValueType::Int32, int_values);
+	assert_p50_and_p99_by_group_match_the_oracle("i", ScalarType::Int32, int_values);
 	let t = engine();
 	let frames = t.query("FROM test::t | aggregate { p: stats::approx_percentile(i, 0.5, 0.01) }");
 	assert!(matches!(column_values(&frames, "p")[0], Value::Float64(_)), "an int read must be float64");
@@ -250,7 +250,7 @@ fn int32_percentiles_with_and_without_by_equal_the_oracle() {
 #[test]
 fn duration_percentiles_with_and_without_by_read_back_as_duration() {
 	// A duration read as float64 nanoseconds would lose its unit, so the oracle compare pins the type too.
-	assert_p50_and_p99_by_group_match_the_oracle("d", ValueType::Duration, duration_values);
+	assert_p50_and_p99_by_group_match_the_oracle("d", ScalarType::Duration, duration_values);
 	let t = engine();
 	let frames = t.query("FROM test::t | aggregate { p: stats::approx_percentile(d, 1, 0.01) }");
 	assert!(matches!(column_values(&frames, "p")[0], Value::Duration(_)), "a duration read must be a duration");
@@ -266,9 +266,9 @@ fn p_and_accuracy_each_change_the_answer() {
 	);
 
 	let values = float_values(Some(1));
-	let fine_p40 = expected_read(ValueType::Float64, 10_000, &values, 0.4).unwrap();
-	let fine_p60 = expected_read(ValueType::Float64, 10_000, &values, 0.6).unwrap();
-	let coarse_p40 = expected_read(ValueType::Float64, 100_000, &values, 0.4).unwrap();
+	let fine_p40 = expected_read(ScalarType::Float64, 10_000, &values, 0.4).unwrap();
+	let fine_p60 = expected_read(ScalarType::Float64, 10_000, &values, 0.6).unwrap();
+	let coarse_p40 = expected_read(ScalarType::Float64, 100_000, &values, 0.4).unwrap();
 	assert_ne!(fine_p40, fine_p60, "the chosen p values must separate the answers");
 	assert_ne!(fine_p40, coarse_p40, "the chosen accuracies must separate the answers");
 	assert_eq!(column_values(&frames, "fine_p40"), vec![fine_p40]);
@@ -291,7 +291,7 @@ fn a_percentile_over_an_expression_equals_one_over_a_column_holding_it() {
 	for group in [1, 2] {
 		assert_eq!(
 			x[&group],
-			expected_read(ValueType::Int64, 10_000, &difference_values(Some(group)), 0.9).unwrap(),
+			expected_read(ScalarType::Int64, 10_000, &difference_values(Some(group)), 0.9).unwrap(),
 			"group {group}"
 		);
 	}
@@ -311,16 +311,19 @@ fn the_merge_form_over_a_prior_aggregates_digests_equals_the_oracle() {
 	);
 
 	let all = duration_values(None);
-	assert_eq!(column_values(&merged, "p50"), vec![expected_read(ValueType::Duration, 10_000, &all, 0.5).unwrap()]);
+	assert_eq!(
+		column_values(&merged, "p50"),
+		vec![expected_read(ScalarType::Duration, 10_000, &all, 0.5).unwrap()]
+	);
 	assert_eq!(
 		column_values(&merged, "p99"),
-		vec![expected_read(ValueType::Duration, 10_000, &all, 0.99).unwrap()]
+		vec![expected_read(ScalarType::Duration, 10_000, &all, 0.99).unwrap()]
 	);
 	let p99 = by_group(&regrouped, "p99");
 	for group in [1, 2, 3] {
 		assert_read(
 			&p99[&group],
-			expected_read(ValueType::Duration, 10_000, &duration_values(Some(group)), 0.99),
+			expected_read(ScalarType::Duration, 10_000, &duration_values(Some(group)), 0.99),
 			&format!("merged group {group} p99"),
 		);
 	}
@@ -338,11 +341,11 @@ fn a_percentile_read_combines_with_other_aggregates_in_one_map_entry() {
 	let spread = by_group(&frames, "spread");
 	let count = by_group(&frames, "n");
 	let values = int_values(Some(1));
-	let high = match expected_read(ValueType::Int32, 10_000, &values, 1.0).unwrap() {
+	let high = match expected_read(ScalarType::Int32, 10_000, &values, 1.0).unwrap() {
 		Value::Float64(v) => v.value(),
 		other => panic!("expected a float64 read, got {other:?}"),
 	};
-	let low = match expected_read(ValueType::Int32, 10_000, &values, 0.0).unwrap() {
+	let low = match expected_read(ScalarType::Int32, 10_000, &values, 0.0).unwrap() {
 		Value::Float64(v) => v.value(),
 		other => panic!("expected a float64 read, got {other:?}"),
 	};
@@ -368,10 +371,13 @@ fn slot_columns_never_reach_the_output_and_never_clash_with_user_columns() {
 	assert_eq!(column_names(&frames), vec!["__aggregate0", "__aggregate1", "p50"]);
 	assert_eq!(
 		column_values(&frames, "__aggregate0"),
-		vec![expected_read(ValueType::Float64, 10_000, &tens, 0.99).unwrap()]
+		vec![expected_read(ScalarType::Float64, 10_000, &tens, 0.99).unwrap()]
 	);
 	assert_eq!(column_values(&frames, "__aggregate1"), vec![Value::float64(7.0)]);
-	assert_eq!(column_values(&frames, "p50"), vec![expected_read(ValueType::Float64, 10_000, &tens, 0.5).unwrap()]);
+	assert_eq!(
+		column_values(&frames, "p50"),
+		vec![expected_read(ScalarType::Float64, 10_000, &tens, 0.5).unwrap()]
+	);
 
 	let grouped = engine().query(
 		"FROM test::t | aggregate { p50: stats::approx_percentile(f, 0.5, 0.01), p99: stats::approx_percentile(f, 0.99, 0.01), total: math::sum(a) } by { g }",
@@ -402,7 +408,7 @@ fn set_query_memory_limit(t: &TestEngine, bytes: usize) {
 
 fn one_digest_heap_size() -> usize {
 	let values: Vec<Value> = spread_values().into_iter().map(Value::Int64).collect();
-	let digest = oracle(ValueType::Int64, 1_000, &values).unwrap();
+	let digest = oracle(ScalarType::Int64, 1_000, &values).unwrap();
 	assert_eq!(digest.bucket_count(), 4000, "every value must occupy its own bucket to make the state large");
 	digest.heap_size()
 }
@@ -410,8 +416,8 @@ fn one_digest_heap_size() -> usize {
 fn wide_reads(values: &[i64]) -> (Value, Value) {
 	let values: Vec<Value> = values.iter().copied().map(Value::Int64).collect();
 	(
-		expected_read(ValueType::Int64, 1_000, &values, 0.5).unwrap(),
-		expected_read(ValueType::Int64, 1_000, &values, 0.99).unwrap(),
+		expected_read(ScalarType::Int64, 1_000, &values, 0.5).unwrap(),
+		expected_read(ScalarType::Int64, 1_000, &values, 0.99).unwrap(),
 	)
 }
 

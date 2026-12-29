@@ -86,7 +86,7 @@ fn status_name(frames: &[Frame]) -> (Option<String>, Vec<Value>) {
 		.find(|(column, _, _)| column == "status")
 		.expect("column status");
 	let enum_name = match &value_type.value_type {
-		ValueType::Enum(name) => Some(name.name().to_string()),
+		ValueType::Enum(name) => Some(name.as_str().to_string()),
 		_ => None,
 	};
 	(enum_name, values)

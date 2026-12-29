@@ -7,7 +7,7 @@ use reifydb_value::value::{
 	datetime::DateTime,
 	dictionary::DictionaryEntryId,
 	row_number::RowNumber,
-	value_type::{ValueType, interned::TypeRef},
+	value_type::{ValueType, scalar::ScalarType},
 };
 
 use crate::{
@@ -15,7 +15,7 @@ use crate::{
 	row,
 };
 
-const MINT_IDS: ValueType = ValueType::dictionary_id_bare(ValueType::Utf8);
+const MINT_IDS: ValueType = ValueType::DictionaryId(ScalarType::Utf8);
 
 const DECLARED: &[OperatorColumn] = &[
 	OperatorColumn {
@@ -54,7 +54,7 @@ fn an_emitted_dictionary_id_and_its_none_carry_the_declared_decoded_type() {
 	.unwrap();
 	let rows = sink.finish(vec![RowNumber(1)], &[DateTime::from_millis(0)]).unwrap();
 	let values = rows[0].overlay();
-	assert_eq!(values[0], Value::DictionaryId(DictionaryEntryId::U32(3), TypeRef::UTF8));
+	assert_eq!(values[0], Value::DictionaryId(DictionaryEntryId::U32(3), ScalarType::Utf8));
 	assert_eq!(values[0].get_type(), MINT_IDS);
 	assert!(matches!(values[1], Value::None { .. }));
 	assert_eq!(values[1].get_type(), MINT_IDS);

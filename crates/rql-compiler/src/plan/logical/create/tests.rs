@@ -7,7 +7,7 @@ use reifydb_value::value::{
 	constraint::TypeConstraint,
 	dictionary::DictionaryId,
 	sumtype::SumTypeId,
-	value_type::{ValueType, type_spec::TypeSpec},
+	value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
 };
 
 use super::{catalog_partition_by, reject_unsupported_partition_columns, reject_value_mode_on_queue};
@@ -31,7 +31,8 @@ fn refused() -> Result<(), String> {
 #[test]
 fn every_unsupported_top_level_type_is_refused() {
 	// A type missing from the refused set would reach the key encoder, which must never see it.
-	for ty in [ValueType::digest(ValueType::Int32, 10_000), ValueType::Any, ValueType::enum_named("test::Status")] {
+	for ty in [ValueType::digest(ScalarType::Int32, 10_000), ValueType::Any, ValueType::enum_named("test::Status")]
+	{
 		assert_eq!(check(ty.clone(), &["c"]), refused(), "{ty}");
 	}
 }
@@ -61,7 +62,7 @@ fn a_tuple_holding_an_any_element_is_refused() {
 #[test]
 fn a_list_inside_a_tuple_holding_a_digest_is_refused() {
 	// The walk must recurse, otherwise a refused type two levels down is never seen.
-	let list = ValueType::list_of(ValueType::digest(ValueType::Float64, 10_000));
+	let list = ValueType::list_of(ValueType::digest(ScalarType::Float64, 10_000));
 	let tuple = ValueType::tuple(vec![TypeSpec::bare(list)]);
 	assert_eq!(check(tuple, &["c"]), refused());
 }
@@ -122,8 +123,8 @@ fn refusal(constraint: TypeConstraint, dictionary: bool, declared: AstPartitionC
 	(diagnostic.code, diagnostic.message)
 }
 
-fn dictionary_of(decoded: ValueType) -> TypeConstraint {
-	TypeConstraint::dictionary(MINTS, ValueType::Uint32, TypeSpec::bare(decoded))
+fn dictionary_of(decoded: ScalarType) -> TypeConstraint {
+	TypeConstraint::dictionary(MINTS, ValueType::Uint32, decoded)
 }
 
 #[test]
@@ -145,7 +146,7 @@ fn a_dictionary_form_on_a_plain_column_is_refused() {
 #[test]
 fn a_bare_dictionary_column_is_refused_and_names_both_forms() {
 	// a bare name must never pick a key on its own, the owner chose that every dictionary column says which.
-	for constraint in [TypeConstraint::of(ValueType::Utf8), dictionary_of(ValueType::Utf8)] {
+	for constraint in [TypeConstraint::of(ValueType::Utf8), dictionary_of(ScalarType::Utf8)] {
 		assert_eq!(
 			refusal(constraint, true, bare("c")),
 			(
@@ -168,17 +169,8 @@ fn both_dictionary_forms_on_a_dictionary_column_are_allowed() {
 	// both ways a dictionary column is declared must pass, otherwise a form works on tables and not on views.
 	for declared in [by_value("c"), by_id("c")] {
 		assert_eq!(check_marked(TypeConstraint::of(ValueType::Utf8), true, declared.clone()), Ok(()));
-		assert_eq!(check_marked(dictionary_of(ValueType::Utf8), true, declared), Ok(()));
+		assert_eq!(check_marked(dictionary_of(ScalarType::Utf8), true, declared), Ok(()));
 	}
-}
-
-#[test]
-fn a_value_form_checks_the_decoded_type_and_an_id_form_the_id_type() {
-	// the decoded value is what a value key encodes, so a refused type must never hide behind its id.
-	let digest = dictionary_of(ValueType::digest(ValueType::Int32, 10_000));
-	assert_eq!(check_marked(digest.clone(), true, by_value("c")), refused());
-	assert_eq!(check_marked(dictionary_of(ValueType::Any), true, by_value("c")), refused());
-	assert_eq!(check_marked(digest, true, by_id("c")), Ok(()));
 }
 
 #[test]

@@ -764,11 +764,11 @@ use std::iter::empty;
 
 use reifydb_value::value::{
 	dictionary::DictionaryId,
-	value_type::{field::FieldType, type_spec::TypeSpec},
+	value_type::{field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
 };
 
 fn mint_ids() -> ValueType {
-	ValueType::dictionary_id_bare(ValueType::Utf8)
+	ValueType::DictionaryId(ScalarType::Utf8)
 }
 
 fn dictionary_field(dictionary: DictionaryId) -> FieldType {
@@ -878,7 +878,7 @@ fn a_declared_id_that_names_a_missing_or_untagged_input_is_an_error() {
 #[test]
 fn a_declared_id_whose_decoded_type_differs_from_its_bound_dictionary_is_an_error() {
 	// Binding int64 ids to a utf8 dictionary would make every emitted id decode as the wrong type.
-	let id = TypeConstraint::of(ValueType::dictionary_id_bare(ValueType::Int64));
+	let id = TypeConstraint::of(ValueType::DictionaryId(ScalarType::Int64));
 	let declared = declared_layout([("base", &id)]).unwrap();
 	assert!(output_layout_of(parent(&[MINTS]), declared.clone(), &[]).is_err(), "the single-dictionary fallback");
 	let sources = [("base".to_string(), "in0".to_string())];
