@@ -10,9 +10,9 @@ use crate::support::{FEED, FakeDelivery, Harness, LONG_LEASE, harness, options};
 
 fn live_columns(h: &Harness) -> [Value; 4] {
 	// Read as an operator would: through RQL, so the vtable and the inspector are both on the path.
-	let frames = h.db.query("from system::subscription::durable filter { name == 'feed' }");
+	let result_sets = h.db.query("from system::subscription::durable filter { name == 'feed' }");
 	["consumer_id", "consumer_identity", "worker", "consumer_since"]
-		.map(|column| frames[0].column(column).unwrap().next().unwrap())
+		.map(|column| result_sets[0].column(column).unwrap().next().unwrap())
 }
 
 #[test]

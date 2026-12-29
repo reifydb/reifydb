@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{
 	params::Params,
@@ -19,10 +19,10 @@ fn setup() -> TestDb {
 	db
 }
 
-fn pairs(frames: &[Frame]) -> Vec<(i32, i32)> {
-	let mut pairs: Vec<(i32, i32)> = frames
+fn pairs(result_sets: &[ResultSet]) -> Vec<(i32, i32)> {
+	let mut pairs: Vec<(i32, i32)> = result_sets
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| (row.get::<i32>("id").unwrap().unwrap(), row.get::<i32>("v").unwrap().unwrap()))
 		.collect();
 	pairs.sort();
@@ -109,7 +109,7 @@ fn a_deferred_reader_resolves_a_transactional_dictionary_view() {
 		let mut syms: Vec<String> = db
 			.query("FROM ns::d")
 			.iter()
-			.flat_map(|frame| frame.rows())
+			.flat_map(|result_set| result_set.rows())
 			.map(|row| row.get::<String>("sym").unwrap().unwrap())
 			.collect();
 		syms.sort();
@@ -151,7 +151,7 @@ fn a_deferred_aggregate_over_a_transactional_view_counts_right() {
 		let mut counts: Vec<(i32, i64)> = db
 			.query("FROM ns::n")
 			.iter()
-			.flat_map(|frame| frame.rows())
+			.flat_map(|result_set| result_set.rows())
 			.map(|row| (row.get::<i32>("v").unwrap().unwrap(), row.get::<i64>("n").unwrap().unwrap()))
 			.collect();
 		counts.sort();

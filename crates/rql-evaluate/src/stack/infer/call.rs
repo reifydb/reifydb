@@ -104,7 +104,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 			);
 		}
 		if let Some(schema) = self.typer.procedure(name)? {
-			return Ok(Typed::Frame(layout_columns(&schema)));
+			return Ok(Typed::ResultSet(layout_columns(&schema)));
 		}
 		let mut operands = Vec::with_capacity(arguments.len());
 		let mut args = Vec::with_capacity(arguments.len());

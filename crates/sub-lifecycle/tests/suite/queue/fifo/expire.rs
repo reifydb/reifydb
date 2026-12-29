@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::{frame::Frame, row::pod::EncodedPodRow};
+use reifydb_codec::{result_set::ResultSet, row::pod::EncodedPodRow};
 use reifydb_core::{
 	interface::store::SingleVersionRange,
 	lifecycle::gate::{Gated, LifecycleStartupGate},
@@ -95,13 +95,13 @@ fn deduplication_count(t: &TestEngine, queue: QueueId) -> usize {
 }
 
 fn items(t: &TestEngine) -> usize {
-	t.query("FROM test::jobs").first().map(|frame: &Frame| frame.row_count()).unwrap_or(0)
+	t.query("FROM test::jobs").first().map(|result_set: &ResultSet| result_set.row_count()).unwrap_or(0)
 }
 
-fn token_of(frames: &[Frame]) -> String {
-	let frame = frames.first().expect("claim must return a frame");
-	assert_eq!(frame.row_count(), 1, "expected exactly one claimed item");
-	match row_values(&frame.layout, &frame.rows, "token")[0].clone() {
+fn token_of(result_sets: &[ResultSet]) -> String {
+	let result_set = result_sets.first().expect("claim must return a result set");
+	assert_eq!(result_set.row_count(), 1, "expected exactly one claimed item");
+	match row_values(&result_set.layout, &result_set.rows, "token")[0].clone() {
 		Value::Utf8(t) => t,
 		other => panic!("token must be Utf8, got {other:?}"),
 	}

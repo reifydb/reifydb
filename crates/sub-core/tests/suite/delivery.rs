@@ -4,7 +4,7 @@
 use std::{sync::Arc, time::Duration as StdDuration};
 
 use reifydb_codec::{
-	frame::{Frame, encode::encode_frames, options::EncodeOptions},
+	result_set::{ResultSet, encode::encode_result_sets, options::EncodeOptions, rows::Rows},
 	row::{layout::RowLayout, view::Row},
 	wire::{RawChangePayload, WireFormat as ClientWireFormat},
 };
@@ -18,7 +18,7 @@ use reifydb_runtime::{
 };
 use reifydb_sub_core::{
 	registry::{ConnectionId, EphemeralSubscriptionRegistry},
-	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, frames_of},
+	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, result_sets_of},
 };
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
 use reifydb_transaction::staged::{StagedBatch, StagedCommit};
@@ -102,9 +102,9 @@ impl WireSink for RecordingSink {
 					.map(|(id, commits)| {
 						(
 							id,
-							frames_of(id, commits)
+							result_sets_of(id, commits)
 								.iter()
-								.map(|frame| first_value(frame))
+								.map(|result_set| first_value(result_set))
 								.collect(),
 						)
 					})
@@ -126,9 +126,9 @@ impl WireSink for RecordingSink {
 	}
 }
 
-fn first_value(frame: &Frame) -> i64 {
-	let column = frame.layout.user_columns().next().expect("one column");
-	match frame.rows[0].value(column.slot) {
+fn first_value(result_set: &ResultSet) -> i64 {
+	let column = result_set.layout.user_columns().next().expect("one column");
+	match result_set.rows[0].value(column.slot) {
 		Value::Int64(value) => value,
 		other => panic!("expected Int64, got {other:?}"),
 	}
@@ -155,11 +155,11 @@ fn staged(value: i64) -> (Arc<RowLayout>, Vec<Row>) {
 	(Arc::new(layout), rows)
 }
 
-fn frame(value: i64) -> Frame {
+fn result_set(value: i64) -> ResultSet {
 	let (layout, rows) = row(value);
-	Frame {
+	ResultSet {
 		layout: Arc::new(layout),
-		rows,
+		rows: Rows::new(rows),
 		op: None,
 	}
 	.with_op(ChangeOp::Insert)
@@ -235,7 +235,8 @@ fn ids(call: &Call) -> Vec<u64> {
 
 #[test]
 fn one_flush_sends_one_envelope_per_connection() {
-	// One envelope per subscription multiplies frames; one envelope across connections leaks rows between sockets.
+	// One envelope per subscription multiplies result sets; one envelope across connections leaks rows between
+	// sockets.
 	let f = Fixture::new();
 	let (a, b) = (RecordingSink::new(), RecordingSink::new());
 	let (conn_a, conn_b) = (f.connection(), f.connection());
@@ -317,7 +318,7 @@ fn a_remote_change_waits_for_the_flush() {
 	let f = Fixture::new();
 	let sink = RecordingSink::new();
 	f.registry.ephemeral_subscribe_remote(EphemeralSubscriptionId(9), f.connection(), sink.clone(), ());
-	let payload = RawChangePayload::Rbcf(encode_frames(&[frame(5)], &EncodeOptions::fast()).unwrap());
+	let payload = RawChangePayload::Rbcf(encode_result_sets(&[result_set(5)], &EncodeOptions::fast()).unwrap());
 
 	assert!(f.registry.push_payload(EphemeralSubscriptionId(9), payload));
 	assert!(sink.calls().is_empty(), "push must queue, not send");
@@ -411,7 +412,7 @@ fn a_closed_remote_ephemeral_subscription_sends_its_pending_changes_first() {
 	let f = Fixture::new();
 	let sink = RecordingSink::new();
 	f.registry.ephemeral_subscribe_remote(EphemeralSubscriptionId(9), f.connection(), sink.clone(), ());
-	assert!(f.registry.push_frames(EphemeralSubscriptionId(9), vec![frame(1), frame(2)]));
+	assert!(f.registry.push_result_sets(EphemeralSubscriptionId(9), vec![result_set(1), result_set(2)]));
 
 	assert!(f.registry.close(EphemeralSubscriptionId(9)));
 
@@ -423,7 +424,7 @@ fn a_closed_remote_ephemeral_subscription_sends_its_pending_changes_first() {
 		]
 	);
 	assert!(
-		!f.registry.push_frames(EphemeralSubscriptionId(9), vec![frame(3)]),
+		!f.registry.push_result_sets(EphemeralSubscriptionId(9), vec![result_set(3)]),
 		"a closed subscription must refuse more"
 	);
 }

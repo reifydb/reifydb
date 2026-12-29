@@ -4,7 +4,7 @@
 use std::{collections::HashMap, iter::from_fn, sync::Arc};
 
 use reifydb_codec::{
-	frame::{Frame, encode::encode_frames, options::EncodeOptions},
+	result_set::{ResultSet, encode::encode_result_sets, options::EncodeOptions, rows::Rows},
 	row::layout::rows_layout,
 };
 use reifydb_testing_core::rows::{layout_of, rows_of};
@@ -29,18 +29,18 @@ use crate::{
 	},
 };
 
-fn update_frame(id: i32) -> Frame {
-	int32_frame("id", id).with_op(ChangeOp::Update)
+fn update_result_set(id: i32) -> ResultSet {
+	int32_result_set("id", id).with_op(ChangeOp::Update)
 }
 
-fn rbcf(frames: &[Frame]) -> Vec<u8> {
-	encode_frames(frames, &EncodeOptions::default()).unwrap()
+fn rbcf(result_sets: &[ResultSet]) -> Vec<u8> {
+	encode_result_sets(result_sets, &EncodeOptions::default()).unwrap()
 }
 
 #[test]
 fn corrupt_rbcf_reaches_the_subscriber_as_a_decode_error() {
 	// A payload that fails to decode must surface its error, never pass as an empty change.
-	let mut bytes = rbcf(&[update_frame(7)]);
+	let mut bytes = rbcf(&[update_result_set(7)]);
 	bytes.truncate(bytes.len() / 2);
 
 	let change = change_from_rbcf(&bytes);
@@ -52,12 +52,12 @@ fn corrupt_rbcf_reaches_the_subscriber_as_a_decode_error() {
 #[test]
 fn valid_rbcf_decodes_to_its_changes_with_no_error() {
 	// A clean payload must keep its rows and op, otherwise the error path swallowed a good change.
-	let change = change_from_rbcf(&rbcf(&[update_frame(7)]));
+	let change = change_from_rbcf(&rbcf(&[update_result_set(7)]));
 
 	assert_eq!(change.decode_error, None);
 	assert_eq!(change.changes.len(), 1);
 	assert_eq!(change.changes[0].kind, ChangeKind::Update);
-	let id = frame_column(&change.changes[0].frame, "id")
+	let id = result_set_column(&change.changes[0].result_set, "id")
 		.expect("the id column reads")
 		.expect("the id column decodes");
 	assert_eq!(id[0].clone(), Value::Int32(7));
@@ -84,7 +84,7 @@ fn a_change_event_splits_into_one_payload_per_listed_ephemeral_subscription() {
 			},
 		),
 	]);
-	let bytes = rbcf(&[update_frame(7)]);
+	let bytes = rbcf(&[update_result_set(7)]);
 
 	route_change_event(
 		ChangeEvent {
@@ -168,20 +168,20 @@ fn an_undecodable_close_reason_is_reported_and_never_dropped() {
 	assert!(received[1].is_some(), "a reason that does not decode must still end the handle with an error");
 }
 
-fn int32_frame(name: &str, value: i32) -> Frame {
+fn int32_result_set(name: &str, value: i32) -> ResultSet {
 	let layout = layout_of(&[(name, TypeSpec::bare(ValueType::Int32))]);
 	let rows = rows_of(&layout, vec![vec![(name, Value::Int32(value))]]);
-	Frame {
+	ResultSet {
 		layout: Arc::new(layout),
-		rows,
+		rows: Rows::new(rows),
 		op: None,
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
-	let layout = rows_layout(&frame.layout, &frame.rows)?;
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&result_set.layout, &result_set.rows)?;
 	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
 		return Ok(None);
 	};
-	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
+	Ok(Some(result_set.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

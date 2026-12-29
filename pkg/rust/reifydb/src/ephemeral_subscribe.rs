@@ -3,7 +3,7 @@
 
 use std::{mem, sync::Arc};
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::{
 	error::diagnostic::ephemeral_subscription::ephemeral_subscription_lagged,
 	interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
@@ -19,7 +19,7 @@ use reifydb_value::error::Diagnostic;
 pub struct EphemeralSubscription {
 	id: EphemeralSubscriptionId,
 	store: Arc<EphemeralSubscriptionStore>,
-	prelude: Mutex<Vec<Frame>>,
+	prelude: Mutex<Vec<ResultSet>>,
 }
 
 impl EphemeralSubscription {
@@ -27,7 +27,7 @@ impl EphemeralSubscription {
 	pub(crate) fn new(
 		id: EphemeralSubscriptionId,
 		store: Arc<EphemeralSubscriptionStore>,
-		prelude: Vec<Frame>,
+		prelude: Vec<ResultSet>,
 	) -> Self {
 		Self {
 			id,
@@ -54,14 +54,14 @@ impl EphemeralSubscription {
 		})
 	}
 
-	/// Each frame carries its op on `Frame::op` (Insert=1, Update=2, Remove=3, Enter=4, Leave=5).
-	/// `max` counts commits. Frames come back in delivery order and are removed from the buffer, hydration-snapshot
-	/// ones ahead of forward commit log ones.
-	pub fn drain(&self, max: usize) -> Vec<Frame> {
+	/// Each result set carries its op on `ResultSet::op` (Insert=1, Update=2, Remove=3, Enter=4, Leave=5).
+	/// `max` counts commits. Result sets come back in delivery order and are removed from the buffer,
+	/// hydration-snapshot ones ahead of forward commit log ones.
+	pub fn drain(&self, max: usize) -> Vec<ResultSet> {
 		if max == 0 {
 			return Vec::new();
 		}
-		let mut out: Vec<Frame> = mem::take(&mut *self.prelude.lock());
+		let mut out: Vec<ResultSet> = mem::take(&mut *self.prelude.lock());
 		let remaining = match out.is_empty() {
 			true => max,
 			false => max - 1,
@@ -73,13 +73,13 @@ impl EphemeralSubscription {
 			         rows,
 			         ..
 			 }| {
-				let frame = Frame::new(&layout, rows).unwrap_or_else(|error| {
+				let result_set = ResultSet::new(&layout, rows).unwrap_or_else(|error| {
 					panic!(
-						"subscription {} staged rows do not collect into a frame: {error}",
+						"subscription {} staged rows do not collect into a result set: {error}",
 						self.id.0
 					)
 				});
-				frame.with_op(op)
+				result_set.with_op(op)
 			},
 		));
 		out

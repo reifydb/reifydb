@@ -304,8 +304,8 @@ impl Harness {
 	pub fn counters(&self, subscription: &str) -> Counters {
 		// Reads the queue of the subscription through the system table an operator would use.
 		let id = self.subscription_id(subscription);
-		let frames = self.db.query(&format!("from system::queues filter {{ name == 'ds_{id}' }}"));
-		let value = |name: &str| match frames[0].column(name).unwrap().next().unwrap() {
+		let result_sets = self.db.query(&format!("from system::queues filter {{ name == 'ds_{id}' }}"));
+		let value = |name: &str| match result_sets[0].column(name).unwrap().next().unwrap() {
 			Value::Uint64(count) => count,
 			other => panic!("{name} must be uint64, got {other:?}"),
 		};
@@ -330,9 +330,9 @@ impl Harness {
 	}
 
 	pub fn subscription_id(&self, name: &str) -> u64 {
-		let frames =
+		let result_sets =
 			self.db.query(&format!("from system::subscription::durable filter {{ name == '{name}' }}"));
-		match frames[0].column("id").unwrap().next().unwrap() {
+		match result_sets[0].column("id").unwrap().next().unwrap() {
 			Value::Uint64(id) => id,
 			other => panic!("id must be uint64, got {other:?}"),
 		}

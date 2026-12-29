@@ -26,8 +26,8 @@ pub enum CoreError {
 		directions_len: usize,
 	},
 
-	#[error("Frame processing error: {message}")]
-	FrameError {
+	#[error("Result set processing error: {message}")]
+	ResultSetError {
 		message: String,
 	},
 

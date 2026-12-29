@@ -23,7 +23,7 @@ fn main() {
   xor_false: true xor true
 }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			map {
@@ -41,7 +41,7 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Set up sample data
@@ -87,7 +87,7 @@ fn main() {
 		r#"from inventory::products
 filter in_stock == true and on_sale == true"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from inventory::products
@@ -97,7 +97,7 @@ filter in_stock == true and on_sale == true"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 3: OR operator in filters
@@ -106,7 +106,7 @@ filter in_stock == true and on_sale == true"#,
 		r#"from inventory::products
 filter featured == true or on_sale == true"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from inventory::products
@@ -116,7 +116,7 @@ filter featured == true or on_sale == true"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 4: NOT operator
@@ -125,7 +125,7 @@ filter featured == true or on_sale == true"#,
 		r#"from inventory::products
 filter not in_stock"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from inventory::products
@@ -135,7 +135,7 @@ filter not in_stock"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 5: Complex logical expression with parentheses
@@ -145,7 +145,7 @@ filter not in_stock"#,
 filter (category == "Electronics" or category == "Toys")
    and on_sale == true"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from inventory::products
@@ -156,7 +156,7 @@ filter (category == "Electronics" or category == "Toys")
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 6: XOR operator
@@ -165,7 +165,7 @@ filter (category == "Electronics" or category == "Toys")
 		r#"from inventory::products
 filter featured xor on_sale"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from inventory::products
@@ -175,7 +175,7 @@ filter featured xor on_sale"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 7: Multiple AND conditions
@@ -184,7 +184,7 @@ filter featured xor on_sale"#,
 		r#"from inventory::products
 filter category == "Toys" and in_stock == true and price < 30"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from inventory::products
@@ -194,7 +194,7 @@ filter category == "Toys" and in_stock == true and price < 30"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 8: Operator precedence (AND before OR)
@@ -204,7 +204,7 @@ filter category == "Toys" and in_stock == true and price < 30"#,
 		r#"from inventory::products
 filter on_sale == true or featured == true and category == "Electronics""#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from inventory::products
@@ -214,7 +214,7 @@ filter on_sale == true or featured == true and category == "Electronics""#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	info!("\nWith parentheses (changing precedence):");
@@ -222,7 +222,7 @@ filter on_sale == true or featured == true and category == "Electronics""#,
 		r#"from inventory::products
 filter (on_sale == true or featured == true) and category == "Electronics""#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from inventory::products
@@ -232,7 +232,7 @@ filter (on_sale == true or featured == true) and category == "Electronics""#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 9: Logical operators in computed fields
@@ -247,7 +247,7 @@ map {
   limited_offer: not in_stock or not on_sale
 }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from inventory::products
@@ -263,7 +263,7 @@ map {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 10: Complex nested logical expressions
@@ -274,7 +274,7 @@ filter ((category == "Toys" and min_age >= 5) or
         (category == "Electronics" and price < 100)) and
         in_stock == true"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from inventory::products
@@ -286,6 +286,6 @@ filter ((category == "Toys" and min_age >= 5) or
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 }

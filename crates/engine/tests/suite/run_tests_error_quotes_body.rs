@@ -13,9 +13,9 @@ fn a_test_body_error_quotes_the_failing_body_line() {
 	t.admin("CREATE TEST s::broken { FROM s::t MAP { nope } }");
 	let result = t.inner().admin_as(TestEngine::identity(), "RUN TESTS s", Params::None);
 	assert!(result.error.is_none(), "RUN TESTS itself must not fail, got: {:?}", result.error);
-	let rows: Vec<_> = result.frames[0].rows().collect();
-	assert_eq!(rows.len(), 1, "exactly the one test must run, got: {}", result.frames[0]);
-	assert_eq!(rows[0].get::<String>("outcome").unwrap().unwrap(), "error", "got: {}", result.frames[0]);
+	let rows: Vec<_> = result.result_sets[0].rows().collect();
+	assert_eq!(rows.len(), 1, "exactly the one test must run, got: {}", result.result_sets[0]);
+	assert_eq!(rows[0].get::<String>("outcome").unwrap().unwrap(), "error", "got: {}", result.result_sets[0]);
 	let message = rows[0].get::<String>("message").unwrap().unwrap();
 	assert!(
 		message.lines().any(|line| line.contains('│') && line.contains("MAP { nope }")),

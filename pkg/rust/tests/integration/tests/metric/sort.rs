@@ -15,8 +15,8 @@ fn sized(sizes: &[u64]) -> TestDb {
 }
 
 fn sizes(db: &TestDb, rql: &str) -> Vec<u64> {
-	let frames = db.query(rql);
-	column_values(frames.first().expect("the sort must answer one frame"), "size")
+	let result_sets = db.query(rql);
+	column_values(result_sets.first().expect("the sort must answer one result set"), "size")
 		.into_iter()
 		.map(|value| match value {
 			Value::Uint64(size) => size,

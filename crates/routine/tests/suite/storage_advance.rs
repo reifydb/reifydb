@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_catalog::bootstrap::bootstrap_system_objects;
 use reifydb_codec::{
-	frame::Frame,
+	result_set::ResultSet,
 	row::view::{RowOverlayIndex, RowSlot},
 };
 use reifydb_core::event::EventBus;
@@ -40,12 +40,12 @@ fn bootstrapped() -> TestEngine {
 }
 
 fn asserted(t: &TestEngine) -> Vec<(u64, String)> {
-	let frames = t.query("from system::source::completeness");
-	let Some(frame) = frames.first() else {
+	let result_sets = t.query("from system::source::completeness");
+	let Some(result_set) = result_sets.first() else {
 		return vec![];
 	};
-	let objects = frame_column(&frame, "object_id").expect("object_id column");
-	let instants = frame_column(&frame, "complete_through").expect("complete_through column");
+	let objects = result_set_column(&result_set, "object_id").expect("object_id column");
+	let instants = result_set_column(&result_set, "complete_through").expect("complete_through column");
 
 	let mut rows: Vec<(u64, String)> = (0..objects.len())
 		.filter_map(|row| match (objects[row].clone(), instants[row].clone()) {
@@ -58,9 +58,9 @@ fn asserted(t: &TestEngine) -> Vec<(u64, String)> {
 }
 
 fn object_id(t: &TestEngine, name: &str) -> u64 {
-	let frames = t.query(&format!("from system::tables filter {{ name == '{name}' }}"));
-	let frame = frames.first().expect("system::tables frame");
-	let ids = frame_column(&frame, "id").expect("id column");
+	let result_sets = t.query(&format!("from system::tables filter {{ name == '{name}' }}"));
+	let result_set = result_sets.first().expect("system::tables result set");
+	let ids = result_set_column(&result_set, "id").expect("id column");
 	match ids[0].clone() {
 		Value::Uint64(id) => id,
 		other => panic!("table '{name}' has no numeric id: {other:?}"),
@@ -71,7 +71,7 @@ fn at(instant: &str) -> String {
 	format!("{instant}.000000000Z")
 }
 
-fn assert_through(t: &TestEngine, objects: &str, instant: &str) -> Vec<Frame> {
+fn assert_through(t: &TestEngine, objects: &str, instant: &str) -> Vec<ResultSet> {
 	t.command(&format!("call storage::advance({objects}, cast('{instant}Z', datetime))"))
 }
 
@@ -306,7 +306,7 @@ fn a_privileged_identity_asserts_through_the_same_path() {
 	.expect("a privileged identity must be able to assert completeness");
 
 	let ids = output_column(&columns, "object_id").expect("object_id column");
-	assert_eq!(ids[0], Value::Uint64(trades), "the returned frame must name the asserted object");
+	assert_eq!(ids[0], Value::Uint64(trades), "the returned result set must name the asserted object");
 }
 
 fn advance_in(
@@ -410,8 +410,8 @@ fn concurrent_assertions_on_the_same_object_conflict() {
 	assert_eq!(asserted(&t), vec![(trades, late.to_string())], "the winning assertion must stand alone");
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Option<Vec<Value>> {
-	normalized_columns(&frame.layout, &frame.rows)
+fn result_set_column(result_set: &ResultSet, name: &str) -> Option<Vec<Value>> {
+	normalized_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _)| column == name)
 		.map(|(_, values)| values)

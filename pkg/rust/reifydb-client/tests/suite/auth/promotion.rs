@@ -32,7 +32,7 @@ fn a_guest_signing_up_over_http_keeps_its_identity() {
 
 	runtime.block_on(async {
 		let mut client =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 		let guest = client.login("guest", HashMap::new()).await.unwrap().identity;
 
 		let promoted = client.login("password", password("newbie@x", "pw")).await.unwrap().identity;
@@ -53,7 +53,7 @@ fn a_login_carrying_a_dead_session_is_refused_on_every_transport() {
 
 	runtime.block_on(async {
 		let mut http =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 		http.authenticate("not-a-session");
 		let http_err = http.login("password", password("alice", "alice-pass")).await.unwrap_err().to_string();
 		assert!(http_err.contains("401") || http_err.contains("Invalid authentication token"), "{http_err}");
@@ -68,10 +68,10 @@ fn a_login_carrying_a_dead_session_is_refused_on_every_transport() {
 			"{grpc_err}"
 		);
 
-		let mut ws = WsClient::connect(&format!("ws://[::1]:{}", ws_port), WireFormat::Frames).await.unwrap();
+		let mut ws = WsClient::connect(&format!("ws://[::1]:{}", ws_port), WireFormat::Results).await.unwrap();
 		let guest_token = ws.login("guest", HashMap::new()).await.unwrap().token;
 		let mut revoker =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 		revoker.authenticate(&guest_token);
 		revoker.logout().await.unwrap();
 		let ws_err = ws.login("password", password("alice", "alice-pass")).await.unwrap_err().to_string();

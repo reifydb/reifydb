@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	error::Diagnostic,
@@ -19,37 +19,37 @@ fn nested(depth: usize) -> String {
 	(0..depth).fold("int32".to_string(), |inner, _| format!("Option({inner})"))
 }
 
-fn admin(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn admin(t: &TestEngine, rql: &str) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().admin_as(TestEngine::identity(), rql, Params::None);
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn query(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn query(t: &TestEngine, rql: &str) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().query_as(TestEngine::identity(), rql, Params::None);
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn assert_nested_option_refused(result: Result<Vec<Frame>, Box<Diagnostic>>, rql: &str) {
+fn assert_nested_option_refused(result: Result<Vec<ResultSet>, Box<Diagnostic>>, rql: &str) {
 	let err = match result {
 		Err(err) => err,
-		Ok(frames) => panic!("expected the nested Option to be refused, got {frames:?}\nrql: {rql}"),
+		Ok(result_sets) => panic!("expected the nested Option to be refused, got {result_sets:?}\nrql: {rql}"),
 	};
 	assert_eq!(err.code, "AST_020", "{rql}: {err:?}");
 	assert_eq!(err.fragment.text(), "int32", "{rql}: the error must point into the nested type: {err:?}");
 }
 
-fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_values(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
-		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].layout));
+		.unwrap_or_else(|| panic!("column {name} missing from {:?}", result_sets[0].layout));
 	values
 }
 
@@ -126,12 +126,12 @@ fn an_optional_enum_field_stores_a_value_and_a_none() {
 	t.command("INSERT test::t [{ id: 2, v: 'a', v_a_x: none }]");
 	t.command("INSERT test::t [{ id: 3, v: 'b' }]");
 
-	let frames = t.query("FROM test::t SORT { id: ASC }");
+	let result_sets = t.query("FROM test::t SORT { id: ASC }");
 
 	let names =
 		["a", "a", "b"].map(|name| Value::Enum(EnumVariant::new(Interned::of("test::e".to_string()), name)));
-	assert_eq!(column_values(&frames, "v"), names.to_vec());
-	let x = column_values(&frames, "v_a_x");
+	assert_eq!(column_values(&result_sets, "v"), names.to_vec());
+	let x = column_values(&result_sets, "v_a_x");
 	assert_eq!(x[0], Value::Int32(5), "the stored field value must read back: {x:?}");
 	assert!(matches!(x[1], Value::None { .. }), "an A with no x must read back as none: {x:?}");
 	assert!(matches!(x[2], Value::None { .. }), "a B has no x: {x:?}");

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, Frame, IdentityId, Value, WithSubsystem, server,
+	Database, IdentityId, ResultSet, Value, WithSubsystem, server,
 	value::{
 		params::Params,
 		value::{
@@ -38,7 +38,7 @@ fn query_rows(db: &Database, id: IdentityId, rql: &str) -> usize {
 	if let Some(e) = r.error {
 		panic!("query failed for [{rql}]: {e:?}");
 	}
-	r.frames.first().map(Frame::row_count).unwrap_or(0)
+	r.result_sets.first().map(ResultSet::row_count).unwrap_or(0)
 }
 
 fn new_user(db: &Database, name: &str) -> IdentityId {
@@ -51,9 +51,9 @@ fn new_user(db: &Database, name: &str) -> IdentityId {
 		"from system::identities filter { name == $name } map { id }",
 		params(&[("name", Value::Utf8(name.to_string()))]),
 	);
-	let frame = r.frames.first().expect("identity frame");
-	let column = frame.layout.user_columns().next().expect("the first column reads");
-	match frame.rows[0].value(column.slot) {
+	let result_set = r.result_sets.first().expect("identity result set");
+	let column = result_set.layout.user_columns().next().expect("the first column reads");
+	match result_set.rows[0].value(column.slot) {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value for {name}: {other:?}"),
 	}

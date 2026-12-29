@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::{Frame, encode::encode_frames, options::EncodeOptions},
+	result_set::{ResultSet, encode::encode_result_sets, options::EncodeOptions, rows::Rows},
 	row::{layout::RowLayout, view::Row},
 	wire::RawChangePayload,
 };
@@ -24,9 +24,9 @@ use reifydb_value::value::{
 };
 use tokio::sync::mpsc::unbounded_channel;
 
-fn change(column: (RowLayout, Vec<Row>)) -> Vec<Frame> {
-	let frame = frame_from_rows(column);
-	vec![frame.with_op(ChangeOp::Insert)]
+fn change(column: (RowLayout, Vec<Row>)) -> Vec<ResultSet> {
+	let result_set = result_set_from_rows(column);
+	vec![result_set.with_op(ChangeOp::Insert)]
 }
 
 fn int32() -> (RowLayout, Vec<Row>) {
@@ -48,10 +48,10 @@ fn int32() -> (RowLayout, Vec<Row>) {
 #[test]
 fn a_remote_change_that_fails_to_decode_is_not_delivered_as_an_empty_change() {
 	// An empty change is a valid delivery, so a payload the server cannot decode must never look like one.
-	let mut corrupt = encode_frames(&change(int32()), &EncodeOptions::fast()).unwrap();
+	let mut corrupt = encode_result_sets(&change(int32()), &EncodeOptions::fast()).unwrap();
 	corrupt.truncate(corrupt.len() / 2);
 
-	for format in [WireFormat::Json, WireFormat::Frames, WireFormat::Rbcf] {
+	for format in [WireFormat::Json, WireFormat::Results, WireFormat::Rbcf] {
 		let clock = Clock::Mock(MockClock::from_millis(1000));
 		let registry = EphemeralSubscriptionRegistry::new(clock.clone());
 		let (push_tx, mut push_rx) = unbounded_channel();
@@ -70,11 +70,11 @@ fn a_remote_change_that_fails_to_decode_is_not_delivered_as_an_empty_change() {
 	}
 }
 
-fn frame_from_rows(columns: (RowLayout, Vec<Row>)) -> Frame {
+fn result_set_from_rows(columns: (RowLayout, Vec<Row>)) -> ResultSet {
 	let (layout, rows) = columns;
-	Frame {
+	ResultSet {
 		layout: Arc::new(layout),
-		rows,
+		rows: Rows::new(rows),
 		op: None,
 	}
 }

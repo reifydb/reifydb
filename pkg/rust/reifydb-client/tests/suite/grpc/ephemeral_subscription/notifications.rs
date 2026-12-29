@@ -15,14 +15,14 @@ fn test_recv_insert_notification() {
 		ctx.insert(&table, "{ id: 1, name: 'test' }").await?;
 
 		let change = TestContext::recv(&mut sub).await.expect("Should receive insert notification");
-		let frame = &change.changes[0].frame;
+		let result_set = &change.changes[0].result_set;
 
 		assert_eq!(change.changes[0].kind, ChangeKind::Insert, "kind should be Insert");
 
-		let id_col = find_column(frame, "id").expect("id column should exist");
+		let id_col = find_column(result_set, "id").expect("id column should exist");
 		assert_eq!(id_col.1[0].clone(), Value::Int32(1));
 
-		let name_col = find_column(frame, "name").expect("name column should exist");
+		let name_col = find_column(result_set, "name").expect("name column should exist");
 		assert_eq!(name_col.1[0].clone(), Value::Utf8("test".to_string()));
 
 		Ok(())
@@ -43,10 +43,10 @@ fn test_recv_update_notification() {
 		ctx.update(&table, "id == 1", "id: id, name: 'alice_updated'").await?;
 
 		let update_change = TestContext::recv(&mut sub).await.expect("Should receive update notification");
-		let frame = &update_change.changes[0].frame;
+		let result_set = &update_change.changes[0].result_set;
 		assert_eq!(update_change.changes[0].kind, ChangeKind::Update, "kind should be Update");
 
-		let name_col = find_column(frame, "name").expect("name column should exist");
+		let name_col = find_column(result_set, "name").expect("name column should exist");
 		assert_eq!(name_col.1[0].clone(), Value::Utf8("alice_updated".to_string()));
 
 		Ok(())
@@ -84,7 +84,7 @@ fn test_recv_multiple_rows() {
 
 		let change = TestContext::recv(&mut sub).await.expect("Should receive batch notification");
 
-		let id_col = find_column(&change.changes[0].frame, "id").expect("id column should exist");
+		let id_col = find_column(&change.changes[0].result_set, "id").expect("id column should exist");
 		assert_eq!(id_col.1.len(), 3, "Should have 3 rows");
 
 		Ok(())
@@ -100,17 +100,17 @@ fn test_recv_preserves_data_types() {
 		ctx.insert(&table, "{ id: 42, value: 9999999999, name: 'test' }").await?;
 
 		let change = TestContext::recv(&mut sub).await.expect("Should receive notification");
-		let frame = &change.changes[0].frame;
+		let result_set = &change.changes[0].result_set;
 
-		let id_col = find_column(frame, "id").unwrap();
+		let id_col = find_column(result_set, "id").unwrap();
 		assert_eq!(id_col.1[0].clone(), Value::Int32(42));
 		assert_eq!(id_col.0.clone(), TypeSpec::bare(ValueType::Int32), "id should be Int32");
 
-		let value_col = find_column(frame, "value").unwrap();
+		let value_col = find_column(result_set, "value").unwrap();
 		assert_eq!(value_col.1[0].clone(), Value::Int64(9999999999));
 		assert_eq!(value_col.0.clone(), TypeSpec::bare(ValueType::Int64), "value should be Int64");
 
-		let name_col = find_column(frame, "name").unwrap();
+		let name_col = find_column(result_set, "name").unwrap();
 		assert_eq!(name_col.1[0].clone(), Value::Utf8("test".to_string()));
 		assert_eq!(name_col.0.clone(), TypeSpec::bare(ValueType::Utf8), "name should be Utf8");
 

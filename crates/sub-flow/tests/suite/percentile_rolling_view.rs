@@ -4,7 +4,7 @@
 use std::{collections::BTreeMap, ops::Range, sync::Arc};
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
-use reifydb::Frame;
+use reifydb::ResultSet;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::operator::{
@@ -390,8 +390,8 @@ fn move_group(db: &TestDb, model: &mut Model, ids: Range<usize>, from: i32, to: 
 	}
 }
 
-fn keyed(frames: &[Frame], values: &[&str]) -> Vec<(String, Vec<Value>)> {
-	let mut out: Vec<(String, Vec<Value>)> = rows(frames)
+fn keyed(result_sets: &[ResultSet], values: &[&str]) -> Vec<(String, Vec<Value>)> {
+	let mut out: Vec<(String, Vec<Value>)> = rows(result_sets)
 		.into_iter()
 		.map(|row| {
 			let cell = |name: &str| {

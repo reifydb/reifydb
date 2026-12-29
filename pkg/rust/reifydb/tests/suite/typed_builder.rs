@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{Database, EmbeddedBuilder, Engine, Params, SqliteConfig, WalMode, embedded};
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_store_operator::store::OperatorStore;
 use reifydb_testing::tempdir::temp_dir;
 
@@ -12,8 +12,8 @@ fn shared<E: Engine>(builder: EmbeddedBuilder<E>) -> EmbeddedBuilder<E> {
 }
 
 fn rows(db: &Database) -> usize {
-	let frames: Vec<Frame> = db.query_as_root("FROM app::t", Params::None).expect("read the table");
-	frames.iter().map(|frame| frame.row_count()).sum()
+	let result_sets: Vec<ResultSet> = db.query_as_root("FROM app::t", Params::None).expect("read the table");
+	result_sets.iter().map(|result_set| result_set.row_count()).sum()
 }
 
 fn seed(db: &Database) {

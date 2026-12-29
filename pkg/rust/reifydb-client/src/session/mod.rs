@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{
-	frame::Frame,
-	json::{excerpt, from::frames_from_envelope},
+	json::{excerpt, from::result_sets_from_envelope},
+	result_set::ResultSet,
 };
 use reifydb_value::{err, error::ValueError};
 use serde_json::Value as JsonValue;
@@ -18,19 +18,19 @@ fn unexpected_response(expected: &str, other: ResponsePayload) -> ValueError {
 	.into()
 }
 
-fn envelope_frames(body: JsonValue) -> Result<Vec<Frame>, ValueError> {
-	frames_from_envelope(body)
-		.map_err(|error| ClientError::Decode(format!("failed to decode frames envelope: {error}")).into())
+fn envelope_result_sets(body: JsonValue) -> Result<Vec<ResultSet>, ValueError> {
+	result_sets_from_envelope(body)
+		.map_err(|error| ClientError::Decode(format!("failed to decode results envelope: {error}")).into())
 }
 
 pub fn parse_admin_response(response: Response) -> Result<AdminResult, ValueError> {
 	match response.payload {
 		ResponsePayload::Admin(admin_response) => Ok(AdminResult {
-			frames: envelope_frames(admin_response.body)?,
+			result_sets: envelope_result_sets(admin_response.body)?,
 			meta: admin_response.meta,
 		}),
 		ResponsePayload::Command(cmd_response) => Ok(AdminResult {
-			frames: envelope_frames(cmd_response.body)?,
+			result_sets: envelope_result_sets(cmd_response.body)?,
 			meta: cmd_response.meta,
 		}),
 		ResponsePayload::Err(err) => {
@@ -43,7 +43,7 @@ pub fn parse_admin_response(response: Response) -> Result<AdminResult, ValueErro
 pub fn parse_command_response(response: Response) -> Result<CommandResult, ValueError> {
 	match response.payload {
 		ResponsePayload::Command(cmd_response) => Ok(CommandResult {
-			frames: envelope_frames(cmd_response.body)?,
+			result_sets: envelope_result_sets(cmd_response.body)?,
 			meta: cmd_response.meta,
 		}),
 		ResponsePayload::Err(err) => {
@@ -56,9 +56,9 @@ pub fn parse_command_response(response: Response) -> Result<CommandResult, Value
 pub fn parse_query_response(response: Response) -> Result<QueryResult, ValueError> {
 	match response.payload {
 		ResponsePayload::Query(query_response) => {
-			let frames = envelope_frames(query_response.body)?;
+			let result_sets = envelope_result_sets(query_response.body)?;
 			Ok(QueryResult {
-				frames,
+				result_sets,
 				meta: query_response.meta,
 			})
 		}
@@ -72,7 +72,7 @@ pub fn parse_query_response(response: Response) -> Result<QueryResult, ValueErro
 pub fn parse_call_response(response: Response) -> Result<CommandResult, ValueError> {
 	match response.payload {
 		ResponsePayload::Call(call_response) => Ok(CommandResult {
-			frames: envelope_frames(call_response.body)?,
+			result_sets: envelope_result_sets(call_response.body)?,
 			meta: call_response.meta,
 		}),
 		ResponsePayload::Err(err) => {

@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
-fn extract_rows(frames: &[Frame]) -> Vec<(i64, String)> {
-	let frame = match frames.first() {
+fn extract_rows(result_sets: &[ResultSet]) -> Vec<(i64, String)> {
+	let result_set = match result_sets.first() {
 		Some(f) => f,
 		None => return vec![],
 	};
-	let mut rows: Vec<_> = frame
+	let mut rows: Vec<_> = result_set
 		.rows()
 		.map(|r| (r.get::<i64>("id").unwrap().unwrap(), r.get::<String>("name").unwrap().unwrap()))
 		.collect();

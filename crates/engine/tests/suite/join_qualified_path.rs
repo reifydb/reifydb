@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{error::Diagnostic, params::Params, value::Value};
 
 fn error(t: &TestEngine, rql: &str) -> Box<Diagnostic> {
 	let r = t.inner().admin_as(TestEngine::identity(), rql, Params::None);
-	r.error.unwrap_or_else(|| panic!("{rql} must be an error, got {:?}", r.frames)).0
+	r.error.unwrap_or_else(|| panic!("{rql} must be an error, got {:?}", r.result_sets)).0
 }
 
 fn engine() -> TestEngine {
@@ -23,9 +23,12 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn columns(frames: &[Frame]) -> Vec<(String, Vec<Value>)> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	typed_columns(&frames[0].layout, &frames[0].rows).into_iter().map(|(name, _, values)| (name, values)).collect()
+fn columns(result_sets: &[ResultSet]) -> Vec<(String, Vec<Value>)> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	typed_columns(&result_sets[0].layout, &result_sets[0].rows)
+		.into_iter()
+		.map(|(name, _, values)| (name, values))
+		.collect()
 }
 
 fn names(t: &TestEngine, rql: &str) -> Vec<Value> {

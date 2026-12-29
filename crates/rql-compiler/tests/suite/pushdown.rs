@@ -24,8 +24,8 @@ fn a_map_over_the_zero_row_errors() {
 fn a_filter_after_the_map_drops_the_zero_row_first() {
 	// The filter moves below the map, so the zero row is gone before the division; a deliberate behaviour change.
 	let engine = engine();
-	let frames = engine.query("FROM pd::t MAP { a, x: 10 / a } FILTER { a != 0 }");
-	let text = frames.iter().map(|f| f.to_string()).collect::<String>();
+	let result_sets = engine.query("FROM pd::t MAP { a, x: 10 / a } FILTER { a != 0 }");
+	let text = result_sets.iter().map(|f| f.to_string()).collect::<String>();
 	assert!(text.contains("|  5  |  2  |"), "expected the a = 5 row with x = 2, got:\n{text}");
 	assert!(!text.contains("|  0  |"), "the a = 0 row must be filtered out, got:\n{text}");
 }

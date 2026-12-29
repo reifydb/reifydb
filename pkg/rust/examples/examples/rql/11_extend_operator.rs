@@ -9,30 +9,30 @@ fn main() {
 	// Create and start an in-memory database
 	let db = embedded::memory().build().unwrap();
 
-	// Example 1: Standalone EXTEND with constants (creates a single-row frame)
+	// Example 1: Standalone EXTEND with constants (creates a single-row result set)
 	info!("Example 1: Standalone EXTEND with constants");
 	log_query(r#"extend { total: 42, tax: 3.14 }"#);
 
-	for frame in db.query_as_root(r#"extend { total: 42, tax: 3.14 }"#, Params::None).unwrap() {
-		info!("{}", frame);
+	for result_set in db.query_as_root(r#"extend { total: 42, tax: 3.14 }"#, Params::None).unwrap() {
+		info!("{}", result_set);
 	}
 
 	// Example 2: Standalone EXTEND with single expression
 	info!("\nExample 2: Standalone EXTEND with computed value");
 	log_query(r#"extend {result: 100 + 23}"#);
 
-	for frame in db.query_as_root(r#"extend {result: 100 + 23}"#, Params::None).unwrap() {
-		info!("{}", frame);
+	for result_set in db.query_as_root(r#"extend {result: 100 + 23}"#, Params::None).unwrap() {
+		info!("{}", result_set);
 	}
 
 	// Example 3: EXTEND with inline data to add computed columns
-	info!("\nExample 3: EXTEND with existing frame (inline data)");
+	info!("\nExample 3: EXTEND with existing result set (inline data)");
 	log_query(
 		r#"from [{ name: "Alice", price: 100 }]
 extend { total: price * 1.1, tax: price * 0.1 }"#,
 	);
 
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 		from [{ name: "Alice", price: 100 }]
@@ -42,7 +42,7 @@ extend { total: price * 1.1, tax: price * 0.1 }"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 4: EXTEND with multiple rows
@@ -52,7 +52,7 @@ extend { total: price * 1.1, tax: price * 0.1 }"#,
 extend {result: value * 2}"#,
 	);
 
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 		from [{ value: 10 }, { value: 20 }]
@@ -62,7 +62,7 @@ extend {result: value * 2}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 5: Compare EXTEND vs MAP behavior
@@ -72,7 +72,7 @@ extend {result: value * 2}"#,
 extend {category: age > 30}"#,
 	);
 
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 		from [{ id: 1, name: "Bob", age: 25 }]
@@ -83,7 +83,7 @@ extend {category: age > 30}"#,
 		.unwrap()
 	{
 		info!("EXTEND result (preserves all original columns):");
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	log_query(
@@ -91,7 +91,7 @@ extend {category: age > 30}"#,
 map { name, category: age > 30 }"#,
 	);
 
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 		from [{ id: 1, name: "Bob", age: 25 }]
@@ -102,7 +102,7 @@ map { name, category: age > 30 }"#,
 		.unwrap()
 	{
 		info!("MAP result (only selected columns):");
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 6: EXTEND with complex calculations
@@ -119,7 +119,7 @@ extend {
 }"#,
 	);
 
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 		from [
@@ -136,6 +136,6 @@ extend {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 }

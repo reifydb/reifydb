@@ -177,14 +177,14 @@ impl Reader<'_> {
 			columns: HashMap::new(),
 			rows: Vec::new(),
 		};
-		for frame in &result.frames {
-			let columns = frame.layout.columns();
+		for result_set in &result.result_sets {
+			let columns = result_set.layout.columns();
 			table.columns = columns
 				.iter()
 				.enumerate()
 				.map(|(index, column)| (column.name.clone(), index))
 				.collect();
-			table.rows.extend(frame
+			table.rows.extend(result_set
 				.rows
 				.iter()
 				.map(|row| columns.iter().map(|column| row.value(column.slot)).collect()));

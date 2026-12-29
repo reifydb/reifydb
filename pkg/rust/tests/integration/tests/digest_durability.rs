@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Frame, Value};
+use reifydb::{ResultSet, Value};
 use reifydb_testing::{assert::column_values, db::TestDb, prelude::*, tempdir::temp_dir};
 
 const AGGREGATE: &str = "from test::src | aggregate { d: stats::digest(v, 0.01) } by { k }";
@@ -27,9 +27,9 @@ fn populate(db: &TestDb) {
 	db.command(&format!("let $agg = {AGGREGATE}; insert test::t $agg"));
 }
 
-fn columns(frames: &[Frame]) -> (Vec<Value>, Vec<Value>, Vec<Value>) {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	(column_values(&frames[0], "k"), column_values(&frames[0], "d"), column_values(&frames[0], "p"))
+fn columns(result_sets: &[ResultSet]) -> (Vec<Value>, Vec<Value>, Vec<Value>) {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	(column_values(&result_sets[0], "k"), column_values(&result_sets[0], "d"), column_values(&result_sets[0], "p"))
 }
 
 #[test]

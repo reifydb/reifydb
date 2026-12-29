@@ -2,22 +2,22 @@
 // Copyright (c) 2026 ReifyDB
 import { describe, expect, it } from 'vitest';
 import { columnsToRows, decode } from '../src/decoder';
-import { envelopesToFrames } from '../src/value';
+import { envelopesToResults } from '../src/value';
 
 function envelope(flag: unknown) {
     return [{ types: { flag: { id: 'Bool' } }, rows: [{ flag }] }];
 }
 
 describe('a Boolean cell arrives as a JSON boolean', () => {
-    it.each([true, false])('envelopesToFrames accepts %s without throwing', (flag) => {
+    it.each([true, false])('envelopesToResults accepts %s without throwing', (flag) => {
         // the server sends a Boolean as a JSON bool, so the client must not demand text for it
-        expect(() => envelopesToFrames(envelope(flag))).not.toThrow();
+        expect(() => envelopesToResults(envelope(flag))).not.toThrow();
     });
 
     it.each([true, false])('decodes %s into a Boolean value end to end', (flag) => {
         // a bool turned into text and parsed back would hide that the wire type is a boolean
-        const [frame] = envelopesToFrames(envelope(flag));
-        const [row] = columnsToRows(frame.columns);
+        const [result] = envelopesToResults(envelope(flag));
+        const [row] = columnsToRows(result.columns);
         expect(row.flag.type).toBe('Bool');
         expect(row.flag.value).toBe(flag);
     });
@@ -29,6 +29,6 @@ describe('a Boolean cell arrives as a JSON boolean', () => {
 
     it('still rejects a string in a Boolean column', () => {
         // the wire form of a Boolean is a JSON bool, so text there is malformed
-        expect(() => envelopesToFrames(envelope('true'))).toThrow();
+        expect(() => envelopesToResults(envelope('true'))).toThrow();
     });
 });

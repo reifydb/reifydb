@@ -18,11 +18,11 @@ fn test_type_coercion_int_to_larger_int() {
 
 	assert_eq!(result.tables[0].inserted, 2);
 
-	let frames = t.query("FROM test::coerce");
-	assert_eq!(TestEngine::row_count(&frames), 2);
+	let result_sets = t.query("FROM test::coerce");
+	assert_eq!(TestEngine::row_count(&result_sets), 2);
 
 	// The negative value catches a widening that zero-extends instead of sign-extending.
-	let mut values: Vec<_> = frames[0].rows().map(|r| r.get::<i64>("val").unwrap().unwrap()).collect();
+	let mut values: Vec<_> = result_sets[0].rows().map(|r| r.get::<i64>("val").unwrap().unwrap()).collect();
 	values.sort();
 	assert_eq!(values, vec![-100i64, 42i64]);
 }
@@ -41,10 +41,10 @@ fn test_type_coercion_int_to_float() {
 
 	assert_eq!(result.tables[0].inserted, 2);
 
-	let frames = t.query("FROM test::coerce");
-	assert_eq!(TestEngine::row_count(&frames), 2);
+	let result_sets = t.query("FROM test::coerce");
+	assert_eq!(TestEngine::row_count(&result_sets), 2);
 
-	let mut values: Vec<_> = frames[0].rows().map(|r| r.get::<f64>("val").unwrap().unwrap()).collect();
+	let mut values: Vec<_> = result_sets[0].rows().map(|r| r.get::<f64>("val").unwrap().unwrap()).collect();
 	values.sort_by(|a, b| a.partial_cmp(b).unwrap());
 	assert_eq!(values, vec![-100.0f64, 42.0f64]);
 }
@@ -64,11 +64,11 @@ fn test_missing_column_uses_undefined() {
 
 	assert_eq!(result.tables[0].inserted, 2);
 
-	let frames = t.query("FROM test::partial");
-	assert_eq!(TestEngine::row_count(&frames), 2);
+	let result_sets = t.query("FROM test::partial");
+	assert_eq!(TestEngine::row_count(&result_sets), 2);
 
 	// An omitted column must read back as none, not as a zero value.
-	for row in frames[0].rows() {
+	for row in result_sets[0].rows() {
 		let a = row.get::<i32>("a").unwrap();
 		assert!(a.is_some());
 		let b = row.get::<i32>("b").unwrap();
@@ -90,8 +90,8 @@ fn test_mixed_some_none_values() {
 
 	assert_eq!(result.tables[0].inserted, 3);
 
-	let frames = t.query("FROM test::mixed");
-	assert_eq!(TestEngine::row_count(&frames), 3);
+	let result_sets = t.query("FROM test::mixed");
+	assert_eq!(TestEngine::row_count(&result_sets), 3);
 }
 
 #[test]
@@ -111,10 +111,10 @@ fn test_coercion_batch_multiple_rows() {
 
 	assert_eq!(result.tables[0].inserted, 100);
 
-	let frames = t.query("FROM test::batch");
-	assert_eq!(TestEngine::row_count(&frames), 100);
+	let result_sets = t.query("FROM test::batch");
+	assert_eq!(TestEngine::row_count(&result_sets), 100);
 
-	let mut values: Vec<_> = frames[0].rows().map(|r| r.get::<i64>("val").unwrap().unwrap()).collect();
+	let mut values: Vec<_> = result_sets[0].rows().map(|r| r.get::<i64>("val").unwrap().unwrap()).collect();
 	values.sort();
 	let expected: Vec<i64> = (1..=100).collect();
 	assert_eq!(values, expected);
@@ -135,11 +135,11 @@ fn test_coercion_float32_to_float64() {
 
 	assert_eq!(result.tables[0].inserted, 2);
 
-	let frames = t.query("FROM test::floats");
-	assert_eq!(TestEngine::row_count(&frames), 2);
+	let result_sets = t.query("FROM test::floats");
+	assert_eq!(TestEngine::row_count(&result_sets), 2);
 
 	// f32 -> f64 is not exact, so the comparison has to be tolerant.
-	let values: Vec<_> = frames[0].rows().map(|r| r.get::<f64>("val").unwrap().unwrap()).collect();
+	let values: Vec<_> = result_sets[0].rows().map(|r| r.get::<f64>("val").unwrap().unwrap()).collect();
 	assert_eq!(values.len(), 2);
 	assert!(values.iter().any(|&v| (v - 3.14).abs() < 0.001));
 	assert!(values.iter().any(|&v| (v - 2.71).abs() < 0.001));

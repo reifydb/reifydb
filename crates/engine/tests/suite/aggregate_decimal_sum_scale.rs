@@ -12,10 +12,10 @@ fn a_decimal_sum_keeps_the_declared_scale_of_its_input() {
 	t.admin("CREATE TABLE test::t { g: int32, d: decimal(10, 2) }");
 	t.command("INSERT test::t [{ g: 1, d: 1.10 }, { g: 1, d: 2.20 }, { g: 2, d: 0.05 }]");
 
-	let frames = t.query("FROM test::t | aggregate { s: math::sum(d) } by { g } | sort { g: asc }");
+	let result_sets = t.query("FROM test::t | aggregate { s: math::sum(d) } by { g } | sort { g: asc }");
 
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, value_type, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, value_type, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "s")
 		.expect("column s");

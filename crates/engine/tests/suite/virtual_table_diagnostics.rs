@@ -21,8 +21,8 @@ fn an_unknown_virtual_table_leaves_the_engine_able_to_serve_the_next_statement()
 
 	let _ = t.query_err("from system::version");
 
-	let frames = t.query("MAP { value: 1 }");
-	assert_eq!(frames.len(), 1, "the engine must still answer after an unknown virtual table");
+	let result_sets = t.query("MAP { value: 1 }");
+	assert_eq!(result_sets.len(), 1, "the engine must still answer after an unknown virtual table");
 }
 
 #[test]
@@ -30,7 +30,7 @@ fn the_virtual_tables_that_exist_still_resolve() {
 	let t = TestEngine::new();
 
 	for rql in ["from system::versions", "from system::tables", "from system::namespaces"] {
-		let frames = t.query(rql);
-		assert_eq!(frames.len(), 1, "`{rql}` must still resolve to a virtual table");
+		let result_sets = t.query(rql);
+		assert_eq!(result_sets.len(), 1, "`{rql}` must still resolve to a virtual table");
 	}
 }

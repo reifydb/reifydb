@@ -86,7 +86,7 @@ fn a_read_error_completed_by_the_host_becomes_the_query_error() {
 	});
 	assert_eq!(waits, 1, "the query must end at the first failed window");
 	assert_eq!(result.error.expect("the read error must surface").0.code, "TEST_IO_001");
-	assert!(result.frames.is_empty(), "a failed scan must not return partial rows");
+	assert!(result.result_sets.is_empty(), "a failed scan must not return partial rows");
 }
 
 #[test]

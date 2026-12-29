@@ -22,11 +22,11 @@ fn insert(db: &TestDb, id: i32, g: i32, v: i32, ts: &str) {
 }
 
 fn buckets(db: &TestDb) -> Vec<(String, Value)> {
-	let frames = db.query("FROM app::w");
-	let mut out: Vec<(String, Value)> = column_values(&frames[0], "s")
+	let result_sets = db.query("FROM app::w");
+	let mut out: Vec<(String, Value)> = column_values(&result_sets[0], "s")
 		.iter()
 		.map(|v| v.to_string())
-		.zip(column_values(&frames[0], "n"))
+		.zip(column_values(&result_sets[0], "n"))
 		.collect();
 	out.sort();
 	out

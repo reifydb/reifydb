@@ -87,8 +87,8 @@ fn aggregate_under_query_memory_limit_still_succeeds() {
 	insert_wide_rows(&t, 50);
 	set_query_memory_limit(&t, 1024 * 1024 * 1024);
 
-	let frames = t.query("FROM test::wide | aggregate { total: math::sum(n) } by { n }");
-	assert_eq!(TestEngine::row_count(&frames), 50);
+	let result_sets = t.query("FROM test::wide | aggregate { total: math::sum(n) } by { n }");
+	assert_eq!(TestEngine::row_count(&result_sets), 50);
 }
 
 #[test]
@@ -97,8 +97,8 @@ fn sort_under_query_memory_limit_still_succeeds() {
 	insert_wide_rows(&t, 5);
 	set_query_memory_limit(&t, 1024 * 1024 * 1024);
 
-	let frames = t.query("FROM test::wide SORT {n}");
-	assert_eq!(TestEngine::row_count(&frames), 5);
+	let result_sets = t.query("FROM test::wide SORT {n}");
+	assert_eq!(TestEngine::row_count(&result_sets), 5);
 }
 
 #[test]
@@ -113,6 +113,6 @@ fn raising_query_memory_limit_lets_previously_failing_query_succeed() {
 	// query_budget() reads the config key fresh at query start, so raising the limit
 	// must let the very same query succeed without a restart.
 	set_query_memory_limit(&t, 1024 * 1024 * 1024);
-	let frames = t.query("FROM test::wide SORT {n}");
-	assert_eq!(TestEngine::row_count(&frames), 50);
+	let result_sets = t.query("FROM test::wide SORT {n}");
+	assert_eq!(TestEngine::row_count(&result_sets), 50);
 }

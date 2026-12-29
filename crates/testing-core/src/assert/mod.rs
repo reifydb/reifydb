@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	value::{Value, datetime::DateTime, system_columns::SystemColumn},
@@ -29,34 +29,34 @@ impl<T> ResultAssert<T> for Result<T, ValueError> {
 	}
 }
 
-pub trait FrameAssert {
-	fn assert(&self) -> FrameAssertion<'_>;
+pub trait ResultSetAssert {
+	fn assert(&self) -> ResultSetAssertion<'_>;
 }
 
-impl FrameAssert for Frame {
-	fn assert(&self) -> FrameAssertion<'_> {
-		FrameAssertion {
-			frame: self,
+impl ResultSetAssert for ResultSet {
+	fn assert(&self) -> ResultSetAssertion<'_> {
+		ResultSetAssertion {
+			result_set: self,
 		}
 	}
 }
 
-impl FrameAssert for [Frame] {
-	fn assert(&self) -> FrameAssertion<'_> {
-		let frame = self.first().unwrap_or_else(|| panic!("expected at least one frame, found none"));
-		FrameAssertion {
-			frame,
+impl ResultSetAssert for [ResultSet] {
+	fn assert(&self) -> ResultSetAssertion<'_> {
+		let result_set = self.first().unwrap_or_else(|| panic!("expected at least one result set, found none"));
+		ResultSetAssertion {
+			result_set,
 		}
 	}
 }
 
-pub struct FrameAssertion<'a> {
-	frame: &'a Frame,
+pub struct ResultSetAssertion<'a> {
+	result_set: &'a ResultSet,
 }
 
-impl<'a> FrameAssertion<'a> {
+impl<'a> ResultSetAssertion<'a> {
 	pub fn row_count(&self, expected: usize) -> &Self {
-		let actual = self.frame.row_count();
+		let actual = self.result_set.row_count();
 		assert_eq!(actual, expected, "expected {expected} rows, found {actual}");
 		self
 	}
@@ -66,7 +66,7 @@ impl<'a> FrameAssertion<'a> {
 	}
 
 	pub fn column_ascending(&self, name: &str) -> &Self {
-		let values = column_values(self.frame, name);
+		let values = column_values(self.result_set, name);
 		for pair in values.windows(2) {
 			assert!(
 				pair[0] <= pair[1],
@@ -79,7 +79,7 @@ impl<'a> FrameAssertion<'a> {
 	}
 
 	pub fn column_descending(&self, name: &str) -> &Self {
-		let values = column_values(self.frame, name);
+		let values = column_values(self.result_set, name);
 		for pair in values.windows(2) {
 			assert!(
 				pair[0] >= pair[1],
@@ -92,7 +92,7 @@ impl<'a> FrameAssertion<'a> {
 	}
 
 	pub fn column(&self, name: &str, expected: &[Value]) -> &Self {
-		let actual = column_values(self.frame, name);
+		let actual = column_values(self.result_set, name);
 		assert_eq!(
 			actual.as_slice(),
 			expected,
@@ -102,7 +102,7 @@ impl<'a> FrameAssertion<'a> {
 	}
 
 	pub fn row(&self, index: usize) -> RowAssertion {
-		let rows = rows_without_system_columns(self.frame);
+		let rows = rows_without_system_columns(self.result_set);
 		assert!(index < rows.len(), "row index {index} out of range (total: {})", rows.len());
 		RowAssertion {
 			row: rows.into_iter().nth(index).unwrap(),
@@ -132,30 +132,31 @@ impl RowAssertion {
 	}
 }
 
-fn rows_without_system_columns(frame: &Frame) -> Vec<Vec<(String, Value)>> {
-	frame.to_rows()
+fn rows_without_system_columns(result_set: &ResultSet) -> Vec<Vec<(String, Value)>> {
+	result_set
+		.to_rows()
 		.into_iter()
 		.map(|row| row.into_iter().filter(|(name, _)| SystemColumn::from_name(name).is_none()).collect())
 		.collect()
 }
 
-pub fn column_values(frame: &Frame, name: &str) -> Vec<Value> {
-	rows_without_system_columns(frame)
+pub fn column_values(result_set: &ResultSet, name: &str) -> Vec<Value> {
+	rows_without_system_columns(result_set)
 		.into_iter()
 		.map(|row| {
 			row.into_iter()
 				.find(|(column, _)| column == name)
 				.map(|(_, value)| value)
-				.unwrap_or_else(|| panic!("frame has no column '{name}'"))
+				.unwrap_or_else(|| panic!("result set has no column '{name}'"))
 		})
 		.collect()
 }
 
-pub fn rows(frames: &[Frame]) -> Vec<Vec<(String, Value)>> {
-	frames.iter().flat_map(rows_without_system_columns).collect()
+pub fn rows(result_sets: &[ResultSet]) -> Vec<Vec<(String, Value)>> {
+	result_sets.iter().flat_map(rows_without_system_columns).collect()
 }
 
-pub fn assert_same_rows(actual: &[Frame], expected: &[Frame]) {
+pub fn assert_same_rows(actual: &[ResultSet], expected: &[ResultSet]) {
 	let sort_key = |rows: Vec<Vec<(String, Value)>>| {
 		let mut rows = rows;
 		rows.sort_by_key(|row| format!("{row:?}"));
@@ -175,17 +176,18 @@ pub struct TimedRow {
 	pub time: DateTime,
 }
 
-pub fn timed_rows(frames: &[Frame]) -> Vec<TimedRow> {
-	frames.iter()
-		.flat_map(|frame| {
-			let times: Vec<DateTime> = frame.column("#time").map_or_else(Vec::new, |values| {
+pub fn timed_rows(result_sets: &[ResultSet]) -> Vec<TimedRow> {
+	result_sets
+		.iter()
+		.flat_map(|result_set| {
+			let times: Vec<DateTime> = result_set.column("#time").map_or_else(Vec::new, |values| {
 				values.map(|value| match value {
 					Value::DateTime(time) => time,
 					other => panic!("#time holds {other:?}, not a datetime"),
 				})
 				.collect()
 			});
-			rows_without_system_columns(frame).into_iter().zip(times)
+			rows_without_system_columns(result_set).into_iter().zip(times)
 		})
 		.map(|(columns, time)| TimedRow {
 			columns,
@@ -194,7 +196,7 @@ pub fn timed_rows(frames: &[Frame]) -> Vec<TimedRow> {
 		.collect()
 }
 
-pub fn assert_same_timed_rows(actual: &[Frame], expected: &[Frame]) {
+pub fn assert_same_timed_rows(actual: &[ResultSet], expected: &[ResultSet]) {
 	let sort_key = |rows: Vec<TimedRow>| {
 		let mut rows = rows;
 		rows.sort_by_key(|row| format!("{row:?}"));
@@ -208,11 +210,11 @@ pub fn assert_same_timed_rows(actual: &[Frame], expected: &[Frame]) {
 	);
 }
 
-pub fn assert_frames_eq(actual: &[Frame], expected: &[Frame]) {
+pub fn assert_result_sets_eq(actual: &[ResultSet], expected: &[ResultSet]) {
 	assert_eq!(
 		actual.len(),
 		expected.len(),
-		"frame count mismatch: expected {}, found {}",
+		"result set count mismatch: expected {}, found {}",
 		expected.len(),
 		actual.len()
 	);
@@ -220,7 +222,7 @@ pub fn assert_frames_eq(actual: &[Frame], expected: &[Frame]) {
 		let (actual_rows, expected_rows) = (rows_without_system_columns(a), rows_without_system_columns(e));
 		assert_eq!(
 			actual_rows, expected_rows,
-			"frame {index} mismatch: expected {expected_rows:?}, found {actual_rows:?}"
+			"result set {index} mismatch: expected {expected_rows:?}, found {actual_rows:?}"
 		);
 	}
 }

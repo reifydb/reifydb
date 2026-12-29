@@ -262,11 +262,11 @@ fn column_type(name: &str) -> &'static str {
 
 fn window_rows(db: &TestDb, window: Window) -> Vec<Vec<String>> {
 	let mut rows = Vec::new();
-	for frame in db.query("FROM app::w") {
+	for result_set in db.query("FROM app::w") {
 		let columns: Vec<_> = window_columns(window)
 			.iter()
 			.map(|name| {
-				typed_columns(&frame.layout, &frame.rows)
+				typed_columns(&result_set.layout, &result_set.rows)
 					.into_iter()
 					.find(|(column, _, _)| column == *name)
 					.map(|(_, _, values)| values)

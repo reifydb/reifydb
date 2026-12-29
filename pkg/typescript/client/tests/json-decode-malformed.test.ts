@@ -11,7 +11,7 @@ import {
     dispatchChange,
     type EphemeralSubscriptionTarget,
 } from '../src/ephemeral-subscription-decode';
-import {CONTENT_TYPE_FRAMES} from '../src/content-types';
+import {CONTENT_TYPE_RESULTS} from '../src/content-types';
 import {
     createMockSocket,
     mockFetchSuccess,
@@ -34,7 +34,7 @@ function deliver(body: any) {
         },
     };
     try {
-        dispatchChange(target, CONTENT_TYPE_FRAMES, body);
+        dispatchChange(target, CONTENT_TYPE_RESULTS, body);
     } catch (error) {
         seen.errors.push(error);
     }
@@ -56,38 +56,38 @@ function envelopeBytes(kind: number, id: string, meta: string): Uint8Array {
 }
 
 describe('dispatchChange rejects malformed change bodies', () => {
-    it('reports a body without frames', () => {
-        // a malformed body must not read as zero frames
+    it('reports a body without result sets', () => {
+        // a malformed body must not read as zero result sets
         expect(deliver({}).errors.length).toBeGreaterThan(0);
     });
 
-    it('reports frames that are not an array', () => {
-        // a string of frames must not be iterated character by character into nothing
-        expect(deliver({frames: 'abc'}).errors.length).toBeGreaterThan(0);
+    it('reports result sets that are not an array', () => {
+        // a string of result sets must not be iterated character by character into nothing
+        expect(deliver({results: 'abc'}).errors.length).toBeGreaterThan(0);
     });
 
-    it('reports a frame without columns', () => {
-        // a frame missing its columns must not deliver as an empty change
-        expect(deliver({frames: [{op: 1}]}).errors.length).toBeGreaterThan(0);
+    it('reports a result set without columns', () => {
+        // a result set missing its columns must not deliver as an empty change
+        expect(deliver({results: [{op: 1}]}).errors.length).toBeGreaterThan(0);
     });
 
-    it('does not deliver a frame with an unknown op as an insert', () => {
+    it('does not deliver a result set with an unknown op as an insert', () => {
         // only ops 1, 2 and 3 exist, so an unknown op must never fall through to onInsert
-        const seen = deliver({frames: [{op: 7, columns: [{name: 'a', type: INT32, payload: ['1']}]}]});
+        const seen = deliver({results: [{op: 7, columns: [{name: 'a', type: INT32, payload: ['1']}]}]});
         expect(seen.inserts).toEqual([]);
         expect(seen.errors.length).toBeGreaterThan(0);
     });
 
     it('does not deliver a row number that is not a number', () => {
         // a garbage row number must not reach the caller as NaN
-        const seen = deliver({frames: [{op: 1, columns: [{name: '#rownum', type: UINT64, payload: ['abc']}, {name: 'a', type: INT32, payload: ['1']}]}]});
+        const seen = deliver({results: [{op: 1, columns: [{name: '#rownum', type: UINT64, payload: ['abc']}, {name: 'a', type: INT32, payload: ['1']}]}]});
         expect(seen.inserts).toEqual([]);
         expect(seen.errors.length).toBeGreaterThan(0);
     });
 
     it('does not deliver rows when row numbers are fewer than rows', () => {
         // row numbers must cover every row, otherwise some rows silently lose their identity
-        const seen = deliver({frames: [{op: 1, columns: [{name: '#rownum', type: UINT64, payload: ['5']}, {name: 'a', type: INT32, payload: ['1', '2']}]}]});
+        const seen = deliver({results: [{op: 1, columns: [{name: '#rownum', type: UINT64, payload: ['5']}, {name: 'a', type: INT32, payload: ['1', '2']}]}]});
         expect(seen.inserts).toEqual([]);
         expect(seen.errors.length).toBeGreaterThan(0);
     });
@@ -134,7 +134,7 @@ describe('decodeJsonResponse rejects malformed envelopes', () => {
     });
 });
 
-describe('frames transports reject a body without frames', () => {
+describe('results transports reject a body without result sets', () => {
     let originalFetch: typeof fetch;
     let mockSocket: MockSocket;
 
@@ -151,33 +151,33 @@ describe('frames transports reject a body without frames', () => {
         vi.restoreAllMocks();
     });
 
-    it('HttpClient rejects a frames response without frames', async () => {
-        // the server always writes a frames key, so its absence must not read as zero frames
+    it('HttpClient rejects a results response without result sets', async () => {
+        // the server always writes a results key, so its absence must not read as zero result sets
         vi.stubGlobal('fetch', mockFetchSuccess({}));
-        const client = HttpClient.connect({url: 'http://test', timeoutMs: 5000, format: 'frames'});
+        const client = HttpClient.connect({url: 'http://test', timeoutMs: 5000, format: 'results'});
 
         await expect(client.query('from test::t', undefined, [])).rejects.toThrow();
     });
 
-    it('WsClient rejects a frames response without frames', async () => {
-        // the server always writes a frames key, so its absence must not read as zero frames
-        const client = await WsClient.connect({url: 'ws://test', format: 'frames'});
+    it('WsClient rejects a results response without result sets', async () => {
+        // the server always writes a results key, so its absence must not read as zero result sets
+        const client = await WsClient.connect({url: 'ws://test', format: 'results'});
         const pending = client.query('from test::t', undefined, []);
         const request = JSON.parse(mockSocket.send.mock.calls.at(-1)![0]);
-        mockSocket.onmessage!({data: JSON.stringify({id: request.id, type: 'Query', payload: {content_type: CONTENT_TYPE_FRAMES, body: {}}})});
+        mockSocket.onmessage!({data: JSON.stringify({id: request.id, type: 'Query', payload: {content_type: CONTENT_TYPE_RESULTS, body: {}}})});
 
         await expect(pending).rejects.toThrow();
         client.disconnect();
     });
 });
 
-describe('frameToRows rejects ragged columns', () => {
+describe('resultToRows rejects ragged columns', () => {
     const UTF8 = {id: 'Utf8'};
 
-    it('does not deliver a frame whose later column is shorter than the first', () => {
+    it('does not deliver a result set whose later column is shorter than the first', () => {
         // the row count comes from the first column alone, so a short later column decodes its missing cells as none
         const seen = deliver({
-            frames: [{
+            results: [{
                 op: 1,
                 columns: [
                     {name: 'a', type: INT32, payload: ['1', '2']},
@@ -189,10 +189,10 @@ describe('frameToRows rejects ragged columns', () => {
         expect(seen.errors.length).toBeGreaterThan(0);
     });
 
-    it('does not deliver a frame whose first column is shorter than a later one', () => {
+    it('does not deliver a result set whose first column is shorter than a later one', () => {
         // rows past the first column's length are dropped, so the change would arrive silently incomplete
         const seen = deliver({
-            frames: [{
+            results: [{
                 op: 1,
                 columns: [
                     {name: 'a', type: INT32, payload: ['1']},

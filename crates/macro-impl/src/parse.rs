@@ -59,7 +59,7 @@ pub fn parse_struct_with_crate(input: TokenStream, crate_path: &str) -> Result<P
 
 	match iter.next() {
 		Some(TokenTree::Ident(i)) if *i == "struct" => {}
-		_ => return Err(compile_error("FromFrame can only be derived for structs")),
+		_ => return Err(compile_error("FromRows can only be derived for structs")),
 	}
 
 	let name = match iter.next() {
@@ -210,7 +210,7 @@ fn parse_field_attrs(attr_groups: &[Group]) -> FieldAttrs {
 		let mut iter = tokens.iter().peekable();
 
 		match iter.next() {
-			Some(TokenTree::Ident(i)) if *i == "frame" => {}
+			Some(TokenTree::Ident(i)) if *i == "column" => {}
 			_ => continue,
 		}
 
@@ -229,7 +229,7 @@ fn parse_field_attrs(attr_groups: &[Group]) -> FieldAttrs {
 			};
 
 			match attr_name.as_str() {
-				"column" => {
+				"name" => {
 					if let Some(TokenTree::Punct(p)) = inner_iter.next()
 						&& p.as_char() == '=' && let Some(TokenTree::Literal(lit)) =
 						inner_iter.next()

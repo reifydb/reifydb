@@ -158,7 +158,7 @@ impl CommandTransaction {
 	pub fn rql(&mut self, rql: &str, params: Params) -> ExecutionResult {
 		if let Err(e) = self.check_active() {
 			return ExecutionResult {
-				frames: vec![],
+				result_sets: vec![],
 				named_system_columns: vec![],
 				error: Some(e),
 				origin: Some(ErrorOrigin::Statement),

@@ -119,7 +119,7 @@ fn rows_of_a_commit_in_mixed_time_order_are_all_sent() {
 
 #[test]
 fn a_client_never_holds_more_than_the_limit_inside_a_message() {
-	// A client applies frames in order, so every prefix of a message must respect the limit.
+	// A client applies result sets in order, so every prefix of a message must respect the limit.
 	for rows_max in 1..=5u64 {
 		for size in 1..=17u64 {
 			let mut buffer = buffer(None, Some(rows_max));

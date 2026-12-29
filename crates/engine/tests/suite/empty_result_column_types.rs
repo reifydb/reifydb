@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::value::value_type::{ValueType, type_spec::TypeSpec};
 
-fn column_type(frames: &[Frame], name: &str) -> TypeSpec {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, field_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_type(result_sets: &[ResultSet], name: &str) -> TypeSpec {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, field_type, _) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
-		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].layout));
+		.unwrap_or_else(|| panic!("column {name} missing from {:?}", result_sets[0].layout));
 	TypeSpec {
 		value_type: field_type.value_type,
 		optional: field_type.optional,
@@ -30,10 +30,10 @@ fn empty_table_scan_keeps_the_declared_plain_type() {
 	// A client checks the wire type against the schema, so an empty result must not widen int32 to Option(int32).
 	let t = engine();
 
-	let frames = t.query("FROM test::items");
+	let result_sets = t.query("FROM test::items");
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), TypeSpec::bare(ValueType::Int32));
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
+	assert_eq!(column_type(&result_sets, "id"), TypeSpec::bare(ValueType::Int32));
 }
 
 #[test]
@@ -41,10 +41,10 @@ fn map_over_an_empty_table_keeps_the_declared_plain_type() {
 	// The projection forwards whatever buffer the scan built, so it must see the same type a populated scan gives.
 	let t = engine();
 
-	let frames = t.query("FROM test::items | map { id }");
+	let result_sets = t.query("FROM test::items | map { id }");
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), TypeSpec::bare(ValueType::Int32));
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
+	assert_eq!(column_type(&result_sets, "id"), TypeSpec::bare(ValueType::Int32));
 }
 
 #[test]
@@ -53,10 +53,10 @@ fn empty_deferred_view_scan_keeps_the_declared_plain_type() {
 	let t = engine();
 	t.admin("CREATE DEFERRED VIEW test::v { id: int32 } AS { FROM test::items }");
 
-	let frames = t.query("FROM test::v");
+	let result_sets = t.query("FROM test::v");
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), TypeSpec::bare(ValueType::Int32));
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
+	assert_eq!(column_type(&result_sets, "id"), TypeSpec::bare(ValueType::Int32));
 }
 
 #[test]
@@ -65,10 +65,10 @@ fn empty_ringbuffer_scan_keeps_the_declared_plain_type() {
 	let t = engine();
 	t.admin("CREATE RINGBUFFER test::rb { id: int32 } WITH { capacity: 4 }");
 
-	let frames = t.query("FROM test::rb");
+	let result_sets = t.query("FROM test::rb");
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), TypeSpec::bare(ValueType::Int32));
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
+	assert_eq!(column_type(&result_sets, "id"), TypeSpec::bare(ValueType::Int32));
 }
 
 #[test]
@@ -77,10 +77,10 @@ fn empty_queue_scan_keeps_the_declared_plain_type() {
 	let t = engine();
 	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
-	let frames = t.query("FROM test::jobs");
+	let result_sets = t.query("FROM test::jobs");
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), TypeSpec::bare(ValueType::Int32));
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
+	assert_eq!(column_type(&result_sets, "id"), TypeSpec::bare(ValueType::Int32));
 }
 
 #[test]
@@ -88,10 +88,10 @@ fn empty_table_scan_keeps_an_optional_column_optional() {
 	// The fix for plain columns must not strip the Option wrapper from a column that really is optional.
 	let t = engine();
 
-	let frames = t.query("FROM test::optional");
+	let result_sets = t.query("FROM test::optional");
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "x"), TypeSpec::optional(ValueType::Int32));
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
+	assert_eq!(column_type(&result_sets, "x"), TypeSpec::optional(ValueType::Int32));
 }
 
 #[test]
@@ -113,10 +113,10 @@ fn notes() -> TestEngine {
 	t
 }
 
-fn assert_notes_types(frames: &[Frame]) {
-	assert_eq!(TestEngine::row_count(frames), 0);
-	assert_eq!(column_type(frames, "id"), TypeSpec::bare(ValueType::Int32));
-	assert_eq!(column_type(frames, "label"), TypeSpec::optional(ValueType::Utf8));
+fn assert_notes_types(result_sets: &[ResultSet]) {
+	assert_eq!(TestEngine::row_count(result_sets), 0);
+	assert_eq!(column_type(result_sets, "id"), TypeSpec::bare(ValueType::Int32));
+	assert_eq!(column_type(result_sets, "label"), TypeSpec::optional(ValueType::Utf8));
 }
 
 #[test]
@@ -143,11 +143,11 @@ fn map_after_a_filter_matching_nothing_evaluates_on_zero_rows() {
 	let t = notes();
 
 	let populated = t.query("FROM test::notes | map { label, doubled: id * 2 }");
-	let frames = t.query("FROM test::notes | filter id == 3 | map { label, doubled: id * 2 }");
+	let result_sets = t.query("FROM test::notes | filter id == 3 | map { label, doubled: id * 2 }");
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "label"), TypeSpec::optional(ValueType::Utf8));
-	assert_eq!(column_type(&frames, "doubled"), column_type(&populated, "doubled"));
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
+	assert_eq!(column_type(&result_sets, "label"), TypeSpec::optional(ValueType::Utf8));
+	assert_eq!(column_type(&result_sets, "doubled"), column_type(&populated, "doubled"));
 }
 
 #[test]
@@ -199,10 +199,11 @@ fn aggregate_group_key_over_a_filter_matching_nothing_keeps_the_key_type() {
 	// With no groups the key column has no values to take a type from; it must come from the input batch.
 	let t = notes();
 
-	let frames = t.query("FROM test::notes | filter id == 3 | aggregate { total: math::count(id) } by { label }");
+	let result_sets =
+		t.query("FROM test::notes | filter id == 3 | aggregate { total: math::count(id) } by { label }");
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "label"), TypeSpec::optional(ValueType::Utf8));
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
+	assert_eq!(column_type(&result_sets, "label"), TypeSpec::optional(ValueType::Utf8));
 }
 
 #[test]
@@ -232,10 +233,10 @@ fn udf_in_a_map_after_a_filter_matching_nothing_evaluates_on_zero_rows() {
 	// The udf node skips its calls on an empty batch, so the projection must still find its columns.
 	let t = notes();
 
-	let frames = t.query(
+	let result_sets = t.query(
 		"UDF twice ($x: int32) { RETURN $x * 2 }; FROM test::notes | filter id == 3 | map { id, r: twice(id) }",
 	);
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
-	assert_eq!(column_type(&frames, "id"), TypeSpec::bare(ValueType::Int32));
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
+	assert_eq!(column_type(&result_sets, "id"), TypeSpec::bare(ValueType::Int32));
 }

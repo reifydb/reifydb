@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_codec::frame::{Frame, decode::decode_frames};
+use reifydb_codec::result_set::{ResultSet, decode::decode_result_sets};
 pub use reifydb_codec::wire::RawChangePayload;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
@@ -32,9 +32,9 @@ use super::generated::{
 	reify_db_client::ReifyDbClient,
 };
 use crate::{
-	AdminResult, CommandResult, FrameChange, LoginResult, QueryResult, QueueClaimRequest, ReconnectOptions,
-	ResponseMeta, WireFormat,
-	changes::frames_to_changes,
+	AdminResult, CommandResult, LoginResult, QueryResult, QueueClaimRequest, ReconnectOptions, ResponseMeta,
+	ResultSetChange, WireFormat,
+	changes::result_sets_to_changes,
 	ephemeral_subscription::EphemeralSubscribeItem,
 	error::ClientError,
 	grpc::client::{
@@ -68,20 +68,20 @@ fn extract_meta(metadata: &MetadataMap) -> Option<ResponseMeta> {
 
 #[derive(Debug, Clone)]
 pub struct GrpcChange {
-	pub changes: Vec<FrameChange>,
+	pub changes: Vec<ResultSetChange>,
 	pub decode_error: Option<String>,
 }
 
-fn to_grpc_change(frames: Vec<Frame>) -> GrpcChange {
+fn to_grpc_change(result_sets: Vec<ResultSet>) -> GrpcChange {
 	GrpcChange {
-		changes: frames_to_changes(frames),
+		changes: result_sets_to_changes(result_sets),
 		decode_error: None,
 	}
 }
 
 fn change_from_rbcf(bytes: &[u8]) -> GrpcChange {
-	match decode_frames(bytes) {
-		Ok(frames) => to_grpc_change(frames),
+	match decode_result_sets(bytes) {
+		Ok(result_sets) => to_grpc_change(result_sets),
 		Err(e) => GrpcChange {
 			decode_error: Some(e.to_string()),
 			..to_grpc_change(Vec::new())
@@ -119,9 +119,9 @@ impl GrpcClient {
 	}
 
 	pub async fn connect_with_options(url: &str, options: GrpcClientOptions) -> Result<Self, ValueError> {
-		if options.format == WireFormat::Frames {
+		if options.format == WireFormat::Results {
 			return Err(ClientError::UnsupportedWireFormat(
-				"WireFormat::Frames is not supported for GrpcClient".to_string(),
+				"WireFormat::Results is not supported for GrpcClient".to_string(),
 			)
 			.into());
 		}
@@ -200,8 +200,8 @@ impl GrpcClient {
 		Ok(())
 	}
 
-	pub async fn admin(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		Ok(self.admin_with_meta(rql, params).await?.frames)
+	pub async fn admin(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
+		Ok(self.admin_with_meta(rql, params).await?.result_sets)
 	}
 
 	pub async fn admin_with_meta(&self, rql: &str, params: Option<Params>) -> Result<AdminResult, ValueError> {
@@ -216,15 +216,15 @@ impl GrpcClient {
 
 		let response = client.admin(req).await.map_err(status_to_error)?;
 		let meta = extract_meta(response.metadata());
-		let frames = decode_rbcf(&response.into_inner().rbcf)?;
+		let result_sets = decode_rbcf(&response.into_inner().rbcf)?;
 		Ok(AdminResult {
-			frames,
+			result_sets,
 			meta,
 		})
 	}
 
-	pub async fn command(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		Ok(self.command_with_meta(rql, params).await?.frames)
+	pub async fn command(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
+		Ok(self.command_with_meta(rql, params).await?.result_sets)
 	}
 
 	pub async fn command_with_meta(&self, rql: &str, params: Option<Params>) -> Result<CommandResult, ValueError> {
@@ -239,15 +239,15 @@ impl GrpcClient {
 
 		let response = client.command(req).await.map_err(status_to_error)?;
 		let meta = extract_meta(response.metadata());
-		let frames = decode_rbcf(&response.into_inner().rbcf)?;
+		let result_sets = decode_rbcf(&response.into_inner().rbcf)?;
 		Ok(CommandResult {
-			frames,
+			result_sets,
 			meta,
 		})
 	}
 
-	pub async fn query(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		Ok(self.query_with_meta(rql, params).await?.frames)
+	pub async fn query(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
+		Ok(self.query_with_meta(rql, params).await?.result_sets)
 	}
 
 	pub async fn query_with_meta(&self, rql: &str, params: Option<Params>) -> Result<QueryResult, ValueError> {
@@ -262,15 +262,15 @@ impl GrpcClient {
 
 		let response = client.query(req).await.map_err(status_to_error)?;
 		let meta = extract_meta(response.metadata());
-		let frames = decode_rbcf(&response.into_inner().rbcf)?;
+		let result_sets = decode_rbcf(&response.into_inner().rbcf)?;
 		Ok(QueryResult {
-			frames,
+			result_sets,
 			meta,
 		})
 	}
 
-	pub async fn call(&self, name: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		Ok(self.call_with_meta(name, params).await?.frames)
+	pub async fn call(&self, name: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
+		Ok(self.call_with_meta(name, params).await?.result_sets)
 	}
 
 	pub async fn call_with_meta(&self, name: &str, params: Option<Params>) -> Result<CommandResult, ValueError> {
@@ -285,14 +285,14 @@ impl GrpcClient {
 
 		let response = client.call(req).await.map_err(status_to_error)?;
 		let meta = extract_meta(response.metadata());
-		let frames = decode_rbcf(&response.into_inner().rbcf)?;
+		let result_sets = decode_rbcf(&response.into_inner().rbcf)?;
 		Ok(CommandResult {
-			frames,
+			result_sets,
 			meta,
 		})
 	}
 
-	pub async fn queue_claim(&self, request: QueueClaimRequest) -> Result<Vec<Frame>, ValueError> {
+	pub async fn queue_claim(&self, request: QueueClaimRequest) -> Result<Vec<ResultSet>, ValueError> {
 		let mut client = self.inner.clone();
 		let mut req = Request::new(ProtoQueueClaimRequest {
 			queue: request.queue,

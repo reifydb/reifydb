@@ -3,12 +3,12 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::params::Params;
 
-fn values(frames: &[Frame], column: &str) -> String {
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn values(result_sets: &[ResultSet], column: &str) -> String {
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(name, _, _)| name == column)
 		.unwrap_or_else(|| panic!("no column {column}"));
@@ -21,7 +21,7 @@ fn query_outcome(t: &TestEngine, rql: &str, column: &str) -> String {
 		Err(_) => "panic".to_string(),
 		Ok(result) => match result.error {
 			Some(err) => format!("error {}", err.diagnostic().code),
-			None => values(&result.frames, column),
+			None => values(&result.result_sets, column),
 		},
 	}
 }

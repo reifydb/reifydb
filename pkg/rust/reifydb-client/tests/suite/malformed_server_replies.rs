@@ -12,7 +12,7 @@ use futures_util::{SinkExt, StreamExt};
 use reifydb_client::{
 	EphemeralSubscribeItem, EphemeralSubscriptionConfig, GrpcClient, HttpClient, WireFormat, ws::WsClient,
 };
-use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
+use reifydb_codec::result_set::{ResultSet, encode::encode_result_sets, options::EncodeOptions, rows::Rows};
 use reifydb_testing_core::rows::{layout_of, rows_of};
 use reifydb_value::{
 	error::Diagnostic,
@@ -66,8 +66,8 @@ async fn ws_server_replying(reply: impl FnOnce(&str) -> Message + Send + 'static
 }
 
 fn one_row_rbcf() -> Vec<u8> {
-	let frame = int32_frame();
-	encode_frames(&[frame], &EncodeOptions::default()).unwrap()
+	let result_set = int32_result_set();
+	encode_result_sets(&[result_set], &EncodeOptions::default()).unwrap()
 }
 
 fn query_envelope(id: &str, meta: &str) -> Vec<u8> {
@@ -101,7 +101,7 @@ async fn a_ws_text_reply_the_client_cannot_parse_fails_the_request_instead_of_ha
 		Message::text(json!({ "id": id, "type": "Query", "payload": "not a query response" }).to_string())
 	})
 	.await;
-	let client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+	let client = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 
 	let result = timeout(WAIT.to_std(), client.query("from test::t", None)).await;
 
@@ -125,7 +125,7 @@ async fn a_ws_binary_reply_with_malformed_meta_fails_the_request_instead_of_drop
 async fn a_ws_binary_reply_to_a_json_only_request_fails_the_request_instead_of_panicking() {
 	// A server that answers an auth request in binary must fail that request, not panic the caller.
 	let url = ws_server_replying(|id| binary_query_reply(id, "")).await;
-	let mut client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+	let mut client = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 
 	let result =
 		spawn(
@@ -197,7 +197,7 @@ async fn a_closed_ephemeral_subscription_ends_only_its_own_handle() {
 	// Closing every handle on one close, or ignoring the close, leaves a caller waiting forever or blind.
 	let url = ws_server_sending(|id| {
 		let change = json!({ "type": "EphemeralSubscriptionChange", "payload": { "entries": [
-			{ "ephemeral_subscription_id": "s2", "content_type": "application/vnd.reifydb.frames", "body": { "frames": [] } }
+			{ "ephemeral_subscription_id": "s2", "content_type": "application/vnd.reifydb.results", "body": { "results": [] } }
 		] } });
 		vec![
 			ephemeral_subscribed(id, &["s1", "s2"]),
@@ -209,7 +209,7 @@ async fn a_closed_ephemeral_subscription_ends_only_its_own_handle() {
 		]
 	})
 	.await;
-	let client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+	let client = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 	let mut handles = client.ephemeral_subscribe(&items()).await.unwrap();
 
 	let first = timeout(WAIT.to_std(), handles[0].ephemeral_recv()).await;
@@ -223,7 +223,7 @@ async fn a_closed_ephemeral_subscription_ends_only_its_own_handle() {
 async fn an_ephemeral_subscribed_ack_missing_an_item_fails_the_call() {
 	// Accepting a short ack hands the caller a handle no server subscription stands behind.
 	let url = ws_server_sending(|id| vec![ephemeral_subscribed(id, &["s1"])]).await;
-	let client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+	let client = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 
 	let result = timeout(WAIT.to_std(), client.ephemeral_subscribe(&items())).await;
 
@@ -237,19 +237,21 @@ async fn an_http_request_to_a_closed_port_is_an_error_not_a_panic() {
 	let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
 	let address = listener.local_addr().unwrap();
 	drop(listener);
-	let client = HttpClient::connect(&format!("http://{address}"), WireFormat::Frames).await.unwrap();
+	let client = HttpClient::connect(&format!("http://{address}"), WireFormat::Results).await.unwrap();
 
-	let result = spawn(async move { client.query("from test::t", None).await.map(|frames| frames.len()) }).await;
+	let result =
+		spawn(async move { client.query("from test::t", None).await.map(|result_sets| result_sets.len()) })
+			.await;
 
 	assert!(matches!(result, Ok(Err(_))), "expected the request to fail, got {result:?}");
 }
 
-fn int32_frame() -> Frame {
+fn int32_result_set() -> ResultSet {
 	let layout = layout_of(&[("a", TypeSpec::bare(ValueType::Int32))]);
 	let rows = rows_of(&layout, vec![vec![("a", RowValue::Int32(7))]]);
-	Frame {
+	ResultSet {
 		layout: Arc::new(layout),
-		rows,
+		rows: Rows::new(rows),
 		op: None,
 	}
 }
@@ -296,7 +298,7 @@ async fn grpc_admin_error(code: Code, message: String) -> Diagnostic {
 	let client = GrpcClient::connect(&url, WireFormat::Rbcf).await.unwrap();
 	match timeout(WAIT.to_std(), client.admin("from t", None)).await {
 		Ok(Err(error)) => *error.0,
-		Ok(Ok(frames)) => panic!("expected the admin call to fail, it returned {frames:?}"),
+		Ok(Ok(result_sets)) => panic!("expected the admin call to fail, it returned {result_sets:?}"),
 		Err(_) => panic!("the admin call did not finish"),
 	}
 }

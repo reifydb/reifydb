@@ -8,7 +8,7 @@
 use std::path::Path;
 
 use reifydb::SqliteConfig;
-use reifydb_codec::{frame::Frame, key::encoded::EncodedKey};
+use reifydb_codec::{key::encoded::EncodedKey, result_set::ResultSet};
 use reifydb_model::{
 	flow::parameter::ParameterKind,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
@@ -149,12 +149,12 @@ fn setup() -> TestDb {
 	TestDb::builder().running_clock().with_flow(|f| f.register_operator::<Alarm>()).memory()
 }
 
-fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
+fn query_internal(db: &TestDb, rql: &str) -> Vec<ResultSet> {
 	let result = db.engine().begin_query(IdentityId::root()).expect("begin query").rql(rql, Params::None);
 	if let Some(e) = result.error {
 		panic!("internal query failed: {e:?}\nrql: {rql}")
 	}
-	result.frames
+	result.result_sets
 }
 
 fn declare(db: &TestDb) {
@@ -244,8 +244,9 @@ fn a_row_emitted_from_a_timer_carries_the_firing_instant_as_its_event_time() {
 
 	db.await_row_count_advancing("FROM app::v", 1, TIMEOUT);
 
-	let frames = query_internal(&db, "FROM app::v filter { g == 7 }");
-	let stamps: Vec<DateTime> = frames.iter().flat_map(|frame| time(frame).expect("#time")).collect();
+	let result_sets = query_internal(&db, "FROM app::v filter { g == 7 }");
+	let stamps: Vec<DateTime> =
+		result_sets.iter().flat_map(|result_set| time(result_set).expect("#time")).collect();
 
 	assert_eq!(
 		stamps,
@@ -478,12 +479,12 @@ fn a_parent_timer_emission_reaches_its_fused_child() {
 	.unwrap();
 }
 
-fn time(frame: &Frame) -> Result<Vec<DateTime>, ValueError> {
+fn time(result_set: &ResultSet) -> Result<Vec<DateTime>, ValueError> {
 	let name = SystemColumn::Time.name();
-	if frame.layout.position(name).is_none() {
+	if result_set.layout.position(name).is_none() {
 		return Ok(Vec::new());
 	}
-	let values = row_values(&frame.layout, &frame.rows, name);
+	let values = row_values(&result_set.layout, &result_set.rows, name);
 	if values.iter().all(|value| matches!(value, Value::None { .. })) {
 		return Ok(Vec::new());
 	}

@@ -62,9 +62,11 @@ fn sealed_rows(db: &TestDb) -> u64 {
 fn rows(db: &TestDb) -> Vec<(u64, Value)> {
 	db.query("from test::s")
 		.iter()
-		.flat_map(|frame| {
-			let keys = row_values(&frame.layout, &frame.rows, "k");
-			keys.into_iter().zip(row_values(&frame.layout, &frame.rows, "value")).collect::<Vec<_>>()
+		.flat_map(|result_set| {
+			let keys = row_values(&result_set.layout, &result_set.rows, "k");
+			keys.into_iter()
+				.zip(row_values(&result_set.layout, &result_set.rows, "value"))
+				.collect::<Vec<_>>()
 		})
 		.map(|(key, value)| match key {
 			Value::Uint64(k) => (k, value),

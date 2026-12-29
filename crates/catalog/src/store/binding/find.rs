@@ -85,7 +85,7 @@ pub(crate) fn decode_binding(bytes: &EncodedCatalogRow) -> Binding {
 		}
 	};
 
-	let format = BindingFormat::parse(format_str).unwrap_or(BindingFormat::Frames);
+	let format = BindingFormat::parse(format_str).unwrap_or(BindingFormat::Results);
 
 	Binding {
 		id,

@@ -4,17 +4,18 @@
 use std::sync::Arc;
 
 use reifydb::runtime::context::clock::Clock;
-use reifydb_client::{Frame, Value, WireFormat, WsClient};
+use reifydb_client::{ResultSet, Value, WireFormat, WsClient};
 use reifydb_codec::row::layout::rows_layout;
 use reifydb_value::{error::ValueError, params::Params};
 use tokio::runtime::Runtime;
 
 use crate::common::{cleanup_server, create_server_instance, start_server_and_get_ws_port};
 
-fn column_value(frames: &[Frame], column: &str) -> Value {
-	let frame = frames.first().expect("one frame");
-	let col =
-		frame_column(&frame, column).expect("the column reads").unwrap_or_else(|| panic!("column `{column}`"));
+fn column_value(result_sets: &[ResultSet], column: &str) -> Value {
+	let result_set = result_sets.first().expect("one result set");
+	let col = result_set_column(&result_set, column)
+		.expect("the column reads")
+		.unwrap_or_else(|| panic!("column `{column}`"));
 	col[0].clone()
 }
 
@@ -86,14 +87,14 @@ fn call_observes_the_authenticated_caller_identity() {
 
 	runtime.block_on(async {
 		let mut alice_client =
-			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		alice_client.authenticate(&alice_token).await.unwrap();
 		let observed = column_value(&alice_client.call(&binding, None).await.unwrap(), "caller");
 		assert_eq!(observed, alice_id, "procedure must observe alice as the caller");
 		alice_client.close().await.unwrap();
 
 		let mut bob_client =
-			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		bob_client.authenticate(&bob_token).await.unwrap();
 		let observed = column_value(&bob_client.call(&binding, None).await.unwrap(), "caller");
 		assert_eq!(observed, bob_id, "procedure must observe bob as the caller");
@@ -103,10 +104,10 @@ fn call_observes_the_authenticated_caller_identity() {
 	cleanup_server(Some(server));
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
-	let layout = rows_layout(&frame.layout, &frame.rows)?;
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&result_set.layout, &result_set.rows)?;
 	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
 		return Ok(None);
 	};
-	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
+	Ok(Some(result_set.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

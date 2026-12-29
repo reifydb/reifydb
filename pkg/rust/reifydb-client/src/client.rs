@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use async_trait::async_trait;
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_value::{error::ValueError, params::Params};
 
 use crate::{
@@ -26,13 +26,13 @@ pub trait ReifyClient: Send {
 	async fn login_with_token(&mut self, token: &str) -> Result<LoginResult, ValueError>;
 	async fn logout(&mut self) -> Result<(), ValueError>;
 
-	async fn admin(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError>;
+	async fn admin(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError>;
 	async fn admin_with_meta(&self, rql: &str, params: Option<Params>) -> Result<AdminResult, ValueError>;
-	async fn command(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError>;
+	async fn command(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError>;
 	async fn command_with_meta(&self, rql: &str, params: Option<Params>) -> Result<CommandResult, ValueError>;
-	async fn query(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError>;
+	async fn query(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError>;
 	async fn query_with_meta(&self, rql: &str, params: Option<Params>) -> Result<QueryResult, ValueError>;
-	async fn call(&self, name: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError>;
+	async fn call(&self, name: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError>;
 	async fn call_with_meta(&self, name: &str, params: Option<Params>) -> Result<CommandResult, ValueError>;
 
 	async fn ephemeral_subscribe<'a>(

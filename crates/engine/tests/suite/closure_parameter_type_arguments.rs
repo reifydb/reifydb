@@ -28,8 +28,10 @@ fn a_closure_parameter_typed_with_a_parameterised_type_parses_and_binds() {
 		if let Some(err) = result.error {
 			panic!("{param_type}: the closure must parse and run, got {:?}", err.diagnostic());
 		}
-		let (_, _, values) =
-			typed_columns(&result.frames[0].layout, &result.frames[0].rows).into_iter().next().unwrap();
+		let (_, _, values) = typed_columns(&result.result_sets[0].layout, &result.result_sets[0].rows)
+			.into_iter()
+			.next()
+			.unwrap();
 		assert_eq!(values[0].clone(), expected, "{param_type}");
 	}
 }

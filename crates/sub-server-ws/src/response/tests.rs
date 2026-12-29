@@ -13,7 +13,7 @@ fn parsed(text: &str) -> JsonValue {
 fn entry(ephemeral_subscription_id: &str, body: JsonValue) -> ChangeEntry {
 	ChangeEntry {
 		ephemeral_subscription_id: ephemeral_subscription_id.to_string(),
-		content_type: "application/vnd.reifydb.frames+json".to_string(),
+		content_type: "application/vnd.reifydb.results+json".to_string(),
 		body,
 	}
 }
@@ -25,8 +25,8 @@ fn a_change_push_carries_every_entry_and_no_batch_id() {
 	assert_eq!(
 		parsed(&push.to_json()),
 		json!({"type": "EphemeralSubscriptionChange", "payload": {"entries": [
-			{"ephemeral_subscription_id": "7", "content_type": "application/vnd.reifydb.frames+json", "body": {"a": 1}},
-			{"ephemeral_subscription_id": "9", "content_type": "application/vnd.reifydb.frames+json", "body": {"b": 2}}
+			{"ephemeral_subscription_id": "7", "content_type": "application/vnd.reifydb.results+json", "body": {"a": 1}},
+			{"ephemeral_subscription_id": "9", "content_type": "application/vnd.reifydb.results+json", "body": {"b": 2}}
 		]}})
 	);
 }
@@ -135,13 +135,13 @@ fn durable_cancelled_echoes_the_consumer_ids() {
 fn a_durable_records_push_carries_consumer_content_type_and_body_and_no_id() {
 	let push = ServerPush::durable_subscription_records(DurableSubscriptionRecordsPayload {
 		consumer_id: "d-1".to_string(),
-		content_type: "application/vnd.reifydb.frames".to_string(),
-		body: json!({"frames": []}),
+		content_type: "application/vnd.reifydb.results".to_string(),
+		body: json!({"results": []}),
 	});
 
 	assert_eq!(
 		parsed(&push.to_json()),
-		json!({"type": "DurableSubscriptionRecords", "payload": {"consumer_id": "d-1", "content_type": "application/vnd.reifydb.frames", "body": {"frames": []}}})
+		json!({"type": "DurableSubscriptionRecords", "payload": {"consumer_id": "d-1", "content_type": "application/vnd.reifydb.results", "body": {"results": []}}})
 	);
 }
 

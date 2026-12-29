@@ -20,7 +20,7 @@ fn from_span_name_known_prefixes() {
 		Some(ProfilerCategory::EphemeralSubscription)
 	);
 	assert_eq!(ProfilerCategory::from_span_name("server::deliver"), Some(ProfilerCategory::Server));
-	assert_eq!(ProfilerCategory::from_span_name("wire::encode_frames"), Some(ProfilerCategory::Wire));
+	assert_eq!(ProfilerCategory::from_span_name("wire::encode_result_sets"), Some(ProfilerCategory::Wire));
 	assert_eq!(ProfilerCategory::from_span_name("auth::authenticate"), Some(ProfilerCategory::Auth));
 	assert_eq!(ProfilerCategory::from_span_name("engine::query_as"), Some(ProfilerCategory::Engine));
 	assert_eq!(ProfilerCategory::from_span_name("executor::compile"), Some(ProfilerCategory::Engine));

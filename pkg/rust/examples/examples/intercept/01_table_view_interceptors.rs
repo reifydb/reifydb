@@ -20,14 +20,14 @@ fn main() {
 	let db = embedded::memory()
 		.intercept()
 		.table_row("test::users")
-			.pre_insert(|ctx| {
-				info!("[TABLE INTERCEPTOR] Pre-insert into: {}", ctx.table.name);
-				Ok(())
-			})
-			.post_insert(|ctx| {
-				info!("[TABLE INTERCEPTOR] Post-insert into: {}", ctx.table.name);
-				Ok(())
-			})
+		.pre_insert(|ctx| {
+			info!("[TABLE INTERCEPTOR] Pre-insert into: {}", ctx.table.name);
+			Ok(())
+		})
+		.post_insert(|ctx| {
+			info!("[TABLE INTERCEPTOR] Post-insert into: {}", ctx.table.name);
+			Ok(())
+		})
 		.done()
 		// Enable required subsystems
 		.with_tracing(|t| t.with_console(|c| c.color(true)).with_filter("debug"))
@@ -85,14 +85,14 @@ fn main() {
 	// Step 5: Query the results
 	info!("\n--- All users (from table) ---");
 	log_query("from test::users");
-	for frame in db.query_as_root(r#"from test::users"#, Params::None).unwrap() {
-		info!("{}", frame);
+	for result_set in db.query_as_root(r#"from test::users"#, Params::None).unwrap() {
+		info!("{}", result_set);
 	}
 
 	info!("\n--- Active users only (from deferred view) ---");
 	log_query("from test::active_users");
-	for frame in db.query_as_root(r#"from test::active_users"#, Params::None).unwrap() {
-		info!("{}", frame);
+	for result_set in db.query_as_root(r#"from test::active_users"#, Params::None).unwrap() {
+		info!("{}", result_set);
 	}
 
 	info!("\nExample complete. Notice how table interceptors fired for each insert.");

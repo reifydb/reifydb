@@ -102,7 +102,7 @@ inner join {
   from company::departments
 } as departments using (dept_id, departments.dept_id)"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from company::employees
@@ -114,7 +114,7 @@ inner join {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 2: Left join (keeps every employee, even one with no department)
@@ -125,7 +125,7 @@ left join {
   from company::departments
 } as departments using (dept_id, departments.dept_id)"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from company::employees
@@ -137,7 +137,7 @@ left join {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 3: Natural join (joins on common column name)
@@ -146,7 +146,7 @@ left join {
 		r#"from company::employees
 natural join { from company::departments } as departments"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from company::employees
@@ -156,7 +156,7 @@ natural join { from company::departments } as departments"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 4: Join with filter
@@ -168,7 +168,7 @@ inner join {
 } as departments using (dept_id, departments.dept_id)
 filter departments_location == "Building A""#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from company::employees
@@ -181,7 +181,7 @@ filter departments_location == "Building A""#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 5: Join with projection
@@ -193,7 +193,7 @@ inner join {
 } as departments using (dept_id, departments.dept_id)
 map { name, dept_name, salary }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from company::employees
@@ -206,7 +206,7 @@ map { name, dept_name, salary }"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 6: Multiple joins
@@ -220,7 +220,7 @@ inner join {
   from company::projects
 } as projects using (departments_dept_id, projects.dept_id)"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from company::employees
@@ -235,7 +235,7 @@ inner join {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 7: Join with aggregation
@@ -248,7 +248,7 @@ inner join {
 aggregate { avg(salary), count(emp_id) }
   by {dept_name}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from company::employees
@@ -262,6 +262,6 @@ aggregate { avg(salary), count(emp_id) }
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 }

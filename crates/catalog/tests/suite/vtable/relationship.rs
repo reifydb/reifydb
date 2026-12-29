@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::relationship::RelationshipToCreate;
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::interface::catalog::{
 	id::{
 		column::ColumnId,
@@ -111,8 +111,8 @@ fn vtable_returns_one_row_per_relationship_with_correct_columns() {
 		txn.commit().unwrap();
 	}
 
-	let frames = t.query("from system::relationships sort {id:ASC}");
-	let frame = frames.first().expect("expected at least one frame");
+	let result_sets = t.query("from system::relationships sort {id:ASC}");
+	let result_set = result_sets.first().expect("expected at least one result set");
 
 	let expected = [
 		"id",
@@ -129,40 +129,40 @@ fn vtable_returns_one_row_per_relationship_with_correct_columns() {
 	];
 	for col_name in expected {
 		assert!(
-			frame.layout.columns().iter().any(|column| column.name == col_name),
+			result_set.layout.columns().iter().any(|column| column.name == col_name),
 			"missing column {col_name}"
 		);
 	}
 
-	let cardinality = column(frame, "cardinality");
+	let cardinality = column(result_set, "cardinality");
 	assert_eq!(cardinality.len(), 4, "expected 4 relationship rows");
 
 	let card_values: Vec<String> = (0..cardinality.len()).map(|i| cardinality[i].to_string()).collect();
 	assert_eq!(card_values, vec!["1:1", "N:1", "1:N", "N:M"]);
 
-	let names: Vec<String> = (0..4).map(|i| column(frame, "name")[i].to_string()).collect();
+	let names: Vec<String> = (0..4).map(|i| column(result_set, "name")[i].to_string()).collect();
 	assert_eq!(names, vec!["r_one_one", "r_many_one", "r_one_many", "r_many_many"]);
 
-	let junction_id = column(frame, "junction_id");
+	let junction_id = column(result_set, "junction_id");
 	assert_eq!(junction_id[0].to_string(), "0");
 	assert_eq!(junction_id[1].to_string(), "0");
 	assert_eq!(junction_id[2].to_string(), "0");
 	assert_eq!(junction_id[3].to_string(), f.junction_table.number().to_string());
 
-	let junction_source_column_id = column(frame, "junction_source_column_id");
+	let junction_source_column_id = column(result_set, "junction_source_column_id");
 	assert_eq!(junction_source_column_id[0].to_string(), "0");
 	assert_eq!(junction_source_column_id[3].to_string(), f.junction_source.0.to_string());
 
-	let junction_target_column_id = column(frame, "junction_target_column_id");
+	let junction_target_column_id = column(result_set, "junction_target_column_id");
 	assert_eq!(junction_target_column_id[0].to_string(), "0");
 	assert_eq!(junction_target_column_id[3].to_string(), f.junction_target.0.to_string());
 
-	let source_id = column(frame, "source_id");
+	let source_id = column(result_set, "source_id");
 	for i in 0..4 {
 		assert_eq!(source_id[i].to_string(), f.source_table.number().to_string());
 	}
 
-	let namespace_id = column(frame, "namespace_id");
+	let namespace_id = column(result_set, "namespace_id");
 	for i in 0..4 {
 		assert_eq!(namespace_id[i].to_string(), f.namespace.0.to_string());
 	}
@@ -199,11 +199,11 @@ fn vtable_filter_by_source_id_returns_only_matching_rows() {
 		"from system::relationships filter {{source_id == {}}} sort {{name:ASC}}",
 		f.source_table.number()
 	);
-	let frames = t.query(&rql);
-	let frame = frames.first().expect("expected at least one frame");
+	let result_sets = t.query(&rql);
+	let result_set = result_sets.first().expect("expected at least one result set");
 
 	let names: Vec<String> =
-		(0..column(frame, "name").len()).map(|i| column(frame, "name")[i].to_string()).collect();
+		(0..column(result_set, "name").len()).map(|i| column(result_set, "name")[i].to_string()).collect();
 	assert_eq!(names, vec!["from_parent"]);
 }
 
@@ -217,11 +217,11 @@ fn ddl_create_one_to_one_relationship_persists_and_appears_in_vtable() {
 		    REFERENCES ddl_rel_a::child(parent_id)
 		    WITH { cardinality: '1:1' }");
 
-	let frames = t.query("from system::relationships filter {name == 'r_one_one'}");
-	let frame = frames.first().unwrap();
-	assert_eq!(column(frame, "name").len(), 1);
-	assert_eq!(column(frame, "cardinality")[0].to_string(), "1:1");
-	assert_eq!(column(frame, "junction_id")[0].to_string(), "0");
+	let result_sets = t.query("from system::relationships filter {name == 'r_one_one'}");
+	let result_set = result_sets.first().unwrap();
+	assert_eq!(column(result_set, "name").len(), 1);
+	assert_eq!(column(result_set, "cardinality")[0].to_string(), "1:1");
+	assert_eq!(column(result_set, "junction_id")[0].to_string(), "0");
 }
 
 #[test]
@@ -235,12 +235,12 @@ fn ddl_create_many_to_many_with_through_records_junction() {
 		    REFERENCES ddl_rel_b::child(parent_id)
 		    WITH { cardinality: 'N:M' }");
 
-	let frames = t.query("from system::relationships filter {name == 'r_n_m'}");
-	let frame = frames.first().unwrap();
-	assert_eq!(column(frame, "cardinality")[0].to_string(), "N:M");
-	assert_eq!(column(frame, "junction_id")[0].to_string(), f.junction_table.number().to_string());
-	assert_eq!(column(frame, "junction_source_column_id")[0].to_string(), f.junction_source.0.to_string());
-	assert_eq!(column(frame, "junction_target_column_id")[0].to_string(), f.junction_target.0.to_string());
+	let result_sets = t.query("from system::relationships filter {name == 'r_n_m'}");
+	let result_set = result_sets.first().unwrap();
+	assert_eq!(column(result_set, "cardinality")[0].to_string(), "N:M");
+	assert_eq!(column(result_set, "junction_id")[0].to_string(), f.junction_table.number().to_string());
+	assert_eq!(column(result_set, "junction_source_column_id")[0].to_string(), f.junction_source.0.to_string());
+	assert_eq!(column(result_set, "junction_target_column_id")[0].to_string(), f.junction_target.0.to_string());
 }
 
 #[test]
@@ -329,8 +329,8 @@ fn ddl_duplicate_relationship_is_rejected() {
 	);
 }
 
-fn column(frame: &Frame, name: &str) -> Vec<Value> {
-	frame_try_column(frame, name).unwrap_or_else(|e| panic!("missing column {name}: {e:?}"))
+fn column(result_set: &ResultSet, name: &str) -> Vec<Value> {
+	result_set_try_column(result_set, name).unwrap_or_else(|e| panic!("missing column {name}: {e:?}"))
 }
 
 fn mk_simple(f: &Fixture, name: &str, cardinality: RelationshipCardinality) -> RelationshipToCreate {
@@ -346,8 +346,8 @@ fn mk_simple(f: &Fixture, name: &str, cardinality: RelationshipCardinality) -> R
 	}
 }
 
-fn frame_try_column(frame: &Frame, name: &str) -> Result<Vec<Value>, String> {
-	normalized_columns(&frame.layout, &frame.rows)
+fn result_set_try_column(result_set: &ResultSet, name: &str) -> Result<Vec<Value>, String> {
+	normalized_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _)| column == name)
 		.map(|(_, values)| values)

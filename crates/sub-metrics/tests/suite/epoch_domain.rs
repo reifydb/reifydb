@@ -50,9 +50,9 @@ fn epoch_current_reports_coverage_the_epoch_can_actually_resolve() {
 	let rows = db.await_row_count_advancing("from system::metric::epoch::current", 1, TIMEOUT);
 	assert_eq!(rows, 1, "the epoch domain must serve exactly one row");
 
-	let frames = db.query("from system::metric::epoch::current");
-	let frame = frames.first().expect("one frame");
-	let guaranteed = row_values(&frame.layout, &frame.rows, "guaranteed_coverage");
+	let result_sets = db.query("from system::metric::epoch::current");
+	let result_set = result_sets.first().expect("one result set");
+	let guaranteed = row_values(&result_set.layout, &result_set.rows, "guaranteed_coverage");
 
 	assert_ne!(
 		guaranteed[0].as_string(),

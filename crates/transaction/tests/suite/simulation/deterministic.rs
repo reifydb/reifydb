@@ -393,11 +393,11 @@ fn test_query_snapshot_isolation() {
 		.set(0, "k1", "original")
 		.commit(0)
 		.begin_query(1)
-		.get(1, "k1")  // step 4: sees "original"
+		.get(1, "k1") // step 4: sees "original"
 		.begin(2)
 		.set(2, "k1", "updated")
 		.commit(2)
-		.get(1, "k1")  // step 8: should still see "original"
+		.get(1, "k1") // step 8: should still see "original"
 		.build();
 
 	let mut executor = Executor::new();
@@ -425,7 +425,7 @@ fn test_query_scan_snapshot() {
 		.begin(2)
 		.set(2, "c", "3")
 		.commit(2)
-		.scan(1)  // step 8: should see a=1, b=2 but NOT c=3
+		.scan(1) // step 8: should see a=1, b=2 but NOT c=3
 		.build();
 
 	let mut executor = Executor::new();
@@ -455,16 +455,16 @@ fn test_interleaved_query_and_command() {
 		.set(0, "y", "v0")
 		.commit(0)
 		.begin_query(1)
-		.get(1, "x")  // step 5: sees "v0"
+		.get(1, "x") // step 5: sees "v0"
 		.begin(2)
 		.set(2, "x", "v1")
 		.commit(2)
-		.get(1, "x")  // step 9: still "v0"
+		.get(1, "x") // step 9: still "v0"
 		.begin(3)
 		.set(3, "y", "v1")
 		.commit(3)
-		.get(1, "y")  // step 13: still "v0"
-		.scan(1)  // step 14: sees x=v0, y=v0
+		.get(1, "y") // step 13: still "v0"
+		.scan(1) // step 14: sees x=v0, y=v0
 		.build();
 
 	let mut executor = Executor::new();

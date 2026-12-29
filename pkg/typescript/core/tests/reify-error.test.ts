@@ -13,7 +13,7 @@ describe('ReifyError index', () => {
         expect(error.index).toBe(1);
     });
 
-    it('names no item when the frame carries no index', () => {
+    it('names no item when the result set carries no index', () => {
         // A whole-call failure must name no item, or the client blames an innocent subscription.
         const error = new ReifyError({id: 's', type: 'Err', payload: {diagnostic}} as any);
 

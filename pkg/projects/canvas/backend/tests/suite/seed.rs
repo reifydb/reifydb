@@ -23,7 +23,11 @@ fn count(db: &Database, rql: &str) -> i64 {
 	if let Some(e) = r.error {
 		panic!("count failed for [{rql}]: {e:?}");
 	}
-	r.frames.first().and_then(|f| f.rows().next()).map(|row| row.get::<i64>("n").unwrap().unwrap()).unwrap_or(0)
+	r.result_sets
+		.first()
+		.and_then(|f| f.rows().next())
+		.map(|row| row.get::<i64>("n").unwrap().unwrap())
+		.unwrap_or(0)
 }
 
 fn stored(db: &Database, tx: u8, ty: u8) -> Vec<u8> {
@@ -32,7 +36,7 @@ fn stored(db: &Database, tx: u8, ty: u8) -> Vec<u8> {
 	if let Some(e) = r.error {
 		panic!("reading tile ({tx},{ty}) failed: {e:?}");
 	}
-	let row = r.frames.first().and_then(|f| f.rows().next()).expect("the tile row");
+	let row = r.result_sets.first().and_then(|f| f.rows().next()).expect("the tile row");
 	row.get::<Blob>("pixels").unwrap().unwrap().as_bytes().to_vec()
 }
 

@@ -4,12 +4,12 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::Frame,
 	json::{
 		from::{parse_json_value, parse_value},
 		none_marker,
-		to::convert_frames,
+		to::convert_result_sets,
 	},
+	result_set::{ResultSet, rows::Rows},
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_value::value::{
@@ -25,7 +25,7 @@ fn option_utf8() -> TypeSpec {
 	TypeSpec::optional(ValueType::Utf8)
 }
 
-fn frame_with(values: Vec<&str>, defined: &[bool]) -> Frame {
+fn result_set_with(values: Vec<&str>, defined: &[bool]) -> ResultSet {
 	let layout = RowLayout::overlay([(
 		"value".to_string(),
 		FieldType {
@@ -43,9 +43,9 @@ fn frame_with(values: Vec<&str>, defined: &[bool]) -> Frame {
 		})
 		.map(|value| Row::new(SmallVec::new(), smallvec![value]))
 		.collect();
-	Frame {
+	ResultSet {
 		layout: Arc::new(layout),
-		rows,
+		rows: Rows::new(rows),
 		op: None,
 	}
 }
@@ -62,9 +62,9 @@ fn only_the_none_marker_parses_as_none_on_an_option_utf8() {
 
 #[test]
 fn an_empty_string_and_a_none_render_as_different_payloads() {
-	let frames = convert_frames(&[frame_with(vec!["", ""], &[true, false])]).unwrap();
+	let result_sets = convert_result_sets(&[result_set_with(vec!["", ""], &[true, false])]).unwrap();
 
-	let payload = &frames[0].columns[0].payload;
+	let payload = &result_sets[0].columns[0].payload;
 	assert_eq!(payload[0], "", "a present empty string must render as an empty payload");
 	assert_eq!(payload[1], none_marker(), "an absent value must render as the none marker");
 	assert_ne!(payload[0], payload[1]);
@@ -72,8 +72,8 @@ fn an_empty_string_and_a_none_render_as_different_payloads() {
 
 #[test]
 fn an_empty_string_and_a_none_survive_the_render_and_parse_round_trip() {
-	let frames = convert_frames(&[frame_with(vec!["", ""], &[true, false])]).unwrap();
-	let column = &frames[0].columns[0];
+	let result_sets = convert_result_sets(&[result_set_with(vec!["", ""], &[true, false])]).unwrap();
+	let column = &result_sets[0].columns[0];
 
 	assert_eq!(parse_json_value(&column.r#type.type_spec, &column.payload[0]), Ok(Value::Utf8(String::new())));
 	assert_eq!(parse_json_value(&column.r#type.type_spec, &column.payload[1]), Ok(Value::none_of(ValueType::Utf8)));

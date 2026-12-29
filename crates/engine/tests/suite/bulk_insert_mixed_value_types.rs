@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_engine::bulk_insert::builder::BulkInsertBuilder;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{error::Diagnostic, params::Params, value::Value};
@@ -62,19 +62,19 @@ fn bulk(t: &TestEngine, target: &str, mode: Mode, values: &[Value]) -> Result<()
 	execute(t.bulk_insert(TestEngine::identity()), target, rows(mode, values))
 }
 
-fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_values(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
-		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].layout));
+		.unwrap_or_else(|| panic!("column {name} missing from {:?}", result_sets[0].layout));
 	values
 }
 
 fn stored_by_key(t: &TestEngine, target: &str) -> Vec<Value> {
-	let frames = t.query(&format!("FROM {target}"));
+	let result_sets = t.query(&format!("FROM {target}"));
 	let mut rows: Vec<(Value, Value)> =
-		column_values(&frames, "k").into_iter().zip(column_values(&frames, "d")).collect();
+		column_values(&result_sets, "k").into_iter().zip(column_values(&result_sets, "d")).collect();
 	rows.sort_by_key(|(k, _)| match k {
 		Value::Int64(k) => *k,
 		other => panic!("k must be int64, got {other:?}"),

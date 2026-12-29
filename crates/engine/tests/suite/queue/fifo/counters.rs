@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::{frame::Frame, row::pod::EncodedPodRow};
+use reifydb_codec::{result_set::ResultSet, row::pod::EncodedPodRow};
 use reifydb_core::interface::store::{SingleVersionGet, SingleVersionRange};
 use reifydb_model::{
 	interface::catalog::{
@@ -76,11 +76,11 @@ fn state_of(t: &TestEngine, queue: QueueId, row: u64) -> QueueItemState {
 }
 
 fn claim(t: &TestEngine, count_max: u32) -> Vec<(u64, String)> {
-	let frames =
+	let result_sets =
 		t.command(&format!(r#"CALL queue::claim("w1", "test::jobs", {count_max}, duration::seconds(30))"#));
-	column(&frames, "item")
+	column(&result_sets, "item")
 		.into_iter()
-		.zip(column(&frames, "token"))
+		.zip(column(&result_sets, "token"))
 		.map(|pair| match pair {
 			(Value::Uint64(item), Value::Utf8(token)) => (item, token),
 			other => panic!("claim returned an unexpected item and token pair: {other:?}"),
@@ -103,17 +103,17 @@ fn ack_transition(t: &TestEngine, queue: QueueId, row: u64, key_hash: Option<u64
 	}
 }
 
-fn column(frames: &[Frame], name: &str) -> Vec<Value> {
-	let frame = frames.first().expect("a query must always return a frame");
-	typed_columns(&frame.layout, &frame.rows)
+fn column(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	let result_set = result_sets.first().expect("a query must always return a result set");
+	typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.map(|(_, _, values)| values)
 		.unwrap_or_else(|| panic!("result has no column {name}"))
 }
 
-fn uint64_column(frames: &[Frame], name: &str) -> u64 {
-	let values = column(frames, name);
+fn uint64_column(result_sets: &[ResultSet], name: &str) -> u64 {
+	let values = column(result_sets, name);
 	assert_eq!(values.len(), 1, "expected exactly one row");
 	match values[0] {
 		Value::Uint64(value) => value,

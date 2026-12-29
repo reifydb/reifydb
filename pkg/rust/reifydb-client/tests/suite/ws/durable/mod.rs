@@ -66,7 +66,7 @@ where
 	let acceptor = server.sub_server_ws().unwrap().acceptor();
 
 	runtime.block_on(async {
-		let root = connect(port, WireFormat::Frames).await;
+		let root = connect(port, WireFormat::Results).await;
 		root.admin("create namespace app", None).await.unwrap();
 		root.admin("create table app::t { id: int32, v: int32 }", None).await.unwrap();
 		root.admin(&feed_ddl("feed"), None).await.unwrap();
@@ -268,8 +268,9 @@ pub async fn counters(root: &WsClient, subscription: &str) -> Counters {
 		Value::Uint64(id) => id,
 		other => panic!("id must be uint64, got {other:?}"),
 	};
-	let frames = root.query(&format!("from system::queues filter {{ name == 'ds_{id}' }}"), None).await.unwrap();
-	let value = |name: &str| match frames[0].column(name).unwrap().next().unwrap() {
+	let result_sets =
+		root.query(&format!("from system::queues filter {{ name == 'ds_{id}' }}"), None).await.unwrap();
+	let value = |name: &str| match result_sets[0].column(name).unwrap().next().unwrap() {
 		Value::Uint64(count) => count,
 		other => panic!("{name} must be uint64, got {other:?}"),
 	};

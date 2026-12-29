@@ -35,17 +35,17 @@ describe('Ordinal Parameters (List of Records)', () => {
     });
 
     it('admin round-trips a List(Record) param', async () => {
-        const frames = await wsClient.admin('MAP {result: $1}', [regions()]);
-        expectSingleValueResult(frames, regions());
+        const results = await wsClient.admin('MAP {result: $1}', [regions()]);
+        expectSingleValueResult(results, regions());
     }, 1000);
 
     it('command round-trips a List(Record) param', async () => {
-        const frames = await wsClient.command('MAP {result: $1}', [regions()]);
-        expectSingleValueResult(frames, regions());
+        const results = await wsClient.command('MAP {result: $1}', [regions()]);
+        expectSingleValueResult(results, regions());
     }, 1000);
 
     it('query round-trips a List(Record) param', async () => {
-        const frames = await wsClient.query('MAP {result: $1}', [regions()]);
-        expectSingleValueResult(frames, regions());
+        const results = await wsClient.query('MAP {result: $1}', [regions()]);
+        expectSingleValueResult(results, regions());
     }, 1000);
 });

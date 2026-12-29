@@ -7,45 +7,45 @@ import {
 } from "@reifydb/core";
 
 import {
-    COL_FLAG_HAS_NONES, COLUMN_DESCRIPTOR_SIZE, ColumnEncoding, FRAME_HEADER_SIZE,
+    COL_FLAG_HAS_NONES, COLUMN_DESCRIPTOR_SIZE, ColumnEncoding, RESULT_SET_HEADER_SIZE,
     MESSAGE_HEADER_SIZE, RBCF_MAGIC, RBCF_VERSION, TYPE_CODE, type TypeName,
 } from "./format";
 import { BinaryWriter } from "./writer";
 import { encodeBitvec } from "./nones";
 import { encodeDigestParams } from "./typeinfo";
-import type { WireColumn, WireFrame } from "./types";
+import type { WireColumn, WireResultSet } from "./types";
 
-export function encode(frames: WireFrame[]): Uint8Array {
+export function encode(results: WireResultSet[]): Uint8Array {
     const w = new BinaryWriter(4096);
     const msgHeaderAt = w.reserve(MESSAGE_HEADER_SIZE);
 
-    for (const frame of frames) encodeFrame(w, frame);
+    for (const result of results) encodeResult(w, result);
 
     const totalSize = w.length;
     w.patchU32(msgHeaderAt + 0, RBCF_MAGIC);
     w.patchU16(msgHeaderAt + 4, RBCF_VERSION);
     w.patchU16(msgHeaderAt + 6, 0);
-    w.patchU32(msgHeaderAt + 8, frames.length);
+    w.patchU32(msgHeaderAt + 8, results.length);
     w.patchU32(msgHeaderAt + 12, totalSize);
 
     return w.finish().slice();
 }
 
-function encodeFrame(w: BinaryWriter, frame: WireFrame): void {
-    const frameStart = w.length;
-    const rowCount = frame.columns[0]?.payload.length ?? 0;
-    const colCount = frame.columns.length;
+function encodeResult(w: BinaryWriter, result: WireResultSet): void {
+    const resultStart = w.length;
+    const rowCount = result.columns[0]?.payload.length ?? 0;
+    const colCount = result.columns.length;
 
-    const frameHeaderAt = w.reserve(FRAME_HEADER_SIZE);
+    const resultHeaderAt = w.reserve(RESULT_SET_HEADER_SIZE);
 
-    for (const col of frame.columns) encodeColumn(w, col);
+    for (const col of result.columns) encodeColumn(w, col);
 
-    const frameSize = w.length - frameStart;
-    w.patchU32(frameHeaderAt + 0, rowCount);
-    w.patchU16(frameHeaderAt + 4, colCount);
-    w.patchU8(frameHeaderAt + 6, 0);
-    w.patchU8(frameHeaderAt + 7, frame.op ?? 0);
-    w.patchU32(frameHeaderAt + 8, frameSize);
+    const resultSize = w.length - resultStart;
+    w.patchU32(resultHeaderAt + 0, rowCount);
+    w.patchU16(resultHeaderAt + 4, colCount);
+    w.patchU8(resultHeaderAt + 6, 0);
+    w.patchU8(resultHeaderAt + 7, result.op ?? 0);
+    w.patchU32(resultHeaderAt + 8, resultSize);
 }
 
 function encodeColumn(w: BinaryWriter, col: WireColumn): void {

@@ -18,19 +18,19 @@ describe('ReifyDB Client Integration Tests', () => {
         });
 
         it('should execute simple command', async () => {
-            const frames = await httpClient.command('MAP {result: 42}');
+            const results = await httpClient.command('MAP {result: 42}');
 
-            expect(frames).toHaveLength(1);
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[0][0].result.value).toBe(42);
+            expect(results).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[0][0].result.value).toBe(42);
         }, 10000);
 
         it('should execute simple query', async () => {
-            const frames = await httpClient.query('MAP {result: 42}');
+            const results = await httpClient.query('MAP {result: 42}');
 
-            expect(frames).toHaveLength(1);
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[0][0].result.value).toBe(42);
+            expect(results).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[0][0].result.value).toBe(42);
         }, 10000);
     });
 });

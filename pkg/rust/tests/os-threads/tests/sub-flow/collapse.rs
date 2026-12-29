@@ -90,9 +90,9 @@ fn run_script(db: &TestDb, gate_name: &str, held: bool, extra: Option<&str>) -> 
 }
 
 fn view_object(db: &TestDb, name: &str) -> ObjectId {
-	let frames = db.query(&format!("FROM system::views FILTER {{ name == '{name}' }}"));
-	let frame = frames.first().expect("system catalog frame");
-	let ids = typed_columns(&frame.layout, &frame.rows)
+	let result_sets = db.query(&format!("FROM system::views FILTER {{ name == '{name}' }}"));
+	let result_set = result_sets.first().expect("system catalog result set");
+	let ids = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "id")
 		.map(|(_, _, values)| values)
@@ -105,15 +105,15 @@ fn view_object(db: &TestDb, name: &str) -> ObjectId {
 }
 
 fn rows(db: &TestDb, view: &str, columns: &[&str]) -> Vec<String> {
-	let frames = db.query(&format!("FROM app::{view}"));
-	let Some(frame) = frames.first() else {
+	let result_sets = db.query(&format!("FROM app::{view}"));
+	let Some(result_set) = result_sets.first() else {
 		return Vec::new();
 	};
 	let read: Vec<_> = columns
 		.iter()
 		.map(|name| match name.starts_with('#') {
-			true => row_values(&frame.layout, &frame.rows, name),
-			false => typed_columns(&frame.layout, &frame.rows)
+			true => row_values(&result_set.layout, &result_set.rows, name),
+			false => typed_columns(&result_set.layout, &result_set.rows)
 				.into_iter()
 				.find(|(column, _, _)| column == *name)
 				.map(|(_, _, values)| values)

@@ -84,7 +84,7 @@ fn a_non_root_creator_over_a_policy_without_identity_is_accepted() {
 	let bob = identity("bob").create(&t).id;
 	let r = t.inner().query_as(bob, "FROM test::v", Params::None);
 	assert!(r.error.is_none(), "bob's read errored: {:?}", r.error);
-	let seen: usize = r.frames.iter().map(|frame| frame.row_count()).sum();
+	let seen: usize = r.result_sets.iter().map(|result_set| result_set.row_count()).sum();
 	assert_eq!(seen, 0, "bob read alice's view");
 
 	// maintenance on a later write must keep the creator's filter, never the writer's rights.
@@ -98,8 +98,8 @@ fn a_non_root_creator_over_a_policy_without_identity_is_accepted() {
 }
 
 fn view_data(t: &TestEngine) -> Vec<String> {
-	let frames = t.query("FROM test::v MAP { data }");
-	frames[0].rows().map(|row| row.get::<String>("data").unwrap().unwrap()).collect()
+	let result_sets = t.query("FROM test::v MAP { data }");
+	result_sets[0].rows().map(|row| row.get::<String>("data").unwrap().unwrap()).collect()
 }
 
 #[test]

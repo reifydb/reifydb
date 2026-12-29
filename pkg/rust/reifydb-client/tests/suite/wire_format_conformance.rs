@@ -4,8 +4,10 @@
 use std::{fs, path::Path};
 
 use reifydb_codec::{
-	frame::{decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions},
-	json::fixture::frames_from_fixture_json,
+	json::fixture::result_sets_from_fixture_json,
+	result_set::{
+		decode::decode_result_sets, encode::encode_result_sets, format::Encoding, options::EncodeOptions,
+	},
 };
 use serde_json::{Value, from_str, to_string};
 use test_each_file::test_each_path;
@@ -41,18 +43,19 @@ fn run_conformance_file(path: &Path, encoding: Encoding) {
 	let cases: Vec<Value> = from_str(&content).expect("failed to parse test JSON");
 
 	for (i, case) in cases.iter().enumerate() {
-		let frames_json = to_string(case.get("frames").unwrap()).unwrap();
-		let expected_frames = frames_from_fixture_json(&frames_json).expect("failed to parse frames from JSON");
+		let result_sets_json = to_string(case.get("results").unwrap()).unwrap();
+		let expected_result_sets = result_sets_from_fixture_json(&result_sets_json)
+			.expect("failed to parse result sets from JSON");
 
 		let options = EncodeOptions::forced(encoding);
-		let bytes = encode_frames(&expected_frames, &options)
+		let bytes = encode_result_sets(&expected_result_sets, &options)
 			.unwrap_or_else(|e| panic!("failed to encode case {} in {:?}: {}", i, path, e));
 
-		let decoded_frames = decode_frames(&bytes)
+		let decoded_result_sets = decode_result_sets(&bytes)
 			.unwrap_or_else(|e| panic!("failed to decode case {} in {:?}: {}", i, path, e));
 
 		assert_eq!(
-			expected_frames, decoded_frames,
+			expected_result_sets, decoded_result_sets,
 			"mismatch in case {} of {:?} (encoding: {:?})",
 			i, path, encoding
 		);

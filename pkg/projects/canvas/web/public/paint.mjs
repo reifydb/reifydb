@@ -270,12 +270,12 @@ async function paint(client, area, shade, options = {}, random) {
 const keysOf = (box) => new ListValue(tilesOf(box).map(([tx, ty]) => new Uint16Value(ty * TILES + tx)), 'Uint16')
 
 async function png(client, box, scale) {
-  const frames = await client.query(
+  const results = await client.query(
     `from canvas::tile filter { tile in $keys } aggregate { png: canvas::png(canvas::pack(tile, pixels), ${scale}) }`,
     { keys: keysOf(box) },
     [],
   )
-  return Buffer.from(frames[0][0].png.value)
+  return Buffer.from(results[0][0].png.value)
 }
 
 async function look(client, area, scale, file) {
@@ -286,9 +286,9 @@ async function look(client, area, scale, file) {
 async function pixels(client, box) {
   const w = box.x1 - box.x0
   const data = new Uint8Array(w * (box.y1 - box.y0))
-  const frames = await client.query('from canvas::tile filter { tile in $keys } map { tile, pixels }', { keys: keysOf(box) }, [])
+  const results = await client.query('from canvas::tile filter { tile in $keys } map { tile, pixels }', { keys: keysOf(box) }, [])
   const seen = new Set()
-  for (const row of frames[0]) {
+  for (const row of results[0]) {
     const key = Number(row.tile.value)
     const tx = key % TILES
     const ty = Math.floor(key / TILES)
@@ -485,8 +485,8 @@ function checkFontSizes(markup) {
 }
 
 async function signs(client) {
-  const frames = await client.query('from canvas::sign map { topic, joke }', {}, [])
-  const rows = (frames[0] ?? []).map((row) => ({ topic: String(row.topic.value ?? row.topic), joke: String(row.joke.value ?? row.joke) }))
+  const results = await client.query('from canvas::sign map { topic, joke }', {}, [])
+  const rows = (results[0] ?? []).map((row) => ({ topic: String(row.topic.value ?? row.topic), joke: String(row.joke.value ?? row.joke) }))
   return rows.slice(-SIGN_LOG).reverse()
 }
 

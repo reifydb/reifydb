@@ -29,7 +29,7 @@ fn millis(value: i64) -> Duration {
 }
 
 fn rows(result: &ExecutionResult) -> usize {
-	result.frames.iter().map(|frame| frame.row_count()).sum()
+	result.result_sets.iter().map(|result_set| result_set.row_count()).sum()
 }
 
 fn claim_wait(session: &Session, wait_for: Duration) -> ExecutionResult {

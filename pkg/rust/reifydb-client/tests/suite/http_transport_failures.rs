@@ -79,7 +79,7 @@ fn claim() -> QueueClaimRequest {
 #[tokio::test]
 async fn an_http_login_to_a_closed_port_is_a_transport_error_not_a_panic() {
 	// A login that cannot reach the server is the caller's to retry, so it must come back as an error.
-	let mut client = closed_port_client(WireFormat::Frames).await;
+	let mut client = closed_port_client(WireFormat::Results).await;
 
 	let code = error_code(async move { client.login_with_token("token").await.map(|_| ()) }).await;
 
@@ -89,7 +89,7 @@ async fn an_http_login_to_a_closed_port_is_a_transport_error_not_a_panic() {
 #[tokio::test]
 async fn an_http_login_reply_cut_short_is_a_transport_error_not_a_panic() {
 	// A body that ends early must fail the login, not abort the task reading it.
-	let mut client = client_answered_with(CUT_SHORT_OK, WireFormat::Frames).await;
+	let mut client = client_answered_with(CUT_SHORT_OK, WireFormat::Results).await;
 
 	let code = error_code(async move { client.login_with_token("token").await.map(|_| ()) }).await;
 
@@ -99,7 +99,7 @@ async fn an_http_login_reply_cut_short_is_a_transport_error_not_a_panic() {
 #[tokio::test]
 async fn an_http_login_reply_that_is_not_json_is_a_decode_error_not_a_panic() {
 	// A proxy page or garbage body must fail the login as undecodable, never panic the caller.
-	let mut client = client_answered_with(NOT_JSON_OK, WireFormat::Frames).await;
+	let mut client = client_answered_with(NOT_JSON_OK, WireFormat::Results).await;
 
 	let code = error_code(async move { client.login_with_token("token").await.map(|_| ()) }).await;
 
@@ -109,7 +109,7 @@ async fn an_http_login_reply_that_is_not_json_is_a_decode_error_not_a_panic() {
 #[tokio::test]
 async fn an_http_logout_to_a_closed_port_is_a_transport_error_not_a_panic() {
 	// A logout that never reached the server must say so, or the caller believes the token was revoked.
-	let mut client = closed_port_client(WireFormat::Frames).await;
+	let mut client = closed_port_client(WireFormat::Results).await;
 	client.authenticate("token");
 
 	let code = error_code(async move { client.logout().await }).await;
@@ -120,7 +120,7 @@ async fn an_http_logout_to_a_closed_port_is_a_transport_error_not_a_panic() {
 #[tokio::test]
 async fn an_http_logout_error_reply_cut_short_is_a_transport_error_not_a_panic() {
 	// A failed logout whose error body ends early must still fail, not abort the task reading it.
-	let mut client = client_answered_with(CUT_SHORT_ERROR, WireFormat::Frames).await;
+	let mut client = client_answered_with(CUT_SHORT_ERROR, WireFormat::Results).await;
 	client.authenticate("token");
 
 	let code = error_code(async move { client.logout().await }).await;
@@ -129,21 +129,27 @@ async fn an_http_logout_error_reply_cut_short_is_a_transport_error_not_a_panic()
 }
 
 #[tokio::test]
-async fn an_http_frames_query_reply_cut_short_is_a_transport_error_not_a_panic() {
-	// A frames body that ends early must fail the query, never read as a shorter answer or a panic.
-	let client = client_answered_with(CUT_SHORT_OK, WireFormat::Frames).await;
+async fn an_http_results_query_reply_cut_short_is_a_transport_error_not_a_panic() {
+	// A results body that ends early must fail the query, never read as a shorter answer or a panic.
+	let client = client_answered_with(CUT_SHORT_OK, WireFormat::Results).await;
 
-	let code = error_code(async move { client.query("from test::t", None).await.map(|frames| frames.len()) }).await;
+	let code = error_code(
+		async move { client.query("from test::t", None).await.map(|result_sets| result_sets.len()) },
+	)
+	.await;
 
 	assert_eq!(code, "TRANSPORT");
 }
 
 #[tokio::test]
 async fn an_http_rbcf_query_to_a_closed_port_is_a_transport_error_not_a_panic() {
-	// The rbcf path sends on its own, so an unreachable server must fail it the same way as frames.
+	// The rbcf path sends on its own, so an unreachable server must fail it the same way as results.
 	let client = closed_port_client(WireFormat::Rbcf).await;
 
-	let code = error_code(async move { client.query("from test::t", None).await.map(|frames| frames.len()) }).await;
+	let code = error_code(
+		async move { client.query("from test::t", None).await.map(|result_sets| result_sets.len()) },
+	)
+	.await;
 
 	assert_eq!(code, "TRANSPORT");
 }
@@ -153,7 +159,10 @@ async fn an_http_rbcf_query_reply_cut_short_is_a_transport_error_not_a_panic() {
 	// An rbcf body that ends early must fail the query, not abort the task reading its bytes.
 	let client = client_answered_with(CUT_SHORT_OK, WireFormat::Rbcf).await;
 
-	let code = error_code(async move { client.query("from test::t", None).await.map(|frames| frames.len()) }).await;
+	let code = error_code(
+		async move { client.query("from test::t", None).await.map(|result_sets| result_sets.len()) },
+	)
+	.await;
 
 	assert_eq!(code, "TRANSPORT");
 }
@@ -163,7 +172,10 @@ async fn an_http_rbcf_query_error_reply_cut_short_is_a_transport_error_not_a_pan
 	// An error body that ends early must still fail the query, not abort the task reading it.
 	let client = client_answered_with(CUT_SHORT_ERROR, WireFormat::Rbcf).await;
 
-	let code = error_code(async move { client.query("from test::t", None).await.map(|frames| frames.len()) }).await;
+	let code = error_code(
+		async move { client.query("from test::t", None).await.map(|result_sets| result_sets.len()) },
+	)
+	.await;
 
 	assert_eq!(code, "TRANSPORT");
 }
@@ -173,7 +185,8 @@ async fn an_http_queue_claim_to_a_closed_port_is_a_transport_error_not_a_panic()
 	// A worker polling an unreachable server must get an error it can back off on, not a dead task.
 	let client = closed_port_client(WireFormat::Rbcf).await;
 
-	let code = error_code(async move { client.queue_claim(claim()).await.map(|frames| frames.len()) }).await;
+	let code =
+		error_code(async move { client.queue_claim(claim()).await.map(|result_sets| result_sets.len()) }).await;
 
 	assert_eq!(code, "TRANSPORT");
 }
@@ -183,7 +196,8 @@ async fn an_http_queue_claim_reply_cut_short_is_a_transport_error_not_a_panic() 
 	// A claim body that ends early must fail, or the worker task dies holding leased messages.
 	let client = client_answered_with(CUT_SHORT_OK, WireFormat::Rbcf).await;
 
-	let code = error_code(async move { client.queue_claim(claim()).await.map(|frames| frames.len()) }).await;
+	let code =
+		error_code(async move { client.queue_claim(claim()).await.map(|result_sets| result_sets.len()) }).await;
 
 	assert_eq!(code, "TRANSPORT");
 }
@@ -193,7 +207,8 @@ async fn an_http_queue_claim_error_reply_cut_short_is_a_transport_error_not_a_pa
 	// A claim error body that ends early must still fail, not abort the worker task.
 	let client = client_answered_with(CUT_SHORT_ERROR, WireFormat::Rbcf).await;
 
-	let code = error_code(async move { client.queue_claim(claim()).await.map(|frames| frames.len()) }).await;
+	let code =
+		error_code(async move { client.queue_claim(claim()).await.map(|result_sets| result_sets.len()) }).await;
 
 	assert_eq!(code, "TRANSPORT");
 }

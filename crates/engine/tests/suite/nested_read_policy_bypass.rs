@@ -24,7 +24,7 @@ fn data_seen(t: &TestEngine, who: IdentityId, rql: &str) -> Vec<String> {
 	let r = t.inner().command_as(who, rql, Params::None);
 	assert!(r.error.is_none(), "{rql} errored: {:?}", r.error);
 	let mut seen: Vec<String> = r
-		.frames
+		.result_sets
 		.iter()
 		.flat_map(|f| {
 			typed_columns(&f.layout, &f.rows).into_iter().filter(|(name, _, _)| name.ends_with("data"))
@@ -89,7 +89,8 @@ fn rows_counted(rql: &str) -> String {
 	let (t, alice) = owned_engine();
 	let r = t.inner().command_as(alice, rql, Params::None);
 	assert!(r.error.is_none(), "{rql} errored: {:?}", r.error);
-	let (_, _, values) = typed_columns(&r.frames[0].layout, &r.frames[0].rows).into_iter().next().unwrap();
+	let (_, _, values) =
+		typed_columns(&r.result_sets[0].layout, &r.result_sets[0].rows).into_iter().next().unwrap();
 	values[0].to_string()
 }
 

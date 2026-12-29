@@ -77,15 +77,19 @@ fn promotion_is_reflected_by_the_system_identities_vtable() {
 	let catalog = t.catalog();
 	let id = guest_id(&t, "idn_kind_d");
 
-	let frames = t.query("from system::identities filter { name == 'idn_kind_d' } map { kind }");
-	assert!(frames[0].to_string().contains("guest"), "vtable must report the guest kind: {}", frames[0]);
+	let result_sets = t.query("from system::identities filter { name == 'idn_kind_d' } map { kind }");
+	assert!(result_sets[0].to_string().contains("guest"), "vtable must report the guest kind: {}", result_sets[0]);
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	catalog.promote_guest_to_user(&mut txn, id).unwrap();
 	txn.commit().unwrap();
 
-	let frames = t.query("from system::identities filter { name == 'idn_kind_d' } map { kind }");
-	assert!(frames[0].to_string().contains("user"), "vtable must report the promoted kind: {}", frames[0]);
+	let result_sets = t.query("from system::identities filter { name == 'idn_kind_d' } map { kind }");
+	assert!(
+		result_sets[0].to_string().contains("user"),
+		"vtable must report the promoted kind: {}",
+		result_sets[0]
+	);
 }
 
 #[test]

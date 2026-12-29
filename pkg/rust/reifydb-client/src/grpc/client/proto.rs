@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::{Frame, decode::decode_frames},
+	result_set::{ResultSet, decode::decode_result_sets},
 	value::encode_value,
 };
 use reifydb_value::{
@@ -28,8 +28,9 @@ use crate::{
 	},
 };
 
-pub(crate) fn decode_rbcf(bytes: &[u8]) -> Result<Vec<Frame>, ValueError> {
-	decode_frames(bytes).map_err(|e| ClientError::Decode(format!("failed to decode RBCF payload: {}", e)).into())
+pub(crate) fn decode_rbcf(bytes: &[u8]) -> Result<Vec<ResultSet>, ValueError> {
+	decode_result_sets(bytes)
+		.map_err(|e| ClientError::Decode(format!("failed to decode RBCF payload: {}", e)).into())
 }
 
 pub(crate) fn decode_close_reason(reason: &str) -> Diagnostic {

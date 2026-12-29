@@ -40,7 +40,7 @@ describe('store specs', () => {
     });
 
     it('a one shape spec and a one element tuple spec get their own entry', () => {
-        // Their data differs in shape (rows versus one array per frame), so sharing would break one of the two readers.
+        // Their data differs in shape (rows versus one array per result set), so sharing would break one of the two readers.
         const client = new FakeClient();
         const store = new Store(client);
         store.query(rql(item)`from test::items`, null);
@@ -64,7 +64,7 @@ describe('store specs', () => {
     });
 
     it('query sends a one shape spec as a one element tuple and a tuple spec as the tuple itself', () => {
-        // The client pairs frames with shapes by index, so the shapes it gets must be exactly the frames asked for.
+        // The client pairs result sets with shapes by index, so the shapes it gets must be exactly the result sets asked for.
         const client = new FakeClient();
         const store = new Store(client);
         store.query(rql(item)<{id: number}>`from test::items filter { id == $id }`, {id: 3});
@@ -95,7 +95,7 @@ describe('store specs', () => {
         expect(client.admins[0].shapes).toEqual([item, total]);
     });
 
-    it('an unseen tuple spec reads as loading with one empty array per frame, the same object every time', () => {
+    it('an unseen tuple spec reads as loading with one empty array per result set, the same object every time', () => {
         // useSyncExternalStore loops forever on a snapshot that changes identity between two reads.
         const store = new Store(new FakeClient());
         const spec = rql([item, total])`output from test::items; output from test::totals`;
@@ -107,8 +107,8 @@ describe('store specs', () => {
         expect(store.getEntry(rql([item, total])`output from test::other; output from test::totals`, null)).toBe(entry);
     });
 
-    it('a tuple query fills one rows map and one data array per frame and marks the entry ready', async () => {
-        // Frames must land by index, or a component reading data[1] sees rows of the first frame.
+    it('a tuple query fills one rows map and one data array per result set and marks the entry ready', async () => {
+        // Result sets must land by index, or a component reading data[1] sees rows of the first result set.
         const client = new FakeClient();
         const store = new Store(client);
         const spec = rql([item, total])`output from test::items; output from test::totals`;
@@ -125,8 +125,8 @@ describe('store specs', () => {
         ]);
     });
 
-    it('a failed tuple query marks the entry error and keeps one data array per frame', async () => {
-        // A reader indexes data by frame even on error, so the error entry must keep the tuple layout.
+    it('a failed tuple query marks the entry error and keeps one data array per result set', async () => {
+        // A reader indexes data by result set even on error, so the error entry must keep the tuple layout.
         const client = new FakeClient();
         const store = new Store(client);
         const spec = rql([item, total])`output from test::items; output from test::totals`;
@@ -141,8 +141,8 @@ describe('store specs', () => {
         expect(entry.rows.map(rows => rows.size)).toEqual([0, 0]);
     });
 
-    it('a write spec with no shapes resolves to an empty tuple on command and admin even when frames come back', async () => {
-        // With no shapes the client skips the frame check, so any frame passed on would be unchecked and untyped.
+    it('a write spec with no shapes resolves to an empty tuple on command and admin even when result sets come back', async () => {
+        // With no shapes the client skips the result set check, so any result set passed on would be unchecked and untyped.
         const client = new FakeClient();
         const store = new Store(client);
         const spec = rql.write([])`insert test::items [{ id: 1, name: 'a' }]`;

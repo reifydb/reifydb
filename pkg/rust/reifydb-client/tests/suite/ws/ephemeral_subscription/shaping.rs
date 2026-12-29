@@ -52,7 +52,7 @@ async fn assert_isolated_insert_delivers(
 		.await
 		.unwrap_or_else(|| panic!("[{label}] expected the isolated insert to be delivered"));
 
-	assert_eq!(change.changes.len(), 1, "[{label}] expected exactly one frame");
+	assert_eq!(change.changes.len(), 1, "[{label}] expected exactly one result set");
 	assert_eq!(change.changes[0].kind, ChangeKind::Insert, "[{label}] expected an insert");
 
 	ctx.close(&sub_id).await
@@ -94,7 +94,7 @@ fn hydration_enabled_replays_existing_rows() {
 		let sub_id = ctx.ephemeral_subscribe(&table, config(true, None, None)).await?;
 
 		let change = ctx.recv_within(3000).await.expect("hydration should replay the pre-existing row");
-		assert_eq!(change.changes.len(), 1, "the seeded row should be replayed as one frame");
+		assert_eq!(change.changes.len(), 1, "the seeded row should be replayed as one result set");
 
 		ctx.close(&sub_id).await
 	});

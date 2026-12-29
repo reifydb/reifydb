@@ -57,7 +57,7 @@ fn answer(query: &mut QueryTransaction, rql: &str) -> String {
 	let result = query.rql(rql, Params::None);
 	match result.error {
 		Some(error) => format!("error {}", error.code),
-		None => result.frames.iter().map(|frame| frame.to_string()).collect(),
+		None => result.result_sets.iter().map(|result_set| result_set.to_string()).collect(),
 	}
 }
 
@@ -179,7 +179,10 @@ fn alter_and_read(db: &TestDb, column: &str) -> AdminTransaction {
 	let alter = format!("ALTER TABLE test::t ADD COLUMN {column}: Option(int64)");
 	assert!(txn.rql(&alter, Params::None).error.is_none(), "{alter} must work");
 	let read = txn.rql("FROM test::t", Params::None);
-	assert!(read.error.is_none() && read.frames[0].to_string().contains(column), "its own change must be readable");
+	assert!(
+		read.error.is_none() && read.result_sets[0].to_string().contains(column),
+		"its own change must be readable"
+	);
 	txn
 }
 

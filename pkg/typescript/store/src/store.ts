@@ -3,7 +3,7 @@
 import {createStore} from 'zustand/vanilla';
 import type {StoreApi} from 'zustand/vanilla';
 import {ReifyError} from '@reifydb/core';
-import type {FrameResults, ShapeNode} from '@reifydb/core';
+import type {TypedResults, ShapeNode} from '@reifydb/core';
 import type {
     EphemeralSubscribeItem,
     EphemeralSubscriptionCallbacks,
@@ -12,7 +12,7 @@ import type {
 } from '@reifydb/client';
 import type {StoreClient} from './client';
 import {entryKey} from './key';
-import {LOADING, removeRows, tupleLoading, upsertFrames, upsertRows, withRows, withStatus} from './entry';
+import {LOADING, removeRows, tupleLoading, upsertResults, upsertRows, withRows, withStatus} from './entry';
 import type {Entry} from './entry';
 import type {ReadSpec, SpecData, WriteSpec} from './rql';
 
@@ -87,9 +87,9 @@ export class Store {
             this.setEntry(key, tuple ? tupleLoading(shapes.length) : LOADING);
         }
         try {
-            const frames = await this.client.query(spec.rql, params, shapes) as EphemeralSubscriptionRow<unknown>[][];
-            this.setEntry(key, tuple ? upsertFrames(frames) : withStatus(upsertRows(LOADING, frames[0]), 'ready'));
-            return (tuple ? frames : frames[0]) as SpecData<ReadSpec<S, P>>;
+            const results = await this.client.query(spec.rql, params, shapes) as EphemeralSubscriptionRow<unknown>[][];
+            this.setEntry(key, tuple ? upsertResults(results) : withStatus(upsertRows(LOADING, results[0]), 'ready'));
+            return (tuple ? results : results[0]) as SpecData<ReadSpec<S, P>>;
         } catch (error) {
             this.update(key, entry => withStatus(entry, 'error', toError(error)));
             throw error;
@@ -99,17 +99,17 @@ export class Store {
     async command<S extends readonly ShapeNode[], P extends object | null>(
         spec: WriteSpec<S, P>,
         params: NoInfer<P>
-    ): Promise<FrameResults<S>> {
-        const frames = await this.client.command(spec.rql, params, spec.shape);
-        return spec.shape.length === 0 ? [] as FrameResults<S> : frames;
+    ): Promise<TypedResults<S>> {
+        const results = await this.client.command(spec.rql, params, spec.shape);
+        return spec.shape.length === 0 ? [] as TypedResults<S> : results;
     }
 
     async admin<S extends readonly ShapeNode[], P extends object | null>(
         spec: WriteSpec<S, P>,
         params: NoInfer<P>
-    ): Promise<FrameResults<S>> {
-        const frames = await this.client.admin(spec.rql, params, spec.shape);
-        return spec.shape.length === 0 ? [] as FrameResults<S> : frames;
+    ): Promise<TypedResults<S>> {
+        const results = await this.client.admin(spec.rql, params, spec.shape);
+        return spec.shape.length === 0 ? [] as TypedResults<S> : results;
     }
 
     getEntry<S extends ShapeNode | readonly ShapeNode[], P extends object | null>(

@@ -25,8 +25,8 @@ fn make_db() -> TestDb {
 }
 
 fn total(db: &TestDb) -> i64 {
-	let frames = db.query("FROM app::total");
-	let (_, _, column) = frames
+	let result_sets = db.query("FROM app::total");
+	let (_, _, column) = result_sets
 		.first()
 		.and_then(|f| typed_columns(&f.layout, &f.rows).into_iter().next())
 		.expect("the total view must have a column");

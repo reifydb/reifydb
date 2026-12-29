@@ -19,7 +19,7 @@ use super::{Backoff, RetryStrategy, compute_backoff, exponential_cap};
 
 fn ok() -> ExecutionResult {
 	ExecutionResult {
-		frames: vec![],
+		result_sets: vec![],
 		named_system_columns: vec![],
 		error: None,
 		origin: None,
@@ -29,7 +29,7 @@ fn ok() -> ExecutionResult {
 
 fn err(code: &str) -> ExecutionResult {
 	ExecutionResult {
-		frames: vec![],
+		result_sets: vec![],
 		named_system_columns: vec![],
 		error: Some(ValueError(Box::new(Diagnostic {
 			code: code.to_string(),

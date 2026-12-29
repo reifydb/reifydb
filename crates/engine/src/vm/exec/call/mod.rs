@@ -10,7 +10,7 @@ pub(crate) mod routine;
 use std::{mem, sync::Arc};
 
 use reifydb_codec::{
-	frame::Frame,
+	result_set::ResultSet,
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_model::value::cast::cast_scalar;
@@ -168,7 +168,7 @@ fn coerced_scalar(cast: &ReturnCast<'_>, value: Value, field_type: &FieldType) -
 	Ok(Variable::typed_scalar(cast.cast_value(value)?, cast.cast_field(field_type)))
 }
 
-pub(crate) fn collect_call_result(vm: &mut Vm, func_result: &mut Vec<Frame>, stack_depth: usize) -> Variable {
+pub(crate) fn collect_call_result(vm: &mut Vm, func_result: &mut Vec<ResultSet>, stack_depth: usize) -> Variable {
 	let emitted = vm.emitted_scalar.take();
 	vm.call_result_column = None;
 	match vm.take_returned() {
@@ -186,15 +186,15 @@ fn returned_variable(returned: Option<Variable>) -> Variable {
 
 fn unreturned_variable(
 	vm: &mut Vm,
-	func_result: &mut Vec<Frame>,
+	func_result: &mut Vec<ResultSet>,
 	emitted: Option<(Variable, String)>,
 	stack_depth: usize,
 ) -> Variable {
-	let frame = func_result.pop();
-	match (frame, emitted) {
+	let result_set = func_result.pop();
+	match (result_set, emitted) {
 		(None, _) => stack_variable(vm, stack_depth),
 		(Some(_), Some((scalar, column))) => emitted_variable(vm, scalar, column),
-		(Some(frame), None) => user_frame_variable(frame),
+		(Some(result_set), None) => user_result_set_variable(result_set),
 	}
 }
 
@@ -210,20 +210,20 @@ fn emitted_variable(vm: &mut Vm, scalar: Variable, column: String) -> Variable {
 	scalar
 }
 
-fn has_user_columns(frame: &Frame) -> bool {
-	frame.layout.user_columns().next().is_some()
+fn has_user_columns(result_set: &ResultSet) -> bool {
+	result_set.layout.user_columns().next().is_some()
 }
 
-fn user_frame_variable(frame: Frame) -> Variable {
+fn user_result_set_variable(result_set: ResultSet) -> Variable {
 	let none = Value::none();
-	match has_user_columns(&frame) {
-		true => frame_variable(frame),
+	match has_user_columns(&result_set) {
+		true => result_set_variable(result_set),
 		false => Variable::scalar(none),
 	}
 }
 
-pub(crate) fn frame_variable(frame: Frame) -> Variable {
-	Variable::rows(frame.layout, Arc::new(frame.rows))
+pub(crate) fn result_set_variable(result_set: ResultSet) -> Variable {
+	Variable::rows(result_set.layout, Arc::new(result_set.rows.into_vec()))
 }
 
 fn statement_context(tx: &Transaction<'_>) -> StatementContext {
@@ -341,7 +341,7 @@ impl Vm {
 		&mut self,
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
-	) -> Result<Option<Vec<Frame>>, ValueError> {
+	) -> Result<Option<Vec<ResultSet>>, ValueError> {
 		let Some(returned) = self.take_returned() else {
 			return Ok(None);
 		};

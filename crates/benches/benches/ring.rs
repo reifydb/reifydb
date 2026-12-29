@@ -98,8 +98,8 @@ fn delete_upper_half(db: &Database, ring: &str, cap: u64) {
 }
 
 fn ring_is_empty(db: &Database, ring: &str) -> bool {
-	let frames = db.query_as_root(&format!("from bench::{ring} take 1"), ()).expect("bench ring is readable");
-	frames.iter().all(|frame| frame.to_rows().is_empty())
+	let result_sets = db.query_as_root(&format!("from bench::{ring} take 1"), ()).expect("bench ring is readable");
+	result_sets.iter().all(|result_set| result_set.to_rows().is_empty())
 }
 
 fn drain(db: &Database, ring: &str, cap: u64, drain_seconds: u64) {

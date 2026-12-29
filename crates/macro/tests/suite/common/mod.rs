@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::Frame,
+	result_set::{ResultSet, rows::Rows},
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_value::value::{
@@ -130,7 +130,7 @@ pub fn optional_utf8_column(name: &str, values: Vec<Option<&str>>) -> TestColumn
 	optional_column(name, ValueType::Utf8, optional(values, |s| Value::Utf8(s.to_string())))
 }
 
-pub fn frame(columns: Vec<TestColumn>) -> Frame {
+pub fn result_set(columns: Vec<TestColumn>) -> ResultSet {
 	let layout = RowLayout::overlay(columns.iter().map(|(name, field_type, _)| (name.clone(), field_type.clone())))
 		.expect("the test columns form a layout");
 	let row_count = columns.first().map_or(0, |(_, _, values)| values.len());
@@ -144,9 +144,9 @@ pub fn frame(columns: Vec<TestColumn>) -> Frame {
 			Row::new(Default::default(), values.into())
 		})
 		.collect();
-	Frame {
+	ResultSet {
 		layout: Arc::new(layout),
-		rows,
+		rows: Rows::new(rows),
 		op: None,
 	}
 }

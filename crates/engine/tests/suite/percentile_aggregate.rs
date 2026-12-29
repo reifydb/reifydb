@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::{common::CommitVersion, interface::catalog::config::ConfigKey, metrics::heap::HeapSize};
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::value::{Value, digest::Digest, duration::Duration, value_type::scalar::ScalarType};
@@ -169,23 +169,23 @@ fn expected_read(inner: ScalarType, accuracy: u32, values: &[Value], p: f64) -> 
 	oracle(inner, accuracy, values).map(|digest| digest.percentile_value(p).unwrap())
 }
 
-fn column_names(frames: &[Frame]) -> Vec<String> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	frames[0].layout.user_columns().map(|column| column.name.clone()).collect()
+fn column_names(result_sets: &[ResultSet]) -> Vec<String> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	result_sets[0].layout.user_columns().map(|column| column.name.clone()).collect()
 }
 
-fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_values(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("no column {name}"));
 	values
 }
 
-fn by_group(frames: &[Frame], name: &str) -> BTreeMap<i32, Value> {
-	let groups = column_values(frames, "g");
-	let values = column_values(frames, name);
+fn by_group(result_sets: &[ResultSet], name: &str) -> BTreeMap<i32, Value> {
+	let groups = column_values(result_sets, "g");
+	let values = column_values(result_sets, name);
 	groups.into_iter()
 		.zip(values)
 		.map(|(group, value)| match group {
@@ -204,12 +204,12 @@ fn assert_read(actual: &Value, expected: Option<Value>, what: &str) {
 
 fn assert_p50_and_p99_by_group_match_the_oracle(input: &str, inner: ScalarType, values: fn(Option<i32>) -> Vec<Value>) {
 	let t = engine();
-	let frames = t.query(&format!(
+	let result_sets = t.query(&format!(
 		"FROM test::t | aggregate {{ p50: stats::approx_percentile({input}, 0.5, 0.01), p99: stats::approx_percentile({input}, 0.99, 0.01) }} by {{ g }}"
 	));
 
-	let p50 = by_group(&frames, "p50");
-	let p99 = by_group(&frames, "p99");
+	let p50 = by_group(&result_sets, "p50");
+	let p99 = by_group(&result_sets, "p99");
 	assert_eq!(p50.keys().copied().collect::<Vec<_>>(), vec![1, 2, 3], "every group must come back");
 	for group in [1, 2, 3] {
 		let group_values = values(Some(group));
@@ -243,8 +243,8 @@ fn int32_percentiles_with_and_without_by_equal_the_oracle() {
 	// Negative and zero ints must reach the digest as values, and the read must come back as float64.
 	assert_p50_and_p99_by_group_match_the_oracle("i", ScalarType::Int32, int_values);
 	let t = engine();
-	let frames = t.query("FROM test::t | aggregate { p: stats::approx_percentile(i, 0.5, 0.01) }");
-	assert!(matches!(column_values(&frames, "p")[0], Value::Float64(_)), "an int read must be float64");
+	let result_sets = t.query("FROM test::t | aggregate { p: stats::approx_percentile(i, 0.5, 0.01) }");
+	assert!(matches!(column_values(&result_sets, "p")[0], Value::Float64(_)), "an int read must be float64");
 }
 
 #[test]
@@ -252,8 +252,11 @@ fn duration_percentiles_with_and_without_by_read_back_as_duration() {
 	// A duration read as float64 nanoseconds would lose its unit, so the oracle compare pins the type too.
 	assert_p50_and_p99_by_group_match_the_oracle("d", ScalarType::Duration, duration_values);
 	let t = engine();
-	let frames = t.query("FROM test::t | aggregate { p: stats::approx_percentile(d, 1, 0.01) }");
-	assert!(matches!(column_values(&frames, "p")[0], Value::Duration(_)), "a duration read must be a duration");
+	let result_sets = t.query("FROM test::t | aggregate { p: stats::approx_percentile(d, 1, 0.01) }");
+	assert!(
+		matches!(column_values(&result_sets, "p")[0], Value::Duration(_)),
+		"a duration read must be a duration"
+	);
 }
 
 #[test]
@@ -261,7 +264,7 @@ fn p_and_accuracy_each_change_the_answer() {
 	// Every pair of columns must differ, so a dropped or defaulted p or accuracy fails this test.
 	let t = engine();
 
-	let frames = t.query(
+	let result_sets = t.query(
 		"FROM test::t | filter { g == 1 } | aggregate { fine_p40: stats::approx_percentile(f, 0.4, 0.01), fine_p60: stats::approx_percentile(f, 0.6, 0.01), coarse_p40: stats::approx_percentile(f, 0.4, 0.1) }",
 	);
 
@@ -271,9 +274,9 @@ fn p_and_accuracy_each_change_the_answer() {
 	let coarse_p40 = expected_read(ScalarType::Float64, 100_000, &values, 0.4).unwrap();
 	assert_ne!(fine_p40, fine_p60, "the chosen p values must separate the answers");
 	assert_ne!(fine_p40, coarse_p40, "the chosen accuracies must separate the answers");
-	assert_eq!(column_values(&frames, "fine_p40"), vec![fine_p40]);
-	assert_eq!(column_values(&frames, "fine_p60"), vec![fine_p60]);
-	assert_eq!(column_values(&frames, "coarse_p40"), vec![coarse_p40]);
+	assert_eq!(column_values(&result_sets, "fine_p40"), vec![fine_p40]);
+	assert_eq!(column_values(&result_sets, "fine_p60"), vec![fine_p60]);
+	assert_eq!(column_values(&result_sets, "coarse_p40"), vec![coarse_p40]);
 }
 
 #[test]
@@ -281,12 +284,12 @@ fn a_percentile_over_an_expression_equals_one_over_a_column_holding_it() {
 	// c holds a - b, so any row the expression input drops or misreads shows up as a different read.
 	let t = engine();
 
-	let frames = t.query(
+	let result_sets = t.query(
 		"FROM test::t | aggregate { x: stats::approx_percentile(a - b, 0.9, 0.01), y: stats::approx_percentile(c, 0.9, 0.01) } by { g }",
 	);
 
-	let x = by_group(&frames, "x");
-	let y = by_group(&frames, "y");
+	let x = by_group(&result_sets, "x");
+	let y = by_group(&result_sets, "y");
 	assert_eq!(x, y, "the read over a - b must equal the read over c in every group");
 	for group in [1, 2] {
 		assert_eq!(
@@ -334,12 +337,12 @@ fn a_percentile_read_combines_with_other_aggregates_in_one_map_entry() {
 	// The read must be an ordinary expression over the slot, so arithmetic around it keeps working per group.
 	let t = engine();
 
-	let frames = t.query(
+	let result_sets = t.query(
 		"FROM test::t | aggregate { spread: stats::approx_percentile(i, 1, 0.01) - stats::approx_percentile(i, 0, 0.01), n: math::count(i) } by { g }",
 	);
 
-	let spread = by_group(&frames, "spread");
-	let count = by_group(&frames, "n");
+	let spread = by_group(&result_sets, "spread");
+	let count = by_group(&result_sets, "n");
 	let values = int_values(Some(1));
 	let high = match expected_read(ScalarType::Int32, 10_000, &values, 1.0).unwrap() {
 		Value::Float64(v) => v.value(),
@@ -363,19 +366,19 @@ fn slot_columns_never_reach_the_output_and_never_clash_with_user_columns() {
 		"INSERT test::s [{ __aggregate0: 1.0, __aggregate1: 10.0 }, { __aggregate0: 2.0, __aggregate1: 20.0 }, { __aggregate0: 4.0, __aggregate1: 40.0 }]",
 	);
 
-	let frames = t.query(
+	let result_sets = t.query(
 		"FROM test::s | aggregate { __aggregate0: stats::approx_percentile(__aggregate1, 0.99, 0.01), __aggregate1: math::sum(__aggregate0), p50: stats::approx_percentile(__aggregate1, 0.5, 0.01) }",
 	);
 
 	let tens = [10.0, 20.0, 40.0].map(Value::float64);
-	assert_eq!(column_names(&frames), vec!["__aggregate0", "__aggregate1", "p50"]);
+	assert_eq!(column_names(&result_sets), vec!["__aggregate0", "__aggregate1", "p50"]);
 	assert_eq!(
-		column_values(&frames, "__aggregate0"),
+		column_values(&result_sets, "__aggregate0"),
 		vec![expected_read(ScalarType::Float64, 10_000, &tens, 0.99).unwrap()]
 	);
-	assert_eq!(column_values(&frames, "__aggregate1"), vec![Value::float64(7.0)]);
+	assert_eq!(column_values(&result_sets, "__aggregate1"), vec![Value::float64(7.0)]);
 	assert_eq!(
-		column_values(&frames, "p50"),
+		column_values(&result_sets, "p50"),
 		vec![expected_read(ScalarType::Float64, 10_000, &tens, 0.5).unwrap()]
 	);
 
@@ -428,13 +431,13 @@ fn p50_and_p99_on_one_column_charge_query_memory_for_one_digest() {
 	let one = one_digest_heap_size();
 	set_query_memory_limit(&t, one + one / 2);
 
-	let frames = t.query(
+	let result_sets = t.query(
 		"FROM test::w | aggregate { p50: stats::approx_percentile(v, 0.5, 0.001), p99: stats::approx_percentile(v, 0.99, 0.001) }",
 	);
 
 	let (p50, p99) = wide_reads(&spread_values());
-	assert_eq!(column_values(&frames, "p50"), vec![p50]);
-	assert_eq!(column_values(&frames, "p99"), vec![p99]);
+	assert_eq!(column_values(&result_sets, "p50"), vec![p50]);
+	assert_eq!(column_values(&result_sets, "p99"), vec![p99]);
 	let err = t.query_err(
 		"FROM test::w | aggregate { p50: stats::approx_percentile(v, 0.5, 0.001), p99: stats::approx_percentile(v, 0.99, 0.002) }",
 	);
@@ -453,8 +456,8 @@ fn p50_and_p99_on_one_expression_charge_query_memory_for_two_digests() {
 	assert!(err.contains("QUERY_006"), "two digests must not fit the room of one and a half, got: {err}");
 
 	set_query_memory_limit(&t, 2 * one + one / 2);
-	let frames = t.query(pair);
+	let result_sets = t.query(pair);
 	let (p50, p99) = wide_reads(&spread_values());
-	assert_eq!(column_values(&frames, "p50"), vec![p50]);
-	assert_eq!(column_values(&frames, "p99"), vec![p99]);
+	assert_eq!(column_values(&result_sets, "p50"), vec![p50]);
+	assert_eq!(column_values(&result_sets, "p99"), vec![p99]);
 }

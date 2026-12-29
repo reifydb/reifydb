@@ -12,7 +12,7 @@ use test_each_file::test_each_path;
 use tokio::runtime::Runtime;
 
 use super::common;
-use crate::common::{parse_named_params, parse_ordinal_params, parse_rql, write_frames};
+use crate::common::{parse_named_params, parse_ordinal_params, parse_rql, write_result_sets};
 
 pub struct GrpcRunner {
 	instance: Option<Database>,
@@ -42,7 +42,7 @@ impl testscript::runner::Runner for GrpcRunner {
 				println!("admin: {rql}");
 
 				let result = self.runtime.block_on(client.admin(&rql, None))?;
-				write_frames(result)
+				write_result_sets(result)
 			}
 
 			"command" => {
@@ -50,7 +50,7 @@ impl testscript::runner::Runner for GrpcRunner {
 				println!("command: {rql}");
 
 				let result = self.runtime.block_on(client.command(&rql, None))?;
-				write_frames(result)
+				write_result_sets(result)
 			}
 
 			"command_ordinal" => {
@@ -58,7 +58,7 @@ impl testscript::runner::Runner for GrpcRunner {
 				println!("command_ordinal: {rql}");
 
 				let result = self.runtime.block_on(client.command(&rql, Some(params)))?;
-				write_frames(result)
+				write_result_sets(result)
 			}
 
 			"command_named" => {
@@ -66,7 +66,7 @@ impl testscript::runner::Runner for GrpcRunner {
 				println!("command_named: {rql}");
 
 				let result = self.runtime.block_on(client.command(&rql, Some(params)))?;
-				write_frames(result)
+				write_result_sets(result)
 			}
 
 			"query" => {
@@ -74,7 +74,7 @@ impl testscript::runner::Runner for GrpcRunner {
 				println!("query: {rql}");
 
 				let result = self.runtime.block_on(client.query(&rql, None))?;
-				write_frames(result)
+				write_result_sets(result)
 			}
 
 			"query_ordinal" => {
@@ -82,7 +82,7 @@ impl testscript::runner::Runner for GrpcRunner {
 				println!("query_ordinal: {rql}");
 
 				let result = self.runtime.block_on(client.query(&rql, Some(params)))?;
-				write_frames(result)
+				write_result_sets(result)
 			}
 
 			"query_named" => {
@@ -90,7 +90,7 @@ impl testscript::runner::Runner for GrpcRunner {
 				println!("query_named: {rql}");
 
 				let result = self.runtime.block_on(client.query(&rql, Some(params)))?;
-				write_frames(result)
+				write_result_sets(result)
 			}
 
 			name => Err(format!("invalid command {name}").into()),

@@ -278,9 +278,9 @@ fn windows() -> usize {
 
 fn user_rows(result: &ExecutionResult) -> Vec<Vec<Value>> {
 	assert!(result.is_ok(), "scan failed: {:?}", result.error);
-	result.frames
+	result.result_sets
 		.iter()
-		.flat_map(|frame| frame.to_rows())
+		.flat_map(|result_set| result_set.to_rows())
 		.map(|row| {
 			row.into_iter()
 				.filter(|(name, _)| name == "k" || name == "value")

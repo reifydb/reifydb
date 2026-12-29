@@ -6,14 +6,14 @@ use std::{
 	process::Command,
 };
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 
 const CHILD: &str = "REIFYDB_PROCEDURE_NAMED_LIKE_A_BUILTIN_CHILD";
 
-fn r_text(frames: &[Frame]) -> Vec<String> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn r_text(result_sets: &[ResultSet]) -> Vec<String> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "r")
 		.expect("r column");

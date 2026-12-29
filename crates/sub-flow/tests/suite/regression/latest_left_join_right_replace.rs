@@ -38,9 +38,9 @@ fn int64(value: Value) -> Option<i64> {
 }
 
 fn totals(db: &TestDb) -> (Option<i64>, i64, i64) {
-	let frames = db.query("FROM app::total");
-	let frame = frames.first().expect("the total view must return a frame");
-	let values: Vec<Value> = typed_columns(&frame.layout, &frame.rows)
+	let result_sets = db.query("FROM app::total");
+	let result_set = result_sets.first().expect("the total view must return a result set");
+	let values: Vec<Value> = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.map(|(_, _, column)| {
 			assert_eq!(column.len(), 1, "the ungrouped aggregate must hold exactly one row");
@@ -87,9 +87,11 @@ fn a_right_replace_inside_one_command_ends_on_the_newest_price() {
 	db.await_all_flows_advancing(SETTLE);
 
 	let kept = db.query("FROM app::current");
-	let frame = kept.first().expect("the ring view must return a frame");
-	let (_, _, column) =
-		typed_columns(&frame.layout, &frame.rows).into_iter().nth(1).expect("the ring view has a price column");
+	let result_set = kept.first().expect("the ring view must return a result set");
+	let (_, _, column) = typed_columns(&result_set.layout, &result_set.rows)
+		.into_iter()
+		.nth(1)
+		.expect("the ring view has a price column");
 	assert_eq!(column.len(), 1, "a capacity one ring keeps exactly one price per key");
 	let newest = int64(column[0].clone()).expect("the kept price is never none");
 	assert_eq!(totals(&db), (Some(2 * newest), 2, 2));
@@ -209,10 +211,10 @@ fn a_batched_replace_keeps_dictionary_columns_decodable() {
 	db.command("INSERT app::price [{ k: 'a', p: 11 }, { k: 'b', p: 21 }]");
 	db.await_all_flows_advancing(SETTLE);
 
-	let frames = db.query("FROM app::joined");
-	let frame = frames.first().expect("the joined view must return a frame");
-	let columns = typed_columns(&frame.layout, &frame.rows);
-	let mut rows: Vec<(Value, Value, Value)> = (0..frame.rows.len())
+	let result_sets = db.query("FROM app::joined");
+	let result_set = result_sets.first().expect("the joined view must return a result set");
+	let columns = typed_columns(&result_set.layout, &result_set.rows);
+	let mut rows: Vec<(Value, Value, Value)> = (0..result_set.rows.len())
 		.map(|row| {
 			let mut cells = columns.iter().map(|(_, _, column)| column[row].clone());
 			(cells.next().unwrap(), cells.next().unwrap(), cells.next().unwrap())

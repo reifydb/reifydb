@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_testing::{engine::create_test_admin_transaction, flow::rows::row_values};
 use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
@@ -27,10 +27,10 @@ fn test_create_remote_namespace() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
+	let result_set = &r[0];
 
-	assert_eq!(value_at(frame, 0), Value::Utf8("remote_ns".to_string()));
-	assert_eq!(value_at(frame, 1), Value::Bool(true));
+	assert_eq!(value_at(result_set, 0), Value::Utf8("remote_ns".to_string()));
+	assert_eq!(value_at(result_set, 1), Value::Bool(true));
 }
 
 #[test]
@@ -55,9 +55,9 @@ fn test_create_remote_namespace_if_not_exists() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Utf8("remote_ns".to_string()));
-	assert_eq!(value_at(frame, 1), Value::Bool(false));
+	let result_set = &r[0];
+	assert_eq!(value_at(result_set, 0), Value::Utf8("remote_ns".to_string()));
+	assert_eq!(value_at(result_set, 1), Value::Bool(false));
 }
 
 #[test]
@@ -102,12 +102,12 @@ fn test_create_remote_namespace_nested() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
+	let result_set = &r[0];
 
-	assert_eq!(value_at(frame, 0), Value::Utf8("blockchain::protocol".to_string()));
-	assert_eq!(value_at(frame, 1), Value::Bool(true));
+	assert_eq!(value_at(result_set, 0), Value::Utf8("blockchain::protocol".to_string()));
+	assert_eq!(value_at(result_set, 1), Value::Bool(true));
 }
 
-fn value_at(frame: &Frame, column: usize) -> Value {
-	row_values(&frame.layout, &frame.rows, &frame.layout.columns()[column].name)[0].clone()
+fn value_at(result_set: &ResultSet, column: usize) -> Value {
+	row_values(&result_set.layout, &result_set.rows, &result_set.layout.columns()[column].name)[0].clone()
 }

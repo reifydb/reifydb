@@ -48,10 +48,10 @@ fn test_statement_request_deserialization() {
 #[test]
 fn test_query_response_serialization() {
 	let response = QueryResponse {
-		frames: Vec::new(),
+		results: Vec::new(),
 	};
 	let json = to_string(&response).unwrap();
-	assert!(json.contains("frames"));
+	assert!(json.contains("results"));
 }
 
 #[test]

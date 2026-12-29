@@ -36,7 +36,7 @@ export {ListValue} from './list';
 export {RecordValue} from './record';
 export {describeType} from './describe-type';
 export type {WireType} from './wire-type';
-export {typeToWire, typeFromWire, columnsFromWire, framesFromWire, envelopeToColumns, envelopesToFrames} from './wire-type';
+export {typeToWire, typeFromWire, columnsFromWire, resultsFromWire, envelopeToColumns, envelopesToResults} from './wire-type';
 
 export type BaseType =
     | "Blob"

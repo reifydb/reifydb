@@ -5,9 +5,9 @@ use reifydb_testing::{engine::TestEngine, fixture::identity::identity};
 use reifydb_value::params::Params;
 
 fn copied_data(t: &TestEngine) -> Vec<String> {
-	let frames = t.query("FROM test::copied MAP { data }");
+	let result_sets = t.query("FROM test::copied MAP { data }");
 	let mut seen: Vec<String> =
-		frames[0].rows().map(|row| row.get::<String>("data").unwrap().expect("data is set")).collect();
+		result_sets[0].rows().map(|row| row.get::<String>("data").unwrap().expect("data is set")).collect();
 	seen.sort();
 	seen
 }

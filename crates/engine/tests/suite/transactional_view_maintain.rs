@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::{frame::Frame, row::view::Row};
+use reifydb_codec::{result_set::ResultSet, row::view::Row};
 use reifydb_core::interface::commit::CommitEntry;
 use reifydb_engine::lift::lift_entry_changes;
 use reifydb_model::interface::{
@@ -25,8 +25,8 @@ fn setup() -> TestEngine {
 	t
 }
 
-fn ids(frames: &[Frame]) -> Vec<i32> {
-	let mut ids: Vec<i32> = frames[0].rows().map(|row| row.get::<i32>("id").unwrap().unwrap()).collect();
+fn ids(result_sets: &[ResultSet]) -> Vec<i32> {
+	let mut ids: Vec<i32> = result_sets[0].rows().map(|row| row.get::<i32>("id").unwrap().unwrap()).collect();
 	ids.sort();
 	ids
 }
@@ -68,7 +68,7 @@ fn a_read_later_in_the_same_txn_sees_the_view_updated() {
 	assert!(r.error.is_none(), "insert failed: {:?}", r.error);
 	let r = txn.rql("FROM ns::v", Params::None);
 	assert!(r.error.is_none(), "view read failed: {:?}", r.error);
-	assert_eq!(ids(&r.frames), vec![2]);
+	assert_eq!(ids(&r.result_sets), vec![2]);
 	txn.commit().unwrap();
 	assert_eq!(ids(&t.query("FROM ns::v")), vec![2]);
 }
@@ -82,8 +82,8 @@ fn a_dictionary_column_in_the_source_reaches_the_view_as_its_value() {
 	t.admin("CREATE TABLE ns::src { id: int32, sym: utf8 with { dictionary: ns::syms } }");
 	t.admin("CREATE TRANSACTIONAL VIEW ns::v { id: int32, sym: utf8 } AS { FROM ns::src }");
 	t.command("INSERT ns::src [{ id: 1, sym: 'red' }]");
-	let frames = t.query("FROM ns::v");
-	let syms: Vec<String> = frames[0].rows().map(|row| row.get::<String>("sym").unwrap().unwrap()).collect();
+	let result_sets = t.query("FROM ns::v");
+	let syms: Vec<String> = result_sets[0].rows().map(|row| row.get::<String>("sym").unwrap().unwrap()).collect();
 	assert_eq!(syms, vec!["red".to_string()]);
 }
 
@@ -96,8 +96,8 @@ fn run_tests_reads_the_view_its_own_body_updated_and_leaves_nothing_behind() {
 	);
 	let result = t.inner().admin_as(TestEngine::identity(), "RUN TESTS ns", Params::None);
 	assert!(result.error.is_none(), "RUN TESTS itself must not fail, got: {:?}", result.error);
-	let rows: Vec<_> = result.frames[0].rows().collect();
-	assert_eq!(rows.len(), 1, "exactly the one test must run, got: {}", result.frames[0]);
+	let rows: Vec<_> = result.result_sets[0].rows().collect();
+	assert_eq!(rows.len(), 1, "exactly the one test must run, got: {}", result.result_sets[0]);
 	let outcome = rows[0].get::<String>("outcome").unwrap().unwrap();
 	let message = rows[0].get::<String>("message").unwrap().unwrap();
 	assert_eq!(outcome, "pass", "the view must hold the test body's row, got message: {message}");
@@ -112,7 +112,7 @@ fn run_tests_reads_a_deferred_view_whose_upstream_the_body_left_alone() {
 	t.admin("CREATE TEST ns::reads_d { FROM ns::d | aggregate { n: math::count(id) } | ASSERT { n == 0 } }");
 	let result = t.inner().admin_as(TestEngine::identity(), "RUN TESTS ns", Params::None);
 	assert!(result.error.is_none(), "RUN TESTS itself must not fail, got: {:?}", result.error);
-	let rows: Vec<_> = result.frames[0].rows().collect();
+	let rows: Vec<_> = result.result_sets[0].rows().collect();
 	assert_eq!(rows[0].get::<String>("outcome").unwrap().unwrap(), "pass");
 }
 
@@ -124,7 +124,7 @@ fn run_tests_refuses_a_deferred_view_whose_upstream_the_body_wrote() {
 	t.admin("CREATE TEST ns::writes_then_reads_d { INSERT ns::src [{ id: 2 }]; FROM ns::d }");
 	let result = t.inner().admin_as(TestEngine::identity(), "RUN TESTS ns", Params::None);
 	assert!(result.error.is_none(), "RUN TESTS itself must not fail, got: {:?}", result.error);
-	let rows: Vec<_> = result.frames[0].rows().collect();
+	let rows: Vec<_> = result.result_sets[0].rows().collect();
 	assert_ne!(rows[0].get::<String>("outcome").unwrap().unwrap(), "pass");
 	assert!(rows[0].get::<String>("message").unwrap().unwrap().contains("TXN_015"));
 }
@@ -153,7 +153,7 @@ fn a_rollback_leaves_the_view_unchanged() {
 	let mut txn = t.begin_command(IdentityId::system()).unwrap();
 	let r = txn.rql("INSERT ns::src [{ id: 2 }]", Params::None);
 	assert!(r.error.is_none(), "insert failed: {:?}", r.error);
-	assert_eq!(ids(&txn.rql("FROM ns::v", Params::None).frames), vec![2]);
+	assert_eq!(ids(&txn.rql("FROM ns::v", Params::None).result_sets), vec![2]);
 	txn.rollback().unwrap();
 	assert!(ids(&t.query("FROM ns::v")).is_empty());
 }
@@ -206,7 +206,7 @@ fn a_view_created_and_written_in_one_admin_txn_is_maintained() {
 	assert!(r.error.is_none(), "create failed: {:?}", r.error);
 	let r = txn.rql("INSERT ns::src [{ id: 2 }]", Params::None);
 	assert!(r.error.is_none(), "insert failed: {:?}", r.error);
-	assert_eq!(ids(&txn.rql("FROM ns::v", Params::None).frames), vec![2]);
+	assert_eq!(ids(&txn.rql("FROM ns::v", Params::None).result_sets), vec![2]);
 	txn.commit().unwrap();
 	assert_eq!(ids(&t.query("FROM ns::v")), vec![2]);
 }
@@ -221,7 +221,7 @@ fn a_view_row_changed_then_removed_in_one_txn_is_gone_after_commit() {
 	assert!(r.error.is_none(), "update failed: {:?}", r.error);
 	let r = txn.rql("DELETE ns::src FILTER { id == 3 }", Params::None);
 	assert!(r.error.is_none(), "delete failed: {:?}", r.error);
-	assert!(ids(&txn.rql("FROM ns::v", Params::None).frames).is_empty());
+	assert!(ids(&txn.rql("FROM ns::v", Params::None).result_sets).is_empty());
 	txn.commit().unwrap();
 	assert!(ids(&t.query("FROM ns::v")).is_empty());
 }
@@ -234,10 +234,10 @@ fn a_row_that_entered_the_view_earlier_in_the_txn_leaves_it_on_delete() {
 	let mut txn = t.begin_command(IdentityId::system()).unwrap();
 	let r = txn.rql("UPDATE ns::src { id: 5 } FILTER { id == 1 }", Params::None);
 	assert!(r.error.is_none(), "update failed: {:?}", r.error);
-	assert_eq!(ids(&txn.rql("FROM ns::v", Params::None).frames), vec![5]);
+	assert_eq!(ids(&txn.rql("FROM ns::v", Params::None).result_sets), vec![5]);
 	let r = txn.rql("DELETE ns::src FILTER { id == 5 }", Params::None);
 	assert!(r.error.is_none(), "delete failed: {:?}", r.error);
-	assert!(ids(&txn.rql("FROM ns::v", Params::None).frames).is_empty());
+	assert!(ids(&txn.rql("FROM ns::v", Params::None).result_sets).is_empty());
 	txn.commit().unwrap();
 	assert!(ids(&t.query("FROM ns::v")).is_empty());
 }

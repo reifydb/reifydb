@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::{frame::Frame, row::pod::EncodedPodRow};
+use reifydb_codec::{result_set::ResultSet, row::pod::EncodedPodRow};
 use reifydb_core::interface::store::SingleVersionRange;
 use reifydb_model::{
 	interface::catalog::{
@@ -50,8 +50,9 @@ fn state_of(t: &TestEngine, queue: QueueId) -> QueueItemState {
 }
 
 fn claim_one(t: &TestEngine, worker: &str) -> String {
-	let frames = t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", 1, duration::seconds(30))"#));
-	match typed_columns(&frames[0].layout, &frames[0].rows)
+	let result_sets =
+		t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", 1, duration::seconds(30))"#));
+	match typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "token")
 		.unwrap()
@@ -63,8 +64,8 @@ fn claim_one(t: &TestEngine, worker: &str) -> String {
 	}
 }
 
-fn deadline_of(frames: &[Frame]) -> DateTime {
-	match typed_columns(&frames[0].layout, &frames[0].rows)
+fn deadline_of(result_sets: &[ResultSet]) -> DateTime {
+	match typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "deadline")
 		.unwrap()
@@ -89,10 +90,10 @@ fn test_extend_moves_the_deadline_of_a_live_lease() {
 	assert_eq!(state_of(&t, queue).lease_deadline, Some(DateTime::from_nanos(1_000 + 30 * 1_000_000_000)));
 
 	t.mock_clock().set_nanos(20 * 1_000_000_000);
-	let frames = t.command(&format!(r#"CALL queue::extend("{token}", duration::seconds(60))"#));
+	let result_sets = t.command(&format!(r#"CALL queue::extend("{token}", duration::seconds(60))"#));
 
 	let expected = DateTime::from_nanos(80 * 1_000_000_000);
-	assert_eq!(deadline_of(&frames), expected);
+	assert_eq!(deadline_of(&result_sets), expected);
 	assert_eq!(state_of(&t, queue).lease_deadline, Some(expected), "the durable record must carry the extension");
 }
 
@@ -108,9 +109,9 @@ fn test_extend_never_shortens_a_deadline() {
 	let token = claim_one(&t, "w1");
 	let original = state_of(&t, queue).lease_deadline.unwrap();
 
-	let frames = t.command(&format!(r#"CALL queue::extend("{token}", duration::seconds(5))"#));
+	let result_sets = t.command(&format!(r#"CALL queue::extend("{token}", duration::seconds(5))"#));
 
-	assert_eq!(deadline_of(&frames), original, "a shorter request must return the existing deadline");
+	assert_eq!(deadline_of(&result_sets), original, "a shorter request must return the existing deadline");
 	assert_eq!(state_of(&t, queue).lease_deadline, Some(original));
 }
 

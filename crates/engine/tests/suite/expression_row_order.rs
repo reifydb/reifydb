@@ -72,8 +72,8 @@ fn a_scripted_compare_answers_through_the_resolved_tree() {
 	if let Some(err) = result.error {
 		panic!("the compares must answer, got {:?}", err.diagnostic());
 	}
-	let frame = &result.frames[0];
-	let columns = typed_columns(&frame.layout, &frame.rows);
+	let result_set = &result.result_sets[0];
+	let columns = typed_columns(&result_set.layout, &result_set.rows);
 	let values: Vec<String> = ["lt", "ge", "eq", "ne", "un"]
 		.iter()
 		.map(|name| columns.iter().find(|(column, _, _)| column == name).expect("column").2[0].to_string())

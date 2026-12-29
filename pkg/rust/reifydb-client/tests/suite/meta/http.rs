@@ -31,7 +31,7 @@ use super::assert_duration;
 
 #[test]
 fn admin_with_meta_json() {
-	run_with_format(WireFormat::Frames, |client| async move {
+	run_with_format(WireFormat::Results, |client| async move {
 		let result = client.admin_with_meta(";", None).await.unwrap();
 		let meta = result.meta.expect("meta should be populated");
 		assert_eq!(meta.fingerprint, "0x99aa06d3014798d86001c324468d497f");
@@ -41,7 +41,7 @@ fn admin_with_meta_json() {
 
 #[test]
 fn command_with_meta_json() {
-	run_with_format(WireFormat::Frames, |client| async move {
+	run_with_format(WireFormat::Results, |client| async move {
 		let result = client.command_with_meta(";", None).await.unwrap();
 		let meta = result.meta.expect("meta should be populated");
 		assert_eq!(meta.fingerprint, "0x99aa06d3014798d86001c324468d497f");
@@ -51,12 +51,12 @@ fn command_with_meta_json() {
 
 #[test]
 fn query_with_meta_json() {
-	run_with_format(WireFormat::Frames, |client| async move {
+	run_with_format(WireFormat::Results, |client| async move {
 		let result = client.query_with_meta("MAP {v: 1}", None).await.unwrap();
 		let meta = result.meta.expect("meta should be populated");
 		assert_eq!(meta.fingerprint, "0xa5d375fb051630c832babaf34650804a");
 		assert_duration(&meta.duration);
-		assert_eq!(result.frames.len(), 1);
+		assert_eq!(result.result_sets.len(), 1);
 	});
 }
 
@@ -87,14 +87,14 @@ fn query_with_meta_rbcf() {
 		let meta = result.meta.expect("meta should be populated");
 		assert_eq!(meta.fingerprint, "0xa5d375fb051630c832babaf34650804a");
 		assert_duration(&meta.duration);
-		assert_eq!(result.frames.len(), 1);
+		assert_eq!(result.result_sets.len(), 1);
 	});
 }
 
 #[test]
 fn bare_query_drops_meta() {
-	run_with_format(WireFormat::Frames, |client| async move {
-		let frames = client.query("MAP {v: 1}", None).await.unwrap();
-		assert_eq!(frames.len(), 1);
+	run_with_format(WireFormat::Results, |client| async move {
+		let result_sets = client.query("MAP {v: 1}", None).await.unwrap();
+		assert_eq!(result_sets.len(), 1);
 	});
 }

@@ -71,7 +71,7 @@ impl ServerActor {
 			});
 		} else {
 			reply.send(ServerResponse::Success {
-				frames: result.frames,
+				result_sets: result.result_sets,
 				duration: Duration::from_std(t.elapsed()),
 				metrics: result.metrics,
 			});

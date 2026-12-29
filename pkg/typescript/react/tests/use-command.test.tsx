@@ -3,7 +3,7 @@
 import {describe, expect, it} from 'vitest';
 import {act, renderHook} from '@testing-library/react';
 import {Shape} from '@reifydb/core';
-import type {FrameResults} from '@reifydb/core';
+import type {TypedResults} from '@reifydb/core';
 import {rql, useCommand} from '../src';
 import {setup} from './support';
 
@@ -80,7 +80,7 @@ describe('useCommand', () => {
     it('the resolved value is the tuple typed by the shapes', async () => {
         const {client, wrapper} = setup();
         const {result} = renderHook(() => useCommand(insert), {wrapper});
-        let promise!: Promise<FrameResults<typeof insert.shape>>;
+        let promise!: Promise<TypedResults<typeof insert.shape>>;
         act(() => {
             promise = result.current.run(null);
         });

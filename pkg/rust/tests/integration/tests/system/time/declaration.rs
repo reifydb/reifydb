@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::value::value::datetime::DateTime;
-use reifydb_codec::{frame::Frame, row::layout::rows_layout};
+use reifydb_codec::{result_set::ResultSet, row::layout::rows_layout};
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{error::ValueError, value::Value};
 
@@ -40,10 +40,10 @@ fn a_datetime_populator_is_accepted() {
 	let db = db();
 	db.admin("CREATE TABLE st::t { id: int32, at: datetime } with { time: event(at) }");
 	db.command(r#"INSERT st::t [{ id: 1, at: "2026-01-01T00:00:01Z" }]"#);
-	let frames = db.query("FROM st::t | MAP { #time, at }");
-	let frame = frames.first().expect("no frame");
-	let time = frame_column(&frame, "time").expect("the column reads").expect("no #time");
-	let at = frame_column(&frame, "at").expect("the column reads").expect("no at");
+	let result_sets = db.query("FROM st::t | MAP { #time, at }");
+	let result_set = result_sets.first().expect("no result set");
+	let time = result_set_column(&result_set, "time").expect("the column reads").expect("no #time");
+	let at = result_set_column(&result_set, "at").expect("the column reads").expect("no at");
 	assert_eq!(time[0].clone(), at[0].clone());
 }
 
@@ -61,10 +61,10 @@ fn every_source_object_kind_validates_its_populator() {
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
-	let layout = rows_layout(&frame.layout, &frame.rows)?;
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&result_set.layout, &result_set.rows)?;
 	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
 		return Ok(None);
 	};
-	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
+	Ok(Some(result_set.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

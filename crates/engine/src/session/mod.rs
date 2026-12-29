@@ -366,7 +366,7 @@ fn claim_params(queue: &str, worker: &str, count_max: ClaimCount, lease_ttl: Dur
 }
 
 fn claimed_any(result: &ExecutionResult) -> bool {
-	result.frames.iter().any(|frame| frame.row_count() > 0)
+	result.result_sets.iter().any(|result_set| result_set.row_count() > 0)
 }
 
 fn remaining_budget(now: &Instant, deadline: &Instant) -> Option<Duration> {

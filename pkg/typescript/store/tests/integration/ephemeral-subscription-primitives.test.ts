@@ -9,7 +9,7 @@ import {createTable, readSpec, rowsOf, tableName, waitForReady, waitForRows} fro
 
 const ns = namespace('sub_prim');
 
-describe.each(['frames', 'rbcf'] as const)('subscription primitive shapes (%s)', format => {
+describe.each(['results', 'rbcf'] as const)('subscription primitive shapes (%s)', format => {
     let client: WsClient;
     let store: Store;
 

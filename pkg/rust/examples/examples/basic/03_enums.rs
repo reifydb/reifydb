@@ -79,8 +79,8 @@ fn main() {
 		)
 		.unwrap();
 
-	for frame in results {
-		info!("{}", frame);
+	for result_set in results {
+		info!("{}", result_set);
 	}
 
 	info!("Filtering for Circle variants...");
@@ -95,8 +95,8 @@ fn main() {
 		)
 		.unwrap();
 
-	for frame in results {
-		info!("{}", frame);
+	for result_set in results {
+		info!("{}", result_set);
 	}
 
 	info!("Filtering for Rectangle variants...");
@@ -111,7 +111,7 @@ fn main() {
 		)
 		.unwrap();
 
-	for frame in results {
-		info!("{}", frame);
+	for result_set in results {
+		info!("{}", result_set);
 	}
 }

@@ -4,7 +4,7 @@
 // Golden-vector tests against the Rust codec fixtures under crates/codec/golden/.
 // These pin the TS port byte-for-byte to the Rust ground truth:
 //   (a) the ValueKind byte table (tag/kinds.json),
-//   (b) a full RBCF message (frames/plain_mixed.bin),
+//   (b) a full RBCF message (results/plain_mixed.bin),
 //   (c) the canonical self-describing value codec (value/*.bin).
 // The expectation table mirrors value_cases() in crates/codec/tests/golden.rs.
 //
@@ -41,12 +41,12 @@ describe("RBCF golden vectors", () => {
         }
     });
 
-    it("decodes frames/plain_mixed.bin", () => {
-        const bytes = new Uint8Array(fs.readFileSync(path.join(goldenRoot, "frames/plain_mixed.bin")));
-        const frames = rbcf.decode(bytes);
-        expect(frames).toHaveLength(1);
-        expect(Object.keys(frames[0])).toEqual(["columns"]);
-        expect(frames[0].columns).toEqual([
+    it("decodes results/plain_mixed.bin", () => {
+        const bytes = new Uint8Array(fs.readFileSync(path.join(goldenRoot, "results/plain_mixed.bin")));
+        const results = rbcf.decode(bytes);
+        expect(results).toHaveLength(1);
+        expect(Object.keys(results[0])).toEqual(["columns"]);
+        expect(results[0].columns).toEqual([
             { name: "bools", type: "Bool", payload: ["true", "false", "true"] },
             { name: "ints", type: "Int32", payload: ["1", "2", "3"] },
             { name: "texts", type: "Utf8", payload: ["a", "bb", "ccc"] },

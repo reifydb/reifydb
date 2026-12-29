@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{
-	frame::Frame,
+	result_set::ResultSet,
 	row::view::{RowOverlayIndex, RowSlot},
 };
 use reifydb_model::interface::catalog::{
@@ -126,8 +126,8 @@ fn assert_queue_access_refused(error: &Diagnostic, rql: &str) {
 	assert_eq!(error.help.as_deref(), Some("the queue is consumed through its durable subscription"), "{rql}");
 }
 
-fn utf8(frames: &[Frame], column: &str) -> String {
-	match frames[0].column(column).unwrap().next().unwrap() {
+fn utf8(result_sets: &[ResultSet], column: &str) -> String {
+	match result_sets[0].column(column).unwrap().next().unwrap() {
 		Value::Utf8(text) => text,
 		other => panic!("{column} must be Utf8, got {other:?}"),
 	}
@@ -204,9 +204,9 @@ fn replay_stays_open_on_a_durable_queue() {
 	let (status, item) = settle_directly(&db, &token, AttemptOutcome::Dead);
 	assert_eq!(status, "ok");
 
-	let frames = db.command(&format!(r#"call queue::replay("{DURABLE_QUEUE}", {item})"#));
+	let result_sets = db.command(&format!(r#"call queue::replay("{DURABLE_QUEUE}", {item})"#));
 
-	assert_eq!(frames[0].row_count(), 1);
+	assert_eq!(result_sets[0].row_count(), 1);
 	let replayed = ClaimToken::parse("test", &Fragment::None, &token).unwrap();
 	let again: Vec<ClaimToken> = claim_directly(&db, 2)
 		.iter()

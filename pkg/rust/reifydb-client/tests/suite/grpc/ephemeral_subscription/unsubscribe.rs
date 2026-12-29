@@ -58,8 +58,8 @@ fn test_no_changes_after_drop_ephemeral_subscription() {
 
 		client.command(&format!("INSERT test::{} [{{ id: 2 }}]", table), None).await.unwrap();
 
-		let frames = recv_with_timeout(&mut sub2, 5000).await;
-		assert!(frames.is_some(), "Should receive changes on new subscription");
+		let result_sets = recv_with_timeout(&mut sub2, 5000).await;
+		assert!(result_sets.is_some(), "Should receive changes on new subscription");
 
 		drop(sub2);
 	});
@@ -136,8 +136,8 @@ fn test_rapid_ephemeral_subscribe_drop() {
 
 		client.command(&format!("INSERT test::{} [{{ id: 999 }}]", table), None).await.unwrap();
 
-		let frames = recv_with_timeout(&mut sub, 5000).await;
-		assert!(frames.is_some(), "Should still receive changes after rapid cycles");
+		let result_sets = recv_with_timeout(&mut sub, 5000).await;
+		assert!(result_sets.is_some(), "Should still receive changes after rapid cycles");
 
 		drop(sub);
 	});

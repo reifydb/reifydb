@@ -25,9 +25,9 @@ fn returned(t: &TestEngine, rql: &str) -> Vec<Value> {
 	if let Some(e) = result.error {
 		panic!("command failed: {e:?}");
 	}
-	let frame = result.frames.last().unwrap();
-	let column = frame.layout.position("d").expect("column d");
-	frame.rows.iter().map(|row| frame.layout.values(row)[column].clone()).collect()
+	let result_set = result.result_sets.last().unwrap();
+	let column = result_set.layout.position("d").expect("column d");
+	result_set.rows.iter().map(|row| result_set.layout.values(row)[column].clone()).collect()
 }
 
 fn execute(mut builder: BulkInsertBuilder<'_>, target: &str, d: Value) -> Result<(), Box<Diagnostic>> {

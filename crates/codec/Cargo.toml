@@ -1,6 +1,6 @@
 [package]
 name = "reifydb-codec"
-description = "Unified encoding and decoding for all ReifyDB values, frames, rows, keys, and boundaries"
+description = "Unified encoding and decoding for all ReifyDB values, result sets, rows, keys, and boundaries"
 version.workspace = true
 edition.workspace = true
 authors.workspace = true

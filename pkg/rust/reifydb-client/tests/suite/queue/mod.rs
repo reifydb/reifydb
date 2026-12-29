@@ -7,6 +7,6 @@ mod ws;
 
 pub const QUEUE: &str = "CREATE QUEUE app::jobs { id: int32 } WITH { fifo: {} }";
 
-pub fn row_count(frames: &[reifydb_client::Frame]) -> usize {
-	frames.iter().map(|frame| frame.row_count()).sum()
+pub fn row_count(result_sets: &[reifydb_client::ResultSet]) -> usize {
+	result_sets.iter().map(|result_set| result_set.row_count()).sum()
 }

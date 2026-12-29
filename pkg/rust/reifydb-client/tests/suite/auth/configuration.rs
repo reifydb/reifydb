@@ -79,7 +79,7 @@ fn test_configured_session_ttl_governs_tokens_minted_over_http() {
 
 	runtime.block_on(async {
 		let mut client =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 		let token = client.login_with_password("alice", "alice-pass").await.unwrap().token;
 
 		clock.advance_secs(59);
@@ -113,7 +113,7 @@ fn test_challenge_issued_over_http_completes_over_websocket() {
 
 		let signature = bs58_encode(signing_key.sign(message.as_bytes()).to_bytes()).into_string();
 		let mut client =
-			WsClient::connect(&format!("ws://[::1]:{}", ws_port), WireFormat::Frames).await.unwrap();
+			WsClient::connect(&format!("ws://[::1]:{}", ws_port), WireFormat::Results).await.unwrap();
 
 		let login = client
 			.login(

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::value::value::datetime::DateTime;
-use reifydb_testing::{assert::FrameAssert, db::TestDb, prelude::*};
+use reifydb_testing::{assert::ResultSetAssert, db::TestDb, prelude::*};
 
 fn new_db() -> TestDb {
 	TestDb::builder().mock_time(DateTime::from_millis(0)).seeded(0).memory()

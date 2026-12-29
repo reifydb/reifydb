@@ -21,7 +21,7 @@ fn a_vectorized_udf_calling_a_builtin_function_on_its_parameter_gives_one_result
 	if let Some(err) = result.error {
 		panic!("the call must succeed, got {:?}", err.diagnostic());
 	}
-	let (_, _, values) = typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+	let (_, _, values) = typed_columns(&result.result_sets[0].layout, &result.result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "v")
 		.expect("column v");

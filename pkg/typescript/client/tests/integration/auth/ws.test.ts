@@ -31,8 +31,8 @@ describe('Auth Login Tests - WebSocket', () => {
             expect(result.identity).toBeDefined();
             expect(result.identity.length).toBeGreaterThan(0);
 
-            const frames = await client.query('MAP {v: 42}', {}, [Shape.object({v: Shape.float64()})]);
-            expect(frames[0][0].v).toBe(42);
+            const results = await client.query('MAP {v: 42}', {}, [Shape.object({v: Shape.float64()})]);
+            expect(results[0][0].v).toBe(42);
         }, 10000);
 
         it('should reject wrong password', async () => {
@@ -65,8 +65,8 @@ describe('Auth Login Tests - WebSocket', () => {
             expect(result.identity).toBeDefined();
             expect(result.identity.length).toBeGreaterThan(0);
 
-            const frames = await client.query('MAP {v: 42}', {}, [Shape.object({v: Shape.float64()})]);
-            expect(frames[0][0].v).toBe(42);
+            const results = await client.query('MAP {v: 42}', {}, [Shape.object({v: Shape.float64()})]);
+            expect(results[0][0].v).toBe(42);
         }, 10000);
 
         it('should reject wrong token', async () => {
@@ -98,8 +98,8 @@ describe('Auth Login Tests - WebSocket', () => {
             expect(resultA.token).toBeDefined();
 
             // Verify query works as alice
-            const framesA = await client.query('MAP {v: 1}', {}, [Shape.object({v: Shape.float64()})]);
-            expect(framesA[0][0].v).toBe(1);
+            const resultsA = await client.query('MAP {v: 1}', {}, [Shape.object({v: Shape.float64()})]);
+            expect(resultsA[0][0].v).toBe(1);
 
             // Login as bob (replaces alice session)
             const resultB = await client.loginWithToken('bob-secret-token');
@@ -107,8 +107,8 @@ describe('Auth Login Tests - WebSocket', () => {
             expect(resultB.token).not.toBe(resultA.token);
 
             // Verify query works as bob
-            const framesB = await client.query('MAP {v: 2}', {}, [Shape.object({v: Shape.float64()})]);
-            expect(framesB[0][0].v).toBe(2);
+            const resultsB = await client.query('MAP {v: 2}', {}, [Shape.object({v: Shape.float64()})]);
+            expect(resultsB[0][0].v).toBe(2);
         }, 10000);
     });
 
@@ -127,8 +127,8 @@ describe('Auth Login Tests - WebSocket', () => {
             const result = await client.loginWithPassword('alice', 'alice-pass');
             const oldToken = result.token;
 
-            const frames = await client.query('MAP {v: 1}', {}, [Shape.object({v: Shape.float64()})]);
-            expect(frames[0][0].v).toBe(1);
+            const results = await client.query('MAP {v: 1}', {}, [Shape.object({v: Shape.float64()})]);
+            expect(results[0][0].v).toBe(1);
 
             await client.logout();
 
@@ -163,8 +163,8 @@ describe('Auth Login Tests - WebSocket', () => {
             clientA.disconnect();
 
             // clientB should still work
-            const frames = await clientB.query('MAP {v: 42}', {}, [Shape.object({v: Shape.float64()})]);
-            expect(frames[0][0].v).toBe(42);
+            const results = await clientB.query('MAP {v: 42}', {}, [Shape.object({v: Shape.float64()})]);
+            expect(results[0][0].v).toBe(42);
 
             clientB.disconnect();
             client = null; // already cleaned up

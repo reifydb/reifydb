@@ -30,7 +30,7 @@ fn outcome(t: &TestEngine, rql: &str) -> String {
 			}
 			None => {
 				let (_, value_type, values) =
-					typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+					typed_columns(&result.result_sets[0].layout, &result.result_sets[0].rows)
 						.into_iter()
 						.find(|(column, _, _)| column == "v")
 						.expect("column v");

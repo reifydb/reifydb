@@ -5,7 +5,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach } from 'vitest';
 import { Client, WsClient } from '../../../src';
 import { Shape } from '@reifydb/core';
 import { waitForDatabase } from '../setup';
-import { CONTENT_TYPE_FRAMES } from '../../../src/content-types';
+import { CONTENT_TYPE_RESULTS } from '../../../src/content-types';
 import {
     createTestTableName,
     createTestTable,
@@ -36,8 +36,8 @@ describe('WebSocket Subscription Row Numbers', () => {
         }
     });
 
-    describe('Stamping from the frame', () => {
-        it('should stamp each row of a frame with its own entry from the #rownum column', async () => {
+    describe('Stamping from the result set', () => {
+        it('should stamp each row of a result set with its own entry from the #rownum column', async () => {
             const tableName = createTestTableName('rownum_stamp');
             await createTestTable(wsClient, tableName, [
                 'id Int32',
@@ -49,15 +49,15 @@ describe('WebSocket Subscription Row Numbers', () => {
                 name: Shape.utf8()
             });
 
-            // The frame is what the stamping reads, so the test has to see it too; wrapping the
-            // change handler records the frames the real server sent without changing what runs.
-            // The raw frames still carry the #rownum column here, since reading the wire types only
+            // The result set is what the stamping reads, so the test has to see it too; wrapping the
+            // change handler records the result sets the real server sent without changing what runs.
+            // The raw result sets still carry the #rownum column here, since reading the wire types only
             // rewrites columns.
             const client = wsClient as any;
             const dispatched: any[] = [];
             const handle = client.handleChangeMessage.bind(client);
             client.handleChangeMessage = (msg: any) => {
-                dispatched.push(...(msg?.payload?.entries ?? []).flatMap((entry: any) => entry.body?.frames ?? []));
+                dispatched.push(...(msg?.payload?.entries ?? []).flatMap((entry: any) => entry.body?.results ?? []));
                 return handle(msg);
             };
 
@@ -81,14 +81,14 @@ describe('WebSocket Subscription Row Numbers', () => {
             const rows = tracker.getAllRows();
             expect(rows.length).toBe(3);
 
-            const rowNumbers = dispatched.flatMap(frame => frame.columns.find((column: any) => column.name === '#rownum').payload);
+            const rowNumbers = dispatched.flatMap(result => result.columns.find((column: any) => column.name === '#rownum').payload);
             expect(rowNumbers.length).toBe(3);
 
             rows.forEach((row, i) => {
                 expect(row['#rownum']).toBe(Number(rowNumbers[i]));
             });
 
-            // Each row carries its own identity; one number reused across the frame would make every
+            // Each row carries its own identity; one number reused across the result set would make every
             // row in it collapse onto a single entry in a store keyed by `#rownum`.
             const distinct = new Set(rows.map(row => row['#rownum']));
             expect(distinct.size).toBe(3);
@@ -217,9 +217,9 @@ describe('WebSocket Subscription Row Numbers', () => {
         }, 15000);
     });
 
-    // The frames below are fed to the change handler directly. A live server always sends a
+    // The result sets below are fed to the change handler directly. A live server always sends a
     // `#rownum` column, so the missing-column case can not be induced through a subscription.
-    describe('Frames the server does not currently send', () => {
+    describe('Result sets the server does not currently send', () => {
         it('should read the row number as a number, not the raw wire value', async () => {
             const tableName = createTestTableName('rownum_number');
             await createTestTable(wsClient, tableName, [
@@ -246,9 +246,9 @@ describe('WebSocket Subscription Row Numbers', () => {
                 type: 'EphemeralSubscriptionChange',
                 payload: { entries: [{
                     ephemeralSubscriptionId,
-                    contentType: CONTENT_TYPE_FRAMES,
+                    contentType: CONTENT_TYPE_RESULTS,
                     body: {
-                        frames: [{
+                        results: [{
                             op: 1,
                             columns: [
                                 {name: '#rownum', type: {id: 'Uint64'}, payload: ['7', '8']},
@@ -271,7 +271,7 @@ describe('WebSocket Subscription Row Numbers', () => {
             await wsClient.ephemeralUnsubscribe([ephemeralSubscriptionId]);
         }, 15000);
 
-        it('should leave the key off a frame that carries no row numbers', async () => {
+        it('should leave the key off a result set that carries no row numbers', async () => {
             const tableName = createTestTableName('rownum_absent');
             await createTestTable(wsClient, tableName, [
                 'id Int32',
@@ -297,9 +297,9 @@ describe('WebSocket Subscription Row Numbers', () => {
                 type: 'EphemeralSubscriptionChange',
                 payload: { entries: [{
                     ephemeralSubscriptionId,
-                    contentType: CONTENT_TYPE_FRAMES,
+                    contentType: CONTENT_TYPE_RESULTS,
                     body: {
-                        frames: [{
+                        results: [{
                             op: 1,
                             columns: [
                                 {name: 'id', type: {id: 'Int32'}, payload: ['1']},

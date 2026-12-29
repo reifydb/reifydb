@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::Frame,
+	result_set::ResultSet,
 	row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow},
 };
 use reifydb_core::interface::store::{SingleVersionGet, SingleVersionRange};
@@ -113,15 +113,19 @@ fn attempts(t: &TestEngine, queue: QueueId) -> Vec<(QueueAttemptKey, QueueAttemp
 }
 
 fn claim_one(t: &TestEngine, worker: &str) -> String {
-	let frames = t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", 1, duration::seconds(30))"#));
-	token_of(&frames)
+	let result_sets =
+		t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", 1, duration::seconds(30))"#));
+	token_of(&result_sets)
 }
 
-fn token_of(frames: &[Frame]) -> String {
-	let frame = frames.first().expect("claim must return a frame");
-	assert_eq!(frame.row_count(), 1, "expected exactly one claimed item");
-	match typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "token").unwrap().2
-		[0]
+fn token_of(result_sets: &[ResultSet]) -> String {
+	let result_set = result_sets.first().expect("claim must return a result set");
+	assert_eq!(result_set.row_count(), 1, "expected exactly one claimed item");
+	match typed_columns(&result_set.layout, &result_set.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "token")
+		.unwrap()
+		.2[0]
 	.clone()
 	{
 		Value::Utf8(t) => t,
@@ -129,8 +133,8 @@ fn token_of(frames: &[Frame]) -> String {
 	}
 }
 
-fn status_of(frames: &[Frame]) -> String {
-	match typed_columns(&frames[0].layout, &frames[0].rows)
+fn status_of(result_sets: &[ResultSet]) -> String {
+	match typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "status")
 		.unwrap()

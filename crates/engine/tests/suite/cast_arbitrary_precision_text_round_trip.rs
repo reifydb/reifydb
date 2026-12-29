@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	params::Params,
@@ -11,16 +11,16 @@ use reifydb_value::{
 	},
 };
 
-fn query(t: &TestEngine, rql: &str) -> Vec<Frame> {
+fn query(t: &TestEngine, rql: &str) -> Vec<ResultSet> {
 	let result = t.inner().query_as(TestEngine::identity(), rql, Params::None);
 	if let Some(err) = result.error {
 		panic!("{rql}: the query must succeed, got {:?}", err.diagnostic());
 	}
-	result.frames
+	result.result_sets
 }
 
-fn column(frames: &[Frame], name: &str) -> (TypeSpec, Vec<Value>) {
-	let (_, value_type, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column(result_sets: &[ResultSet], name: &str) -> (TypeSpec, Vec<Value>) {
+	let (_, value_type, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("no column {name}"));
@@ -40,9 +40,9 @@ fn a_utf8_cast_to_int_uint_or_decimal_gives_that_type_with_the_parsed_value() {
 
 	let (text, target, expected_type, expected_text) =
 		("1.5", "decimal", TypeSpec::bare(ValueType::DECIMAL), "1.5000000000");
-	let frames = query(&t, &format!("map {{ v: cast('{text}', {target}) }}"));
+	let result_sets = query(&t, &format!("map {{ v: cast('{text}', {target}) }}"));
 
-	let (ty, values) = column(&frames, "v");
+	let (ty, values) = column(&result_sets, "v");
 	assert_eq!(
 		(ty, values.iter().map(|v| v.to_string()).collect::<Vec<_>>()),
 		(expected_type, vec![expected_text.to_string()]),
@@ -57,11 +57,11 @@ fn an_arbitrary_precision_number_cast_to_utf8_reads_exactly_as_the_number_displa
 
 	for (text, target) in [("1.50", "decimal"), ("-0.000000000000000000001", "decimal")] {
 		let source = format!("cast('{text}', {target})");
-		let frames = query(&t, &format!("map {{ n: {source}, v: cast({source}, utf8) }}"));
+		let result_sets = query(&t, &format!("map {{ n: {source}, v: cast({source}, utf8) }}"));
 
-		let (_, numbers) = column(&frames, "n");
+		let (_, numbers) = column(&result_sets, "n");
 		assert_eq!(
-			column(&frames, "v"),
+			column(&result_sets, "v"),
 			(TypeSpec::bare(ValueType::Utf8), vec![Value::Utf8(numbers[0].to_string())]),
 			"{target} {text}"
 		);

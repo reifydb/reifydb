@@ -6,7 +6,7 @@ use std::{
 	sync::{Mutex, PoisonError},
 };
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_value::value::{Value, duration::Duration, queue::claim_count::ClaimCount};
 use serde_json::Value as JsonValue;
 
@@ -42,7 +42,7 @@ pub struct DurableRecords {
 	pub durable_consumer_id: String,
 	pub content_type: String,
 	pub body: JsonValue,
-	pub frames: Vec<Frame>,
+	pub result_sets: Vec<ResultSet>,
 	pub decode_error: Option<String>,
 	records: Vec<DurableRecord>,
 	marks: Mutex<Vec<(String, DurableMark)>>,
@@ -55,12 +55,12 @@ impl DurableRecords {
 		durable_consumer_id: String,
 		content_type: String,
 		body: JsonValue,
-		decoded: Result<Vec<Frame>, String>,
+		decoded: Result<Vec<ResultSet>, String>,
 	) -> Self {
-		let (frames, records, decode_error) = match decoded {
-			Ok(frames) => match records_of(&frames) {
-				Ok(records) => (frames, records, None),
-				Err(error) => (frames, Vec::new(), Some(error)),
+		let (result_sets, records, decode_error) = match decoded {
+			Ok(result_sets) => match records_of(&result_sets) {
+				Ok(records) => (result_sets, records, None),
+				Err(error) => (result_sets, Vec::new(), Some(error)),
 			},
 			Err(error) => (Vec::new(), Vec::new(), Some(error)),
 		};
@@ -68,7 +68,7 @@ impl DurableRecords {
 			durable_consumer_id,
 			content_type,
 			body,
-			frames,
+			result_sets,
 			decode_error,
 			records,
 			marks: Mutex::new(Vec::new()),
@@ -144,10 +144,10 @@ impl<'a> IntoIterator for &'a DurableRecords {
 	}
 }
 
-fn records_of(frames: &[Frame]) -> Result<Vec<DurableRecord>, String> {
+fn records_of(result_sets: &[ResultSet]) -> Result<Vec<DurableRecord>, String> {
 	let mut records = Vec::new();
-	for frame in frames {
-		for values in frame.to_rows() {
+	for result_set in result_sets {
+		for values in result_set.to_rows() {
 			let token = match values.iter().find(|(name, _)| name == TOKEN_COLUMN) {
 				Some((_, Value::Utf8(token))) => token.clone(),
 				Some((_, other)) => {

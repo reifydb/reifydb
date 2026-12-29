@@ -117,7 +117,7 @@ fn none_rows_stay_none_and_an_untyped_none_passes_through() {
 fn a_text_operand_errors_like_the_old_path() {
 	// Text has no negation, so the error must match the old path instead of a DataFusion type error.
 	let mut recorded = Recorded::inline(&[
-		"ENG_001 \"\" Frame processing error: Cannot apply arithmetic prefix operator to text []",
+		"ENG_001 \"\" Result set processing error: Cannot apply arithmetic prefix operator to text []",
 	]);
 	let env = Env::new();
 	let input = batch(vec![col("a", ValueType::Utf8, vec![Value::Utf8("x".to_string())])]);

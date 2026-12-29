@@ -7,7 +7,7 @@ use reifydb::{
 	ConfigKey, SqliteConfig, Value, WalMode,
 	value::value::{datetime::DateTime, duration::Duration},
 };
-use reifydb_testing::{assert::FrameAssert, db::TestDb, prelude::*, tempdir::temp_dir};
+use reifydb_testing::{assert::ResultSetAssert, db::TestDb, prelude::*, tempdir::temp_dir};
 
 const SETTLE: Duration = Duration::from_seconds_const(10);
 

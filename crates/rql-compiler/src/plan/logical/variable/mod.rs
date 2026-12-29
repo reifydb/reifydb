@@ -50,7 +50,7 @@ impl Compiler {
 				let inner = *expr;
 
 				if matches!(&inner, Ast::List(list) if list.is_empty()) {
-					LetValue::EmptyFrame
+					LetValue::EmptyResultSet
 				} else if matches!(&inner, Ast::Closure(_)) {
 					let Ast::Closure(closure_node) = inner else {
 						unreachable!()

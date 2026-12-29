@@ -48,6 +48,6 @@ export function summarize(rows: readonly PainterRow[]): Agents {
 }
 
 export async function loadAgents(client: CanvasClient): Promise<Agents> {
-  const frames = (await client.query(AGENTS_RQL, {}, [])) as PainterRow[][]
-  return summarize(frames[0] ?? [])
+  const results = (await client.query(AGENTS_RQL, {}, [])) as PainterRow[][]
+  return summarize(results[0] ?? [])
 }

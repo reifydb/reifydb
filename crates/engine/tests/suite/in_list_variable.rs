@@ -22,9 +22,9 @@ fn params(ks: Vec<Value>) -> Params {
 }
 
 fn keys(t: &TestEngine, rql: &str, ks: Vec<Value>) -> Vec<u16> {
-	let frames = t.command_with_params(rql, params(ks));
+	let result_sets = t.command_with_params(rql, params(ks));
 	let mut keys: Vec<u16> =
-		frames.iter().flat_map(|f| f.rows()).map(|row| row.get::<u16>("k").unwrap().unwrap()).collect();
+		result_sets.iter().flat_map(|f| f.rows()).map(|row| row.get::<u16>("k").unwrap().unwrap()).collect();
 	keys.sort();
 	keys
 }
@@ -108,8 +108,8 @@ fn update_with_in_a_list_parameter_changes_only_the_listed_rows() {
 		"UPDATE test::p { v: 0 } FILTER { k in $ks }",
 		params(vec![Value::Uint16(2), Value::Uint16(3)]),
 	);
-	let frames = t.query("FROM test::p MAP { k, v }");
-	let mut rows: Vec<(u16, i32)> = frames
+	let result_sets = t.query("FROM test::p MAP { k, v }");
+	let mut rows: Vec<(u16, i32)> = result_sets
 		.iter()
 		.flat_map(|f| f.rows())
 		.map(|row| (row.get::<u16>("k").unwrap().unwrap(), row.get::<i32>("v").unwrap().unwrap()))

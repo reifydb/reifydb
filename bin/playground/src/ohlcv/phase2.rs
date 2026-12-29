@@ -169,17 +169,17 @@ fn row_store_bytes(dir: &Path) -> Result<u64, String> {
 }
 
 fn column_read(db: &Database, run: &Run, expected: &[Column]) -> Result<Vec<Vec<i128>>, String> {
-	let frames = db.query_as_root(&format!("FROM {}", run.series), Params::None).map_err(err)?;
+	let result_sets = db.query_as_root(&format!("FROM {}", run.series), Params::None).map_err(err)?;
 	let mut read: Vec<Vec<i128>> = vec![Vec::new(); expected.len()];
-	for frame in &frames {
+	for result_set in &result_sets {
 		for (c, column) in expected.iter().enumerate() {
-			let slot = frame
+			let slot = result_set
 				.layout
 				.user_columns()
 				.find(|read_column| read_column.name == column.name)
 				.ok_or_else(|| format!("column read has no {}", column.name))?
 				.slot;
-			let values: Vec<Value> = frame.rows.iter().map(|row| row.value(slot)).collect();
+			let values: Vec<Value> = result_set.rows.iter().map(|row| row.value(slot)).collect();
 			read[c].extend(values_as_i128(&values)?);
 		}
 	}

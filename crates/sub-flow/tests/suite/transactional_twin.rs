@@ -44,8 +44,12 @@ fn render(cells: Vec<(String, Value)>) -> String {
 }
 
 fn rows(db: &TestDb, view: &str) -> Vec<String> {
-	let mut rows: Vec<String> =
-		db.query(&format!("FROM {view}")).iter().flat_map(|frame| frame.to_rows()).map(render).collect();
+	let mut rows: Vec<String> = db
+		.query(&format!("FROM {view}"))
+		.iter()
+		.flat_map(|result_set| result_set.to_rows())
+		.map(render)
+		.collect();
 	rows.sort();
 	rows
 }

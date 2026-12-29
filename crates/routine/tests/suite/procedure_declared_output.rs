@@ -43,7 +43,7 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for DeclaresInt32AnswersUtf8 {
 #[cfg(reifydb_assertions)]
 #[should_panic(expected = "it declared")]
 fn an_answered_column_type_that_differs_from_the_declared_one_trips_the_check() {
-	// A procedure answering a type other than the one it declares would let callers plan on a frame that never
+	// A procedure answering a type other than the one it declares would let callers plan on a result set that never
 	// comes.
 	let procedure = DeclaresInt32AnswersUtf8 {
 		info: RoutineInfo::new("test::declares_int32"),

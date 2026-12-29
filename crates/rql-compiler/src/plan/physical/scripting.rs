@@ -23,7 +23,7 @@ use crate::{
 pub enum LetValue {
 	Expression(Expression),
 	Statement(Box<PhysicalPlan>),
-	EmptyFrame,
+	EmptyResultSet,
 }
 
 impl fmt::Display for LetValue {
@@ -31,7 +31,7 @@ impl fmt::Display for LetValue {
 		match self {
 			LetValue::Expression(expr) => write!(f, "{}", expr),
 			LetValue::Statement(plan) => write!(f, "Statement({:?})", plan),
-			LetValue::EmptyFrame => write!(f, "EmptyFrame"),
+			LetValue::EmptyResultSet => write!(f, "EmptyResultSet"),
 		}
 	}
 }
@@ -151,7 +151,7 @@ impl Compiler {
 					fragment: Fragment::internal("none"),
 				})),
 			},
-			logical::LetValue::EmptyFrame => LetValue::EmptyFrame,
+			logical::LetValue::EmptyResultSet => LetValue::EmptyResultSet,
 		};
 
 		return Ok(PhysicalPlan::Declare(DeclareNode {

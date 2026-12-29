@@ -41,225 +41,225 @@ describe('Ordinal Parameters (Value)', () => {
     describe('admin', () => {
 
         it('Bool', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new BoolValue(true)]
             );
 
-            expectSingleValueResult(frames, new BoolValue(true));
+            expectSingleValueResult(results, new BoolValue(true));
         }, 1000);
 
         it('Int8', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Int8Value(42)]
             );
 
-            expectSingleValueResult(frames, new Int8Value(42));
+            expectSingleValueResult(results, new Int8Value(42));
         }, 1000);
 
         it('Int16', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Int16Value(1234)]
             );
 
-            expectSingleValueResult(frames, new Int16Value(1234));
+            expectSingleValueResult(results, new Int16Value(1234));
         }, 1000);
 
         it('Int32', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Int32Value(12345678)]
             );
 
-            expectSingleValueResult(frames, new Int32Value(12345678));
+            expectSingleValueResult(results, new Int32Value(12345678));
         }, 1000);
 
         it('Int64', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Int64Value(BigInt("42"))]
             );
 
-            expectSingleValueResult(frames, new Int64Value(BigInt("42")));
+            expectSingleValueResult(results, new Int64Value(BigInt("42")));
         }, 1000);
 
         it('Int128', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Int128Value(BigInt("170141183460469231731687303715884105727"))]
             );
 
-            expectSingleValueResult(frames, new Int128Value(BigInt("170141183460469231731687303715884105727")));
+            expectSingleValueResult(results, new Int128Value(BigInt("170141183460469231731687303715884105727")));
         }, 1000);
 
         it('Uint8', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Uint8Value(255)]
             );
 
-            expectSingleValueResult(frames, new Uint8Value(255));
+            expectSingleValueResult(results, new Uint8Value(255));
         }, 1000);
 
         it('Uint16', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Uint16Value(65535)]
             );
 
-            expectSingleValueResult(frames, new Uint16Value(65535));
+            expectSingleValueResult(results, new Uint16Value(65535));
         }, 1000);
 
         it('Uint32', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Uint32Value(4294967295)]
             );
 
-            expectSingleValueResult(frames, new Uint32Value(4294967295));
+            expectSingleValueResult(results, new Uint32Value(4294967295));
         }, 1000);
 
         it('Uint64', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Uint64Value(BigInt("255"))]
             );
 
-            expectSingleValueResult(frames, new Uint64Value(BigInt("255")));
+            expectSingleValueResult(results, new Uint64Value(BigInt("255")));
         }, 1000);
 
         it('Uint128', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Uint128Value(BigInt("340282366920938463463374607431768211455"))]
             );
 
-            expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
+            expectSingleValueResult(results, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         }, 1000);
 
         it('Float32', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Float32Value(3.14)]
             );
 
-            expectSingleValueResult(frames, new Float32Value(3.14));
+            expectSingleValueResult(results, new Float32Value(3.14));
         }, 1000);
 
         it('Float64', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Float64Value(3.141592653589793)]
             );
 
-            expectSingleValueResult(frames, new Float64Value(3.141592653589793));
+            expectSingleValueResult(results, new Float64Value(3.141592653589793));
         }, 1000);
 
         it('Decimal', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new DecimalValue("123.456789")]
             );
 
-            expectSingleValueResult(frames, new DecimalValue("123.456789"));
+            expectSingleValueResult(results, new DecimalValue("123.456789"));
         }, 1000);
 
         it('Utf8', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Utf8Value("Hello, World!")]
             );
 
-            expectSingleValueResult(frames, new Utf8Value("Hello, World!"));
+            expectSingleValueResult(results, new Utf8Value("Hello, World!"));
         }, 1000);
 
         it('Blob', async () => {
             const data = new Uint8Array([1, 2, 3, 4, 5]);
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new BlobValue(data)]
             );
 
-            expectSingleValueResult(frames, new BlobValue(data));
+            expectSingleValueResult(results, new BlobValue(data));
         }, 1000);
 
         it('Date', async () => {
             const date = new Date('2024-03-15');
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new DateValue(date)]
             );
 
-            expectSingleValueResult(frames, new DateValue(date));
+            expectSingleValueResult(results, new DateValue(date));
         }, 1000);
 
         it('Time', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new TimeValue("14:30:00.123456789")]
             );
 
-            expectSingleValueResult(frames, new TimeValue("14:30:00.123456789"));
+            expectSingleValueResult(results, new TimeValue("14:30:00.123456789"));
         }, 1000);
 
         it('DateTime', async () => {
             const datetime = new Date('2024-03-15T14:30:00.123Z');
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new DateTimeValue(datetime)]
             );
 
-            expectSingleValueResult(frames, new DateTimeValue(datetime));
+            expectSingleValueResult(results, new DateTimeValue(datetime));
         }, 1000);
 
         it('Duration', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new DurationValue("P1DT2H30M")]
             );
 
-            expectSingleValueResult(frames, new DurationValue("P1DT2H30M"));
+            expectSingleValueResult(results, new DurationValue("P1DT2H30M"));
         }, 1000);
 
         it('Uuid4', async () => {
             const uuid = "550e8400-e29b-41d4-a716-446655440000";
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Uuid4Value(uuid)]
             );
 
-            expectSingleValueResult(frames, new Uuid4Value(uuid));
+            expectSingleValueResult(results, new Uuid4Value(uuid));
         }, 1000);
 
         it('Uuid7', async () => {
             const uuid = "018fad5d-f37a-7c94-a716-446655440000";
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new Uuid7Value(uuid)]
             );
 
-            expectSingleValueResult(frames, new Uuid7Value(uuid));
+            expectSingleValueResult(results, new Uuid7Value(uuid));
         }, 1000);
 
         it('IdentityId', async () => {
             const identityId = "018fad5d-f37a-7c94-a716-446655440001";
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new IdentityIdValue(identityId)]
             );
 
-            expectSingleValueResult(frames, new IdentityIdValue(identityId));
+            expectSingleValueResult(results, new IdentityIdValue(identityId));
         }, 1000);
 
         it('None', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [new NoneValue('Int32')]
             );
 
-            expectSingleValueResult(frames, new NoneValue('Int32'));
+            expectSingleValueResult(results, new NoneValue('Int32'));
         }, 1000);
 
     });
@@ -267,225 +267,225 @@ describe('Ordinal Parameters (Value)', () => {
     describe('command', () => {
 
         it('Bool', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new BoolValue(true)]
             );
 
-            expectSingleValueResult(frames, new BoolValue(true));
+            expectSingleValueResult(results, new BoolValue(true));
         }, 1000);
 
         it('Int8', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Int8Value(42)]
             );
 
-            expectSingleValueResult(frames, new Int8Value(42));
+            expectSingleValueResult(results, new Int8Value(42));
         }, 1000);
 
         it('Int16', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Int16Value(1234)]
             );
 
-            expectSingleValueResult(frames, new Int16Value(1234));
+            expectSingleValueResult(results, new Int16Value(1234));
         }, 1000);
 
         it('Int32', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Int32Value(12345678)]
             );
 
-            expectSingleValueResult(frames, new Int32Value(12345678));
+            expectSingleValueResult(results, new Int32Value(12345678));
         }, 1000);
 
         it('Int64', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Int64Value(BigInt("42"))]
             );
 
-            expectSingleValueResult(frames, new Int64Value(BigInt("42")));
+            expectSingleValueResult(results, new Int64Value(BigInt("42")));
         }, 1000);
 
         it('Int128', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Int128Value(BigInt("170141183460469231731687303715884105727"))]
             );
 
-            expectSingleValueResult(frames, new Int128Value(BigInt("170141183460469231731687303715884105727")));
+            expectSingleValueResult(results, new Int128Value(BigInt("170141183460469231731687303715884105727")));
         }, 1000);
 
         it('Uint8', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Uint8Value(255)]
             );
 
-            expectSingleValueResult(frames, new Uint8Value(255));
+            expectSingleValueResult(results, new Uint8Value(255));
         }, 1000);
 
         it('Uint16', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Uint16Value(65535)]
             );
 
-            expectSingleValueResult(frames, new Uint16Value(65535));
+            expectSingleValueResult(results, new Uint16Value(65535));
         }, 1000);
 
         it('Uint32', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Uint32Value(4294967295)]
             );
 
-            expectSingleValueResult(frames, new Uint32Value(4294967295));
+            expectSingleValueResult(results, new Uint32Value(4294967295));
         }, 1000);
 
         it('Uint64', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Uint64Value(BigInt("255"))]
             );
 
-            expectSingleValueResult(frames, new Uint64Value(BigInt("255")));
+            expectSingleValueResult(results, new Uint64Value(BigInt("255")));
         }, 1000);
 
         it('Uint128', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Uint128Value(BigInt("340282366920938463463374607431768211455"))]
             );
 
-            expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
+            expectSingleValueResult(results, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         }, 1000);
 
         it('Float32', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Float32Value(3.14)]
             );
 
-            expectSingleValueResult(frames, new Float32Value(3.14));
+            expectSingleValueResult(results, new Float32Value(3.14));
         }, 1000);
 
         it('Float64', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Float64Value(3.141592653589793)]
             );
 
-            expectSingleValueResult(frames, new Float64Value(3.141592653589793));
+            expectSingleValueResult(results, new Float64Value(3.141592653589793));
         }, 1000);
 
         it('Decimal', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new DecimalValue("123.456789")]
             );
 
-            expectSingleValueResult(frames, new DecimalValue("123.456789"));
+            expectSingleValueResult(results, new DecimalValue("123.456789"));
         }, 1000);
 
         it('Utf8', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Utf8Value("Hello, World!")]
             );
 
-            expectSingleValueResult(frames, new Utf8Value("Hello, World!"));
+            expectSingleValueResult(results, new Utf8Value("Hello, World!"));
         }, 1000);
 
         it('Blob', async () => {
             const data = new Uint8Array([1, 2, 3, 4, 5]);
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new BlobValue(data)]
             );
 
-            expectSingleValueResult(frames, new BlobValue(data));
+            expectSingleValueResult(results, new BlobValue(data));
         }, 1000);
 
         it('Date', async () => {
             const date = new Date('2024-03-15');
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new DateValue(date)]
             );
 
-            expectSingleValueResult(frames, new DateValue(date));
+            expectSingleValueResult(results, new DateValue(date));
         }, 1000);
 
         it('Time', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new TimeValue("14:30:00.123456789")]
             );
 
-            expectSingleValueResult(frames, new TimeValue("14:30:00.123456789"));
+            expectSingleValueResult(results, new TimeValue("14:30:00.123456789"));
         }, 1000);
 
         it('DateTime', async () => {
             const datetime = new Date('2024-03-15T14:30:00.123Z');
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new DateTimeValue(datetime)]
             );
 
-            expectSingleValueResult(frames, new DateTimeValue(datetime));
+            expectSingleValueResult(results, new DateTimeValue(datetime));
         }, 1000);
 
         it('Duration', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new DurationValue("P1DT2H30M")]
             );
 
-            expectSingleValueResult(frames, new DurationValue("P1DT2H30M"));
+            expectSingleValueResult(results, new DurationValue("P1DT2H30M"));
         }, 1000);
 
         it('Uuid4', async () => {
             const uuid = "550e8400-e29b-41d4-a716-446655440000";
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Uuid4Value(uuid)]
             );
 
-            expectSingleValueResult(frames, new Uuid4Value(uuid));
+            expectSingleValueResult(results, new Uuid4Value(uuid));
         }, 1000);
 
         it('Uuid7', async () => {
             const uuid = "018fad5d-f37a-7c94-a716-446655440000";
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new Uuid7Value(uuid)]
             );
 
-            expectSingleValueResult(frames, new Uuid7Value(uuid));
+            expectSingleValueResult(results, new Uuid7Value(uuid));
         }, 1000);
 
         it('IdentityId', async () => {
             const identityId = "018fad5d-f37a-7c94-a716-446655440001";
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new IdentityIdValue(identityId)]
             );
 
-            expectSingleValueResult(frames, new IdentityIdValue(identityId));
+            expectSingleValueResult(results, new IdentityIdValue(identityId));
         }, 1000);
 
         it('None', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [new NoneValue('Int32')]
             );
 
-            expectSingleValueResult(frames, new NoneValue('Int32'));
+            expectSingleValueResult(results, new NoneValue('Int32'));
         }, 1000);
 
     });
@@ -493,225 +493,225 @@ describe('Ordinal Parameters (Value)', () => {
     describe('query', () => {
 
         it('Bool', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new BoolValue(true)]
             );
 
-            expectSingleValueResult(frames, new BoolValue(true));
+            expectSingleValueResult(results, new BoolValue(true));
         }, 1000);
 
         it('Int8', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Int8Value(42)]
             );
 
-            expectSingleValueResult(frames, new Int8Value(42));
+            expectSingleValueResult(results, new Int8Value(42));
         }, 1000);
 
         it('Int16', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Int16Value(1234)]
             );
 
-            expectSingleValueResult(frames, new Int16Value(1234));
+            expectSingleValueResult(results, new Int16Value(1234));
         }, 1000);
 
         it('Int32', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Int32Value(12345678)]
             );
 
-            expectSingleValueResult(frames, new Int32Value(12345678));
+            expectSingleValueResult(results, new Int32Value(12345678));
         }, 1000);
 
         it('Int64', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Int64Value(BigInt("42"))]
             );
 
-            expectSingleValueResult(frames, new Int64Value(BigInt("42")));
+            expectSingleValueResult(results, new Int64Value(BigInt("42")));
         }, 1000);
 
         it('Int128', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Int128Value(BigInt("170141183460469231731687303715884105727"))]
             );
 
-            expectSingleValueResult(frames, new Int128Value(BigInt("170141183460469231731687303715884105727")));
+            expectSingleValueResult(results, new Int128Value(BigInt("170141183460469231731687303715884105727")));
         }, 1000);
 
         it('Uint8', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Uint8Value(255)]
             );
 
-            expectSingleValueResult(frames, new Uint8Value(255));
+            expectSingleValueResult(results, new Uint8Value(255));
         }, 1000);
 
         it('Uint16', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Uint16Value(65535)]
             );
 
-            expectSingleValueResult(frames, new Uint16Value(65535));
+            expectSingleValueResult(results, new Uint16Value(65535));
         }, 1000);
 
         it('Uint32', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Uint32Value(4294967295)]
             );
 
-            expectSingleValueResult(frames, new Uint32Value(4294967295));
+            expectSingleValueResult(results, new Uint32Value(4294967295));
         }, 1000);
 
         it('Uint64', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Uint64Value(BigInt("255"))]
             );
 
-            expectSingleValueResult(frames, new Uint64Value(BigInt("255")));
+            expectSingleValueResult(results, new Uint64Value(BigInt("255")));
         }, 1000);
 
         it('Uint128', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Uint128Value(BigInt("340282366920938463463374607431768211455"))]
             );
 
-            expectSingleValueResult(frames, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
+            expectSingleValueResult(results, new Uint128Value(BigInt("340282366920938463463374607431768211455")));
         }, 1000);
 
         it('Float32', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Float32Value(3.14)]
             );
 
-            expectSingleValueResult(frames, new Float32Value(3.14));
+            expectSingleValueResult(results, new Float32Value(3.14));
         }, 1000);
 
         it('Float64', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Float64Value(3.141592653589793)]
             );
 
-            expectSingleValueResult(frames, new Float64Value(3.141592653589793));
+            expectSingleValueResult(results, new Float64Value(3.141592653589793));
         }, 1000);
 
         it('Decimal', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new DecimalValue("123.456789")]
             );
 
-            expectSingleValueResult(frames, new DecimalValue("123.456789"));
+            expectSingleValueResult(results, new DecimalValue("123.456789"));
         }, 1000);
 
         it('Utf8', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Utf8Value("Hello, World!")]
             );
 
-            expectSingleValueResult(frames, new Utf8Value("Hello, World!"));
+            expectSingleValueResult(results, new Utf8Value("Hello, World!"));
         }, 1000);
 
         it('Blob', async () => {
             const data = new Uint8Array([1, 2, 3, 4, 5]);
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new BlobValue(data)]
             );
 
-            expectSingleValueResult(frames, new BlobValue(data));
+            expectSingleValueResult(results, new BlobValue(data));
         }, 1000);
 
         it('Date', async () => {
             const date = new Date('2024-03-15');
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new DateValue(date)]
             );
 
-            expectSingleValueResult(frames, new DateValue(date));
+            expectSingleValueResult(results, new DateValue(date));
         }, 1000);
 
         it('Time', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new TimeValue("14:30:00.123456789")]
             );
 
-            expectSingleValueResult(frames, new TimeValue("14:30:00.123456789"));
+            expectSingleValueResult(results, new TimeValue("14:30:00.123456789"));
         }, 1000);
 
         it('DateTime', async () => {
             const datetime = new Date('2024-03-15T14:30:00.123Z');
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new DateTimeValue(datetime)]
             );
 
-            expectSingleValueResult(frames, new DateTimeValue(datetime));
+            expectSingleValueResult(results, new DateTimeValue(datetime));
         }, 1000);
 
         it('Duration', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new DurationValue("P1DT2H30M")]
             );
 
-            expectSingleValueResult(frames, new DurationValue("P1DT2H30M"));
+            expectSingleValueResult(results, new DurationValue("P1DT2H30M"));
         }, 1000);
 
         it('Uuid4', async () => {
             const uuid = "550e8400-e29b-41d4-a716-446655440000";
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Uuid4Value(uuid)]
             );
 
-            expectSingleValueResult(frames, new Uuid4Value(uuid));
+            expectSingleValueResult(results, new Uuid4Value(uuid));
         }, 1000);
 
         it('Uuid7', async () => {
             const uuid = "018fad5d-f37a-7c94-a716-446655440000";
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new Uuid7Value(uuid)]
             );
 
-            expectSingleValueResult(frames, new Uuid7Value(uuid));
+            expectSingleValueResult(results, new Uuid7Value(uuid));
         }, 1000);
 
         it('IdentityId', async () => {
             const identityId = "018fad5d-f37a-7c94-a716-446655440001";
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new IdentityIdValue(identityId)]
             );
 
-            expectSingleValueResult(frames, new IdentityIdValue(identityId));
+            expectSingleValueResult(results, new IdentityIdValue(identityId));
         }, 1000);
 
         it('None', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [new NoneValue('Int32')]
             );
 
-            expectSingleValueResult(frames, new NoneValue('Int32'));
+            expectSingleValueResult(results, new NoneValue('Int32'));
         }, 1000);
 
     });

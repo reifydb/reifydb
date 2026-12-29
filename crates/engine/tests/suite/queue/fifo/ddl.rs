@@ -138,8 +138,8 @@ fn system_queues_shows_the_partition_as_it_was_written() {
 		"CREATE QUEUE test::jobs { id: int32, sym: utf8 with { dictionary: test::syms }, kind: utf8 } WITH { partition: { by: { dictionary::id(sym), kind } }, fifo: {} }",
 	);
 
-	let frames = t.query("FROM system::queues");
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.query("FROM system::queues");
+	let rows: Vec<_> = result_sets[0].rows().collect();
 
 	assert_eq!(rows[0].get::<String>("partition_by").unwrap().unwrap(), "dictionary::id(sym), kind");
 }
@@ -152,8 +152,8 @@ fn test_system_queues_lists_definitions() {
 	t.admin("CREATE QUEUE test::plain { id: int32 } WITH { fifo: {} }");
 	t.admin("CREATE QUEUE test::keyed { id: int32 } WITH { partition: { by: { id } }, fifo: { ordered_by: id } }");
 
-	let frames = t.query("FROM system::queues SORT { name: asc }");
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.query("FROM system::queues SORT { name: asc }");
+	let rows: Vec<_> = result_sets[0].rows().collect();
 
 	assert_eq!(rows.len(), 2);
 
@@ -172,8 +172,8 @@ fn test_drop_queue_removes_the_definition() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
-	let frames = t.admin("DROP QUEUE test::jobs");
-	assert!(frames[0].rows().next().unwrap().get::<bool>("dropped").unwrap().unwrap());
+	let result_sets = t.admin("DROP QUEUE test::jobs");
+	assert!(result_sets[0].rows().next().unwrap().get::<bool>("dropped").unwrap().unwrap());
 
 	assert!(find_queue(&t, "test", "jobs").is_none());
 	assert_eq!(TestEngine::row_count(&t.query("FROM system::queues")), 0);
@@ -201,8 +201,8 @@ fn test_drop_missing_queue_honours_if_exists() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE test");
 
-	let frames = t.admin("DROP QUEUE IF EXISTS test::nope");
-	assert!(!frames[0].rows().next().unwrap().get::<bool>("dropped").unwrap().unwrap());
+	let result_sets = t.admin("DROP QUEUE IF EXISTS test::nope");
+	assert!(!result_sets[0].rows().next().unwrap().get::<bool>("dropped").unwrap().unwrap());
 
 	let err = t.admin_err("DROP QUEUE test::nope");
 	assert!(err.contains("CA_096"), "missing queue should report queue_not_found, got: {err}");
@@ -232,11 +232,11 @@ fn test_queue_resolves_as_a_queue_not_another_primitive() {
 	t.admin("CREATE TABLE test::decoy { other: utf8 }");
 	t.admin("CREATE QUEUE test::jobs { id: int32, payload: utf8 } WITH { fifo: {} }");
 
-	let frames = t.query("FROM test::jobs");
-	let names: Vec<&str> = frames[0].layout.user_columns().map(|column| column.name.as_str()).collect();
+	let result_sets = t.query("FROM test::jobs");
+	let names: Vec<&str> = result_sets[0].layout.user_columns().map(|column| column.name.as_str()).collect();
 
 	assert_eq!(names, vec!["id", "payload"], "FROM must expose the queue's own declared columns");
-	assert_eq!(frames[0].rows().count(), 0, "a queue with no items scans empty, it does not error");
+	assert_eq!(result_sets[0].rows().count(), 0, "a queue with no items scans empty, it does not error");
 }
 
 #[test]
@@ -372,8 +372,8 @@ fn test_system_queues_exposes_the_deduplicate_declaration() {
 	t.admin("CREATE QUEUE test::unbounded { a: int32 } WITH { fifo: {}, deduplicate: { by: {a} } }");
 	t.admin("CREATE QUEUE test::plain { a: int32 } WITH { fifo: {} }");
 
-	let frames = t.query("FROM system::queues");
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.query("FROM system::queues");
+	let rows: Vec<_> = result_sets[0].rows().collect();
 
 	let by = |name: &str| -> Option<String> {
 		rows.iter()

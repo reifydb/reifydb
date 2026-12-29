@@ -3,9 +3,9 @@
 
 import { describe, expect, it } from "vitest";
 import { NONE_VALUE } from "@reifydb/core";
-import { rbcf, type WireFrame } from "../src/rbcf";
+import { rbcf, type WireResultSet } from "../src/rbcf";
 import {
-    COL_FLAG_HAS_NONES, ColumnEncoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE,
+    COL_FLAG_HAS_NONES, ColumnEncoding, RESULT_SET_HEADER_SIZE, MESSAGE_HEADER_SIZE,
     RBCF_MAGIC, RBCF_VERSION, TYPE_CODE, type TypeName,
 } from "../src/rbcf/format";
 import { encodeBitvec } from "../src/rbcf/nones";
@@ -45,7 +45,7 @@ function utf8Data(values: string[]): { data: Uint8Array; offsets: Uint8Array } {
 function message(col: ColumnSpec): Uint8Array {
     const w = new BinaryWriter();
     const messageAt = w.reserve(MESSAGE_HEADER_SIZE);
-    const frameAt = w.reserve(FRAME_HEADER_SIZE);
+    const resultAt = w.reserve(RESULT_SET_HEADER_SIZE);
 
     const nameBytes = new TextEncoder().encode(col.name);
     w.u8(col.typeByte ?? TYPE_CODE[col.base]);
@@ -65,11 +65,11 @@ function message(col: ColumnSpec): Uint8Array {
     w.bytes(col.data);
     w.bytes(col.offsets);
 
-    w.patchU32(frameAt, col.rows);
-    w.patchU16(frameAt + 4, 1);
-    w.patchU8(frameAt + 6, 0);
-    w.patchU8(frameAt + 7, 0);
-    w.patchU32(frameAt + 8, w.length - frameAt);
+    w.patchU32(resultAt, col.rows);
+    w.patchU16(resultAt + 4, 1);
+    w.patchU8(resultAt + 6, 0);
+    w.patchU8(resultAt + 7, 0);
+    w.patchU32(resultAt + 8, w.length - resultAt);
 
     w.patchU32(messageAt, RBCF_MAGIC);
     w.patchU16(messageAt + 4, RBCF_VERSION);
@@ -80,10 +80,10 @@ function message(col: ColumnSpec): Uint8Array {
 }
 
 function decodeOne(col: ColumnSpec) {
-    const frames = rbcf.decode(message(col));
-    expect(frames).toHaveLength(1);
-    expect(frames[0].columns).toHaveLength(1);
-    return frames[0].columns[0];
+    const results = rbcf.decode(message(col));
+    expect(results).toHaveLength(1);
+    expect(results[0].columns).toHaveLength(1);
+    return results[0].columns[0];
 }
 
 describe("RBCF option columns", () => {
@@ -158,46 +158,46 @@ describe("RBCF option columns", () => {
 });
 
 describe("RBCF option columns round trip", () => {
-    function roundTrip(frame: WireFrame): WireFrame {
-        const frames = rbcf.decode(rbcf.encode([frame]));
-        expect(frames).toHaveLength(1);
-        return frames[0];
+    function roundTrip(result: WireResultSet): WireResultSet {
+        const results = rbcf.decode(rbcf.encode([result]));
+        expect(results).toHaveLength(1);
+        return results[0];
     }
 
     it("bare column is unchanged", () => {
-        const frame: WireFrame = {
+        const result: WireResultSet = {
             columns: [
                 { name: "n", type: "Int32", payload: ["1", "2", "3"] },
                 { name: "s", type: "Utf8", payload: ["", "ab", "c"] },
             ],
         };
-        expect(roundTrip(frame)).toEqual(frame);
+        expect(roundTrip(result)).toEqual(result);
     });
 
     it("optional: None and Some(v) for fixed-width and varlen", () => {
-        const frame: WireFrame = {
+        const result: WireResultSet = {
             columns: [
                 { name: "n", type: { Option: "Int32" }, payload: [NONE_VALUE, "7", NONE_VALUE] },
                 { name: "s", type: { Option: "Utf8" }, payload: ["ab", NONE_VALUE, "c"] },
             ],
         };
-        expect(roundTrip(frame)).toEqual(frame);
+        expect(roundTrip(result)).toEqual(result);
     });
 
     it("fully populated option column keeps its option type", () => {
-        const frame: WireFrame = { columns: [{ name: "n", type: { Option: "Int32" }, payload: ["1", "2"] }] };
-        expect(roundTrip(frame)).toEqual(frame);
+        const result: WireResultSet = { columns: [{ name: "n", type: { Option: "Int32" }, payload: ["1", "2"] }] };
+        expect(roundTrip(result)).toEqual(result);
     });
 
     it("rejects the old depth marker in an optional Int32 column as a parse error", () => {
         // The depth marker is no longer a none; silently reading it as none would hide a stale client.
-        const frame: WireFrame = { columns: [{ name: "n", type: { Option: "Int32" }, payload: [DEPTH_MARKER] }] };
-        expect(() => rbcf.encode([frame])).toThrow(`RBCF encode: invalid integer '${DEPTH_MARKER}'`);
+        const result: WireResultSet = { columns: [{ name: "n", type: { Option: "Int32" }, payload: [DEPTH_MARKER] }] };
+        expect(() => rbcf.encode([result])).toThrow(`RBCF encode: invalid integer '${DEPTH_MARKER}'`);
     });
 
     it("rejects a none in a bare column", () => {
         // A bare column has no mask, so a none there would reach the server as a placeholder value.
-        const frame: WireFrame = { columns: [{ name: "n", type: "Int32", payload: ["1", NONE_VALUE] }] };
-        expect(() => rbcf.encode([frame])).toThrow("RBCF encode: column 'n' is not optional and cannot hold none");
+        const result: WireResultSet = { columns: [{ name: "n", type: "Int32", payload: ["1", NONE_VALUE] }] };
+        expect(() => rbcf.encode([result])).toThrow("RBCF encode: column 'n' is not optional and cannot hold none");
     });
 });

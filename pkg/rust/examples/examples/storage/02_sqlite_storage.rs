@@ -30,8 +30,8 @@ fn main() {
 		// Create namespace
 		info!("Creating namespace 'store'...");
 		let result = db.admin_as_root("create namespace store", Params::None).unwrap();
-		for frame in result {
-			info!("{}", frame);
+		for result_set in result {
+			info!("{}", result_set);
 		}
 		info!("✓ Namespace created\n");
 
@@ -50,8 +50,8 @@ fn main() {
 				Params::None,
 			)
 			.unwrap();
-		for frame in result {
-			info!("{}", frame);
+		for result_set in result {
+			info!("{}", result_set);
 		}
 		info!("✓ Table created\n");
 
@@ -77,8 +77,8 @@ fn main() {
 				Params::None,
 			)
 			.unwrap();
-		for frame in result {
-			info!("{}", frame);
+		for result_set in result {
+			info!("{}", result_set);
 		}
 		info!("✓ Products inserted\n");
 
@@ -86,8 +86,8 @@ fn main() {
 		info!("Querying products:");
 		log_query("from store::products");
 
-		for frame in db.query_as_root("from store::products", Params::None).unwrap() {
-			info!("{}", frame);
+		for result_set in db.query_as_root("from store::products", Params::None).unwrap() {
+			info!("{}", result_set);
 		}
 
 		info!("\n✓ Database connection closing. Data saved to disk.");
@@ -109,8 +109,8 @@ fn main() {
 		info!("Verifying data persistence:");
 		log_query("from store::products");
 
-		for frame in db.query_as_root("from store::products", Params::None).unwrap() {
-			info!("{}", frame);
+		for result_set in db.query_as_root("from store::products", Params::None).unwrap() {
+			info!("{}", result_set);
 		}
 		info!("✓ Data persisted correctly\n");
 
@@ -126,8 +126,8 @@ fn main() {
 				Params::None,
 			)
 			.unwrap();
-		for frame in result {
-			info!("{}", frame);
+		for result_set in result {
+			info!("{}", result_set);
 		}
 		info!("✓ New product added\n");
 
@@ -135,16 +135,18 @@ fn main() {
 		info!("All products after update:");
 		log_query("from store::products sort id");
 
-		for frame in db.query_as_root("from store::products sort id", Params::None).unwrap() {
-			info!("{}", frame);
+		for result_set in db.query_as_root("from store::products sort id", Params::None).unwrap() {
+			info!("{}", result_set);
 		}
 
 		// Query with filter
 		info!("\nQuerying in-stock products:");
 		log_query("from store::products filter in_stock == true");
 
-		for frame in db.query_as_root("from store::products filter in_stock == true", Params::None).unwrap() {
-			info!("{}", frame);
+		for result_set in
+			db.query_as_root("from store::products filter in_stock == true", Params::None).unwrap()
+		{
+			info!("{}", result_set);
 		}
 
 		info!("\n✓ Database operations complete");

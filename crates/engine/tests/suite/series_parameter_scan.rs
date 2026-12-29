@@ -161,8 +161,8 @@ fn a_series_parameter_bound_plans_the_run_time_series_scan() {
 fn explain(t: &TestEngine, rql: &str) -> Vec<(String, String)> {
 	let result = t.inner().query_as(TestEngine::identity(), &format!("CALL rql::explain(\"{rql}\")"), Params::None);
 	assert!(result.error.is_none(), "{:?}", result.error);
-	let frame = result.frames.last().expect("a frame");
-	let columns = typed_columns(&frame.layout, &frame.rows);
+	let result_set = result.result_sets.last().expect("a result set");
+	let columns = typed_columns(&result_set.layout, &result_set.rows);
 	let (_, _, kind) = columns.iter().find(|(column, _, _)| column == "kind").expect("column kind");
 	let (_, _, detail) = columns.iter().find(|(column, _, _)| column == "detail").expect("column detail");
 	(0..kind.len()).map(|i| (kind[i].to_string(), detail[i].to_string())).collect()
@@ -188,8 +188,8 @@ fn run(t: &TestEngine, rql: &str, params: Params) -> Answer {
 		let diagnostic = err.diagnostic();
 		return Answer::Error(diagnostic.code.clone(), diagnostic.message.clone());
 	}
-	let frame = result.frames.last().expect("a frame");
-	let (_, _, values) = typed_columns(&frame.layout, &frame.rows)
+	let result_set = result.result_sets.last().expect("a result set");
+	let (_, _, values) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "out")
 		.expect("column out");

@@ -65,16 +65,24 @@ fn ring_count(t: &TestEngine) -> u64 {
 }
 
 fn numbers(t: &TestEngine, rql: &str) -> Vec<i32> {
-	let frames = t.query(rql);
-	let mut found: Vec<i32> =
-		frames.iter().flat_map(|frame| frame.rows()).map(|row| row.get::<i32>("n").unwrap().unwrap()).collect();
+	let result_sets = t.query(rql);
+	let mut found: Vec<i32> = result_sets
+		.iter()
+		.flat_map(|result_set| result_set.rows())
+		.map(|row| row.get::<i32>("n").unwrap().unwrap())
+		.collect();
 	found.sort_unstable();
 	found
 }
 
 fn row_numbers(t: &TestEngine) -> BTreeSet<String> {
-	let frames = t.query("FROM test::s | MAP { r: #rownum }");
-	frames.iter().flat_map(|frame| frame.to_rows()).flatten().map(|(_, value)| value.to_string()).collect()
+	let result_sets = t.query("FROM test::s | MAP { r: #rownum }");
+	result_sets
+		.iter()
+		.flat_map(|result_set| result_set.to_rows())
+		.flatten()
+		.map(|(_, value)| value.to_string())
+		.collect()
 }
 
 #[test]

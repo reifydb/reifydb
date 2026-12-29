@@ -19,7 +19,7 @@ fn main() {
   modulo: 10 % 3
 }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			map {
@@ -34,7 +34,7 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 2: Operator precedence
@@ -45,7 +45,7 @@ fn main() {
   with_parens: (2 + 3) * 4
 }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			map {
@@ -57,7 +57,7 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 3: Arithmetic with floating point
@@ -69,7 +69,7 @@ fn main() {
   decimal_addition: 1.1 + 2.2
 }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			map {
@@ -82,7 +82,7 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Set up sample data for more complex examples
@@ -121,7 +121,7 @@ fn main() {
 		r#"from shop::products
 map { name, price, quantity, total: price * quantity }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from shop::products
@@ -131,7 +131,7 @@ map { name, price, quantity, total: price * quantity }"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 5: Complex calculations with discounts
@@ -146,7 +146,7 @@ map {
   discounted_price: price - (price * discount_percent / 100)
 }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from shop::products
@@ -162,7 +162,7 @@ map {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 6: Tax calculations
@@ -177,7 +177,7 @@ map {
   price_with_tax: price + (price * tax_rate / 100)
 }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from shop::products
@@ -193,7 +193,7 @@ map {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 7: Arithmetic in filter conditions
@@ -202,7 +202,7 @@ map {
 		r#"from shop::products
 filter price * quantity > 100"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from shop::products
@@ -212,7 +212,7 @@ filter price * quantity > 100"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 8: Complex nested calculations
@@ -229,7 +229,7 @@ map {
   final_total: ((price * quantity) - ((price * quantity) * (discount_percent / 100))) * (1 + tax_rate / 100)
 }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from shop::products
@@ -247,6 +247,6 @@ map {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 }

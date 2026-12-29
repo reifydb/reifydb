@@ -54,11 +54,11 @@ fn test_multiple_ephemeral_subscriptions_different_tables() {
 		client.command(&format!("INSERT test::{} [{{ id: 1, name: 'alice' }}]", table1), None).await.unwrap();
 		client.command(&format!("INSERT test::{} [{{ id: 2, value: 200 }}]", table2), None).await.unwrap();
 
-		let frames1 = recv_with_timeout(&mut sub1, 5000).await;
-		assert!(frames1.is_some(), "Should receive change on sub1");
+		let result_sets1 = recv_with_timeout(&mut sub1, 5000).await;
+		assert!(result_sets1.is_some(), "Should receive change on sub1");
 
-		let frames2 = recv_with_timeout(&mut sub2, 5000).await;
-		assert!(frames2.is_some(), "Should receive change on sub2");
+		let result_sets2 = recv_with_timeout(&mut sub2, 5000).await;
+		assert!(result_sets2.is_some(), "Should receive change on sub2");
 
 		drop(sub1);
 		drop(sub2);
@@ -107,11 +107,11 @@ fn test_multiple_ephemeral_subscriptions_same_table() {
 
 		client.command(&format!("INSERT test::{} [{{ id: 1, name: 'test' }}]", table), None).await.unwrap();
 
-		let frames1 = recv_with_timeout(&mut sub1, 5000).await;
-		assert!(frames1.is_some(), "Sub1 should receive change");
+		let result_sets1 = recv_with_timeout(&mut sub1, 5000).await;
+		assert!(result_sets1.is_some(), "Sub1 should receive change");
 
-		let frames2 = recv_with_timeout(&mut sub2, 5000).await;
-		assert!(frames2.is_some(), "Sub2 should receive change");
+		let result_sets2 = recv_with_timeout(&mut sub2, 5000).await;
+		assert!(result_sets2.is_some(), "Sub2 should receive change");
 
 		drop(sub1);
 		drop(sub2);
@@ -159,8 +159,8 @@ fn test_changes_routed_to_correct_ephemeral_subscription() {
 		let change1 = recv_with_timeout(&mut sub1, 5000).await;
 		assert!(change1.is_some(), "Sub1 should receive change");
 
-		let frame = &change1.unwrap().changes[0].frame;
-		let id_col = find_column(frame, "id").unwrap();
+		let result_set = &change1.unwrap().changes[0].result_set;
+		let id_col = find_column(result_set, "id").unwrap();
 		assert_eq!(id_col.1[0].clone(), Value::Int32(100));
 
 		let change2 = recv_with_timeout(&mut sub2, 500).await;
@@ -207,11 +207,11 @@ fn one_stream_routes_each_entry_to_its_own_handle() {
 		client.command(&format!("INSERT test::{} [{{ id: 2 }}]", table_b), None).await.unwrap();
 
 		let change_a = recv_with_timeout(&mut handles[0], 5000).await.expect("handle 0 should receive A's row");
-		let id_a = find_column(&change_a.changes[0].frame, "id").unwrap();
+		let id_a = find_column(&change_a.changes[0].result_set, "id").unwrap();
 		assert_eq!(id_a.1[0].clone(), Value::Int32(1), "handle 0 must see only table A's row");
 
 		let change_b = recv_with_timeout(&mut handles[1], 5000).await.expect("handle 1 should receive B's row");
-		let id_b = find_column(&change_b.changes[0].frame, "id").unwrap();
+		let id_b = find_column(&change_b.changes[0].result_set, "id").unwrap();
 		assert_eq!(id_b.1[0].clone(), Value::Int32(2), "handle 1 must see only table B's row");
 
 		assert!(

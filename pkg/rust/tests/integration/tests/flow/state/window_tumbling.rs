@@ -16,8 +16,8 @@ fn setup() -> TestDb {
 
 fn window_operator(db: &TestDb) -> u64 {
 	let rql = "FROM system::flow::operators FILTER { kind == 'Window' } MAP { id }";
-	let frames = db.query(rql);
-	let values = column_values(frames.first().expect("system::flow::operators returned no frame"), "id");
+	let result_sets = db.query(rql);
+	let values = column_values(result_sets.first().expect("system::flow::operators returned no result set"), "id");
 	match values.as_slice() {
 		[Value::Uint64(id)] => *id,
 		other => panic!("expected exactly one window operator, found {other:?}"),

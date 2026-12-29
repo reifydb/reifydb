@@ -214,9 +214,9 @@ fn a_deferred_view_with_a_left_join_on_an_extended_side_writes_none_for_an_unmat
 	if rows != 1 {
 		return Err(format!("the unmatched left row must reach the view, got {rows} rows"));
 	}
-	let frames = db.query("FROM app::v");
-	let s_k = column_values(&frames[0], "s_k");
-	let s_z = column_values(&frames[0], "s_z");
+	let result_sets = db.query("FROM app::v");
+	let s_k = column_values(&result_sets[0], "s_k");
+	let s_z = column_values(&result_sets[0], "s_z");
 	let holds_one_none = |values: &[Value]| matches!(values, [Value::None { .. }]);
 	match holds_one_none(&s_k) && holds_one_none(&s_z) {
 		true => Ok(()),

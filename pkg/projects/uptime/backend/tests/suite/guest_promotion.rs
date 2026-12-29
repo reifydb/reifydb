@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, Frame, IdentityId, Value, WithSubsystem,
+	Database, IdentityId, ResultSet, Value, WithSubsystem,
 	auth::service::AuthResponse,
 	server,
 	value::{
@@ -27,11 +27,11 @@ fn params(entries: &[(&str, Value)]) -> Params {
 	Params::from(map)
 }
 
-fn query_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<Frame>, String> {
+fn query_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<ResultSet>, String> {
 	let r = db.engine().query_as(id, rql, params);
 	match r.error {
 		Some(e) => Err(format!("{e:?}")),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
@@ -42,8 +42,8 @@ fn root_cmd(db: &Database, rql: &str, params: Params) {
 	}
 }
 
-fn rows(frames: &[Frame]) -> usize {
-	frames.first().map(Frame::row_count).unwrap_or(0)
+fn rows(result_sets: &[ResultSet]) -> usize {
+	result_sets.first().map(ResultSet::row_count).unwrap_or(0)
 }
 
 fn guest_login(db: &Database) -> (IdentityId, String) {
@@ -88,32 +88,32 @@ fn sign_in(db: &Database, email: &str, password: &str) -> AuthResponse {
 }
 
 fn identity_column(db: &Database, identity: IdentityId, column: &str) -> Option<String> {
-	let frames = query_as(
+	let result_sets = query_as(
 		db,
 		IdentityId::root(),
 		&format!("from system::identities filter {{ id == $id }} map {{ {column} }}"),
 		params(&[("id", identity.into_value())]),
 	)
 	.expect("identity lookup");
-	let frame = frames.first()?;
-	if frame.row_count() == 0 {
+	let result_set = result_sets.first()?;
+	if result_set.row_count() == 0 {
 		return None;
 	}
-	match frame_column(&frame, column).expect("the column reads")?.get_value(0) {
+	match result_set_column(&result_set, column).expect("the column reads")?.get_value(0) {
 		Value::Utf8(v) => Some(v.to_string()),
 		other => panic!("unexpected {column} value: {other:?}"),
 	}
 }
 
 fn identity_exists_with_name(db: &Database, name: &str) -> bool {
-	let frames = query_as(
+	let result_sets = query_as(
 		db,
 		IdentityId::root(),
 		"from system::identities filter { name == $name } map { id }",
 		params(&[("name", Value::Utf8(name.to_string()))]),
 	)
 	.expect("identity lookup");
-	rows(&frames) > 0
+	rows(&result_sets) > 0
 }
 
 fn add_monitor(db: &Database, owner: IdentityId) -> Uuid7 {
@@ -201,14 +201,14 @@ fn promotion_keeps_the_identity_and_everything_it_owns() {
 	promote(&db, identity, "guest@example.com");
 
 	assert_eq!(owned_monitors(&db, identity), 1, "monitors must survive promotion untouched");
-	let frames = query_as(
+	let result_sets = query_as(
 		&db,
 		identity,
 		"from uptime::monitors filter { id == $id } map { id, owner }",
 		params(&[("id", monitor_id.into_value())]),
 	)
 	.expect("monitor read");
-	assert_eq!(rows(&frames), 1, "the promoted identity must still own the same monitor row");
+	assert_eq!(rows(&result_sets), 1, "the promoted identity must still own the same monitor row");
 }
 
 #[test]
@@ -368,14 +368,14 @@ fn a_promoted_account_cannot_be_turned_back_into_a_guest() {
 	}
 }
 
-struct FrameColumn(Vec<Value>);
+struct ResultSetColumn(Vec<Value>);
 
-impl FrameColumn {
+impl ResultSetColumn {
 	fn get_value(&self, index: usize) -> Value {
 		self.0[index].clone()
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
-	Ok(frame.column(name).map(|values| FrameColumn(values.collect())))
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<ResultSetColumn>, ValueError> {
+	Ok(result_set.column(name).map(|values| ResultSetColumn(values.collect())))
 }

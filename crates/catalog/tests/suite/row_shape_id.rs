@@ -82,7 +82,7 @@ fn a_column_added_by_alter_is_writable_at_once() {
 	t.admin("ALTER TABLE alt::t ADD COLUMN extra: Option(int32)");
 
 	t.command("INSERT alt::t [{ id: 1, extra: 9 }]");
-	let out: String = t.query("FROM alt::t").iter().map(|frame| frame.to_string()).collect();
+	let out: String = t.query("FROM alt::t").iter().map(|result_set| result_set.to_string()).collect();
 	assert!(out.contains('9'), "the written row must read back: {out}");
 }
 
@@ -95,6 +95,6 @@ fn a_column_renamed_by_alter_is_writable_at_once() {
 	t.admin("ALTER TABLE alt::t RENAME COLUMN val TO amount");
 
 	t.command("INSERT alt::t [{ id: 1, amount: 9 }]");
-	let out: String = t.query("FROM alt::t").iter().map(|frame| frame.to_string()).collect();
+	let out: String = t.query("FROM alt::t").iter().map(|result_set| result_set.to_string()).collect();
 	assert!(out.contains('9'), "the written row must read back: {out}");
 }

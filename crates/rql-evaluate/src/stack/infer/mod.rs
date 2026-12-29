@@ -57,7 +57,7 @@ pub(crate) struct NamedType {
 #[derive(Clone)]
 pub(crate) enum Typed {
 	Column(NamedType),
-	Frame(Vec<NamedType>),
+	ResultSet(Vec<NamedType>),
 	Closure {
 		def: Arc<CompiledClosure>,
 		captured: Captures,
@@ -69,7 +69,7 @@ impl PartialEq for Typed {
 	fn eq(&self, other: &Self) -> bool {
 		match (self, other) {
 			(Typed::Column(left), Typed::Column(right)) => left == right,
-			(Typed::Frame(left), Typed::Frame(right)) => left == right,
+			(Typed::ResultSet(left), Typed::ResultSet(right)) => left == right,
 			(
 				Typed::Closure {
 					def: left,
@@ -275,7 +275,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 					false => Typed::Column(field),
 				}
 			}
-			ScalarNode::Variable(_) => Typed::Frame(schema),
+			ScalarNode::Variable(_) => Typed::ResultSet(schema),
 		})
 	}
 
@@ -341,7 +341,7 @@ pub(crate) fn typed_variable(variable: &Variable) -> Result<Typed, ValueError> {
 		Variable::Rows {
 			layout,
 			..
-		} => Ok(Typed::Frame(layout_columns(layout))),
+		} => Ok(Typed::ResultSet(layout_columns(layout))),
 		Variable::ForIterator {
 			..
 		} => Err(internal_error!("{}: a FOR iterator cannot be loaded as a value", OPERATOR)),
@@ -358,7 +358,7 @@ pub(crate) fn sample_variable(typed: &Typed, samples: &mut Samples) -> Result<Op
 			let field_type = field.field_type.clone();
 			Some(Variable::typed_scalar(sample_of(&field_type.value_type), field_type))
 		}
-		Typed::Frame(schema) => {
+		Typed::ResultSet(schema) => {
 			let columns = schema.iter().map(|field| (field.name.clone(), field.field_type.clone()));
 			Some(Variable::rows(Arc::new(RowLayout::overlay(columns)?), Arc::new(Vec::new())))
 		}

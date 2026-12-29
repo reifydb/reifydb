@@ -20,20 +20,20 @@ fn make_db() -> TestDb {
 }
 
 fn read_syms(db: &TestDb) -> Vec<(i32, String)> {
-	let Ok(frames) = db.try_query("FROM app::v") else {
+	let Ok(result_sets) = db.try_query("FROM app::v") else {
 		return vec![];
 	};
-	let Some(frame) = frames.first() else {
+	let Some(result_set) = result_sets.first() else {
 		return vec![];
 	};
-	let Some(id_col) = typed_columns(&frame.layout, &frame.rows)
+	let Some(id_col) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "id")
 		.map(|(_, _, values)| values)
 	else {
 		return vec![];
 	};
-	let Some(sym_col) = typed_columns(&frame.layout, &frame.rows)
+	let Some(sym_col) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "sym")
 		.map(|(_, _, values)| values)
@@ -102,9 +102,9 @@ fn view_interned_value_shares_id_with_table_on_same_dictionary() {
 	db.admin("CREATE TABLE app::t { sym: utf8 with { dictionary: app::syms } }");
 	db.command("INSERT app::t [{ sym: 'usdc' }]");
 
-	let frames = db.query("FROM app::t");
-	let frame = frames.first().expect("table frame");
-	let sym_col = typed_columns(&frame.layout, &frame.rows)
+	let result_sets = db.query("FROM app::t");
+	let result_set = result_sets.first().expect("table result set");
+	let sym_col = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "sym")
 		.map(|(_, _, values)| values)

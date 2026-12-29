@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	error::Diagnostic,
@@ -20,17 +20,17 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn rows(frames: &[Frame], names: &[&str]) -> Vec<Vec<Value>> {
-	assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-	let frame = &frames[0];
-	let typed = typed_columns(&frame.layout, &frame.rows);
+fn rows(result_sets: &[ResultSet], names: &[&str]) -> Vec<Vec<Value>> {
+	assert_eq!(result_sets.len(), 1, "expected one result set, got {}", result_sets.len());
+	let result_set = &result_sets[0];
+	let typed = typed_columns(&result_set.layout, &result_set.rows);
 	let columns: Vec<&Vec<Value>> = names
 		.iter()
 		.map(|name| {
 			let (_, _, values) = typed
 				.iter()
 				.find(|(column, _, _)| column == name)
-				.unwrap_or_else(|| panic!("no column {name} in\n{frame}"));
+				.unwrap_or_else(|| panic!("no column {name} in\n{result_set}"));
 			values
 		})
 		.collect();
@@ -47,7 +47,11 @@ fn error_of(t: &TestEngine, rql: &str) -> Diagnostic {
 	let result = t.inner().query_as(TestEngine::identity(), rql, Params::None);
 	match result.error {
 		Some(error) => error.diagnostic(),
-		None => panic!("{rql} must be an error, got {} frames: {:?}", result.frames.len(), result.frames),
+		None => panic!(
+			"{rql} must be an error, got {} result sets: {:?}",
+			result.result_sets.len(),
+			result.result_sets
+		),
 	}
 }
 
@@ -83,7 +87,7 @@ fn natural_join_on_a_column_written_in_two_places_matches_the_equivalent_using_j
 
 #[test]
 fn natural_join_without_a_common_column_is_an_error_naming_both_sides_at_the_natural_keyword() {
-	// With no shared name there is no key, and an empty frame would read as a valid empty answer.
+	// With no shared name there is no key, and an empty result set would read as a valid empty answer.
 	let t = engine();
 
 	let diagnostic = error_of(&t, "FROM test::t NATURAL JOIN { FROM test::u } AS s");
@@ -104,7 +108,7 @@ fn natural_join_without_a_common_column_is_an_error_naming_both_sides_at_the_nat
 
 #[test]
 fn natural_left_join_without_a_common_column_is_an_error() {
-	// A left join keeps every left row, so an empty frame would silently drop all of them.
+	// A left join keeps every left row, so an empty result set would silently drop all of them.
 	let t = engine();
 
 	let diagnostic = error_of(&t, "FROM test::t NATURAL LEFT JOIN { FROM test::u } AS s");

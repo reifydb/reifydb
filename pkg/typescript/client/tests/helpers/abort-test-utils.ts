@@ -31,8 +31,8 @@ export const LOGIN_SUCCESS_RESPONSE = {
     identity: 'test-user',
 };
 
-export const FRAMES_SUCCESS_RESPONSE = {
-    frames: [{
+export const RESULTS_SUCCESS_RESPONSE = {
+    results: [{
         columns: [{name: 'result', type: {id: 'Int32'}, payload: ['42']}]
     }]
 };

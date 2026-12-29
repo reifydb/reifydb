@@ -28,7 +28,7 @@ fn totals(db: &TestDb) -> Vec<String> {
 	let mut out: Vec<String> = db
 		.query("from test::agg")
 		.iter()
-		.flat_map(|frame| column_values(frame, "n"))
+		.flat_map(|result_set| column_values(result_set, "n"))
 		.map(|value| value.to_string())
 		.collect();
 	out.sort();

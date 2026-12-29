@@ -22,10 +22,10 @@ fn test_commit_on_success() {
 	assert_eq!(result.tables[0].inserted, 2);
 
 	// execute() must commit; a builder that only staged would report inserted and persist nothing.
-	let frames = t.query("FROM test::commits");
-	assert_eq!(TestEngine::row_count(&frames), 2);
+	let result_sets = t.query("FROM test::commits");
+	assert_eq!(TestEngine::row_count(&result_sets), 2);
 
-	let mut values: Vec<_> = frames[0]
+	let mut values: Vec<_> = result_sets[0]
 		.rows()
 		.map(|r| (r.get::<i32>("id").unwrap().unwrap(), r.get::<String>("val").unwrap().unwrap()))
 		.collect();
@@ -49,8 +49,8 @@ fn test_rollback_on_error_namespace_not_found() {
 
 	assert!(result.is_err());
 
-	let frames = t.query("FROM test::data");
-	assert_eq!(TestEngine::row_count(&frames), 0, "First insert should be rolled back");
+	let result_sets = t.query("FROM test::data");
+	assert_eq!(TestEngine::row_count(&result_sets), 0, "First insert should be rolled back");
 }
 
 #[test]
@@ -70,8 +70,8 @@ fn test_rollback_on_error_table_not_found() {
 
 	assert!(result.is_err());
 
-	let frames = t.query("FROM test::real");
-	assert_eq!(TestEngine::row_count(&frames), 0, "First insert should be rolled back");
+	let result_sets = t.query("FROM test::real");
+	assert_eq!(TestEngine::row_count(&result_sets), 0, "First insert should be rolled back");
 }
 
 #[test]
@@ -96,12 +96,12 @@ fn test_multiple_tables_all_succeed() {
 	assert_eq!(result.tables[1].inserted, 2);
 	assert_eq!(result.tables[2].inserted, 3);
 
-	let frames1 = t.query("FROM test::t1");
-	let frames2 = t.query("FROM test::t2");
-	let frames3 = t.query("FROM test::t3");
-	assert_eq!(TestEngine::row_count(&frames1), 1);
-	assert_eq!(TestEngine::row_count(&frames2), 2);
-	assert_eq!(TestEngine::row_count(&frames3), 3);
+	let result_sets1 = t.query("FROM test::t1");
+	let result_sets2 = t.query("FROM test::t2");
+	let result_sets3 = t.query("FROM test::t3");
+	assert_eq!(TestEngine::row_count(&result_sets1), 1);
+	assert_eq!(TestEngine::row_count(&result_sets2), 2);
+	assert_eq!(TestEngine::row_count(&result_sets3), 3);
 }
 
 #[test]
@@ -122,10 +122,10 @@ fn test_mixed_tables_and_ringbuffers_atomic() {
 	assert_eq!(result.tables[0].inserted, 2);
 	assert_eq!(result.ringbuffers[0].inserted, 1);
 
-	let table_frames = t.query("FROM test::atomic_table");
-	let rb_frames = t.query("FROM test::atomic_rb");
-	assert_eq!(TestEngine::row_count(&table_frames), 2);
-	assert_eq!(TestEngine::row_count(&rb_frames), 1);
+	let table_result_sets = t.query("FROM test::atomic_table");
+	let rb_result_sets = t.query("FROM test::atomic_rb");
+	assert_eq!(TestEngine::row_count(&table_result_sets), 2);
+	assert_eq!(TestEngine::row_count(&rb_result_sets), 1);
 }
 
 #[test]
@@ -147,8 +147,8 @@ fn test_rollback_mixed_batch_on_error() {
 
 	assert!(result.is_err());
 
-	let table_frames = t.query("FROM test::rollback_tbl");
-	let rb_frames = t.query("FROM test::rollback_rb");
-	assert_eq!(TestEngine::row_count(&table_frames), 0, "Table should be rolled back");
-	assert_eq!(TestEngine::row_count(&rb_frames), 0, "Ringbuffer should be rolled back");
+	let table_result_sets = t.query("FROM test::rollback_tbl");
+	let rb_result_sets = t.query("FROM test::rollback_rb");
+	assert_eq!(TestEngine::row_count(&table_result_sets), 0, "Table should be rolled back");
+	assert_eq!(TestEngine::row_count(&rb_result_sets), 0, "Ringbuffer should be rolled back");
 }

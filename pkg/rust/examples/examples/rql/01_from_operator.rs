@@ -12,8 +12,8 @@ fn main() {
 	// Example 1: FROM with inline data (a single row)
 	info!("Example 1: FROM with single inline encoded");
 	log_query(r#"from [{ name: "Alice", age: 30 }]"#);
-	for frame in db.query_as_root(r#"from [{ name: "Alice", age: 30 }]"#, Params::None).unwrap() {
-		info!("{}", frame);
+	for result_set in db.query_as_root(r#"from [{ name: "Alice", age: 30 }]"#, Params::None).unwrap() {
+		info!("{}", result_set);
 		// Output:
 		// +--------+-------+
 		// |  name  |  age  |
@@ -31,7 +31,7 @@ fn main() {
   { name: "Dave", age: 28 }
 ]"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from [
@@ -44,7 +44,7 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Output:
 		// +--------+-------+
 		// |  name  |  age  |
@@ -58,7 +58,7 @@ fn main() {
 	// Example 3: FROM with different data types
 	info!("\nExample 3: FROM with various data types");
 	log_query(r#"from [{ id: 1, active: true, price: 19.99, description: "Product A" }]"#);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from [{
@@ -72,7 +72,7 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Output:
 		// +------+----------+---------+---------------+
 		// |  id  |  active  |  price  |  description  |
@@ -117,8 +117,8 @@ fn main() {
 
 	// Now query from the table
 	log_query(r#"from demo::users"#);
-	for frame in db.query_as_root(r#"from demo::users"#, Params::None).unwrap() {
-		info!("{}", frame);
+	for result_set in db.query_as_root(r#"from demo::users"#, Params::None).unwrap() {
+		info!("{}", result_set);
 		// Output:
 		// +------+------------+----------------------+-------------+
 		// |  id  |  username  |        email         |  is_active  |
@@ -132,8 +132,8 @@ fn main() {
 	// Example 5: FROM with empty array
 	info!("\nExample 5: FROM with empty array");
 	log_query(r#"from []"#);
-	for frame in db.query_as_root(r#"from []"#, Params::None).unwrap() {
-		info!("{}", frame);
+	for result_set in db.query_as_root(r#"from []"#, Params::None).unwrap() {
+		info!("{}", result_set);
 		// Output: (empty result set)
 	}
 }

@@ -2,11 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{
-	frame::{Frame, encode::encode_frames, options::EncodeOptions},
+	result_set::{ResultSet, encode::encode_result_sets, options::EncodeOptions},
 	wire::WireFormat as ClientWireFormat,
 };
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
-use reifydb_sub_core::wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, frames_of};
+use reifydb_sub_core::wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, result_sets_of};
 use reifydb_subscription::delivery::DeliveryResult;
 use reifydb_transaction::staged::StagedCommit;
 use reifydb_value::{error::Diagnostic, fragment::sources::WithSources};
@@ -79,7 +79,7 @@ impl WireSink for GrpcWireSink {
 		let mut encoded = Vec::with_capacity(entries.len());
 		let mut failed = Vec::new();
 		for (sub_id, commits) in entries {
-			match encode_change_payload(frames_of(sub_id, commits), format) {
+			match encode_change_payload(result_sets_of(sub_id, commits), format) {
 				Ok(rbcf) => encoded.push(ChangeEntry {
 					ephemeral_subscription_id: sub_id.to_string(),
 					rbcf,
@@ -127,8 +127,8 @@ impl WireSink for GrpcWireSink {
 	}
 }
 
-pub fn encode_change_payload(frames: Vec<Frame>, _format: WireFormat) -> Result<Vec<u8>, Status> {
-	encode_frames(&frames, &EncodeOptions::fast())
+pub fn encode_change_payload(result_sets: Vec<ResultSet>, _format: WireFormat) -> Result<Vec<u8>, Status> {
+	encode_result_sets(&result_sets, &EncodeOptions::fast())
 		.map_err(|e| Status::internal(format!("failed to RBCF-encode change: {}", e)))
 }
 

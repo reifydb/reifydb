@@ -42,13 +42,13 @@ fn after_a_disconnect_a_new_client_gets_the_unacknowledged_records_again() {
 	// At least once: an unsettled batch must reach the next consumer after its lease, with a higher attempt.
 	run(|ctx| async move {
 		insert(&ctx.root, &[1]).await;
-		let first_client = connect(ctx.port, WireFormat::Frames).await;
+		let first_client = connect(ctx.port, WireFormat::Results).await;
 		let mut first = first_client.durable_consume(FEED, "w1", options(1, SHORT_LEASE)).await.unwrap();
 		let lost = next(&mut first).await;
 		assert_eq!((id(only(&lost)), attempt(only(&lost))), (1, 1));
 		first_client.close().await.unwrap();
 
-		let second_client = connect(ctx.port, WireFormat::Frames).await;
+		let second_client = connect(ctx.port, WireFormat::Results).await;
 		let mut second = second_client.durable_consume(FEED, "w1", options(1, SHORT_LEASE)).await.unwrap();
 		let again = next(&mut second).await;
 

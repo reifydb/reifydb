@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-const FRAMES = 'application/vnd.reifydb.frames';
+const RESULTS = 'application/vnd.reifydb.results';
 
 export interface ChangeRows {
     ephemeralSubscriptionId: string;
@@ -62,8 +62,8 @@ export class ScriptedSocket {
             payload: {
                 entries: entries.map(({ephemeralSubscriptionId, ids}) => ({
                     ephemeral_subscription_id: ephemeralSubscriptionId,
-                    content_type: FRAMES,
-                    body: {frames: [{op: 1, columns: [{name: 'id', type: {id: 'Int32'}, payload: ids.map(String)}]}]}
+                    content_type: RESULTS,
+                    body: {results: [{op: 1, columns: [{name: 'id', type: {id: 'Int32'}, payload: ids.map(String)}]}]}
                 }))
             }
         });

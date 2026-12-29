@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	error::Diagnostic,
@@ -20,20 +20,20 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn column_type(frames: &[Frame], name: &str) -> TypeSpec {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, value_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_type(result_sets: &[ResultSet], name: &str) -> TypeSpec {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, value_type, _) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
-		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].layout));
+		.unwrap_or_else(|| panic!("column {name} missing from {:?}", result_sets[0].layout));
 	TypeSpec {
 		value_type: value_type.value_type,
 		optional: value_type.optional,
 	}
 }
 
-fn column_strings(frames: &[Frame], name: &str) -> Vec<String> {
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_strings(result_sets: &[ResultSet], name: &str) -> Vec<String> {
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.expect("column present");
@@ -45,7 +45,7 @@ fn diagnostic(t: &TestEngine, rql: &str) -> Diagnostic {
 	let Some(err) = result.error else {
 		panic!(
 			"the value does not fit the declared return type, so the call must fail, got {:?}",
-			result.frames
+			result.result_sets
 		);
 	};
 	err.diagnostic()
@@ -124,10 +124,11 @@ fn a_udf_that_returns_none_for_some_rows_gives_an_optional_column_of_its_declare
 	let per_row = "UDF double_small ($x: int32): int16 { LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 }; IF $x > 7 { RETURN none }; RETURN $x * 2 }; ";
 
 	for body in [vectorized, per_row] {
-		let frames = t.query(&format!("{body}FROM test::t | sort {{ g: asc }} | map {{ x: double_small(a) }}"));
+		let result_sets =
+			t.query(&format!("{body}FROM test::t | sort {{ g: asc }} | map {{ x: double_small(a) }}"));
 
-		assert_eq!(column_type(&frames, "x"), TypeSpec::optional(ValueType::Int16), "{body}");
-		assert_eq!(column_strings(&frames, "x"), vec!["none", "10"], "{body}");
+		assert_eq!(column_type(&result_sets, "x"), TypeSpec::optional(ValueType::Int16), "{body}");
+		assert_eq!(column_strings(&result_sets, "x"), vec!["none", "10"], "{body}");
 	}
 }
 

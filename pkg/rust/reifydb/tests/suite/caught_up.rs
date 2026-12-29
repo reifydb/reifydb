@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::{Database, EphemeralSubscription, WithSubsystem, embedded};
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::interface::catalog::ephemeral_subscription::EphemeralSubscriptionRows;
 use reifydb_value::{params::Params, value::ephemeral_subscription::hydrate_rows::HydrateRows};
 
@@ -21,8 +21,8 @@ fn with_deferred_view() -> Database {
 }
 
 fn row_count(sub: &EphemeralSubscription) -> usize {
-	let frames: Vec<Frame> = sub.drain(usize::MAX);
-	frames.iter().map(|f| f.row_count()).sum()
+	let result_sets: Vec<ResultSet> = sub.drain(usize::MAX);
+	result_sets.iter().map(|f| f.row_count()).sum()
 }
 
 #[test]

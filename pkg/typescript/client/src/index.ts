@@ -49,10 +49,10 @@ export class Client {
 
 export {rbcf} from "./rbcf";
 export {TYPE_CODE, typeNameFromCode} from "./rbcf";
-export type {WireFrame, WireColumn, TypeName} from "./rbcf";
+export type {WireResultSet, WireColumn, TypeName} from "./rbcf";
 export {CONTENT_TYPE_JSON, CONTENT_TYPE_RBCF, CONTENT_TYPE_PROTO} from "./content-types";
-export {ReifyError, asFrameResults} from "@reifydb/core";
-export type {FrameResults, SingleFrameResult, Diagnostic, Fragment, DiagnosticColumn} from "@reifydb/core";
+export {ReifyError, asTypedResults} from "@reifydb/core";
+export type {TypedResults, TypedResult, Diagnostic, Fragment, DiagnosticColumn} from "@reifydb/core";
 export {WsClient} from "./ws";
 export type {WsClientOptions} from "./ws";
 export {HttpClient} from "./http";

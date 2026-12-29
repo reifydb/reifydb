@@ -4,7 +4,7 @@
 use std::{collections::HashSet, sync::Arc};
 
 use reifydb_codec::{
-	frame::{Frame, decode::decode_frames},
+	result_set::{ResultSet, decode::decode_result_sets, rows::Rows},
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
@@ -86,7 +86,10 @@ fn encode_one(
 ) -> PushMessage {
 	let (message, failed) = encode_entries(
 		format,
-		vec![(sub_id, vec![vec![StagedBatch::from_frame(frame_from_rows(columns).with_op(op)).unwrap()]])],
+		vec![(
+			sub_id,
+			vec![vec![StagedBatch::from_result_set(result_set_from_rows(columns).with_op(op)).unwrap()]],
+		)],
 	);
 	assert!(failed.is_empty(), "a well formed change must encode");
 	message.expect("one encoded entry yields one push")
@@ -137,7 +140,7 @@ fn ephemeral_subscribe_shaped(
 		sub,
 		connection_id,
 		sink.clone(),
-		WireFormat::Frames,
+		WireFormat::Results,
 		false,
 		Duration::from_milliseconds(throttle).unwrap(),
 		Duration::from_milliseconds(linger).unwrap(),
@@ -150,7 +153,7 @@ fn every_wire_format_reports_the_same_row_number_and_op() {
 	let op = ChangeOp::Update;
 
 	let json = push_body(encode_one(sub_id, op, columns_with_row_number(500, 42), WireFormat::Json));
-	let envelope = json.as_array().expect("json format encodes one envelope per frame");
+	let envelope = json.as_array().expect("json format encodes one envelope per result set");
 	assert_eq!(envelope.len(), 1);
 	assert_eq!(envelope[0]["op"], JsonValue::from(ChangeOp::as_u8(op)));
 	let json_rows = envelope[0]["rows"].as_array().expect("envelope carries rows");
@@ -158,23 +161,25 @@ fn every_wire_format_reports_the_same_row_number_and_op() {
 	assert_eq!(json_rows[0][SystemColumn::RowNumbers.name()], JsonValue::from(42u64));
 	assert_eq!(json_rows[0]["id"], JsonValue::from("500"));
 
-	let frames = push_body(encode_one(sub_id, op, columns_with_row_number(500, 42), WireFormat::Frames));
-	let frame = &frames["frames"].as_array().expect("frames format carries a frame list")[0];
-	assert_eq!(frame["op"], JsonValue::from(ChangeOp::as_u8(op)));
-	let row_number_column = frame["columns"]
+	let result_sets = push_body(encode_one(sub_id, op, columns_with_row_number(500, 42), WireFormat::Results));
+	let result_set = &result_sets["results"].as_array().expect("results format carries a result set list")[0];
+	assert_eq!(result_set["op"], JsonValue::from(ChangeOp::as_u8(op)));
+	let row_number_column = result_set["columns"]
 		.as_array()
-		.expect("frames format carries a column list")
+		.expect("results format carries a column list")
 		.iter()
 		.find(|column| column["name"] == SystemColumn::RowNumbers.name())
-		.expect("frames format carries #rownum as an ordinary column");
+		.expect("results format carries #rownum as an ordinary column");
 	assert_eq!(row_number_column["payload"], JsonValue::from(vec!["42"]));
 
-	let payload =
-		encode_frames(&[frame_from_rows(columns_with_row_number(500, 42)).with_op(op)], &EncodeOptions::fast())
-			.unwrap();
+	let payload = encode_result_sets(
+		&[result_set_from_rows(columns_with_row_number(500, 42)).with_op(op)],
+		&EncodeOptions::fast(),
+	)
+	.unwrap();
 	let rbcf = push_rbcf(encode_one(sub_id, op, columns_with_row_number(500, 42), WireFormat::Rbcf));
 	assert!(rbcf.ends_with(&payload), "the envelope must carry the rbcf payload verbatim");
-	let decoded = decode_frames(&payload).expect("rbcf payload must decode");
+	let decoded = decode_result_sets(&payload).expect("rbcf payload must decode");
 	assert_eq!(decoded.len(), 1);
 	assert_eq!(decoded[0].op, Some(op));
 	assert_eq!(row_numbers(&decoded[0]), &[RowNumber::new(42)]);
@@ -222,7 +227,7 @@ async fn test_ephemeral_subscribe_unsubscribe() {
 		sub_id,
 		connection_id,
 		sink,
-		WireFormat::Frames,
+		WireFormat::Results,
 		false,
 		Duration::zero(),
 		Duration::zero(),
@@ -317,8 +322,8 @@ async fn one_flush_merges_repeated_ephemeral_subscription_deliveries() {
 	let entries = entries_of(push_rx.try_recv().expect("envelope"));
 	assert_eq!(entries.len(), 1);
 	assert_eq!(entries[0].ephemeral_subscription_id, sub_a.to_string());
-	let frames = entries[0].body.get("frames").expect("frames key").as_array().unwrap();
-	assert_eq!(frames.len(), 2);
+	let result_sets = entries[0].body.get("results").expect("results key").as_array().unwrap();
+	assert_eq!(result_sets.len(), 2);
 }
 
 #[tokio::test]
@@ -330,7 +335,7 @@ async fn test_warming_buffers_until_promote() {
 		sub,
 		connection_id,
 		sink,
-		WireFormat::Frames,
+		WireFormat::Results,
 		true,
 		Duration::zero(),
 		Duration::zero(),
@@ -357,7 +362,7 @@ async fn test_warming_buffers_until_promote() {
 	let entries = entries_of(push_rx.try_recv().expect("expected the buffered changes after the flush"));
 	assert_eq!(entries.len(), 1);
 	assert_eq!(entries[0].ephemeral_subscription_id, sub.to_string());
-	assert_eq!(entries[0].body["frames"].as_array().unwrap().len(), 2, "both buffered changes, in one entry");
+	assert_eq!(entries[0].body["results"].as_array().unwrap().len(), 2, "both buffered changes, in one entry");
 	assert!(push_rx.try_recv().is_err());
 
 	assert!(matches!(
@@ -379,7 +384,7 @@ async fn test_warming_overflow_marks_ephemeral_subscription() {
 		sub,
 		connection_id,
 		sink,
-		WireFormat::Frames,
+		WireFormat::Results,
 		true,
 		Duration::zero(),
 		Duration::zero(),
@@ -405,7 +410,7 @@ async fn test_warming_at_the_limit_keeps_every_change() {
 		sub,
 		connection_id,
 		sink,
-		WireFormat::Frames,
+		WireFormat::Results,
 		true,
 		Duration::zero(),
 		Duration::zero(),
@@ -488,8 +493,12 @@ async fn test_linger_concatenates_changes_within_its_window() {
 	registry.flush();
 	let entries = entries_of(push_rx.try_recv().expect("envelope after the window elapses"));
 	assert_eq!(entries.len(), 1);
-	let frames = entries[0].body.get("frames").expect("frames key").as_array().unwrap();
-	assert_eq!(frames.len(), 2, "both changes inside the linger window are concatenated into one frame-list");
+	let result_sets = entries[0].body.get("results").expect("results key").as_array().unwrap();
+	assert_eq!(
+		result_sets.len(),
+		2,
+		"both changes inside the linger window are concatenated into one result set list"
+	);
 }
 
 #[tokio::test]
@@ -520,7 +529,7 @@ async fn test_single_ephemeral_subscription_honors_linger() {
 		sub,
 		connection_id,
 		sink,
-		WireFormat::Frames,
+		WireFormat::Results,
 		false,
 		Duration::zero(),
 		Duration::from_milliseconds(10).unwrap(),
@@ -603,21 +612,23 @@ async fn an_ephemeral_unsubscribed_subscription_sends_none_of_its_queued_changes
 	assert_eq!(ids, vec![sub_b.to_string()]);
 }
 
-fn frame_from_rows(columns: (RowLayout, Vec<Row>)) -> Frame {
+fn result_set_from_rows(columns: (RowLayout, Vec<Row>)) -> ResultSet {
 	let (layout, rows) = columns;
-	Frame {
+	ResultSet {
 		layout: Arc::new(layout),
-		rows,
+		rows: Rows::new(rows),
 		op: None,
 	}
 }
 
-fn row_numbers(frame: &Frame) -> Vec<RowNumber> {
-	let Some(column) = frame.layout.columns().iter().find(|column| column.name == SystemColumn::RowNumbers.name())
+fn row_numbers(result_set: &ResultSet) -> Vec<RowNumber> {
+	let Some(column) =
+		result_set.layout.columns().iter().find(|column| column.name == SystemColumn::RowNumbers.name())
 	else {
 		return Vec::new();
 	};
-	frame.rows
+	result_set
+		.rows
 		.iter()
 		.map(|row| match row.value(column.slot) {
 			Value::Uint64(value) => RowNumber::new(value),

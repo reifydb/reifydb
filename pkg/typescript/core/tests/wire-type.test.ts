@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {describe, expect, it} from 'vitest';
-import {typeFromWire, typeToWire, framesFromWire} from '../src/value';
+import {typeFromWire, typeToWire, resultsFromWire} from '../src/value';
 
 // The wire names a type by its `id` and nests what it wraps under `underlying`. The client keeps its own
 // representation, so these two functions are the only crossing point; a descriptor that leaked past them
@@ -88,16 +88,16 @@ describe('nested kind descriptors', () => {
     });
 });
 
-describe('framesFromWire', () => {
-    it('converts every column type and leaves the payload and the other frame keys alone', () => {
-        const frames = [{
+describe('resultsFromWire', () => {
+    it('converts every column type and leaves the payload and the other result set keys alone', () => {
+        const results = [{
             columns: [
                 {name: 'id', type: {id: 'Int32'}, payload: ['1']},
                 {name: 'v', type: {id: 'Option', underlying: {id: 'Utf8'}}, payload: ['a']},
             ],
         }];
 
-        expect(framesFromWire(frames)).toEqual([{
+        expect(resultsFromWire(results)).toEqual([{
             columns: [
                 {name: 'id', type: 'Int32', payload: ['1']},
                 {name: 'v', type: {Option: 'Utf8'}, payload: ['a']},
@@ -105,7 +105,7 @@ describe('framesFromWire', () => {
         }]);
     });
 
-    it('leaves a frame without columns untouched rather than throwing', () => {
-        expect(framesFromWire([{op: 1}])).toEqual([{op: 1}]);
+    it('leaves a result set without columns untouched rather than throwing', () => {
+        expect(resultsFromWire([{op: 1}])).toEqual([{op: 1}]);
     });
 });

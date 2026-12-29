@@ -17,7 +17,8 @@ fn guarded_engine() -> (TestEngine, IdentityId) {
 fn columns_seen(t: &TestEngine, who: IdentityId, rql: &str) -> Vec<String> {
 	let r = t.inner().query_as(who, rql, Params::None);
 	assert!(r.error.is_none(), "{rql} errored: {:?}", r.error);
-	r.frames.iter()
+	r.result_sets
+		.iter()
 		.filter(|f| f.rows().count() > 0)
 		.flat_map(|f| f.layout.user_columns().map(|column| column.name.clone()))
 		.collect()

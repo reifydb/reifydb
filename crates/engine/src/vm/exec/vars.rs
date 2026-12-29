@@ -37,11 +37,11 @@ impl Vm {
 				..
 			}) => {
 				return Err(TypeError::Runtime {
-					kind: RuntimeErrorKind::VariableIsDataframe {
+					kind: RuntimeErrorKind::VariableIsResultSet {
 						name: name.to_string(),
 					},
 					message: format!(
-						"Variable '{}' contains a dataframe and cannot be used directly in scalar expressions",
+						"Variable '{}' contains a result set and cannot be used directly in scalar expressions",
 						name
 					),
 				}
@@ -119,11 +119,11 @@ impl Vm {
 			Some(Variable::ForIterator {
 				..
 			}) => Err(TypeError::Runtime {
-				kind: RuntimeErrorKind::VariableIsDataframe {
+				kind: RuntimeErrorKind::VariableIsResultSet {
 					name: var_name.to_string(),
 				},
 				message: format!(
-					"Variable '{}' contains a dataframe and cannot be used directly in scalar expressions",
+					"Variable '{}' contains a result set and cannot be used directly in scalar expressions",
 					var_name
 				),
 			}

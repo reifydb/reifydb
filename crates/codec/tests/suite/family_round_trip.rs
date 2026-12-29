@@ -5,9 +5,11 @@ use std::{slice::from_ref, str::FromStr, sync::Arc};
 
 use reifydb_codec::{
 	constraint::{decode_type_constraint_info, encode_type_constraint_info},
-	frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions},
-	json::{from::frames_from_json, to::frames_to_json},
+	json::{from::result_sets_from_json, to::result_sets_to_json},
 	reader::Reader,
+	result_set::{
+		ResultSet, decode::decode_result_sets, encode::encode_result_sets, options::EncodeOptions, rows::Rows,
+	},
 	row::{
 		layout::RowLayout,
 		shape::{RowFamily, RowShape},
@@ -49,7 +51,7 @@ fn decimal(text: &str) -> Decimal {
 	Decimal::from_str(text).unwrap()
 }
 
-fn frame(columns: Vec<(&str, FieldType, Vec<Value>)>) -> Frame {
+fn result_set(columns: Vec<(&str, FieldType, Vec<Value>)>) -> ResultSet {
 	let len = columns.first().map_or(0, |(_, _, values)| values.len());
 	let layout =
 		RowLayout::overlay(columns.iter().map(|(name, field_type, _)| (name.to_string(), field_type.clone())))
@@ -59,9 +61,9 @@ fn frame(columns: Vec<(&str, FieldType, Vec<Value>)>) -> Frame {
 			Row::new(SmallVec::new(), columns.iter().map(|(_, _, values)| values[row].clone()).collect())
 		})
 		.collect();
-	Frame {
+	ResultSet {
 		layout: Arc::new(layout),
-		rows,
+		rows: Rows::new(rows),
 		op: None,
 	}
 }
@@ -143,8 +145,8 @@ fn row_values_round_trip_at_both_slot_widths() {
 }
 
 #[test]
-fn json_frames_keep_precision_scale_and_values() {
-	let frame = frame(vec![
+fn json_result_sets_keep_precision_scale_and_values() {
+	let result_set = result_set(vec![
 		(
 			"d",
 			FieldType::from(ValueType::decimal(p(10), s(2))),
@@ -164,10 +166,12 @@ fn json_frames_keep_precision_scale_and_values() {
 		),
 	]);
 	// The text form alone loses the column type, so the wire type must carry the params back.
-	let decoded = frames_from_json(&frames_to_json(from_ref(&frame)).unwrap()).unwrap();
+	let decoded = result_sets_from_json(&result_sets_to_json(from_ref(&result_set)).unwrap()).unwrap();
 	assert_eq!(decoded.len(), 1);
-	let (want_columns, got_columns) =
-		(typed_columns(&frame.layout, &frame.rows), typed_columns(&decoded[0].layout, &decoded[0].rows));
+	let (want_columns, got_columns) = (
+		typed_columns(&result_set.layout, &result_set.rows),
+		typed_columns(&decoded[0].layout, &decoded[0].rows),
+	);
 	assert_eq!(want_columns.len(), got_columns.len());
 	for ((name, want_type, want), (got_name, got_type, got)) in want_columns.iter().zip(&got_columns) {
 		assert_eq!(name, got_name);
@@ -182,19 +186,19 @@ fn json_frames_keep_precision_scale_and_values() {
 	}
 }
 
-fn decimal5_2_frame_bytes() -> Vec<u8> {
-	let frame = frame(vec![(
+fn decimal5_2_result_set_bytes() -> Vec<u8> {
+	let result_set = result_set(vec![(
 		"n",
 		FieldType::from(ValueType::decimal(p(5), s(2))),
 		decimals(s(2), [decimal("123.45")]),
 	)]);
-	encode_frames(&[frame], &EncodeOptions::none()).unwrap()
+	encode_result_sets(&[result_set], &EncodeOptions::none()).unwrap()
 }
 
 fn patched_decode_error(patch: impl Fn(&mut Vec<u8>)) -> String {
-	let mut bytes = decimal5_2_frame_bytes();
+	let mut bytes = decimal5_2_result_set_bytes();
 	patch(&mut bytes);
-	let error = decode_frames(&bytes).unwrap_err();
+	let error = decode_result_sets(&bytes).unwrap_err();
 	format!("{error} {error:?}")
 }
 
@@ -210,7 +214,7 @@ fn descriptor_offset(bytes: &[u8]) -> usize {
 }
 
 #[test]
-fn a_frame_column_whose_values_exceed_its_precision_is_rejected() {
+fn a_result_set_column_whose_values_exceed_its_precision_is_rejected() {
 	// Narrowing the declared precision below the data must fail decode instead of building an invalid array.
 	let error = patched_decode_error(|bytes| {
 		let at = params_offset(bytes);
@@ -220,7 +224,7 @@ fn a_frame_column_whose_values_exceed_its_precision_is_rejected() {
 }
 
 #[test]
-fn a_frame_decimal_column_with_a_scale_past_its_precision_is_rejected() {
+fn a_result_set_decimal_column_with_a_scale_past_its_precision_is_rejected() {
 	// A scale above the precision has no valid layout, so the header must fail decode instead of reading the data.
 	let error = patched_decode_error(|bytes| {
 		let at = params_offset(bytes);
@@ -230,7 +234,7 @@ fn a_frame_decimal_column_with_a_scale_past_its_precision_is_rejected() {
 }
 
 #[test]
-fn a_frame_family_column_under_dict_encoding_is_rejected() {
+fn a_result_set_family_column_under_dict_encoding_is_rejected() {
 	// The family has no dict layout, so reading the data as dict indices would invent values.
 	let error = patched_decode_error(|bytes| {
 		let at = descriptor_offset(bytes);

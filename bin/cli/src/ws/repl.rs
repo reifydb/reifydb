@@ -7,8 +7,8 @@ use std::{
 };
 
 use reifydb_client::{
-	Frame, WireFormat, WsClient,
-	codec::frame::{cell_text, cell_width::CellWidth},
+	ResultSet, WireFormat, WsClient,
+	codec::result_set::{cell_text, cell_width::CellWidth},
 	value::value::system_columns::SystemColumn,
 };
 use rustyline::{DefaultEditor, error::ReadlineError};
@@ -29,7 +29,7 @@ enum DotCommandResult {
 }
 
 pub async fn start_repl(host: &str, port: u16, token: Option<String>) -> Result<(), Box<dyn Error>> {
-	let mut client = WsClient::connect(&format!("ws://{}:{}", host, port), WireFormat::Frames)
+	let mut client = WsClient::connect(&format!("ws://{}:{}", host, port), WireFormat::Results)
 		.await
 		.map_err(|e| format!("Failed to connect to WebSocket server: {}", e))?;
 
@@ -195,8 +195,8 @@ async fn execute_query(client: &mut WsClient, rql: &str, display_mode: DisplayMo
 	}
 }
 
-fn print_query_result(frames: &[Frame], display_mode: DisplayMode) {
-	if frames.is_empty() {
+fn print_query_result(result_sets: &[ResultSet], display_mode: DisplayMode) {
+	if result_sets.is_empty() {
 		println!("(no results)\n");
 		return;
 	}
@@ -206,29 +206,29 @@ fn print_query_result(frames: &[Frame], display_mode: DisplayMode) {
 		DisplayMode::Full => None,
 	};
 
-	for (i, frame) in frames.iter().enumerate() {
-		if frames.len() > 1 {
-			println!("--- Frame {} ---", i + 1);
+	for (i, result_set) in result_sets.iter().enumerate() {
+		if result_sets.len() > 1 {
+			println!("--- Result set {} ---", i + 1);
 		}
 
 		if let Some(width) = width_max {
-			print_frame_truncated(frame, width);
+			print_result_set_truncated(result_set, width);
 		} else {
-			println!("{}", frame);
+			println!("{}", result_set);
 		}
 	}
 	println!();
 }
 
-fn print_frame_truncated(frame: &Frame, width_max: DisplayWidth) {
+fn print_result_set_truncated(result_set: &ResultSet, width_max: DisplayWidth) {
 	use reifydb_client::value::util::unicode::UnicodeWidthStr;
 
-	let row_count = frame.row_count();
-	let row_numbers: Vec<String> = frame
+	let row_count = result_set.row_count();
+	let row_numbers: Vec<String> = result_set
 		.column(SystemColumn::RowNumbers.name())
 		.map_or_else(Vec::new, |values| values.map(|value| cell_text(&value)).collect());
 	let has_row_numbers = !row_numbers.is_empty();
-	let columns: Vec<(&str, Vec<String>)> = frame
+	let columns: Vec<(&str, Vec<String>)> = result_set
 		.layout
 		.columns()
 		.iter()
@@ -236,7 +236,7 @@ fn print_frame_truncated(frame: &Frame, width_max: DisplayWidth) {
 		.map(|column| {
 			(
 				column.name.as_str(),
-				frame.rows.iter().map(|row| cell_text(&row.value(column.slot))).collect(),
+				result_set.rows.iter().map(|row| cell_text(&row.value(column.slot))).collect(),
 			)
 		})
 		.collect();
@@ -270,12 +270,12 @@ fn print_frame_truncated(frame: &Frame, width_max: DisplayWidth) {
 	}
 
 	if num_cols_to_show == natural_widths.len() {
-		println!("{}", frame);
+		println!("{}", result_set);
 		return;
 	}
 
 	if num_cols_to_show == 0 {
-		println!("{}", frame);
+		println!("{}", result_set);
 		return;
 	}
 

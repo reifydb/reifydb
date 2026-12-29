@@ -24,7 +24,7 @@ use reifydb_value::{
 #[cfg(not(reifydb_single_threaded))]
 use crate::call::call_rql;
 #[cfg(not(reifydb_single_threaded))]
-use crate::vm::exec::call::frame_variable;
+use crate::vm::exec::call::result_set_variable;
 use crate::vm::{
 	analyze::analyzer::Analyzer,
 	callable::{CallSite, enforce_call_policy, number_rows, procedure_rows},
@@ -305,7 +305,7 @@ impl Vm {
 	) -> Result<(), ValueError> {
 		if let Some(ref registry) = services.remote_registry {
 			let remote_rql = call_rql(func_name, args.len())?;
-			let frames = registry
+			let result_sets = registry
 				.forward_query(address, &remote_rql, Params::Ordinal(Arc::new(args)), token)
 				.map_err(|mut err| {
 					if matches!(
@@ -316,8 +316,8 @@ impl Vm {
 					}
 					err
 				})?;
-			if let Some(frame) = frames.into_iter().next() {
-				self.stack.push(frame_variable(frame));
+			if let Some(result_set) = result_sets.into_iter().next() {
+				self.stack.push(result_set_variable(result_set));
 			} else {
 				self.stack.push(Variable::scalar(Value::none()));
 			}

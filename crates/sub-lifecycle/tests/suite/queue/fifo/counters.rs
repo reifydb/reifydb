@@ -7,7 +7,7 @@ use std::{
 };
 
 use reifydb_codec::{
-	frame::Frame,
+	result_set::ResultSet,
 	row::{
 		pod::EncodedPodRow,
 		shape::{RowFamily, RowShape, RowShapeField},
@@ -140,10 +140,10 @@ fn plant_undecodable_state(t: &TestEngine, queue: QueueId, row: u64) {
 }
 
 fn claim_one(t: &TestEngine) -> String {
-	let frames = t.command(r#"CALL queue::claim("w1", "test::jobs", 1, duration::seconds(30))"#);
-	let frame: &Frame = frames.first().expect("claim must return a frame");
-	assert_eq!(frame.row_count(), 1, "expected exactly one claimed item");
-	let (_, _, tokens) = typed_columns(&frame.layout, &frame.rows)
+	let result_sets = t.command(r#"CALL queue::claim("w1", "test::jobs", 1, duration::seconds(30))"#);
+	let result_set: &ResultSet = result_sets.first().expect("claim must return a result set");
+	assert_eq!(result_set.row_count(), 1, "expected exactly one claimed item");
+	let (_, _, tokens) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "token")
 		.expect("claim must return a token column");

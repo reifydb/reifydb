@@ -47,20 +47,20 @@ fn pushed(format: WireFormat) -> PushMessage {
 }
 
 #[test]
-fn frames_records_go_out_as_a_text_push_with_the_frames_content_type() {
+fn results_records_go_out_as_a_text_push_with_the_results_content_type() {
 	// The default format: the client reads the consumer id to route the batch, the content type to decode it.
 	let PushMessage::DurableRecordsJson {
 		payload,
-	} = pushed(WireFormat::Frames)
+	} = pushed(WireFormat::Results)
 	else {
-		panic!("frames records must be a json push");
+		panic!("results records must be a json push");
 	};
 
 	assert_eq!(payload.consumer_id, "d-7");
-	assert_eq!(payload.content_type, "application/vnd.reifydb.frames");
-	let frames = payload.body["frames"].as_array().expect("the body holds a frames array");
-	assert_eq!(frames.len(), 1, "one batch is one frame");
-	let names: Vec<&str> = frames[0]["columns"]
+	assert_eq!(payload.content_type, "application/vnd.reifydb.results");
+	let result_sets = payload.body["results"].as_array().expect("the body holds a results array");
+	assert_eq!(result_sets.len(), 1, "one batch is one result set");
+	let names: Vec<&str> = result_sets[0]["columns"]
 		.as_array()
 		.unwrap()
 		.iter()
@@ -114,7 +114,7 @@ fn rbcf_records_go_out_in_a_records_envelope_that_names_the_consumer() {
 #[test]
 fn a_closed_channel_reports_a_disconnect() {
 	// The loop stops on this answer; "delivered" into a dead socket would keep it leasing batches.
-	for format in [WireFormat::Frames, WireFormat::Json, WireFormat::Rbcf] {
+	for format in [WireFormat::Results, WireFormat::Json, WireFormat::Rbcf] {
 		let (push_tx, push_rx) = unbounded_channel();
 		drop(push_rx);
 		let delivery = WsDurableDelivery::new(push_tx, format);
@@ -132,7 +132,7 @@ fn a_closed_channel_reports_a_disconnect() {
 #[test]
 fn a_close_goes_out_as_a_text_push_for_every_format() {
 	// A binary consumer still gets its close as text, as an ephemeral subscription does.
-	for format in [WireFormat::Frames, WireFormat::Json, WireFormat::Rbcf] {
+	for format in [WireFormat::Results, WireFormat::Json, WireFormat::Rbcf] {
 		let (push_tx, mut push_rx) = unbounded_channel();
 		let delivery = WsDurableDelivery::new(push_tx, format);
 

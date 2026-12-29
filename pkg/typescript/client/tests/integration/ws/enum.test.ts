@@ -51,12 +51,12 @@ describe('WebSocket enums', () => {
         // The factory procedure shape: read a status into a variable, compare with any case, write it as text.
         const ns = await enumTable('enum_let');
         await wsClient.command(`INSERT ${ns}::t [{ id: 1, status: 'doing' }]`, null, []);
-        const frames = await wsClient.command(
+        const results = await wsClient.command(
             `let $t = from ${ns}::t filter { id == 1 } map { id, status }; MAP { got: $t.status, same: $t.status == 'DOING', other: $t.status in ['todo', 'done'] }`,
             null,
             [Shape.object({ got: Shape.utf8(), same: Shape.bool(), other: Shape.bool() })]
         );
-        expect(frames[frames.length - 1][0]).toEqual({ got: 'doing', same: true, other: false });
+        expect(results[results.length - 1][0]).toEqual({ got: 'doing', same: true, other: false });
     }, 10000);
 
     it('an_ephemeral_subscription_delivers_enum_names_for_inserts_and_updates', async () => {

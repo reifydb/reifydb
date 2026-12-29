@@ -6,7 +6,7 @@ import {Client, WsClient} from "../../../src";
 import {Shape} from "@reifydb/core";
 
 describe.each([
-    {format: "frames"},
+    {format: "results"},
     {format: "rbcf"},
 ] as const)('Concurrent requests [$format]', ({format}) => {
     let wsClient: WsClient;

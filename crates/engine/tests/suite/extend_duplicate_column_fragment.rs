@@ -20,7 +20,7 @@ fn query_err(t: &TestEngine, rql: &str) -> Result<Diagnostic, String> {
 	let r = t.inner().query_as(TestEngine::identity(), rql, Params::None);
 	match r.error {
 		Some(e) => Ok(e.diagnostic()),
-		None => Err(format!("no error, got frames {:?}", r.frames)),
+		None => Err(format!("no error, got result sets {:?}", r.result_sets)),
 	}
 }
 

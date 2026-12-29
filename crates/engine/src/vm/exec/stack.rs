@@ -4,11 +4,11 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::{
-		Frame,
+	nesting_depth::NestingDepth,
+	result_set::{
+		ResultSet,
 		enum_names::{EnumVariants, name_enums},
 	},
-	nesting_depth::NestingDepth,
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_rql_evaluate::{
@@ -27,7 +27,7 @@ use crate::vm::{services::Services, vm::Vm};
 struct EmitSink<'a, 'b> {
 	services: &'a Arc<Services>,
 	tx: &'a mut Transaction<'b>,
-	result: &'a mut Vec<Frame>,
+	result: &'a mut Vec<ResultSet>,
 	column: &'a str,
 }
 
@@ -86,7 +86,7 @@ impl Vm {
 		&mut self,
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
-		result: &mut Vec<Frame>,
+		result: &mut Vec<ResultSet>,
 		column: &str,
 	) -> Result<(), ValueError> {
 		let Ok(value) = self.stack.pop() else {
@@ -144,7 +144,7 @@ impl Vm {
 
 	fn emit_closure(&mut self, sink: EmitSink<'_, '_>) -> Result<(), ValueError> {
 		let layout = RowLayout::overlay([(sink.column.to_string(), FieldType::none_only())])?;
-		sink.result.push(Frame::new(&layout, vec![overlay_row([Value::none()])])?);
+		sink.result.push(ResultSet::new(&layout, vec![overlay_row([Value::none()])])?);
 		self.emitted_scalar = Some((Variable::scalar(Value::none()), sink.column.to_string()));
 		Ok(())
 	}
@@ -155,13 +155,13 @@ impl Vm {
 		rows: Vec<Row>,
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
-		result: &mut Vec<Frame>,
+		result: &mut Vec<ResultSet>,
 	) -> Result<(), ValueError> {
 		let (layout, rows) = named_enums(layout, rows, services, tx)?;
-		let frame = Frame::new(&layout, rows)?;
-		let held = self.symbols.memory().hold(frame_heap_size(&frame));
+		let result_set = ResultSet::new(&layout, rows)?;
+		let held = self.symbols.memory().hold(result_set_heap_size(&result_set));
 		self.emitted_by_top_frame().push(held);
-		result.push(frame);
+		result.push(result_set);
 		self.emitted_scalar = None;
 		Ok(())
 	}
@@ -242,8 +242,8 @@ fn record_value(fields: &[String], values: Vec<Value>) -> Value {
 	Value::record_literal(fields.iter().cloned().zip(values).collect())
 }
 
-fn frame_heap_size(frame: &Frame) -> usize {
-	size_of::<Frame>() + size_of_val(frame.layout.columns()) + rows_heap_size(&frame.rows)
+fn result_set_heap_size(result_set: &ResultSet) -> usize {
+	size_of::<ResultSet>() + size_of_val(result_set.layout.columns()) + rows_heap_size(&result_set.rows)
 }
 
 fn single_column_layout(column: &str, field_type: &FieldType) -> Result<RowLayout, ValueError> {

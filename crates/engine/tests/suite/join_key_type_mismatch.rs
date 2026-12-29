@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	error::Diagnostic,
@@ -21,11 +21,11 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn query(t: &TestEngine, rql: &str, params: Params) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn query(t: &TestEngine, rql: &str, params: Params) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().query_as(TestEngine::identity(), rql, params);
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
@@ -93,9 +93,10 @@ fn matching_key_types_still_join() {
 	t.admin("CREATE TABLE test::r4 { k: int32, b: int32 }");
 	t.command("INSERT test::r4 [{ k: 1, b: 100 }, { k: 3, b: 300 }]");
 
-	let frames = query(&t, "FROM test::l INNER JOIN { FROM test::r4 } AS s USING (k, s.k)", Params::None).unwrap();
+	let result_sets =
+		query(&t, "FROM test::l INNER JOIN { FROM test::r4 } AS s USING (k, s.k)", Params::None).unwrap();
 
-	assert_eq!(TestEngine::row_count(&frames), 1, "only k = 1 is on both sides, got:\n{}", frames[0]);
+	assert_eq!(TestEngine::row_count(&result_sets), 1, "only k = 1 is on both sides, got:\n{}", result_sets[0]);
 }
 
 #[test]

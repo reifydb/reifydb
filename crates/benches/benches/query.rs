@@ -69,7 +69,7 @@ fn transports() -> Vec<Transport> {
 
 fn wire_format() -> WireFormat {
 	match env_opt("WIRE_FORMAT").as_deref() {
-		Some("frames") => WireFormat::Frames,
+		Some("results") => WireFormat::Results,
 		_ => WireFormat::Rbcf,
 	}
 }

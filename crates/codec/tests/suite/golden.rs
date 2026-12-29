@@ -8,8 +8,8 @@
 use std::{fs, path::PathBuf, str::FromStr, sync::Arc};
 
 use reifydb_codec::{
-	frame::{Frame, encode::encode_frames, options::EncodeOptions},
 	key::serializer::KeySerializer,
+	result_set::{ResultSet, encode::encode_result_sets, options::EncodeOptions, rows::Rows},
 	row::{layout::RowLayout, view::Row},
 	tag::ValueKind,
 	value::{decode_value, encode_value},
@@ -140,7 +140,7 @@ fn golden_key_codec() {
 }
 
 #[test]
-fn golden_rbcf_frames() {
+fn golden_rbcf_result_sets() {
 	// A bare Any column can not hold a none, so the anys column must carry its option layer.
 	let concrete_columns: Vec<(&str, FieldType, Vec<Value>)> = vec![
 		(
@@ -180,13 +180,13 @@ fn golden_rbcf_frames() {
 			)
 		})
 		.collect();
-	let frame = Frame {
+	let result_set = ResultSet {
 		layout: Arc::new(layout),
-		rows,
+		rows: Rows::new(rows),
 		op: None,
 	};
-	let bytes = encode_frames(&[frame], &EncodeOptions::none()).unwrap();
-	check_case("frames/plain_mixed.bin", &bytes);
+	let bytes = encode_result_sets(&[result_set], &EncodeOptions::none()).unwrap();
+	check_case("results/plain_mixed.bin", &bytes);
 }
 
 #[test]

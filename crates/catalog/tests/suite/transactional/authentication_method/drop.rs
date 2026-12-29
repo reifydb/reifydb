@@ -18,16 +18,16 @@ fn a_method_in_use_cannot_be_dropped_until_its_credentials_are_gone() {
 	assert!(committed(&t, "password").is_some());
 
 	t.admin("DROP AUTHENTICATION FOR alice { method: password }");
-	let frames = t.admin("DROP AUTHENTICATION METHOD password");
-	assert!(frames[0].to_string().contains("dropped"), "{}", frames[0]);
+	let result_sets = t.admin("DROP AUTHENTICATION METHOD password");
+	assert!(result_sets[0].to_string().contains("dropped"), "{}", result_sets[0]);
 	assert!(committed(&t, "password").is_none());
 }
 
 #[test]
 fn drop_if_exists_on_a_missing_method_reports_not_dropped() {
 	let t = TestEngine::new();
-	let frames = t.admin("DROP AUTHENTICATION METHOD IF EXISTS github");
-	let row = frames[0].to_string();
+	let result_sets = t.admin("DROP AUTHENTICATION METHOD IF EXISTS github");
+	let row = result_sets[0].to_string();
 	assert!(row.contains("github") && row.contains("false"), "{row}");
 }
 

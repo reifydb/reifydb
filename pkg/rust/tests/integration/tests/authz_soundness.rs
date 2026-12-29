@@ -15,9 +15,9 @@ fn memory_db() -> TestDb {
 }
 
 fn id_of(db: &TestDb, name: &str) -> IdentityId {
-	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }} map {{ id: id }}"));
-	let frame = frames.first().expect("identity frame");
-	match frame.rows[0].value(frame.layout.user_columns().next().expect("id column").slot) {
+	let result_sets = db.query(&format!("from system::identities filter {{ name == '{name}' }} map {{ id: id }}"));
+	let result_set = result_sets.first().expect("identity result set");
+	match result_set.rows[0].value(result_set.layout.user_columns().next().expect("id column").slot) {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected id value: {other:?}"),
 	}
@@ -25,35 +25,35 @@ fn id_of(db: &TestDb, name: &str) -> IdentityId {
 
 fn query_as(db: &TestDb, who: IdentityId, rql: &str) -> String {
 	match db.query_as(who, rql, Params::None) {
-		Ok(frames) => frames.iter().map(|frame| frame.to_string()).collect(),
+		Ok(result_sets) => result_sets.iter().map(|result_set| result_set.to_string()).collect(),
 		Err(error) => format!("ERR {} {}", error.0.code, error.0.message),
 	}
 }
 
 fn command_as(db: &TestDb, who: IdentityId, rql: &str) -> String {
 	match db.command_as(who, rql, Params::None) {
-		Ok(frames) => frames.iter().map(|frame| frame.to_string()).collect(),
+		Ok(result_sets) => result_sets.iter().map(|result_set| result_set.to_string()).collect(),
 		Err(error) => format!("ERR {} {}", error.0.code, error.0.message),
 	}
 }
 
 fn admin_as(db: &TestDb, who: IdentityId, rql: &str) -> String {
 	match db.admin_as(who, rql, Params::None) {
-		Ok(frames) => frames.iter().map(|frame| frame.to_string()).collect(),
+		Ok(result_sets) => result_sets.iter().map(|result_set| result_set.to_string()).collect(),
 		Err(error) => format!("ERR {} {}", error.0.code, error.0.message),
 	}
 }
 
 fn root_admin(db: &TestDb, rql: &str) -> String {
 	match db.try_admin(rql) {
-		Ok(frames) => frames.iter().map(|frame| frame.to_string()).collect(),
+		Ok(result_sets) => result_sets.iter().map(|result_set| result_set.to_string()).collect(),
 		Err(error) => format!("ERR {} {}", error.0.code, error.0.message),
 	}
 }
 
 fn count_as(db: &TestDb, who: IdentityId, rql: &str) -> Result<usize, String> {
 	match db.query_as(who, rql, Params::None) {
-		Ok(frames) => Ok(frames.iter().map(|frame| frame.rows.len()).sum()),
+		Ok(result_sets) => Ok(result_sets.iter().map(|result_set| result_set.rows.len()).sum()),
 		Err(error) => Err(format!("{} {}", error.0.code, error.0.message)),
 	}
 }

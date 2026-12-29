@@ -66,13 +66,13 @@ fn set_price(db: &TestDb, table: &str, k: &str, v: i64) {
 
 fn cost_rows(db: &TestDb) -> Vec<(i32, Option<i64>)> {
 	let mut rows = Vec::new();
-	for frame in db.query("FROM app::cost") {
-		let ids = typed_columns(&frame.layout, &frame.rows)
+	for result_set in db.query("FROM app::cost") {
+		let ids = typed_columns(&result_set.layout, &result_set.rows)
 			.into_iter()
 			.find(|(column, _, _)| column == "id")
 			.map(|(_, _, values)| values)
 			.expect("cost must expose id");
-		let usds = typed_columns(&frame.layout, &frame.rows)
+		let usds = typed_columns(&result_set.layout, &result_set.rows)
 			.into_iter()
 			.find(|(column, _, _)| column == "usd")
 			.map(|(_, _, values)| values)
@@ -97,9 +97,9 @@ fn cost_rows(db: &TestDb) -> Vec<(i32, Option<i64>)> {
 }
 
 fn total(db: &TestDb) -> Option<i64> {
-	let frames = db.query("FROM app::total");
-	let frame = frames.first()?;
-	let column = typed_columns(&frame.layout, &frame.rows)
+	let result_sets = db.query("FROM app::total");
+	let result_set = result_sets.first()?;
+	let column = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "total")
 		.map(|(_, _, values)| values)?;

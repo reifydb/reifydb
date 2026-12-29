@@ -16,8 +16,8 @@ fn ids(rql: &str, params: Params) -> Vec<String> {
 	if let Some(e) = r.error {
 		panic!("query failed: {e:?}\nrql: {rql}")
 	}
-	assert_eq!(r.frames.len(), 1, "expected one frame, got {}", r.frames.len());
-	let (_, _, values) = typed_columns(&r.frames[0].layout, &r.frames[0].rows)
+	assert_eq!(r.result_sets.len(), 1, "expected one result set, got {}", r.result_sets.len());
+	let (_, _, values) = typed_columns(&r.result_sets[0].layout, &r.result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "id")
 		.expect("column id");

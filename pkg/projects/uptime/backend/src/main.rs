@@ -168,7 +168,7 @@ fn run_standalone_probe(args: RunArgs, token: String) {
 	let runtime = Builder::new_multi_thread().enable_all().build().expect("failed to build tokio runtime");
 
 	runtime.block_on(async move {
-		let mut client = WsClient::connect(&ws, WireFormat::Frames)
+		let mut client = WsClient::connect(&ws, WireFormat::Results)
 			.await
 			.expect("failed to connect to reifydb ws endpoint");
 		let login = client.login_with_token(&token).await.expect("probe token login failed");

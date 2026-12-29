@@ -247,8 +247,8 @@ pub(crate) struct Scanned {
 
 fn chain_rows(result: &ExecutionResult) -> Vec<ChainRow> {
 	let mut rows = Vec::new();
-	for frame in &result.frames {
-		for row in frame.to_rows() {
+	for result_set in &result.result_sets {
+		for row in result_set.to_rows() {
 			let find = |name: &str| {
 				row.iter().find(|(column, _)| column == name).map(|(_, value)| value.clone())
 			};

@@ -7,8 +7,8 @@
 When implementing tests from this specification:
 1. These tests verify how the client handles multiple statements, empty statements, and statement separators
 2. Test both `command` and `query` operations as they should behave identically for statement parsing
-3. Only statements marked `OUTPUT` produce a frame, in statement order; with no `OUTPUT` marker, only the last statement's frame comes back
-4. Empty statements never produce frames
+3. Only statements marked `OUTPUT` produce a result set, in statement order; with no `OUTPUT` marker, only the last statement's result set comes back
+4. Empty statements never produce result sets
 
 ## Test Specification
 ```yaml
@@ -26,7 +26,7 @@ statement: ""
 params: null
 expected:
   status: success
-  frames: 0
+  results: 0
   output: |
     (empty)
 ```
@@ -38,7 +38,7 @@ statement: ";"
 params: null
 expected:
   status: success
-  frames: 0
+  results: 0
   output: |
     (empty)
 ```
@@ -50,7 +50,7 @@ statement: ";;;;;"
 params: null
 expected:
   status: success
-  frames: 0
+  results: 0
   output: |
     (empty)
 ```
@@ -62,16 +62,16 @@ statement: ";OUTPUT MAP {one: 1} ;;;OUTPUT MAP {two: 2}"
 params: null
 expected:
   status: success
-  frames: 2
+  results: 2
   output: |
-    Frame 1:
+    Result set 1:
     +-------+
     |  one  |
     +-------+
     |   1   |
     +-------+
     
-    Frame 2:
+    Result set 2:
     +-------+
     |  two  |
     +-------+
@@ -86,7 +86,7 @@ statement: "MAP {result: 1};"
 params: null
 expected:
   status: success
-  frames: 1
+  results: 1
   output: |
     +----------+
     |  result  |
@@ -102,23 +102,23 @@ statement: "OUTPUT MAP {result: 1};OUTPUT MAP {result: 2};OUTPUT MAP {result: 3}
 params: null
 expected:
   status: success
-  frames: 3
+  results: 3
   output: |
-    Frame 1:
+    Result set 1:
     +----------+
     |  result  |
     +----------+
     |     1    |
     +----------+
     
-    Frame 2:
+    Result set 2:
     +----------+
     |  result  |
     +----------+
     |     2    |
     +----------+
     
-    Frame 3:
+    Result set 3:
     +----------+
     |  result  |
     +----------+
@@ -133,23 +133,23 @@ statement: "OUTPUT MAP {result: 1};OUTPUT MAP { a: 2, b: 3 };OUTPUT MAP {result:
 params: null
 expected:
   status: success
-  frames: 3
+  results: 3
   output: |
-    Frame 1:
+    Result set 1:
     +----------+
     |  result  |
     +----------+
     |     1    |
     +----------+
     
-    Frame 2:
+    Result set 2:
     +------+------+
     |  a   |  b   |
     +------+------+
     |  2   |  3   |
     +------+------+
     
-    Frame 3:
+    Result set 3:
     +----------+
     |  result  |
     +----------+
@@ -164,7 +164,7 @@ statement: "MAP {x: 1}"
 params: null
 expected:
   status: success
-  frames: 1
+  results: 1
   output: |
     +------+
     |  x   |
@@ -180,16 +180,16 @@ statement: "OUTPUT MAP {x: 1};OUTPUT MAP {y: 2}"
 params: null
 expected:
   status: success
-  frames: 2
+  results: 2
   output: |
-    Frame 1:
+    Result set 1:
     +------+
     |  x   |
     +------+
     |  1   |
     +------+
     
-    Frame 2:
+    Result set 2:
     +------+
     |  y   |
     +------+
@@ -204,16 +204,16 @@ statement: "  OUTPUT MAP {result: 1}  ;  OUTPUT MAP {result: 2}  "
 params: null
 expected:
   status: success
-  frames: 2
+  results: 2
   output: |
-    Frame 1:
+    Result set 1:
     +----------+
     |  result  |
     +----------+
     |     1    |
     +----------+
     
-    Frame 2:
+    Result set 2:
     +----------+
     |  result  |
     +----------+
@@ -232,7 +232,7 @@ statement: ""
 params: null
 expected:
   status: success
-  frames: 0
+  results: 0
   output: |
     (empty)
 ```
@@ -244,7 +244,7 @@ statement: ";"
 params: null
 expected:
   status: success
-  frames: 0
+  results: 0
   output: |
     (empty)
 ```
@@ -256,7 +256,7 @@ statement: ";;;;;"
 params: null
 expected:
   status: success
-  frames: 0
+  results: 0
   output: |
     (empty)
 ```
@@ -268,16 +268,16 @@ statement: ";OUTPUT MAP {one: 1} ;;;OUTPUT MAP {two: 2}"
 params: null
 expected:
   status: success
-  frames: 2
+  results: 2
   output: |
-    Frame 1:
+    Result set 1:
     +-------+
     |  one  |
     +-------+
     |   1   |
     +-------+
     
-    Frame 2:
+    Result set 2:
     +-------+
     |  two  |
     +-------+
@@ -292,7 +292,7 @@ statement: "MAP {result: 1};"
 params: null
 expected:
   status: success
-  frames: 1
+  results: 1
   output: |
     +----------+
     |  result  |
@@ -308,23 +308,23 @@ statement: "OUTPUT MAP {result: 1};OUTPUT MAP {result: 2};OUTPUT MAP {result: 3}
 params: null
 expected:
   status: success
-  frames: 3
+  results: 3
   output: |
-    Frame 1:
+    Result set 1:
     +----------+
     |  result  |
     +----------+
     |     1    |
     +----------+
     
-    Frame 2:
+    Result set 2:
     +----------+
     |  result  |
     +----------+
     |     2    |
     +----------+
     
-    Frame 3:
+    Result set 3:
     +----------+
     |  result  |
     +----------+
@@ -339,23 +339,23 @@ statement: "OUTPUT MAP {result: 1};OUTPUT MAP { a: 2, b: 3 };OUTPUT MAP {result:
 params: null
 expected:
   status: success
-  frames: 3
+  results: 3
   output: |
-    Frame 1:
+    Result set 1:
     +----------+
     |  result  |
     +----------+
     |     1    |
     +----------+
     
-    Frame 2:
+    Result set 2:
     +------+------+
     |  a   |  b   |
     +------+------+
     |  2   |  3   |
     +------+------+
     
-    Frame 3:
+    Result set 3:
     +----------+
     |  result  |
     +----------+
@@ -366,11 +366,11 @@ expected:
 ## Implementation Notes
 
 ### TypeScript
-- The frames array holds one frame per `OUTPUT` statement, in order, or just the last statement's frame when none is marked
-- Empty statements never produce frames
-- Use a `Shape` definition for each frame structure
+- The results array holds one result set per `OUTPUT` statement, in order, or just the last statement's result set when none is marked
+- Empty statements never produce result sets
+- Use a `Shape` definition for each result set structure
 
 ### Rust
-- For snapshot tests, consider how to represent multiple frames
+- For snapshot tests, consider how to represent multiple result sets
 - May need special handling for empty results vs. multiple results
-- Ensure frame ordering is preserved
+- Ensure result set ordering is preserved

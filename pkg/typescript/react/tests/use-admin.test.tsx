@@ -3,7 +3,7 @@
 import {describe, expect, it} from 'vitest';
 import {act, renderHook} from '@testing-library/react';
 import {Shape} from '@reifydb/core';
-import type {FrameResults} from '@reifydb/core';
+import type {TypedResults} from '@reifydb/core';
 import {rql, useAdmin} from '../src';
 import {setup} from './support';
 
@@ -121,7 +121,7 @@ describe('useAdmin', () => {
     it('the resolved value is the tuple typed by the shapes, so admin reads decode like a query', async () => {
         const {client, wrapper} = setup();
         const {result} = renderHook(() => useAdmin(namespaces), {wrapper});
-        let promise!: Promise<FrameResults<typeof namespaces.shape>>;
+        let promise!: Promise<TypedResults<typeof namespaces.shape>>;
         act(() => {
             promise = result.current.run(null);
         });

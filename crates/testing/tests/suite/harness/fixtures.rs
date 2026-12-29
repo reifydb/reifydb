@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_testing::{
-	assert::FrameAssert,
+	assert::ResultSetAssert,
 	db::TestDb,
 	fixture::{identity::identity, table, view},
 	prelude::*,

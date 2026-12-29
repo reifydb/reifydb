@@ -10,7 +10,7 @@ use std::{
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_client::{GrpcClient, WireFormat};
 #[cfg(not(reifydb_single_threaded))]
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_runtime::sync::mutex::Mutex;
 #[cfg(not(reifydb_single_threaded))]
@@ -70,7 +70,7 @@ impl RemoteRegistry {
 		rql: &str,
 		params: Params,
 		token: Option<&str>,
-	) -> Result<Vec<Frame>, ValueError> {
+	) -> Result<Vec<ResultSet>, ValueError> {
 		let params = sent_params(params);
 		let query = RemoteQuery {
 			address,
@@ -81,19 +81,24 @@ impl RemoteRegistry {
 		let client = self.get_or_connect(address, token)?;
 		let params = query.params.clone();
 		match self.run_query(&client, rql, params) {
-			Ok(frames) => Ok(frames),
+			Ok(result_sets) => Ok(result_sets),
 			Err(error) if is_transport_error(&error) => self.retry_query(query),
 			Err(error) => Err(error),
 		}
 	}
 
-	fn retry_query(&self, query: RemoteQuery<'_>) -> Result<Vec<Frame>, ValueError> {
+	fn retry_query(&self, query: RemoteQuery<'_>) -> Result<Vec<ResultSet>, ValueError> {
 		self.evict(query.address, query.token);
 		let client = self.get_or_connect(query.address, query.token)?;
 		self.run_query(&client, query.rql, query.params)
 	}
 
-	fn run_query(&self, client: &GrpcClient, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
+	fn run_query(
+		&self,
+		client: &GrpcClient,
+		rql: &str,
+		params: Option<Params>,
+	) -> Result<Vec<ResultSet>, ValueError> {
 		let handle = self.handle()?;
 		let answer = spawn_query(handle, client, rql, params);
 		receive(answer, "remote query channel closed")
@@ -151,7 +156,7 @@ fn spawn_query(
 	client: &GrpcClient,
 	rql: &str,
 	params: Option<Params>,
-) -> Receiver<Result<Vec<Frame>, ValueError>> {
+) -> Receiver<Result<Vec<ResultSet>, ValueError>> {
 	let client = client.clone();
 	let rql = rql.to_string();
 	let (tx, rx) = mpsc::sync_channel(1);

@@ -4,7 +4,7 @@
 use std::{collections::HashMap, iter::once, mem, sync::Arc};
 
 use reifydb_codec::{
-	frame::enum_names::name_enums,
+	result_set::enum_names::name_enums,
 	row::{
 		layout::{RowLayout, rows_layout},
 		view::{Row, RowSlot},

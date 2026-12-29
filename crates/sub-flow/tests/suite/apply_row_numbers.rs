@@ -130,10 +130,10 @@ fn a_guest_apply_is_handed_the_row_numbers_of_its_input() {
 	db.command("INSERT app::t [{ id: 10 }, { id: 20 }]");
 	db.await_row_count_advancing("FROM app::v", 2, TIMEOUT);
 
-	let frames = db.query_as_root("FROM app::v | sort { id:ASC }", ()).expect("query view");
-	let seen: Vec<(i32, i64)> = frames
+	let result_sets = db.query_as_root("FROM app::v | sort { id:ASC }", ()).expect("query view");
+	let seen: Vec<(i32, i64)> = result_sets
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| (row.get::<i32>("id").unwrap().unwrap(), row.get::<i64>("seen").unwrap().unwrap()))
 		.collect();
 	assert_eq!(seen, vec![(10, 1), (20, 2)], "the guest must be handed each input row's own #rownum");

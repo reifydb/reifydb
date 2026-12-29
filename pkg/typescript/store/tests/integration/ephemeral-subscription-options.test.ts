@@ -10,7 +10,7 @@ import {createTable, readSpec, rowsOf, tableName, waitForReady, waitForRows} fro
 const ns = namespace('sub_opt');
 const optional = Shape.object({id: Shape.int32(), value: Shape.option(Shape.int32())});
 
-describe.each(['frames', 'rbcf'] as const)('subscription option shapes (%s)', format => {
+describe.each(['results', 'rbcf'] as const)('subscription option shapes (%s)', format => {
     let client: WsClient;
     let store: Store;
 

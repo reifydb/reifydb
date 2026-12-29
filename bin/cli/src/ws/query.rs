@@ -3,10 +3,10 @@
 
 use std::error::Error;
 
-use reifydb_client::{Frame, WireFormat, WsClient};
+use reifydb_client::{ResultSet, WireFormat, WsClient};
 
 pub async fn execute_query(host: &str, port: u16, token: Option<String>, rql: &str) -> Result<(), Box<dyn Error>> {
-	let mut client = WsClient::connect(&format!("ws://{}:{}", host, port), WireFormat::Frames)
+	let mut client = WsClient::connect(&format!("ws://{}:{}", host, port), WireFormat::Results)
 		.await
 		.map_err(|e| format!("Failed to connect to WebSocket server: {}", e))?;
 
@@ -27,16 +27,16 @@ pub async fn execute_query(host: &str, port: u16, token: Option<String>, rql: &s
 	Ok(())
 }
 
-fn print_query_result(frames: &[Frame]) {
-	if frames.is_empty() {
+fn print_query_result(result_sets: &[ResultSet]) {
+	if result_sets.is_empty() {
 		println!("(no results)");
 		return;
 	}
 
-	for (i, frame) in frames.iter().enumerate() {
-		if frames.len() > 1 {
-			println!("--- Frame {} ---", i + 1);
+	for (i, result_set) in result_sets.iter().enumerate() {
+		if result_sets.len() > 1 {
+			println!("--- Result set {} ---", i + 1);
 		}
-		println!("{}", frame);
+		println!("{}", result_set);
 	}
 }

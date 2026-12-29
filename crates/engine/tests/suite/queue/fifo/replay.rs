@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::Frame,
+	result_set::ResultSet,
 	row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow},
 };
 use reifydb_core::interface::store::{SingleVersionGet, SingleVersionRange};
@@ -112,11 +112,15 @@ fn attempts(t: &TestEngine, queue: QueueId) -> Vec<(QueueAttemptKey, QueueAttemp
 }
 
 fn claim_one(t: &TestEngine, worker: &str) -> String {
-	let frames = t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", 1, duration::seconds(30))"#));
-	let frame = frames.first().expect("claim must return a frame");
-	assert_eq!(frame.row_count(), 1, "expected exactly one claimed item");
-	match typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == "token").unwrap().2
-		[0]
+	let result_sets =
+		t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", 1, duration::seconds(30))"#));
+	let result_set = result_sets.first().expect("claim must return a result set");
+	assert_eq!(result_set.row_count(), 1, "expected exactly one claimed item");
+	match typed_columns(&result_set.layout, &result_set.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == "token")
+		.unwrap()
+		.2[0]
 	.clone()
 	{
 		Value::Utf8(t) => t,
@@ -124,8 +128,8 @@ fn claim_one(t: &TestEngine, worker: &str) -> String {
 	}
 }
 
-fn status_of(frames: &[Frame]) -> String {
-	match typed_columns(&frames[0].layout, &frames[0].rows)
+fn status_of(result_sets: &[ResultSet]) -> String {
+	match typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "status")
 		.unwrap()
@@ -149,12 +153,12 @@ fn claimable(t: &TestEngine) -> usize {
 	TestEngine::row_count(&t.command(r#"CALL queue::claim("probe", "test::jobs", 10, duration::seconds(30))"#))
 }
 
-fn replay(t: &TestEngine, item: u64) -> Vec<Frame> {
+fn replay(t: &TestEngine, item: u64) -> Vec<ResultSet> {
 	t.command(&format!(r#"CALL queue::replay("test::jobs", {item})"#))
 }
 
-fn utf8_of(frames: &[Frame], column: &str) -> String {
-	match typed_columns(&frames[0].layout, &frames[0].rows)
+fn utf8_of(result_sets: &[ResultSet], column: &str) -> String {
+	match typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(name, _, _)| name == column)
 		.unwrap()
@@ -203,11 +207,11 @@ fn test_replay_reports_what_it_did() {
 	kill(&t);
 	let item = states(&t, queue)[0].0.row;
 
-	let frames = replay(&t, item.0);
+	let result_sets = replay(&t, item.0);
 
-	assert_eq!(utf8_of(&frames, "queue"), "test::jobs");
-	assert_eq!(utf8_of(&frames, "state"), "ready");
-	match typed_columns(&frames[0].layout, &frames[0].rows)
+	assert_eq!(utf8_of(&result_sets, "queue"), "test::jobs");
+	assert_eq!(utf8_of(&result_sets, "state"), "ready");
+	match typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "item")
 		.unwrap()
@@ -389,8 +393,8 @@ fn test_replay_finds_an_item_in_any_partition() {
 	let token = t
 		.command(r#"CALL queue::claim("w1", "test::jobs", 16, duration::seconds(30))"#)
 		.first()
-		.map(|frame| {
-			let index = row_values(&frame.layout, &frame.rows, SystemColumn::RowNumbers.name())
+		.map(|result_set| {
+			let index = row_values(&result_set.layout, &result_set.rows, SystemColumn::RowNumbers.name())
 				.into_iter()
 				.map(|value| match value {
 					Value::Uint64(rownum) => RowNumber(rownum),
@@ -398,7 +402,7 @@ fn test_replay_finds_an_item_in_any_partition() {
 				})
 				.position(|row| row == item)
 				.expect("every inserted item must be claimable");
-			match typed_columns(&frame.layout, &frame.rows)
+			match typed_columns(&result_set.layout, &result_set.rows)
 				.into_iter()
 				.find(|(column, _, _)| column == "token")
 				.unwrap()

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_rql_evaluate::{
 	expression::udf_extract::ExtractedUdf,
 	stack::{SymbolTable, Variable, strip_dollar_prefix},
@@ -21,7 +21,7 @@ use crate::vm::{
 
 pub(crate) struct UdfRun {
 	vm: Vm,
-	emitted: Vec<Frame>,
+	emitted: Vec<ResultSet>,
 }
 
 impl UdfRun {

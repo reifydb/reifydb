@@ -22,12 +22,12 @@ export async function seedTile(db: TestDb, tx: number, ty: number): Promise<void
 export async function colorAt(db: TestDb, x: number, y: number): Promise<number | undefined> {
   const tx = Math.floor(x / 64)
   const ty = Math.floor(y / 64)
-  const frames = (await db.queryRoot(
+  const results = (await db.queryRoot(
     `from canvas::tile filter { tile == ${ty * 128 + tx} } map { tile, pixels }`,
     {},
     [],
   )) as unknown as Array<Array<{ pixels: unknown }>>
-  const row = frames[0]?.[0]
+  const row = results[0]?.[0]
   if (row === undefined) return undefined
   return (await decodeTile(bytes(row.pixels)))[(y % 64) * 64 + (x % 64)]
 }

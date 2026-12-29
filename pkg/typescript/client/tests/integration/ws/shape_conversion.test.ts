@@ -17,7 +17,7 @@ const versionShape = Shape.object({
 type VersionRow = InferShape<typeof versionShape>;
 
 describe.each([
-    {format: "frames"},
+    {format: "results"},
     {format: "rbcf"},
 ] as const)('Shape Type Conversion [$format]', ({format}) => {
     let wsClient: WsClient;
@@ -60,11 +60,11 @@ describe.each([
 
             expect(result).toBeDefined();
             expect(result).toHaveLength(1);
-            const frames = result[0];
-            expect(frames).toBeDefined();
-            expect(frames!.length).toBeGreaterThan(0);
+            const results = result[0];
+            expect(results).toBeDefined();
+            expect(results!.length).toBeGreaterThan(0);
             
-            const row = frames![0] as VersionRow;  // Type assertion shows the expected type
+            const row = results![0] as VersionRow;  // Type assertion shows the expected type
                 
                 // Check that values are primitives, not Value objects
                 expect(typeof row.name).toBe('string');
@@ -189,13 +189,13 @@ describe.each([
             expect(result).toBeDefined();
             expect(result).toHaveLength(1);
             // @ts-ignore
-            const frames = result[0];
-            expect(frames).toBeDefined();
+            const results = result[0];
+            expect(results).toBeDefined();
             // @ts-ignore
-            expect(frames!.length).toBeGreaterThan(0);
+            expect(results!.length).toBeGreaterThan(0);
             
             // @ts-ignore
-            const row = frames![0];
+            const row = results![0];
             
             // Without shape, should get Value objects
             expect(row.name).toBeInstanceOf(Utf8Value);

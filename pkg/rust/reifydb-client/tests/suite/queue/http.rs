@@ -60,10 +60,10 @@ fn parked_http_claim_is_released_by_a_concurrent_insert() {
 		tokio::time::sleep(Duration::from_milliseconds_const(200).to_std()).await;
 		inserter.command("INSERT app::jobs [{ id: 1 }]", None).await.unwrap();
 
-		let frames = parked.await.unwrap().unwrap();
+		let result_sets = parked.await.unwrap().unwrap();
 		let elapsed = started.elapsed();
 
-		assert_eq!(row_count(&frames), 1, "the parked claim must receive the inserted item");
+		assert_eq!(row_count(&result_sets), 1, "the parked claim must receive the inserted item");
 		assert!(
 			elapsed < Duration::from_seconds_const(3).to_std(),
 			"the claim must return on the wake, not the budget: {elapsed:?}"
@@ -77,10 +77,10 @@ fn an_http_claim_that_times_out_returns_zero_rows_with_a_success_status() {
 	// into an error (or a 504) would make every idle worker log a failure once a second.
 	run(|client, _| async move {
 		let started = Clock::Real.instant();
-		let frames = client.queue_claim(claim("w1", Some("1s"))).await.unwrap();
+		let result_sets = client.queue_claim(claim("w1", Some("1s"))).await.unwrap();
 		let elapsed = started.elapsed();
 
-		assert_eq!(row_count(&frames), 0);
+		assert_eq!(row_count(&result_sets), 0);
 		assert!(
 			elapsed >= Duration::from_seconds_const(1).to_std(),
 			"the claim must wait out its budget: {elapsed:?}"
@@ -94,9 +94,9 @@ fn an_http_claim_without_wait_for_does_not_park() {
 	// sends, and parking it would stall callers that never asked to wait.
 	run(|client, _| async move {
 		let started = Clock::Real.instant();
-		let frames = client.queue_claim(claim("w1", None)).await.unwrap();
+		let result_sets = client.queue_claim(claim("w1", None)).await.unwrap();
 
-		assert_eq!(row_count(&frames), 0);
+		assert_eq!(row_count(&result_sets), 0);
 		assert!(
 			started.elapsed() < Duration::from_milliseconds_const(500).to_std(),
 			"an absent wait_for must return at once"

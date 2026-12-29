@@ -48,8 +48,8 @@ impl testscript::runner::Runner for WsRunner {
 				println!("admin: {rql}");
 
 				let result = self.runtime.block_on(admin_client.admin(&rql, None))?;
-				for frame in result {
-					writeln!(output, "{}", frame).unwrap();
+				for result_set in result {
+					writeln!(output, "{}", result_set).unwrap();
 				}
 			}
 
@@ -59,8 +59,8 @@ impl testscript::runner::Runner for WsRunner {
 				println!("command: {rql}");
 
 				let result = self.runtime.block_on(client.command(&rql, None))?;
-				for frame in result {
-					writeln!(output, "{}", frame).unwrap();
+				for result_set in result {
+					writeln!(output, "{}", result_set).unwrap();
 				}
 			}
 
@@ -70,8 +70,8 @@ impl testscript::runner::Runner for WsRunner {
 				println!("query: {rql}");
 
 				let result = self.runtime.block_on(client.query(&rql, None))?;
-				for frame in result {
-					writeln!(output, "{}", frame).unwrap();
+				for result_set in result {
+					writeln!(output, "{}", result_set).unwrap();
 				}
 			}
 			"await" => {
@@ -105,13 +105,13 @@ impl testscript::runner::Runner for WsRunner {
 
 		let mut client = self
 			.runtime
-			.block_on(WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames))?;
+			.block_on(WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results))?;
 		self.runtime.block_on(client.authenticate("mysecrettoken"))?;
 		self.client = Some(client);
 
 		let mut admin_client = self
 			.runtime
-			.block_on(WsClient::connect(&format!("ws://[::1]:{}", admin_port), WireFormat::Frames))?;
+			.block_on(WsClient::connect(&format!("ws://[::1]:{}", admin_port), WireFormat::Results))?;
 		self.runtime.block_on(admin_client.authenticate("mysecrettoken"))?;
 		self.admin_client = Some(admin_client);
 

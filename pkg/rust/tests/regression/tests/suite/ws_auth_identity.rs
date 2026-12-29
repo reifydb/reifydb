@@ -39,7 +39,7 @@ fn failed_auth_must_not_ephemeral_subscribe_as_root() {
 	let port = instance.sub_server_ws().unwrap().port().unwrap();
 
 	let rows = runtime.block_on(async move {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 
 		let auth = client.authenticate("badtoken").await;
 		assert!(auth.is_err(), "a bad token must fail authentication, got: {:?}", auth);
@@ -55,7 +55,7 @@ fn failed_auth_must_not_ephemeral_subscribe_as_root() {
 		};
 
 		match timeout(Duration::from_seconds_const(3).to_std(), subs[0].ephemeral_recv()).await {
-			Ok(Some(payload)) => payload.changes.iter().map(|c| c.frame.rows().count()).sum::<usize>(),
+			Ok(Some(payload)) => payload.changes.iter().map(|c| c.result_set.rows().count()).sum::<usize>(),
 			Ok(None) => 0,
 			Err(_) => 0,
 		}

@@ -13,7 +13,7 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, Frame, Value, WithSubsystem, server,
+	Database, ResultSet, Value, WithSubsystem, server,
 	value::{
 		error::ValueError,
 		value::{duration::Duration, into::IntoValue, uuid::Uuid7},
@@ -60,7 +60,7 @@ fn standalone_probe_runs_the_full_cycle_over_the_wire_with_only_a_token() {
 		.query_as_root("from system::identities filter { name == 'alice' } map { id }", Params::None)
 		.unwrap()
 		.first()
-		.and_then(|f| frame_column(&f, "id").expect("the column reads").map(|c| c.get_value(0)))
+		.and_then(|f| result_set_column(&f, "id").expect("the column reads").map(|c| c.get_value(0)))
 	{
 		Some(Value::IdentityId(id)) => id,
 		other => panic!("unexpected alice id: {other:?}"),
@@ -110,7 +110,7 @@ fn standalone_probe_runs_the_full_cycle_over_the_wire_with_only_a_token() {
 	let ws_port = server.sub_server_ws().unwrap().port().unwrap();
 
 	runtime.block_on(async move {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{ws_port}"), WireFormat::Frames)
+		let mut client = WsClient::connect(&format!("ws://[::1]:{ws_port}"), WireFormat::Results)
 			.await
 			.expect("connect ws");
 
@@ -119,13 +119,15 @@ fn standalone_probe_runs_the_full_cycle_over_the_wire_with_only_a_token() {
 		assert!(!login.identity.is_empty(), "login must yield an identity");
 
 		// The probe resolves its own id + name from the authenticated session.
-		let self_frames =
+		let self_result_sets =
 			client.query("map { id: $identity.id, name: $identity.name }", None).await.expect("self query");
-		let self_frame = self_frames.first().expect("self frame");
-		let name =
-			frame_column(&self_frame, "name").expect("the column reads").expect("name column").get_value(0);
+		let self_result_set = self_result_sets.first().expect("self result set");
+		let name = result_set_column(&self_result_set, "name")
+			.expect("the column reads")
+			.expect("name column")
+			.get_value(0);
 		assert_eq!(name, Value::Utf8("probe_wire".to_string()), "identity name must come from the token");
-		let probe_id = match frame_column(&self_frame, "id")
+		let probe_id = match result_set_column(&self_result_set, "id")
 			.expect("the column reads")
 			.expect("id column")
 			.get_value(0)
@@ -225,14 +227,14 @@ fn standalone_probe_runs_the_full_cycle_over_the_wire_with_only_a_token() {
 	let _ = server.stop();
 }
 
-struct FrameColumn(Vec<Value>);
+struct ResultSetColumn(Vec<Value>);
 
-impl FrameColumn {
+impl ResultSetColumn {
 	fn get_value(&self, index: usize) -> Value {
 		self.0[index].clone()
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
-	Ok(frame.column(name).map(|values| FrameColumn(values.collect())))
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<ResultSetColumn>, ValueError> {
+	Ok(result_set.column(name).map(|values| ResultSetColumn(values.collect())))
 }

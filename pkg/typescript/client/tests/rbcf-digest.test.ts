@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { DigestValue, NONE_VALUE, NoneValue, columnsToRows, type DigestType } from "@reifydb/core";
-import { rbcf, type WireFrame } from "../src/rbcf";
+import { rbcf, type WireResultSet } from "../src/rbcf";
 import { TYPE_CODE } from "../src/rbcf/format";
 import { decodeTypeInfo } from "../src/rbcf/typeinfo";
 import { decodeAnyValue } from "../src/rbcf/encoding/plain";
@@ -20,7 +20,7 @@ const EMPTY_HEX = "0x0103904e0000000000";
 const DURATION_MS_HEX = "0x0112a08d0600000000039a010104011001";
 const DURATION_DAYS_HEX = "0x0112a08d060000000002c202010301";
 
-const RUST_FRAME = [
+const RUST_RESULT = [
     0x52, 0x42, 0x43, 0x46, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x6c, 0x00, 0x00, 0x00,
     0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x5c, 0x00, 0x00, 0x00,
     0x1e, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00,
@@ -37,12 +37,12 @@ const DATA_AT = 61;
 const OFFSETS_AT = 87;
 const EXTRA_AT = 103;
 
-const RUST_FRAME_COLUMNS: WireFrame[] = [
+const RUST_RESULT_COLUMNS: WireResultSet[] = [
     { columns: [{ name: "d", type: { Option: FLOAT64 }, payload: [SAMPLE_HEX, NONE_VALUE, EMPTY_HEX] }] },
 ];
 
 function patched(at: number, bytes: number[]): Uint8Array {
-    const out = new Uint8Array(RUST_FRAME);
+    const out = new Uint8Array(RUST_RESULT);
     out.set(bytes, at);
     return out;
 }
@@ -50,10 +50,10 @@ function patched(at: number, bytes: number[]): Uint8Array {
 describe("RBCF digest column", () => {
     it("decodes the bytes the Rust encoder writes for an option digest column", () => {
         // Decode must read exactly the type code, extra section, offsets and none bitmap that Rust writes.
-        const frames = rbcf.decode(new Uint8Array(RUST_FRAME));
-        expect(frames).toEqual(RUST_FRAME_COLUMNS);
+        const results = rbcf.decode(new Uint8Array(RUST_RESULT));
+        expect(results).toEqual(RUST_RESULT_COLUMNS);
 
-        const rows = columnsToRows(frames[0].columns);
+        const rows = columnsToRows(results[0].columns);
         expect(rows[0].d).toBeInstanceOf(DigestValue);
         expect((rows[0].d as DigestValue).count).toBe(7n);
         expect(rows[0].d.toString()).toBe("digest(n: 7)");
@@ -64,15 +64,15 @@ describe("RBCF digest column", () => {
 
     it("encodes exactly the bytes the Rust encoder writes", () => {
         // The server decodes what the client sends, so the TypeScript encoder must match Rust byte for byte.
-        expect(rbcf.encode(RUST_FRAME_COLUMNS)).toEqual(new Uint8Array(RUST_FRAME));
+        expect(rbcf.encode(RUST_RESULT_COLUMNS)).toEqual(new Uint8Array(RUST_RESULT));
     });
 
     it("round trips a duration digest column with a day part and no nones", () => {
-        const frames: WireFrame[] = [
+        const results: WireResultSet[] = [
             { columns: [{ name: "latency", type: DURATION, payload: [DURATION_MS_HEX, DURATION_DAYS_HEX] }] },
         ];
-        const decoded = rbcf.decode(rbcf.encode(frames));
-        expect(decoded).toEqual(frames);
+        const decoded = rbcf.decode(rbcf.encode(results));
+        expect(decoded).toEqual(results);
         expect(columnsToRows(decoded[0].columns).map((row) => row.latency.toString()))
             .toEqual(["digest(n: 3)", "digest(n: 2)"]);
     });
@@ -106,7 +106,7 @@ describe("RBCF digest column", () => {
 
     it("refuses to encode a present row that is not a digest of the column type", () => {
         // An empty or mismatched present row would otherwise be written as a none or a wrong digest.
-        const column = (payload: string[]): WireFrame[] => [{ columns: [{ name: "d", type: FLOAT64, payload }] }];
+        const column = (payload: string[]): WireResultSet[] => [{ columns: [{ name: "d", type: FLOAT64, payload }] }];
         expect(() => rbcf.encode(column([""]))).toThrow("as Digest(Float64, 0.01)");
         expect(() => rbcf.encode(column([DURATION_MS_HEX]))).toThrow("but the type is Digest(Float64, 0.01)");
         expect(() => rbcf.encode(column(["0x01"]))).toThrow("digest encoding ends early");

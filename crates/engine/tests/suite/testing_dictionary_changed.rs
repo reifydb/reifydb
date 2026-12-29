@@ -15,8 +15,8 @@ fn run_only_test(t: &TestEngine, body: &str) -> (String, String) {
 	t.admin(&format!("CREATE TEST s::only {{ {body} }}"));
 	let result = t.inner().admin_as(TestEngine::identity(), "RUN TESTS s", Params::None);
 	assert!(result.error.is_none(), "RUN TESTS itself must not fail, got: {:?}", result.error);
-	let rows: Vec<_> = result.frames[0].rows().collect();
-	assert_eq!(rows.len(), 1, "exactly the one test must run, got: {}", result.frames[0]);
+	let rows: Vec<_> = result.result_sets[0].rows().collect();
+	assert_eq!(rows.len(), 1, "exactly the one test must run, got: {}", result.result_sets[0]);
 	(rows[0].get::<String>("outcome").unwrap().unwrap(), rows[0].get::<String>("message").unwrap().unwrap())
 }
 

@@ -9,7 +9,7 @@ fn first_value(t: &TestEngine, rql: &str) -> String {
 	if let Some(err) = result.error {
 		return format!("error {}", err.diagnostic().code);
 	}
-	let (_, _, values) = typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+	let (_, _, values) = typed_columns(&result.result_sets[0].layout, &result.result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "v")
 		.unwrap_or_else(|| panic!("no v in {rql}"));

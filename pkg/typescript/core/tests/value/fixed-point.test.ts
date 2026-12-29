@@ -4,9 +4,9 @@ import {describe, expect, it} from 'vitest';
 import {
     DecimalValue, NoneValue, Option, Type, decimalType, decode, fixedPointTypeName, typeFromWire, typeToWire,
 } from '../../src';
-import {ShapeMismatch, checkFrame} from '../../src/shape/check';
+import {ShapeMismatch, checkResult} from '../../src/shape/check';
 import {Shape} from '../../src/shape/builder';
-import {Frame} from '../../src/types';
+import {ResultSet} from '../../src/types';
 
 describe('fixed-point types', () => {
     it('default to the bare parameters the server assumes when a descriptor omits them', () => {
@@ -73,11 +73,11 @@ describe('fixed-point columns in core', () => {
 
     it('match a decimal shape whatever the column precision', () => {
         // The shape names the value class, so a parameterized column must still satisfy it.
-        const frame: Frame = {columns: [{name: 'd', type: decimalType(38, 9), payload: ['1.000000000']}]};
-        expect(() => checkFrame(frame.columns, Shape.object({d: Shape.decimal()}))).not.toThrow();
-        expect(() => checkFrame(frame.columns, Shape.object({d: Shape.decimalValue()}))).not.toThrow();
-        expect(() => checkFrame(frame.columns, Shape.object({d: Shape.int32()})))
+        const result: ResultSet = {columns: [{name: 'd', type: decimalType(38, 9), payload: ['1.000000000']}]};
+        expect(() => checkResult(result.columns, Shape.object({d: Shape.decimal()}))).not.toThrow();
+        expect(() => checkResult(result.columns, Shape.object({d: Shape.decimalValue()}))).not.toThrow();
+        expect(() => checkResult(result.columns, Shape.object({d: Shape.int32()})))
             .toThrow('column "d": expected Int32, got Decimal(38, 9)');
-        expect(() => checkFrame(frame.columns, Shape.object({d: Shape.int32()}))).toThrow(ShapeMismatch);
+        expect(() => checkResult(result.columns, Shape.object({d: Shape.int32()}))).toThrow(ShapeMismatch);
     });
 });

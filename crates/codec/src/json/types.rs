@@ -8,7 +8,7 @@ use crate::json::wire_type::WireColumnType;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ResponseFrame {
+pub struct ResponseResultSet {
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub op: Option<u8>,
 	pub columns: Vec<ResponseColumn>,

@@ -20,7 +20,7 @@ fn engine(partitioned: bool) -> TestEngine {
 
 fn error(t: &TestEngine, rql: &str) -> Box<Diagnostic> {
 	let r = t.inner().admin_as(TestEngine::identity(), rql, Params::None);
-	r.error.unwrap_or_else(|| panic!("{rql} must be an error, got {:?}", r.frames)).0
+	r.error.unwrap_or_else(|| panic!("{rql} must be an error, got {:?}", r.result_sets)).0
 }
 
 fn columns(t: &TestEngine) -> usize {

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Frame, value::params::Params};
+use reifydb::{ResultSet, value::params::Params};
 
 use crate::{error::ApiError, store::ProbeBackend};
 
 impl ProbeBackend {
-	pub async fn query(&self, rql: &str, params: Params) -> Result<Vec<Frame>, ApiError> {
+	pub async fn query(&self, rql: &str, params: Params) -> Result<Vec<ResultSet>, ApiError> {
 		match self {
 			ProbeBackend::Embedded {
 				engine,
@@ -21,7 +21,7 @@ impl ProbeBackend {
 					let r = engine.query_as(identity, &rql, params);
 					match r.error {
 						Some(e) => Err(e),
-						None => Ok(r.frames),
+						None => Ok(r.result_sets),
 					}
 				})
 				.await
@@ -34,7 +34,7 @@ impl ProbeBackend {
 		}
 	}
 
-	pub async fn command(&self, rql: &str, params: Params) -> Result<Vec<Frame>, ApiError> {
+	pub async fn command(&self, rql: &str, params: Params) -> Result<Vec<ResultSet>, ApiError> {
 		match self {
 			ProbeBackend::Embedded {
 				engine,
@@ -48,7 +48,7 @@ impl ProbeBackend {
 					let r = engine.command_as(identity, &rql, params);
 					match r.error {
 						Some(e) => Err(e),
-						None => Ok(r.frames),
+						None => Ok(r.result_sets),
 					}
 				})
 				.await

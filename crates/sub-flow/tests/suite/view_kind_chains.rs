@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::duration::Duration;
 
@@ -14,10 +14,10 @@ fn setup() -> TestDb {
 	db
 }
 
-fn pairs(frames: &[Frame]) -> Vec<(i32, i32)> {
-	let mut pairs: Vec<(i32, i32)> = frames
+fn pairs(result_sets: &[ResultSet]) -> Vec<(i32, i32)> {
+	let mut pairs: Vec<(i32, i32)> = result_sets
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| (row.get::<i32>("id").unwrap().unwrap(), row.get::<i32>("v").unwrap().unwrap()))
 		.collect();
 	pairs.sort();

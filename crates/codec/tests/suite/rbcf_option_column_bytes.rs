@@ -4,12 +4,13 @@
 use std::{fmt::Write as _, sync::Arc};
 
 use reifydb_codec::{
-	frame::{
-		Frame,
-		decode::decode_frames,
-		encode::encode_frames,
-		format::{Encoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE},
+	result_set::{
+		ResultSet,
+		decode::decode_result_sets,
+		encode::encode_result_sets,
+		format::{Encoding, MESSAGE_HEADER_SIZE, RESULT_SET_HEADER_SIZE},
 		options::EncodeOptions,
+		rows::Rows,
 	},
 	row::{layout::RowLayout, view::Row},
 };
@@ -22,7 +23,7 @@ use reifydb_value::value::{
 };
 use smallvec::{SmallVec, smallvec};
 
-const ENCODING_AT: usize = MESSAGE_HEADER_SIZE + FRAME_HEADER_SIZE + 1;
+const ENCODING_AT: usize = MESSAGE_HEADER_SIZE + RESULT_SET_HEADER_SIZE + 1;
 
 const PINS: &[Pin] = &[
 	Pin {
@@ -199,16 +200,16 @@ fn fixtures() -> Vec<(&'static str, EncodeOptions, (FieldType, Vec<Value>))> {
 	]
 }
 
-fn frame((field_type, values): (FieldType, Vec<Value>)) -> Frame {
-	Frame {
+fn result_set((field_type, values): (FieldType, Vec<Value>)) -> ResultSet {
+	ResultSet {
 		layout: Arc::new(RowLayout::overlay([("c".to_string(), field_type)]).unwrap()),
-		rows: values.into_iter().map(|value| Row::new(SmallVec::new(), smallvec![value])).collect(),
+		rows: Rows::new(values.into_iter().map(|value| Row::new(SmallVec::new(), smallvec![value])).collect()),
 		op: None,
 	}
 }
 
-fn columns(frame: &Frame) -> Vec<(String, FieldType, Vec<Value>)> {
-	typed_columns(&frame.layout, &frame.rows)
+fn columns(result_set: &ResultSet) -> Vec<(String, FieldType, Vec<Value>)> {
+	typed_columns(&result_set.layout, &result_set.rows)
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -227,12 +228,12 @@ fn pin(name: &str) -> &'static Pin {
 	PINS.iter().find(|pin| pin.name == name).unwrap_or_else(|| panic!("no pin for fixture {name}"))
 }
 
-fn decode_single(name: &str, bytes: &[u8]) -> Result<Frame, String> {
-	let mut frames = decode_frames(bytes).map_err(|err| format!("{name}: decode failed: {err}"))?;
-	if frames.len() != 1 {
-		return Err(format!("{name}: decoded {} frames, expected exactly one", frames.len()));
+fn decode_single(name: &str, bytes: &[u8]) -> Result<ResultSet, String> {
+	let mut result_sets = decode_result_sets(bytes).map_err(|err| format!("{name}: decode failed: {err}"))?;
+	if result_sets.len() != 1 {
+		return Err(format!("{name}: decoded {} result sets, expected exactly one", result_sets.len()));
 	}
-	Ok(frames.remove(0))
+	Ok(result_sets.remove(0))
 }
 
 fn report(mismatches: Vec<String>) {
@@ -254,7 +255,7 @@ fn option_columns_encode_to_the_pinned_rbcf_bytes() {
 		.into_iter()
 		.flat_map(|(name, options, data)| {
 			let pin = pin(name);
-			let bytes = encode_frames(&[frame(data)], &options).unwrap();
+			let bytes = encode_result_sets(&[result_set(data)], &options).unwrap();
 			let actual = hex(&bytes);
 			[
 				(actual != pin.bytes).then(|| format!("{name} bytes: \"{actual}\"")),
@@ -277,7 +278,7 @@ fn pinned_rbcf_bytes_decode_to_the_fixture() {
 	let mismatches = fixtures()
 		.into_iter()
 		.filter_map(|(name, _, expected)| {
-			let expected = frame(expected);
+			let expected = result_set(expected);
 			match decode_single(name, &unhex(pin(name).bytes)) {
 				Err(err) => Some(err),
 				Ok(decoded) => {
@@ -311,7 +312,7 @@ fn pinned_rbcf_bytes_decode_to_the_fixture() {
 
 #[test]
 fn decoded_option_columns_re_encode_to_the_pinned_bytes() {
-	// Re-encoding a decoded frame must give exactly the pinned bytes, otherwise relays alter frames.
+	// Re-encoding a decoded result set must give exactly the pinned bytes, otherwise relays alter result sets.
 	let mismatches = fixtures()
 		.into_iter()
 		.filter_map(|(name, options, _)| {
@@ -319,7 +320,7 @@ fn decoded_option_columns_re_encode_to_the_pinned_bytes() {
 			match decode_single(name, &unhex(pinned)) {
 				Err(err) => Some(err),
 				Ok(decoded) => {
-					let actual = hex(&encode_frames(&[decoded], &options).unwrap());
+					let actual = hex(&encode_result_sets(&[decoded], &options).unwrap());
 					(actual != pinned).then(|| format!("{name} re-encoded: \"{actual}\""))
 				}
 			}
@@ -332,7 +333,7 @@ fn decoded_option_columns_re_encode_to_the_pinned_bytes() {
 fn nested_option_pins_are_rejected_on_decode() {
 	// Bit 7 of a type byte is free, so the old depth two and three bytes must never decode.
 	for (name, _, bytes) in REJECTED_PINS {
-		let error = decode_single(name, &unhex(bytes)).map(|frame| frame.rows.len()).unwrap_err();
+		let error = decode_single(name, &unhex(bytes)).map(|result_set| result_set.rows.len()).unwrap_err();
 		let expected = format!("unknown type code: {}", unhex(bytes)[28]);
 		assert!(error.contains(&expected), "{error}");
 	}

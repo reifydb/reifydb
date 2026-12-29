@@ -29,6 +29,6 @@ fn an_ephemeral_subscription_over_a_table_delivers_while_flow_is_offline() {
 	db.command("INSERT app::t [{ id: 1 }]");
 	db.await_ephemeral_subscriptions_completion(TIMEOUT);
 
-	let delivered: usize = subscription.drain(usize::MAX).iter().map(|frame| frame.row_count()).sum();
+	let delivered: usize = subscription.drain(usize::MAX).iter().map(|result_set| result_set.row_count()).sum();
 	assert_eq!(delivered, 1, "the one row written after the subscribe must be pushed to the subscriber");
 }

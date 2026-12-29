@@ -16,9 +16,9 @@ fn sort_by_time_over_an_empty_table_returns_no_rows() {
 	// A zero-length system array still covers the batch, so #time must resolve rather than report not-found.
 	let t = empty_table();
 
-	let frames = t.query("FROM test::rows | sort {#time:DESC}");
+	let result_sets = t.query("FROM test::rows | sort {#time:DESC}");
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
 }
 
 #[test]
@@ -26,9 +26,9 @@ fn sort_by_rownum_over_an_empty_table_returns_no_rows() {
 	// rownum takes a different branch than the DateTime columns and must apply the same coverage rule.
 	let t = empty_table();
 
-	let frames = t.query("FROM test::rows | sort {#rownum:DESC}");
+	let result_sets = t.query("FROM test::rows | sort {#rownum:DESC}");
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
 }
 
 #[test]
@@ -36,9 +36,9 @@ fn sort_take_fusion_over_an_empty_table_returns_no_rows() {
 	// Sort-take fusion must return no rows over an empty table, never fail on its system columns.
 	let t = empty_table();
 
-	let frames = t.query("FROM test::rows | sort {#time:DESC, #rownum:DESC} | take 5");
+	let result_sets = t.query("FROM test::rows | sort {#time:DESC, #rownum:DESC} | take 5");
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
 }
 
 #[test]
@@ -46,9 +46,9 @@ fn filter_on_a_system_column_over_an_empty_table_returns_no_rows() {
 	// Expression evaluation resolves system columns through the same path as sort and must not diverge from it.
 	let t = empty_table();
 
-	let frames = t.query("FROM test::rows | filter {#rownum > 0}");
+	let result_sets = t.query("FROM test::rows | filter {#rownum > 0}");
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
 }
 
 #[test]
@@ -57,9 +57,9 @@ fn sort_by_time_still_resolves_when_rows_are_present() {
 	let t = empty_table();
 	t.command("INSERT test::rows [{id: 1, kind: 'a'}, {id: 2, kind: 'b'}, {id: 3, kind: 'c'}]");
 
-	let frames = t.query("FROM test::rows | sort {#time:DESC, #rownum:DESC}");
+	let result_sets = t.query("FROM test::rows | sort {#time:DESC, #rownum:DESC}");
 
-	assert_eq!(TestEngine::row_count(&frames), 3);
+	assert_eq!(TestEngine::row_count(&result_sets), 3);
 }
 
 #[test]

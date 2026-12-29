@@ -93,7 +93,7 @@ fn an_alter_that_changes_fields_moves_to_a_new_id_and_old_rows_still_decode() {
 	let mut query = t.begin_query(IdentityId::system()).unwrap();
 	let old = t.catalog().get_or_load_row_shape(before, &mut Transaction::Query(&mut query)).unwrap().unwrap();
 	assert_eq!(old.field_count(), 1);
-	let out: String = t.query("FROM alt::t").iter().map(|frame| frame.to_string()).collect();
+	let out: String = t.query("FROM alt::t").iter().map(|result_set| result_set.to_string()).collect();
 	assert!(out.contains('1') && out.contains('9'), "both rows must read back: {out}");
 }
 

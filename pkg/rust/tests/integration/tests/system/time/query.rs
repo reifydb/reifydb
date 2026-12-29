@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::value::value::datetime::DateTime;
-use reifydb_codec::{frame::Frame, row::layout::rows_layout};
+use reifydb_codec::{result_set::ResultSet, row::layout::rows_layout};
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{error::ValueError, value::Value};
 
@@ -25,11 +25,13 @@ fn seeded_db() -> TestDb {
 #[test]
 fn a_projected_time_column_carries_the_declared_populator() {
 	let db = seeded_db();
-	let frames = db.query("FROM st::t | MAP { id, #time, at }");
-	let frame = frames.first().expect("no frame");
+	let result_sets = db.query("FROM st::t | MAP { id, #time, at }");
+	let result_set = result_sets.first().expect("no result set");
 
-	let time = frame_column(&frame, "time").expect("the column reads").expect("#time did not project as a column");
-	let at = frame_column(&frame, "at").expect("the column reads").expect("no `at` column");
+	let time = result_set_column(&result_set, "time")
+		.expect("the column reads")
+		.expect("#time did not project as a column");
+	let at = result_set_column(&result_set, "at").expect("the column reads").expect("no `at` column");
 
 	assert_eq!(time.len(), 5);
 	for i in 0..5 {
@@ -40,9 +42,9 @@ fn a_projected_time_column_carries_the_declared_populator() {
 #[test]
 fn time_is_sortable() {
 	let db = seeded_db();
-	let frames = db.query("FROM st::t | SORT { #time: DESC } | MAP { id }");
-	let frame = frames.first().expect("no frame");
-	let id = frame_column(&frame, "id").expect("the column reads").expect("no `id` column");
+	let result_sets = db.query("FROM st::t | SORT { #time: DESC } | MAP { id }");
+	let result_set = result_sets.first().expect("no result set");
+	let id = result_set_column(&result_set, "id").expect("the column reads").expect("no `id` column");
 
 	let ids: Vec<Value> = (0..id.len()).map(|i| id[i].clone()).collect();
 	assert_eq!(
@@ -55,21 +57,21 @@ fn time_is_sortable() {
 #[test]
 fn the_other_system_columns_remain_reachable() {
 	let db = seeded_db();
-	let frames = db.query("FROM st::t | MAP { #rownum, #time }");
-	let frame = frames.first().expect("no frame");
+	let result_sets = db.query("FROM st::t | MAP { #rownum, #time }");
+	let result_set = result_sets.first().expect("no result set");
 
 	for name in ["rownum", "time"] {
-		let col = frame_column(&frame, name)
+		let col = result_set_column(&result_set, name)
 			.expect("the column reads")
 			.unwrap_or_else(|| panic!("{name} missing"));
 		assert_eq!(col.len(), 5, "{name} must carry one entry per row");
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
-	let layout = rows_layout(&frame.layout, &frame.rows)?;
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&result_set.layout, &result_set.rows)?;
 	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
 		return Ok(None);
 	};
-	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
+	Ok(Some(result_set.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

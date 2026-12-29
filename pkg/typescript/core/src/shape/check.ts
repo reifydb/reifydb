@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
-import {Column, Frame} from '../types';
+import {Column, ResultSet} from '../types';
 import {Type, fixedPointKind, isEnumType, isFixedPointType, isOptionType} from '../value';
 import {describeType} from '../value/describe-type';
 import {ShapeNode} from '.';
@@ -14,24 +14,24 @@ export class ShapeMismatch extends Error {
     }
 }
 
-export function checkFrames(frames: Frame[], shapes: readonly ShapeNode[]): void {
+export function checkResults(results: ResultSet[], shapes: readonly ShapeNode[]): void {
     if (shapes.length === 0) {
         return;
     }
-    if (frames.length !== shapes.length) {
-        throw new ShapeMismatch(`expected ${shapes.length} frames for ${shapes.length} shapes, got ${frames.length}`);
+    if (results.length !== shapes.length) {
+        throw new ShapeMismatch(`expected ${shapes.length} result sets for ${shapes.length} shapes, got ${results.length}`);
     }
-    frames.forEach((frame, i) => checkFrame(frame.columns, shapes[i]));
+    results.forEach((result, i) => checkResult(result.columns, shapes[i]));
 }
 
-export function checkFrame(columns: Column[], shape: ShapeNode): void {
+export function checkResult(columns: Column[], shape: ShapeNode): void {
     if (shape.kind !== 'object') {
-        throw new ShapeMismatch(`a frame needs an object shape, got ${shape.kind}`);
+        throw new ShapeMismatch(`a result set needs an object shape, got ${shape.kind}`);
     }
     for (const [name, propertyShape] of Object.entries(shape.properties)) {
         const column = columns.find(c => c.name === name);
         if (!column) {
-            throw new ShapeMismatch(`column "${name}": expected ${describe(propertyShape)}, missing from frame`);
+            throw new ShapeMismatch(`column "${name}": expected ${describe(propertyShape)}, missing from result set`);
         }
         if (!matches(propertyShape, column.type)) {
             throw new ShapeMismatch(`column "${name}": expected ${describe(propertyShape)}, got ${describeType(column.type)}`);

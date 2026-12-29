@@ -64,8 +64,8 @@ fn run(t: &TestEngine, rql: &str) -> Answer {
 		let diagnostic = err.diagnostic();
 		return Answer::Error(diagnostic.code.clone(), diagnostic.message.clone());
 	}
-	let frame = result.frames.last().expect("a frame");
-	let (_, value_type, values) = typed_columns(&frame.layout, &frame.rows)
+	let result_set = result.result_sets.last().expect("a result set");
+	let (_, value_type, values) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "v")
 		.expect("column v");

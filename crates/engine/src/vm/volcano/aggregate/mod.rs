@@ -134,7 +134,7 @@ fn require_all_groups(by_group: Vec<Option<Value>>, groups: &GroupKeyDict) -> Re
 		.enumerate()
 		.map(|(index, value)| {
 			value.ok_or_else(|| {
-				CoreError::FrameError {
+				CoreError::ResultSetError {
 					message: format!(
 						"Group key {:?} missing in aggregate output",
 						groups.key_values(GroupId(index as u32))

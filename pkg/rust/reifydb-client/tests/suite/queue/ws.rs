@@ -71,8 +71,8 @@ fn a_parked_ws_claim_does_not_wedge_the_socket() {
 
 		inserter.command("INSERT app::jobs [{ id: 1 }]", None).await.unwrap();
 
-		let frames = parked.await.unwrap().unwrap();
-		assert_eq!(row_count(&frames), 1, "the parked claim must still receive its item");
+		let result_sets = parked.await.unwrap().unwrap();
+		assert_eq!(row_count(&result_sets), 1, "the parked claim must still receive its item");
 
 		inserter.close().await.unwrap();
 	});
@@ -84,9 +84,9 @@ fn a_ws_claim_that_times_out_returns_zero_rows() {
 	// forever waiting on a reply that the server never sends.
 	run(|client, _| async move {
 		let started = Clock::Real.instant();
-		let frames = client.queue_claim(claim("w1", Some("1s"))).await.unwrap();
+		let result_sets = client.queue_claim(claim("w1", Some("1s"))).await.unwrap();
 
-		assert_eq!(row_count(&frames), 0);
+		assert_eq!(row_count(&result_sets), 0);
 		assert!(
 			started.elapsed() >= Duration::from_seconds_const(1).to_std(),
 			"the claim must wait out its budget"

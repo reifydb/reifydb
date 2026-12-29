@@ -221,12 +221,12 @@ fn a_value_keyed_partition_key_answers_exactly_what_the_plain_filter_answers() {
 fn explain(t: &TestEngine, rql: &str) -> Vec<(String, String)> {
 	let result = t.inner().query_as(TestEngine::identity(), &format!("CALL rql::explain(\"{rql}\")"), Params::None);
 	assert!(result.error.is_none(), "{:?}", result.error);
-	let frame = result.frames.last().expect("a frame");
-	let (_, _, kind) = typed_columns(&frame.layout, &frame.rows)
+	let result_set = result.result_sets.last().expect("a result set");
+	let (_, _, kind) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "kind")
 		.expect("column kind");
-	let (_, _, detail) = typed_columns(&frame.layout, &frame.rows)
+	let (_, _, detail) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "detail")
 		.expect("column detail");
@@ -253,8 +253,8 @@ fn run(t: &TestEngine, rql: &str, params: Params) -> Answer {
 		let diagnostic = err.diagnostic();
 		return Answer::Error(diagnostic.code.clone(), diagnostic.message.clone());
 	}
-	let frame = result.frames.last().expect("a frame");
-	let (_, _, values) = typed_columns(&frame.layout, &frame.rows)
+	let result_set = result.result_sets.last().expect("a result set");
+	let (_, _, values) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "v")
 		.expect("column v");

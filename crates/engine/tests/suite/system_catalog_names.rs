@@ -61,8 +61,8 @@ fn error_code(t: &TestEngine, rql: &str) -> Option<String> {
 }
 
 fn strings(t: &TestEngine, rql: &str, column: &str) -> Vec<String> {
-	let frames = t.query(rql);
-	let (_, _, col) = typed_columns(&frames[0].layout, &frames[0].rows)
+	let result_sets = t.query(rql);
+	let (_, _, col) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(name, _, _)| name == column)
 		.expect("column present");
@@ -80,10 +80,10 @@ fn ids_by_kind(t: &TestEngine, rql: &str) -> BTreeMap<String, BTreeSet<String>> 
 }
 
 fn function_rows(t: &TestEngine, name: &str) -> Vec<BTreeMap<String, Value>> {
-	let frames = t.query(&format!("from system::functions filter {{name == '{name}'}}"));
-	let frame = &frames[0];
+	let result_sets = t.query(&format!("from system::functions filter {{name == '{name}'}}"));
+	let result_set = &result_sets[0];
 	let columns = ["name", "namespace", "kind", "min_args", "max_args", "alias_of"];
-	let typed = typed_columns(&frame.layout, &frame.rows);
+	let typed = typed_columns(&result_set.layout, &result_set.rows);
 	let len = typed.iter().find(|(column, _, _)| column == "name").unwrap().2.len();
 	(0..len).map(|i| {
 		columns.iter()

@@ -40,7 +40,7 @@ impl HttpMethod {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum BindingFormat {
 	Json,
-	Frames,
+	Results,
 	Rbcf,
 }
 
@@ -48,7 +48,7 @@ impl BindingFormat {
 	pub fn as_str(&self) -> &'static str {
 		match self {
 			BindingFormat::Json => "json",
-			BindingFormat::Frames => "frames",
+			BindingFormat::Results => "results",
 			BindingFormat::Rbcf => "rbcf",
 		}
 	}
@@ -56,7 +56,7 @@ impl BindingFormat {
 	pub fn parse(s: &str) -> Option<Self> {
 		match s {
 			"json" => Some(BindingFormat::Json),
-			"frames" => Some(BindingFormat::Frames),
+			"results" => Some(BindingFormat::Results),
 			"rbcf" => Some(BindingFormat::Rbcf),
 			_ => None,
 		}

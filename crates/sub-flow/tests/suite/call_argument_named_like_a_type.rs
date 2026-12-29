@@ -24,7 +24,7 @@ fn a_view_aggregate_over_a_column_named_like_a_type_reads_the_column() {
 	db.command("INSERT app::latency [{ g: 1, duration: 5 }, { g: 1, duration: 7 }]");
 	db.await_exact_row_count("FROM app::total", 1, TIMEOUT);
 
-	let frames = db.query("FROM app::total");
-	let totals: Vec<String> = column_values(&frames[0], "total").iter().map(|v| v.to_string()).collect();
+	let result_sets = db.query("FROM app::total");
+	let totals: Vec<String> = column_values(&result_sets[0], "total").iter().map(|v| v.to_string()).collect();
 	assert_eq!(totals, vec!["12"]);
 }

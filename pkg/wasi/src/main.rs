@@ -21,7 +21,7 @@ use reifydb_catalog::{
 	catalog::Catalog,
 	system::SystemCatalog,
 };
-use reifydb_codec::frame::{encode::encode_frames, options::EncodeOptions};
+use reifydb_codec::result_set::{encode::encode_result_sets, options::EncodeOptions};
 use reifydb_core::{
 	CoreVersion,
 	commit::queue::{CommitQueue, FlowQueuePosition},
@@ -361,10 +361,12 @@ fn main() {
 				};
 				let rql = msg.get("rql").and_then(|v| v.as_str()).unwrap_or("");
 				match b.engine.command_as(IdentityId::root(), rql, Params::None).check() {
-					Ok(result) => match encode_frames(&result.frames, &EncodeOptions::fast()) {
-						Ok(bytes) => respond(&json!({"ok": hex(&bytes)})),
-						Err(e) => respond(&json!({"err": e.to_string()})),
-					},
+					Ok(result) => {
+						match encode_result_sets(&result.result_sets, &EncodeOptions::fast()) {
+							Ok(bytes) => respond(&json!({"ok": hex(&bytes)})),
+							Err(e) => respond(&json!({"err": e.to_string()})),
+						}
+					}
 					Err(e) => {
 						respond(&json!({"err": format!("{}", e)}));
 					}
@@ -377,10 +379,12 @@ fn main() {
 				};
 				let rql = msg.get("rql").and_then(|v| v.as_str()).unwrap_or("");
 				match b.engine.admin_as(IdentityId::root(), rql, Params::None).check() {
-					Ok(result) => match encode_frames(&result.frames, &EncodeOptions::fast()) {
-						Ok(bytes) => respond(&json!({"ok": hex(&bytes)})),
-						Err(e) => respond(&json!({"err": e.to_string()})),
-					},
+					Ok(result) => {
+						match encode_result_sets(&result.result_sets, &EncodeOptions::fast()) {
+							Ok(bytes) => respond(&json!({"ok": hex(&bytes)})),
+							Err(e) => respond(&json!({"err": e.to_string()})),
+						}
+					}
 					Err(e) => {
 						respond(&json!({"err": format!("{}", e)}));
 					}
@@ -393,10 +397,12 @@ fn main() {
 				};
 				let rql = msg.get("rql").and_then(|v| v.as_str()).unwrap_or("");
 				match b.engine.query_as(IdentityId::root(), rql, Params::None).check() {
-					Ok(result) => match encode_frames(&result.frames, &EncodeOptions::fast()) {
-						Ok(bytes) => respond(&json!({"ok": hex(&bytes)})),
-						Err(e) => respond(&json!({"err": e.to_string()})),
-					},
+					Ok(result) => {
+						match encode_result_sets(&result.result_sets, &EncodeOptions::fast()) {
+							Ok(bytes) => respond(&json!({"ok": hex(&bytes)})),
+							Err(e) => respond(&json!({"err": e.to_string()})),
+						}
+					}
 					Err(e) => {
 						respond(&json!({"err": format!("{}", e)}));
 					}

@@ -12,8 +12,8 @@ fn agg_group(db: &TestDb, region: &str) -> Option<(i64, i32)> {
 	// None means the group has no row at all: a full retraction must make it disappear, which is
 	// observably different from a lingering zero row.
 	let rql = format!("FROM test::agg FILTER region == \"{region}\"");
-	let frames = db.query(&rql);
-	for f in &frames {
+	let result_sets = db.query(&rql);
+	for f in &result_sets {
 		if f.row_count() > 0 {
 			let c = f.get::<i64>("c", 0).expect("get c").expect("c defined");
 			let s = f.get::<i32>("s", 0).expect("get s").expect("s defined");

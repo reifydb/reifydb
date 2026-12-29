@@ -2,13 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 import {
     columnsToRows,
-    framesFromWire,
-    transformFrames,
-    checkFrames
+    resultsFromWire,
+    transformResults,
+    checkResults
 } from "@reifydb/core";
 import type {
     ShapeNode,
-    FrameResults,
+    TypedResults,
 } from "@reifydb/core";
 
 import type {
@@ -30,13 +30,13 @@ export interface HttpClientOptions {
     timeoutMs?: number;
     token?: string;
     /**
-     * Wire format for data frames. Defaults to `"frames"`.
+     * Wire format for data result sets. Defaults to `"results"`.
      *
      * - `"json"`   - rows-shape JSON: `[[{col: val, ...}, ...], ...]`
-     * - `"frames"` - frames-shape JSON: columnar frames (default)
-     * - `"rbcf"`   - frames-shape binary (RBCF)
+     * - `"results"` - results-shape JSON: columnar result sets (default)
+     * - `"rbcf"`   - results-shape binary (RBCF)
      */
-    format?: "json" | "frames" | "rbcf";
+    format?: "json" | "results" | "rbcf";
 }
 
 export interface RequestOptions {
@@ -205,9 +205,9 @@ export class HttpClient {
         params: any,
         shapes: S,
         reqOpts?: RequestOptions
-    ): Promise<FrameResults<S>> {
-        const { frames } = await this.adminWithMeta(rql, params, shapes, reqOpts);
-        return frames;
+    ): Promise<TypedResults<S>> {
+        const { results } = await this.adminWithMeta(rql, params, shapes, reqOpts);
+        return results;
     }
 
     /**
@@ -218,7 +218,7 @@ export class HttpClient {
         params: any,
         shapes: S,
         reqOpts?: RequestOptions
-    ): Promise<{ frames: FrameResults<S>, meta?: ResponseMeta }> {
+    ): Promise<{ results: TypedResults<S>, meta?: ResponseMeta }> {
         return this.execute('admin', rql, params, shapes, reqOpts);
     }
 
@@ -230,9 +230,9 @@ export class HttpClient {
         params: any,
         shapes: S,
         reqOpts?: RequestOptions
-    ): Promise<FrameResults<S>> {
-        const { frames } = await this.commandWithMeta(rql, params, shapes, reqOpts);
-        return frames;
+    ): Promise<TypedResults<S>> {
+        const { results } = await this.commandWithMeta(rql, params, shapes, reqOpts);
+        return results;
     }
 
     /**
@@ -243,7 +243,7 @@ export class HttpClient {
         params: any,
         shapes: S,
         reqOpts?: RequestOptions
-    ): Promise<{ frames: FrameResults<S>, meta?: ResponseMeta }> {
+    ): Promise<{ results: TypedResults<S>, meta?: ResponseMeta }> {
         return this.execute('command', rql, params, shapes, reqOpts);
     }
 
@@ -255,9 +255,9 @@ export class HttpClient {
         params: any,
         shapes: S,
         reqOpts?: RequestOptions
-    ): Promise<FrameResults<S>> {
-        const { frames } = await this.queryWithMeta(rql, params, shapes, reqOpts);
-        return frames;
+    ): Promise<TypedResults<S>> {
+        const { results } = await this.queryWithMeta(rql, params, shapes, reqOpts);
+        return results;
     }
 
     /**
@@ -268,7 +268,7 @@ export class HttpClient {
         params: any,
         shapes: S,
         reqOpts?: RequestOptions
-    ): Promise<{ frames: FrameResults<S>, meta?: ResponseMeta }> {
+    ): Promise<{ results: TypedResults<S>, meta?: ResponseMeta }> {
         return this.execute('query', rql, params, shapes, reqOpts);
     }
 
@@ -278,14 +278,14 @@ export class HttpClient {
         params: any,
         shapes: S,
         reqOpts?: RequestOptions
-    ): Promise<{ frames: FrameResults<S>, meta?: ResponseMeta }> {
+    ): Promise<{ results: TypedResults<S>, meta?: ResponseMeta }> {
         const encodedParams = params !== undefined && params !== null
             ? encodeParams(params)
             : undefined;
 
         const { result, meta } = await this.send(endpoint, rql, encodedParams, shapes, reqOpts);
 
-        return { frames: transformFrames(result, shapes), meta };
+        return { results: transformResults(result, shapes), meta };
     }
 
     private async send(
@@ -306,7 +306,7 @@ export class HttpClient {
             reqOpts.signal.addEventListener('abort', () => controller.abort());
         }
 
-        const format = this.options.format ?? "frames";
+        const format = this.options.format ?? "results";
         const headers: Record<string, string> = {
             'Content-Type': 'application/json',
             'Accept': format === "rbcf"
@@ -344,9 +344,9 @@ export class HttpClient {
 
             if (isBinary) {
                 const buf = await response.arrayBuffer();
-                const frames = rbcf.decode(new Uint8Array(buf));
-                checkFrames(frames, shapes);
-                return { result: frames.map((frame: any) => columnsToRows(frame.columns)), meta };
+                const results = rbcf.decode(new Uint8Array(buf));
+                checkResults(results, shapes);
+                return { result: results.map((result: any) => columnsToRows(result.columns)), meta };
             }
 
             const responseBody = await response.text();
@@ -384,13 +384,13 @@ export class HttpClient {
             if (format === "json") {
                 return { result: jsonResponseToRows(parsed ?? [], shapes), meta };
             }
-            if (!Array.isArray(parsed?.frames)) {
-                throw new Error(`A frames response must carry a list of frames, got ${responseBody}`);
+            if (!Array.isArray(parsed?.results)) {
+                throw new Error(`A results response must carry a list of result sets, got ${responseBody}`);
             }
-            const frames = framesFromWire(parsed.frames);
-            checkFrames(frames, shapes);
+            const results = resultsFromWire(parsed.results);
+            checkResults(results, shapes);
             return {
-                result: frames.map((frame: any) => columnsToRows(frame.columns)),
+                result: results.map((result: any) => columnsToRows(result.columns)),
                 meta,
             };
         } catch (err: any) {

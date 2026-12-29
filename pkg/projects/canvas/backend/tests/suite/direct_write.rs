@@ -43,7 +43,7 @@ fn run(db: &Database, identity: IdentityId, rql: &str) -> Option<String> {
 fn rows(db: &Database, rql: &str) -> usize {
 	let r = db.engine().query_as(IdentityId::root(), rql, Params::None);
 	assert!(r.error.is_none(), "root query failed: {rql}");
-	r.frames.iter().map(|f| f.row_count()).sum()
+	r.result_sets.iter().map(|f| f.row_count()).sum()
 }
 
 #[test]

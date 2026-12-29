@@ -18,20 +18,20 @@ fn ephemeral_unsubscribed() -> Response {
 }
 
 #[test]
-fn a_malformed_frames_envelope_fails_the_request_with_a_decode_error() {
-	// Zero frames is a valid answer, so a body that fails to decode must reach the caller as an error.
+fn a_malformed_results_envelope_fails_the_request_with_a_decode_error() {
+	// Zero result sets is a valid answer, so a body that fails to decode must reach the caller as an error.
 	let response = Response {
 		id: "req-1".to_string(),
 		payload: ResponsePayload::Query(QueryResponse {
-			content_type: "application/vnd.reifydb.frames".to_string(),
-			body: json!({ "frames": [{ "columns": "not a column list" }] }),
+			content_type: "application/vnd.reifydb.results".to_string(),
+			body: json!({ "results": [{ "columns": "not a column list" }] }),
 			meta: None,
 		}),
 	};
 
 	match parse_query_response(response) {
 		Err(error) => assert_eq!(error.0.code, "DECODE"),
-		Ok(result) => panic!("a malformed envelope decoded as {} frames", result.frames.len()),
+		Ok(result) => panic!("a malformed envelope decoded as {} result sets", result.result_sets.len()),
 	}
 }
 

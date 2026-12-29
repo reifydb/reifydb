@@ -11,7 +11,8 @@ use reifydb_value::value::{
 
 use crate::lower::common::{
 	Env, Recorded, and, batch, between, bind, bool, call, closure, col, column, compare, duration, field_access,
-	frag, frame, masked, none, number, registry, rows, run, strings, symbols, temporal, text, values_of, variable,
+	frag, masked, none, number, registry, result_set, rows, run, strings, symbols, temporal, text, values_of,
+	variable,
 };
 
 #[test]
@@ -106,17 +107,17 @@ fn a_none_variable_lowers_like_a_literal_none_and_not_as_any() {
 }
 
 #[test]
-fn env_a_frame_and_a_closure_variable_fail_with_the_same_error_as_the_old_path() {
-	// A frame or closure must fail, otherwise the filter would read its first row as a value.
+fn env_a_result_set_and_a_closure_variable_fail_with_the_same_error_as_the_old_path() {
+	// A result set or closure must fail, otherwise the filter would read its first row as a value.
 	let mut recorded = Recorded::inline(&[
-		"RUNTIME_002 \"\" Variable 'env' contains a dataframe and cannot be used directly in scalar expressions [\"A query result must be turned into one value before it is used in an expression\", \"'$env.column' is none if the result has no rows\"]",
-		"RUNTIME_002 \"\" Variable 'f' contains a dataframe and cannot be used directly in scalar expressions [\"A query result must be turned into one value before it is used in an expression\", \"'$f.column' is none if the result has no rows\"]",
-		"RUNTIME_002 \"\" Variable 'c' contains a dataframe and cannot be used directly in scalar expressions [\"A query result must be turned into one value before it is used in an expression\", \"'$c.column' is none if the result has no rows\"]",
+		"RUNTIME_002 \"\" Variable 'env' contains a result set and cannot be used directly in scalar expressions [\"A query result must be turned into one value before it is used in an expression\", \"'$env.column' is none if the result has no rows\"]",
+		"RUNTIME_002 \"\" Variable 'f' contains a result set and cannot be used directly in scalar expressions [\"A query result must be turned into one value before it is used in an expression\", \"'$f.column' is none if the result has no rows\"]",
+		"RUNTIME_002 \"\" Variable 'c' contains a result set and cannot be used directly in scalar expressions [\"A query result must be turned into one value before it is used in an expression\", \"'$c.column' is none if the result has no rows\"]",
 	]);
 	let env = Env::with_symbols(symbols(vec![
 		(
 			"f",
-			frame(
+			result_set(
 				&[("a", TypeSpec::bare(ValueType::Int32))],
 				vec![vec![Value::int32(1)], vec![Value::int32(2)]],
 			),
@@ -155,7 +156,7 @@ fn a_record_field_lowers_to_the_value_field_and_type_of_the_old_path() {
 	]);
 	let env = Env::with_symbols(symbols(vec![(
 		"r",
-		frame(
+		result_set(
 			&[("a", TypeSpec::bare(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Utf8))],
 			vec![vec![Value::int32(7), Value::utf8("abc")]],
 		),
@@ -178,7 +179,7 @@ fn a_missing_record_field_fails_with_the_same_available_fields() {
 	let mut recorded = Recorded::inline(&["RUNTIME_009 \"\" Field 'c' not found on variable 'r' []"]);
 	let env = Env::with_symbols(symbols(vec![(
 		"r",
-		frame(
+		result_set(
 			&[("a", TypeSpec::bare(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Utf8))],
 			vec![vec![Value::int32(7), Value::utf8("abc")]],
 		),
@@ -195,14 +196,14 @@ fn a_missing_record_field_fails_with_the_same_available_fields() {
 
 #[test]
 fn a_field_on_a_one_field_record_reads_its_field_and_a_closure_fails_with_no_available_fields() {
-	// A one-cell frame is rows, not a scalar, so its field read must give the cell, while a closure still has no
-	// fields.
+	// A one-cell result set is rows, not a scalar, so its field read must give the cell, while a closure still has
+	// no fields.
 	let mut recorded = Recorded::inline(&[
 		"\"a\" FieldType { value_type: Int32, optional: false, bytes_max: None, dictionary_id: None, sumtype: None } [\"7\", \"7\", \"7\"]",
 		"RUNTIME_009 \"\" Field 'a' not found on variable 'c' []",
 	]);
 	let env = Env::with_symbols(symbols(vec![
-		("s", frame(&[("a", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(7)]])),
+		("s", result_set(&[("a", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(7)]])),
 		("c", closure()),
 	]));
 
@@ -232,14 +233,14 @@ fn a_field_on_an_empty_record_or_a_none_at_row_zero_matches_the_old_path() {
 	let env = Env::with_symbols(symbols(vec![
 		(
 			"e",
-			frame(
+			result_set(
 				&[("a", TypeSpec::bare(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Int32))],
 				vec![],
 			),
 		),
 		(
 			"n",
-			frame(
+			result_set(
 				&[("a", TypeSpec::optional(ValueType::Int32)), ("b", TypeSpec::bare(ValueType::Int32))],
 				vec![vec![Value::none_of(ValueType::Int32), Value::int32(1)]],
 			),
@@ -260,13 +261,13 @@ fn a_field_on_an_empty_record_or_a_none_at_row_zero_matches_the_old_path() {
 fn a_field_on_a_for_iterator_or_an_undefined_variable_fails_as_the_old_path() {
 	// Each variable kind must keep its own error, otherwise a defined loop variable reads as missing.
 	let mut recorded = Recorded::inline(&[
-		"RUNTIME_002 \"\" Variable 'i' contains a dataframe and cannot be used directly in scalar expressions [\"A query result must be turned into one value before it is used in an expression\", \"'$i.column' is none if the result has no rows\"]",
+		"RUNTIME_002 \"\" Variable 'i' contains a result set and cannot be used directly in scalar expressions [\"A query result must be turned into one value before it is used in an expression\", \"'$i.column' is none if the result has no rows\"]",
 		"RUNTIME_001 \"$u\" Variable 'u' is not defined []",
 	]);
 	let Variable::Rows {
 		layout,
 		rows: iterated,
-	} = frame(&[("a", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(1)], vec![Value::int32(2)]])
+	} = result_set(&[("a", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(1)], vec![Value::int32(2)]])
 	else {
 		unreachable!()
 	};

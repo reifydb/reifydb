@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{
 	engine::{TestAdminTransaction, create_test_admin_transaction},
 	flow::rows::row_values,
@@ -44,11 +44,11 @@ fn test_alter_table_add_column() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Utf8("ADD COLUMN".to_string()));
-	assert_eq!(value_at(frame, 1), Value::Utf8("app".to_string()));
-	assert_eq!(value_at(frame, 2), Value::Utf8("users".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Utf8("email".to_string()));
+	let result_set = &r[0];
+	assert_eq!(value_at(result_set, 0), Value::Utf8("ADD COLUMN".to_string()));
+	assert_eq!(value_at(result_set, 1), Value::Utf8("app".to_string()));
+	assert_eq!(value_at(result_set, 2), Value::Utf8("users".to_string()));
+	assert_eq!(value_at(result_set, 3), Value::Utf8("email".to_string()));
 }
 
 #[test]
@@ -63,11 +63,11 @@ fn test_alter_table_drop_column() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Utf8("DROP COLUMN".to_string()));
-	assert_eq!(value_at(frame, 1), Value::Utf8("app".to_string()));
-	assert_eq!(value_at(frame, 2), Value::Utf8("users".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Utf8("name".to_string()));
+	let result_set = &r[0];
+	assert_eq!(value_at(result_set, 0), Value::Utf8("DROP COLUMN".to_string()));
+	assert_eq!(value_at(result_set, 1), Value::Utf8("app".to_string()));
+	assert_eq!(value_at(result_set, 2), Value::Utf8("users".to_string()));
+	assert_eq!(value_at(result_set, 3), Value::Utf8("name".to_string()));
 }
 
 #[test]
@@ -82,11 +82,11 @@ fn test_alter_table_rename_column() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Utf8("RENAME COLUMN".to_string()));
-	assert_eq!(value_at(frame, 1), Value::Utf8("app".to_string()));
-	assert_eq!(value_at(frame, 2), Value::Utf8("users".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Utf8("name -> full_name".to_string()));
+	let result_set = &r[0];
+	assert_eq!(value_at(result_set, 0), Value::Utf8("RENAME COLUMN".to_string()));
+	assert_eq!(value_at(result_set, 1), Value::Utf8("app".to_string()));
+	assert_eq!(value_at(result_set, 2), Value::Utf8("users".to_string()));
+	assert_eq!(value_at(result_set, 3), Value::Utf8("name -> full_name".to_string()));
 }
 
 #[test]
@@ -115,6 +115,6 @@ fn test_alter_table_rename_nonexistent_column() {
 	assert_eq!(r.error.unwrap().diagnostic().code, "CA_039");
 }
 
-fn value_at(frame: &Frame, column: usize) -> Value {
-	row_values(&frame.layout, &frame.rows, &frame.layout.columns()[column].name)[0].clone()
+fn value_at(result_set: &ResultSet, column: usize) -> Value {
+	row_values(&result_set.layout, &result_set.rows, &result_set.layout.columns()[column].name)[0].clone()
 }

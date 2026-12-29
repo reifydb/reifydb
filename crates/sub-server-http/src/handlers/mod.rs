@@ -10,8 +10,8 @@ use axum::{
 	response::{IntoResponse, Response},
 };
 use reifydb_codec::{
-	frame::Frame,
-	json::{to::convert_frames, types::ResponseFrame},
+	json::{to::convert_result_sets, types::ResponseResultSet},
+	result_set::ResultSet,
 };
 use reifydb_core::actors::server::Operation;
 use reifydb_model::metrics::execution::ExecutionMetrics;
@@ -22,7 +22,7 @@ use reifydb_sub_server::{
 	dispatch::dispatch,
 	format::WireFormat,
 	interceptor::{Protocol, RequestContext, RequestMetadata},
-	response::{CONTENT_TYPE_FRAMES, CONTENT_TYPE_RBCF, encode_frames_rbcf, resolve_response_json},
+	response::{CONTENT_TYPE_RBCF, CONTENT_TYPE_RESULT_SETS, encode_result_sets_rbcf, resolve_response_json},
 	wire::WireParams,
 };
 use reifydb_value::params::Params;
@@ -48,7 +48,7 @@ pub struct StatementRequest {
 
 #[derive(Debug, Serialize)]
 pub struct QueryResponse {
-	pub frames: Vec<ResponseFrame>,
+	pub results: Vec<ResponseResultSet>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -123,9 +123,9 @@ pub async fn handle_queue_claim(
 	let metadata = build_metadata(&headers);
 	let request = request.into_claim_request().map_err(SubServerHttpError::BadRequest)?;
 
-	let (frames, metrics) = dispatch_claim(&state, identity, request, metadata).await?;
+	let (result_sets, metrics) = dispatch_claim(&state, identity, request, metadata).await?;
 
-	let mut response = encode_query_response(frames, &format_params)?;
+	let mut response = encode_query_response(result_sets, &format_params)?;
 	insert_meta_headers(response.headers_mut(), &metrics);
 	Ok(response)
 }
@@ -140,9 +140,9 @@ async fn execute_and_respond(
 ) -> Result<Response, SubServerHttpError> {
 	let ctx = build_request_context(state, operation, headers, request)?;
 
-	let (frames, metrics) = dispatch(state, ctx).await?;
+	let (result_sets, metrics) = dispatch(state, ctx).await?;
 
-	let mut response = encode_query_response(frames, format_params)?;
+	let mut response = encode_query_response(result_sets, format_params)?;
 	insert_meta_headers(response.headers_mut(), &metrics);
 	Ok(response)
 }
@@ -170,11 +170,15 @@ fn build_request_context(
 }
 
 #[inline]
-fn encode_query_response(frames: Vec<Frame>, format_params: &FormatParams) -> Result<Response, SubServerHttpError> {
+fn encode_query_response(
+	result_sets: Vec<ResultSet>,
+	format_params: &FormatParams,
+) -> Result<Response, SubServerHttpError> {
 	let _encode_span =
-		debug_span!("http::encode", format = ?format_params.format, frame_count = frames.len()).entered();
+		debug_span!("http::encode", format = ?format_params.format, result_set_count = result_sets.len())
+			.entered();
 	match format_params.format {
-		WireFormat::Rbcf => match encode_frames_rbcf(&frames) {
+		WireFormat::Rbcf => match encode_result_sets_rbcf(&result_sets) {
 			Ok(bytes) => {
 				Ok((StatusCode::OK, [(header::CONTENT_TYPE, CONTENT_TYPE_RBCF.to_string())], bytes)
 					.into_response())
@@ -182,19 +186,19 @@ fn encode_query_response(frames: Vec<Frame>, format_params: &FormatParams) -> Re
 			Err(e) => Err(SubServerHttpError::BadRequest(format!("RBCF encode error: {}", e))),
 		},
 		WireFormat::Json => {
-			let resolved = resolve_response_json(frames, format_params.unwrap.unwrap_or(false))
+			let resolved = resolve_response_json(result_sets, format_params.unwrap.unwrap_or(false))
 				.map_err(SubServerHttpError::BadRequest)?;
 			Ok((StatusCode::OK, [(header::CONTENT_TYPE, resolved.content_type)], resolved.body)
 				.into_response())
 		}
-		WireFormat::Frames => {
+		WireFormat::Results => {
 			let body = to_string(&QueryResponse {
-				frames: convert_frames(&frames).map_err(|e| {
+				results: convert_result_sets(&result_sets).map_err(|e| {
 					SubServerHttpError::BadRequest(format!("JSON encode error: {}", e))
 				})?,
 			})
 			.map_err(|e| SubServerHttpError::BadRequest(format!("JSON encode error: {}", e)))?;
-			Ok((StatusCode::OK, [(header::CONTENT_TYPE, CONTENT_TYPE_FRAMES.to_string())], body)
+			Ok((StatusCode::OK, [(header::CONTENT_TYPE, CONTENT_TYPE_RESULT_SETS.to_string())], body)
 				.into_response())
 		}
 	}
@@ -217,10 +221,10 @@ pub async fn handle_binding(
 	let identity = extract_identity(state.auth_service(), &headers)?;
 	let metadata = build_metadata(&headers);
 
-	let (frames, metrics) =
+	let (result_sets, metrics) =
 		dispatch_binding(&state, namespace.name(), procedure.name(), params, identity, metadata).await?;
 
-	let mut response = encode_binding_response(frames, binding.format)?;
+	let mut response = encode_binding_response(result_sets, binding.format)?;
 	insert_meta_headers(response.headers_mut(), &metrics);
 	Ok(response)
 }

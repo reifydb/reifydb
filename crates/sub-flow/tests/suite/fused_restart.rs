@@ -50,7 +50,7 @@ fn flow(db: &TestDb, name: &str) -> FlowId {
 	let ids: Vec<u64> = db
 		.query(&format!("FROM system::flows FILTER {{ name == '{name}' }}"))
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| row.get::<u64>("id").unwrap().unwrap())
 		.collect();
 	assert_eq!(ids.len(), 1, "'{name}' must name exactly one flow: {ids:?}");
@@ -61,7 +61,7 @@ fn units(db: &TestDb) -> Vec<(FlowId, FlowId)> {
 	let mut units: Vec<(FlowId, FlowId)> = db
 		.query("FROM system::flow::units")
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| {
 			(
 				FlowId(row.get::<u64>("flow_id").unwrap().unwrap()),
@@ -98,7 +98,7 @@ fn await_join_then_stop_the_clock(db: &TestDb, clock: &MockClock, names: &[&str]
 fn counted(db: &TestDb) -> Vec<(i64, i32)> {
 	db.query("FROM fr::c")
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| (row.get::<i64>("n").unwrap().unwrap(), row.get::<i32>("total").unwrap().unwrap()))
 		.collect()
 }

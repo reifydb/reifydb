@@ -7,8 +7,8 @@ use reifydb_value::{params::Params, value::identity::IdentityId};
 fn user(t: &TestEngine, name: &str) -> IdentityId {
 	// users made by the fixture builder in one millisecond share an id, which voids every ownership check.
 	t.admin(&format!("CREATE USER {name}"));
-	let frames = t.query(&format!("FROM system::identities FILTER {{ name == '{name}' }} MAP {{ id }}"));
-	frames[0].rows().next().expect("the user must exist").get::<IdentityId>("id").unwrap().unwrap()
+	let result_sets = t.query(&format!("FROM system::identities FILTER {{ name == '{name}' }} MAP {{ id }}"));
+	result_sets[0].rows().next().expect("the user must exist").get::<IdentityId>("id").unwrap().unwrap()
 }
 
 fn owned_rows(kind: &str, create: &str) -> (TestEngine, IdentityId, IdentityId) {
@@ -41,14 +41,14 @@ fn owned_series() -> (TestEngine, IdentityId, IdentityId) {
 }
 
 fn owner_of(t: &TestEngine, k: i64) -> IdentityId {
-	let frames = t.query(&format!("FROM test::t FILTER {{ k == {k} }} MAP {{ owner }}"));
-	let row = frames[0].rows().next().unwrap_or_else(|| panic!("row {k} is gone"));
+	let result_sets = t.query(&format!("FROM test::t FILTER {{ k == {k} }} MAP {{ owner }}"));
+	let row = result_sets[0].rows().next().unwrap_or_else(|| panic!("row {k} is gone"));
 	row.get::<IdentityId>("owner").unwrap().unwrap()
 }
 
 fn data_of(t: &TestEngine, k: i64) -> String {
-	let frames = t.query(&format!("FROM test::t FILTER {{ k == {k} }} MAP {{ data }}"));
-	let row = frames[0].rows().next().unwrap_or_else(|| panic!("row {k} is gone"));
+	let result_sets = t.query(&format!("FROM test::t FILTER {{ k == {k} }} MAP {{ data }}"));
+	let row = result_sets[0].rows().next().unwrap_or_else(|| panic!("row {k} is gone"));
 	row.get::<String>("data").unwrap().unwrap()
 }
 

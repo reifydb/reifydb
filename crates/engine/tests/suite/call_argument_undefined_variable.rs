@@ -18,7 +18,7 @@ fn an_undefined_name_in_a_procedure_call_argument_reports_its_location() {
 	);
 
 	let Some(err) = result.error else {
-		panic!("typo is not defined, so the call must fail, got {:?}", result.frames);
+		panic!("typo is not defined, so the call must fail, got {:?}", result.result_sets);
 	};
 	let diagnostic = err.diagnostic();
 	assert!(

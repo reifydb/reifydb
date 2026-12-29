@@ -12,8 +12,8 @@ fn engine() -> TestEngine {
 }
 
 fn ids(t: &TestEngine, rql: &str) -> Vec<i32> {
-	let frames = t.query(rql);
-	let mut ids: Vec<i32> = frames[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
+	let result_sets = t.query(rql);
+	let mut ids: Vec<i32> = result_sets[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
 	ids.sort();
 	ids
 }

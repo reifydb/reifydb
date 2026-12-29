@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use reifydb_codec::{frame::Frame, row::pod::EncodedPodRow};
+use reifydb_codec::{result_set::ResultSet, row::pod::EncodedPodRow};
 use reifydb_core::interface::store::{SingleVersionGet, SingleVersionRange};
 use reifydb_model::{
 	interface::catalog::{
@@ -120,28 +120,28 @@ fn plant_stale_due_entry(t: &TestEngine, queue: QueueId, partition: Partition, r
 	});
 }
 
-fn claim(t: &TestEngine, worker: &str, count_max: u32, ttl_seconds: u32) -> Vec<Frame> {
+fn claim(t: &TestEngine, worker: &str, count_max: u32, ttl_seconds: u32) -> Vec<ResultSet> {
 	t.command(&format!(
 		r#"CALL queue::claim("{worker}", "test::jobs", {count_max}, duration::seconds({ttl_seconds}))"#
 	))
 }
 
-fn column(frames: &[Frame], name: &str) -> Vec<Value> {
-	let frame = frames.first().expect("claim must always return a frame");
-	let (_, _, values) = typed_columns(&frame.layout, &frame.rows)
+fn column(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	let result_set = result_sets.first().expect("claim must always return a result set");
+	let (_, _, values) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| {
 			panic!(
 				"claim result has no column {name}; got {:?}",
-				frame.layout.user_columns().map(|column| &column.name).collect::<Vec<_>>()
+				result_set.layout.user_columns().map(|column| &column.name).collect::<Vec<_>>()
 			)
 		});
-	(0..frame.row_count()).map(|i| values[i].clone()).collect()
+	(0..result_set.row_count()).map(|i| values[i].clone()).collect()
 }
 
-fn claimed_items(frames: &[Frame]) -> BTreeSet<u64> {
-	column(frames, "item")
+fn claimed_items(result_sets: &[ResultSet]) -> BTreeSet<u64> {
+	column(result_sets, "item")
 		.into_iter()
 		.map(|v| match v {
 			Value::Uint64(n) => n,
@@ -213,9 +213,9 @@ fn test_a_claim_never_exceeds_count_max() {
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }, { id: 5 }]");
 
-	let frames = claim(&t, "w1", 2, 30);
+	let result_sets = claim(&t, "w1", 2, 30);
 
-	assert_eq!(TestEngine::row_count(&frames), 2);
+	assert_eq!(TestEngine::row_count(&result_sets), 2);
 	assert_eq!(totals(&t, queue_id(&t, "jobs")).in_flight, 2);
 }
 
@@ -294,12 +294,12 @@ fn test_a_claim_returns_the_declared_payload_alongside_the_lease() {
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, payload: Option(utf8) } WITH { fifo: {} }");
 	t.command(r#"INSERT test::jobs [{ id: 7, payload: "work" }]"#);
 
-	let frames = claim(&t, "w1", 1, 30);
-	let names: Vec<&str> = frames[0].layout.user_columns().map(|column| column.name.as_str()).collect();
+	let result_sets = claim(&t, "w1", 1, 30);
+	let names: Vec<&str> = result_sets[0].layout.user_columns().map(|column| column.name.as_str()).collect();
 
 	assert_eq!(names, vec!["token", "item", "attempt", "deadline", "id", "payload"]);
-	assert_eq!(column(&frames, "id")[0], Value::Int32(7));
-	assert_eq!(column(&frames, "payload")[0], Value::Utf8("work".to_string()));
+	assert_eq!(column(&result_sets, "id")[0], Value::Int32(7));
+	assert_eq!(column(&result_sets, "payload")[0], Value::Utf8("work".to_string()));
 }
 
 #[test]
@@ -310,8 +310,8 @@ fn test_the_token_addresses_the_item_that_was_leased() {
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.command("INSERT test::jobs [{ id: 1 }]");
 
-	let frames = claim(&t, "w1", 1, 30);
-	let token = match &column(&frames, "token")[0] {
+	let result_sets = claim(&t, "w1", 1, 30);
+	let token = match &column(&result_sets, "token")[0] {
 		Value::Utf8(t) => t.clone(),
 		other => panic!("token must be Utf8, got {other:?}"),
 	};
@@ -325,14 +325,14 @@ fn test_the_token_addresses_the_item_that_was_leased() {
 
 #[test]
 fn test_an_empty_claim_still_reports_the_full_schema() {
-	// Workers poll an empty queue constantly. Collapsing to an empty frame would force every
+	// Workers poll an empty queue constantly. Collapsing to an empty result set would force every
 	// client to special-case the no-work path instead of iterating zero rows.
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
-	let frames = claim(&t, "w1", 10, 30);
-	let names: Vec<&str> = frames[0].layout.user_columns().map(|column| column.name.as_str()).collect();
+	let result_sets = claim(&t, "w1", 10, 30);
+	let names: Vec<&str> = result_sets[0].layout.user_columns().map(|column| column.name.as_str()).collect();
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
 	assert_eq!(names, vec!["token", "item", "attempt", "deadline", "id"]);
 }
 

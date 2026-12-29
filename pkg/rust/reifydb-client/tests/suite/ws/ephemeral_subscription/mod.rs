@@ -100,12 +100,12 @@ fn column_type(column: &serde_json::Value) -> String {
 	}
 }
 
-/// Body shape: `{ "frames": [{ "op": ..., "columns": [...] }] }` where each column
+/// Body shape: `{ "results": [{ "op": ..., "columns": [...] }] }` where each column
 /// is `{ "name": "...", "type": {"id": "..."}, "payload": [...] }`.
 pub fn extract_columns(body: &serde_json::Value) -> Vec<JsonColumn> {
-	let frames = body.get("frames").and_then(|f| f.as_array());
-	let frame = frames.and_then(|f| f.first());
-	let columns = frame.and_then(|f| f.get("columns")).and_then(|c| c.as_array());
+	let result_sets = body.get("results").and_then(|f| f.as_array());
+	let result_set = result_sets.and_then(|f| f.first());
+	let columns = result_set.and_then(|f| f.get("columns")).and_then(|c| c.as_array());
 	match columns {
 		Some(cols) => cols
 			.iter()
@@ -137,10 +137,10 @@ pub fn find_column(body: &serde_json::Value, name: &str) -> Option<JsonColumn> {
 	extract_columns(body).into_iter().find(|c| c.name == name)
 }
 
-/// The op rides the frame, not a column, so every row in a frame shares it.
+/// The op rides the result set, not a column, so every row in a result set shares it.
 /// Encoding: 1=insert, 2=update, 3=delete.
 pub fn get_op_value(body: &serde_json::Value, _row_index: usize) -> Option<i32> {
-	body.get("frames")
+	body.get("results")
 		.and_then(|f| f.as_array())
 		.and_then(|f| f.first())
 		.and_then(|f| f.get("op"))
@@ -148,7 +148,7 @@ pub fn get_op_value(body: &serde_json::Value, _row_index: usize) -> Option<i32> 
 		.map(|o| o as i32)
 }
 
-/// Row numbers ride the `#rownum` column, so a frame without that column has none.
+/// Row numbers ride the `#rownum` column, so a result set without that column has none.
 pub fn get_row_numbers(body: &serde_json::Value) -> Vec<u64> {
 	find_column(body, "#rownum")
 		.map(|column| column.payload.iter().map(|v| v.parse().expect("a row number is a u64")).collect())
@@ -182,7 +182,7 @@ impl EphemeralSubscriptionTestHarness {
 
 		runtime.block_on(async {
 			let mut client =
-				WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+				WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 			client.authenticate("mysecrettoken").await.unwrap();
 
 			let ctx = TestContext::new(client);
@@ -204,7 +204,7 @@ impl EphemeralSubscriptionTestHarness {
 
 		runtime.block_on(async {
 			let mut client =
-				WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+				WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 			client.authenticate("mysecrettoken").await.unwrap();
 
 			let ctx = TestContext::new(client);

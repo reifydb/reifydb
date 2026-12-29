@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::value::value::datetime::DateTime;
-use reifydb_codec::{frame::Frame, row::layout::rows_layout};
+use reifydb_codec::{result_set::ResultSet, row::layout::rows_layout};
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{error::ValueError, value::Value};
 
@@ -14,9 +14,9 @@ fn db() -> TestDb {
 
 #[track_caller]
 fn single(db: &TestDb, rql: &str, column: &str) -> Value {
-	let frames = db.query(rql);
-	let frame = frames.first().unwrap_or_else(|| panic!("{rql}: no frame"));
-	let col = frame_column(&frame, column)
+	let result_sets = db.query(rql);
+	let result_set = result_sets.first().unwrap_or_else(|| panic!("{rql}: no result set"));
+	let col = result_set_column(&result_set, column)
 		.expect("the column reads")
 		.unwrap_or_else(|| panic!("{rql}: no `{column}`"));
 	assert_eq!(col.len(), 1, "{rql}: expected exactly one row");
@@ -56,10 +56,10 @@ fn an_update_that_leaves_the_populator_alone_leaves_time_alone() {
 	assert_eq!(single(&db, "FROM st::e | MAP { #time }", "time"), before);
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
-	let layout = rows_layout(&frame.layout, &frame.rows)?;
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&result_set.layout, &result_set.rows)?;
 	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
 		return Ok(None);
 	};
-	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
+	Ok(Some(result_set.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

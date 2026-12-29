@@ -5,22 +5,22 @@ use reifydb_value::value::value_type::type_spec::TypeSpec;
 use serde_json::{Error, Value as JsonValue, from_str, from_value, to_string};
 
 use crate::{
-	frame::Frame,
-	json::{from::frames_from_json, wire_type::to_json},
+	json::{from::result_sets_from_json, wire_type::to_json},
+	result_set::ResultSet,
 };
 
-pub fn frames_from_fixture_json(json: &str) -> Result<Vec<Frame>, Error> {
-	let mut frames: JsonValue = from_str(json)?;
-	rewrite_types(&mut frames)?;
-	frames_from_json(&to_string(&frames)?)
+pub fn result_sets_from_fixture_json(json: &str) -> Result<Vec<ResultSet>, Error> {
+	let mut result_sets: JsonValue = from_str(json)?;
+	rewrite_types(&mut result_sets)?;
+	result_sets_from_json(&to_string(&result_sets)?)
 }
 
-fn rewrite_types(frames: &mut JsonValue) -> Result<(), Error> {
-	let Some(frames) = frames.as_array_mut() else {
+fn rewrite_types(result_sets: &mut JsonValue) -> Result<(), Error> {
+	let Some(result_sets) = result_sets.as_array_mut() else {
 		return Ok(());
 	};
-	for frame in frames {
-		let Some(columns) = frame.get_mut("columns").and_then(JsonValue::as_array_mut) else {
+	for result_set in result_sets {
+		let Some(columns) = result_set.get_mut("columns").and_then(JsonValue::as_array_mut) else {
 			continue;
 		};
 		for column in columns {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 
 fn engine() -> TestEngine {
@@ -12,12 +12,12 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn column_text(frames: &[Frame], name: &str) -> Vec<String> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_text(result_sets: &[ResultSet], name: &str) -> Vec<String> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
-		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].layout));
+		.unwrap_or_else(|| panic!("column {name} missing from {:?}", result_sets[0].layout));
 	values.iter().map(|value| value.to_string()).collect()
 }
 
@@ -27,10 +27,10 @@ fn a_map_entry_over_an_aggregate_is_computed_per_group() {
 	// hoc.
 	let t = engine();
 
-	let frames = t.query("FROM test::t | aggregate { total: math::sum(a) + 1 } by { g }");
+	let result_sets = t.query("FROM test::t | aggregate { total: math::sum(a) + 1 } by { g }");
 
 	let mut pairs: Vec<(String, String)> =
-		column_text(&frames, "g").into_iter().zip(column_text(&frames, "total")).collect();
+		column_text(&result_sets, "g").into_iter().zip(column_text(&result_sets, "total")).collect();
 	pairs.sort();
 	assert_eq!(
 		pairs,
@@ -96,10 +96,10 @@ fn two_aggregates_in_one_map_entry_each_feed_their_own_operand() {
 	// Swapped slot results turn sum(a) - sum(b) into sum(b) - sum(a) with no error to notice.
 	let t = engine();
 
-	let frames = t.query("FROM test::t | aggregate { d: math::sum(a) - math::sum(b) } by { g }");
+	let result_sets = t.query("FROM test::t | aggregate { d: math::sum(a) - math::sum(b) } by { g }");
 
 	let mut pairs: Vec<(String, String)> =
-		column_text(&frames, "g").into_iter().zip(column_text(&frames, "d")).collect();
+		column_text(&result_sets, "g").into_iter().zip(column_text(&result_sets, "d")).collect();
 	pairs.sort();
 	assert_eq!(
 		pairs,

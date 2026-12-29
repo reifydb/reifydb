@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	params::Params,
@@ -87,8 +87,8 @@ fn a_query_patch_of_an_enum_column_gives_its_tag_the_type_a_table_read_gives() {
 	);
 }
 
-fn status_name(frames: &[Frame]) -> (Option<String>, Vec<Value>) {
-	let (_, value_type, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn status_name(result_sets: &[ResultSet]) -> (Option<String>, Vec<Value>) {
+	let (_, value_type, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "status")
 		.expect("column status");
@@ -129,8 +129,8 @@ fn a_query_patch_of_an_enum_column_gives_its_field_columns_the_types_a_table_rea
 	}
 }
 
-fn column_of(frames: &[Frame], name: &str) -> (String, Vec<String>) {
-	let (_, value_type, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_of(result_sets: &[ResultSet], name: &str) -> (String, Vec<String>) {
+	let (_, value_type, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.expect("column");

@@ -10,8 +10,8 @@ fn new_db() -> TestDb {
 }
 
 fn counter(db: &TestDb, name: &str) -> u64 {
-	let frames = db.query(&format!("FROM system::sequences FILTER {{ name == \"{name}\" }} MAP {{ value }}"));
-	let values = column_values(frames.first().expect("system::sequences returned no frame"), "value");
+	let result_sets = db.query(&format!("FROM system::sequences FILTER {{ name == \"{name}\" }} MAP {{ value }}"));
+	let values = column_values(result_sets.first().expect("system::sequences returned no result set"), "value");
 	match values.as_slice() {
 		[Value::Uint64(value)] => *value,
 		other => panic!("expected exactly one uint64 value for sequence {name}, found {other:?}"),
@@ -52,8 +52,8 @@ fn the_reported_counter_covers_every_declared_sequence() {
 	// A sequence missing from the listing hides its counter entirely rather than reporting it wrongly.
 	let db = new_db();
 
-	let frames = db.query("FROM system::sequences");
-	let names = column_values(frames.first().expect("system::sequences returned no frame"), "name");
+	let result_sets = db.query("FROM system::sequences");
+	let names = column_values(result_sets.first().expect("system::sequences returned no result set"), "name");
 
 	assert_eq!(names.len(), 28, "every declared sequence must be listed, found {}", names.len());
 }

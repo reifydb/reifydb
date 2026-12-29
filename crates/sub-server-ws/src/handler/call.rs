@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::{frame::Frame, json::to::convert_frames};
+use reifydb_codec::{json::to::convert_result_sets, result_set::ResultSet};
 use reifydb_model::interface::catalog::{
 	binding::{Binding, BindingFormat},
 	namespace::Namespace,
@@ -11,7 +11,7 @@ use reifydb_sub_core::envelope::{BinaryKind, encode_rbcf_envelope};
 use reifydb_sub_server::{
 	binding::dispatch_binding,
 	format::WireFormat,
-	response::{CONTENT_TYPE_FRAMES, CONTENT_TYPE_JSON, encode_frames_rbcf, resolve_response_json},
+	response::{CONTENT_TYPE_JSON, CONTENT_TYPE_RESULT_SETS, encode_result_sets_rbcf, resolve_response_json},
 	state::AppState,
 	wire::WireParams,
 };
@@ -35,15 +35,15 @@ pub(crate) async fn handle_call(
 	let (binding, procedure, namespace) = resolve_call_target(request_id, conn.state, &req.name)?;
 	let requested_format = req.format;
 	let params = parse_call_params(request_id, req.params, &procedure)?;
-	let (frames, meta) = dispatch_call(request_id, conn, &namespace, &procedure, params, identity).await?;
+	let (result_sets, meta) = dispatch_call(request_id, conn, &namespace, &procedure, params, identity).await?;
 	let format = requested_format.map(wire_to_binding_format).unwrap_or(binding.format);
-	encode_call_response(request_id, format, frames, meta)
+	encode_call_response(request_id, format, result_sets, meta)
 }
 
 fn wire_to_binding_format(format: WireFormat) -> BindingFormat {
 	match format {
 		WireFormat::Json => BindingFormat::Json,
-		WireFormat::Frames => BindingFormat::Frames,
+		WireFormat::Results => BindingFormat::Results,
 		WireFormat::Rbcf => BindingFormat::Rbcf,
 	}
 }
@@ -116,9 +116,9 @@ async fn dispatch_call(
 	procedure: &Procedure,
 	params: Params,
 	identity: IdentityId,
-) -> Result<(Vec<Frame>, ResponseMeta), String> {
+) -> Result<(Vec<ResultSet>, ResponseMeta), String> {
 	let metadata = build_ws_metadata(&*conn.auth_token);
-	let (frames, metrics) =
+	let (result_sets, metrics) =
 		dispatch_binding(conn.state, namespace.name(), procedure.name(), params, identity, metadata)
 			.await
 			.map_err(|e| error_to_response(request_id, e))?;
@@ -127,18 +127,18 @@ async fn dispatch_call(
 		fingerprint: metrics.fingerprint.to_hex(),
 		duration: metrics.total.to_string(),
 	};
-	Ok((frames, meta))
+	Ok((result_sets, meta))
 }
 
 #[inline]
 fn encode_call_response(
 	request_id: &str,
 	format: BindingFormat,
-	frames: Vec<Frame>,
+	result_sets: Vec<ResultSet>,
 	meta: ResponseMeta,
 ) -> Result<WsResponse, String> {
 	match format {
-		BindingFormat::Rbcf => match encode_frames_rbcf(&frames) {
+		BindingFormat::Rbcf => match encode_result_sets_rbcf(&result_sets) {
 			Ok(rbcf) => Ok(WsResponse::Binary(encode_rbcf_envelope(
 				BinaryKind::Response,
 				request_id,
@@ -148,12 +148,12 @@ fn encode_call_response(
 			Err(e) => Err(build_error(request_id, "ENCODE_ERROR", &format!("RBCF encode error: {}", e))),
 		},
 		BindingFormat::Json => {
-			let (content_type, body) = build_response_body(frames, WireFormat::Json, false)
+			let (content_type, body) = build_response_body(result_sets, WireFormat::Json, false)
 				.map_err(|e| build_error(request_id, "ENCODE_ERROR", &e))?;
 			Ok(WsResponse::Text(Response::call(request_id, content_type, body, meta).to_json()))
 		}
-		BindingFormat::Frames => {
-			let (content_type, body) = build_response_body(frames, WireFormat::Frames, false)
+		BindingFormat::Results => {
+			let (content_type, body) = build_response_body(result_sets, WireFormat::Results, false)
 				.map_err(|e| build_error(request_id, "ENCODE_ERROR", &e))?;
 			Ok(WsResponse::Text(Response::call(request_id, content_type, body, meta).to_json()))
 		}
@@ -161,22 +161,23 @@ fn encode_call_response(
 }
 
 pub(crate) fn build_response_body(
-	frames: Vec<Frame>,
+	result_sets: Vec<ResultSet>,
 	format: WireFormat,
 	unwrap: bool,
 ) -> Result<(String, JsonValue), String> {
 	match format {
-		WireFormat::Json => match resolve_response_json(frames, unwrap) {
+		WireFormat::Json => match resolve_response_json(result_sets, unwrap) {
 			Ok(resolved) => {
 				let body = from_str(&resolved.body).unwrap_or(JsonValue::String(resolved.body));
 				Ok((CONTENT_TYPE_JSON.to_string(), body))
 			}
 			Err(e) => Ok((CONTENT_TYPE_JSON.to_string(), JsonValue::String(e))),
 		},
-		WireFormat::Frames => {
-			let ws_frames = convert_frames(&frames).map_err(|e| format!("JSON encode error: {}", e))?;
-			let body = json!({ "frames": ws_frames });
-			Ok((CONTENT_TYPE_FRAMES.to_string(), body))
+		WireFormat::Results => {
+			let ws_result_sets =
+				convert_result_sets(&result_sets).map_err(|e| format!("JSON encode error: {}", e))?;
+			let body = json!({ "results": ws_result_sets });
+			Ok((CONTENT_TYPE_RESULT_SETS.to_string(), body))
 		}
 		WireFormat::Rbcf => unreachable!("Rbcf is handled before build_response_body"),
 	}

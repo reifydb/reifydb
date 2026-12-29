@@ -40,7 +40,7 @@ fn consume_request(worker: &str, batch: Option<u32>, lease_ttl: Option<&str>) ->
 		worker: worker.to_string(),
 		batch,
 		lease_ttl: lease_ttl.map(str::to_string),
-		format: WireFormat::Frames,
+		format: WireFormat::Results,
 	}
 }
 

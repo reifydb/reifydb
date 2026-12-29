@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	params::Params,
@@ -12,17 +12,17 @@ use reifydb_value::{
 
 const PER_ROW: &str = "LET $i = 0; WHILE $i < 100 { IF $i >= 1 { BREAK }; $i = $i + 1 };";
 
-fn command(t: &TestEngine, rql: &str, params: Params) -> Vec<Frame> {
+fn command(t: &TestEngine, rql: &str, params: Params) -> Vec<ResultSet> {
 	let r = t.inner().command_as(TestEngine::identity(), rql, params);
 	if let Some(e) = r.error {
 		panic!("command failed: {e:?}\nrql: {rql}")
 	}
-	r.frames
+	r.result_sets
 }
 
-fn texts(frames: &[Frame], name: &str) -> Vec<String> {
-	let frame = frames.last().unwrap();
-	let (_, _, values) = typed_columns(&frame.layout, &frame.rows)
+fn texts(result_sets: &[ResultSet], name: &str) -> Vec<String> {
+	let result_set = result_sets.last().unwrap();
+	let (_, _, values) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.expect("column");
@@ -41,12 +41,12 @@ fn table_of_two_rows() -> TestEngine {
 fn appending_a_finer_decimal_scale_to_a_variable_keeps_every_value() {
 	// The variable column is decimal(76, 1), so 1.25 needs 77 digits and the builder panics instead of widening.
 	let t = TestEngine::new();
-	let frames = command(
+	let result_sets = command(
 		&t,
 		"append $x from [{ v: 1 }, { v: 1.5 }]; append $x from [{ v: 1.25 }]; from $x",
 		Params::None,
 	);
-	assert_eq!(texts(&frames, "v"), vec!["1.00", "1.50", "1.25"]);
+	assert_eq!(texts(&result_sets, "v"), vec!["1.00", "1.50", "1.25"]);
 }
 
 #[test]
@@ -58,16 +58,17 @@ fn a_for_loop_over_decimals_of_mixed_scale_runs_once_per_item() {
 		Value::Decimal(Decimal::parse("1.25").unwrap()),
 	]);
 	let params = Params::from(HashMap::from([("ids".to_string(), ids)]));
-	let frames = command(&t, "let $n = 0; for $v in $ids { $n = $n + 1 }; map { n: $n }", params);
-	assert_eq!(texts(&frames, "n"), vec!["2"]);
+	let result_sets = command(&t, "let $n = 0; for $v in $ids { $n = $n + 1 }; map { n: $n }", params);
+	assert_eq!(texts(&result_sets, "n"), vec!["2"]);
 }
 
 fn udf_rows(t: &TestEngine, prefix: &str, five: &str, ten: &str) -> Vec<(String, String)> {
 	let rql = format!(
 		"UDF m ($x) {{ {prefix} IF $x == 5 {{ RETURN {five} }} ELSE {{ RETURN {ten} }} }}; FROM test::t | map {{ a: a, v: m(a) }}"
 	);
-	let frames = command(t, &rql, Params::None);
-	let mut rows: Vec<(String, String)> = texts(&frames, "a").into_iter().zip(texts(&frames, "v")).collect();
+	let result_sets = command(t, &rql, Params::None);
+	let mut rows: Vec<(String, String)> =
+		texts(&result_sets, "a").into_iter().zip(texts(&result_sets, "v")).collect();
 	rows.sort();
 	rows
 }

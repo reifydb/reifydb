@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 #[cfg(feature = "sub_flow")]
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 #[cfg(feature = "sub_flow")]
 use reifydb_engine::{
 	engine::StandardEngine,
@@ -118,7 +118,7 @@ fn build_hydration_prelude(
 	id: EphemeralSubscriptionId,
 	identity: IdentityId,
 	rows: &EphemeralSubscriptionRows,
-) -> Result<Vec<Frame>, ValueError> {
+) -> Result<Vec<ResultSet>, ValueError> {
 	if rows.hydrate.is_none() {
 		return Ok(Vec::new());
 	}
@@ -128,7 +128,7 @@ fn build_hydration_prelude(
 		.ok_or_else(|| ValueError(Box::new(feature_disabled("sub_flow"))))?;
 	let (_, lease) = acquire_hand_off_lease(engine, &[id])?;
 	let outcome = service.hydrate(id, identity, lease).map_err(hydrate_error_to_error)?;
-	outcome.batches.into_iter().map(StagedBatch::into_frame).collect()
+	outcome.batches.into_iter().map(StagedBatch::into_result_set).collect()
 }
 
 #[cfg(feature = "sub_flow")]

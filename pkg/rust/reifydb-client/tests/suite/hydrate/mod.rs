@@ -7,8 +7,8 @@ use std::{future::Future, sync::Arc};
 
 use reifydb::{Database, ServerRuntimeConfig, WithSubsystem, server};
 use reifydb_client::{
-	ChangeKind, EphemeralSubscribeItem, EphemeralSubscriptionConfig, FrameChange, GrpcClient,
-	GrpcEphemeralSubscription, WireFormat, WsClient, WsEphemeralSubscription,
+	ChangeKind, EphemeralSubscribeItem, EphemeralSubscriptionConfig, GrpcClient, GrpcEphemeralSubscription,
+	ResultSetChange, WireFormat, WsClient, WsEphemeralSubscription,
 };
 use reifydb_value::{
 	error::ValueError,
@@ -139,7 +139,7 @@ impl Fixture {
 }
 
 impl Subscription {
-	pub async fn frames(&mut self) -> Option<Vec<FrameChange>> {
+	pub async fn result_sets(&mut self) -> Option<Vec<ResultSetChange>> {
 		let wait = Duration::from_seconds(5).unwrap().to_std();
 		match self {
 			Subscription::Ws(sub) => {
@@ -152,11 +152,12 @@ impl Subscription {
 	}
 
 	pub async fn message(&mut self) -> Message {
-		let frames = self.frames().await.expect("no message arrived in time");
-		frames.iter()
+		let result_sets = self.result_sets().await.expect("no message arrived in time");
+		result_sets
+			.iter()
 			.map(|change| {
 				let ids = change
-					.frame
+					.result_set
 					.to_rows()
 					.iter()
 					.map(|row| match row.iter().find(|(name, _)| name == "id") {

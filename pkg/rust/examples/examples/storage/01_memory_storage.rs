@@ -16,8 +16,8 @@ fn main() {
 	// Create a namespace
 	info!("Creating namespace 'app'...");
 	let result = db.admin_as_root("create namespace app", Params::None).unwrap();
-	for frame in result {
-		info!("{}", frame);
+	for result_set in result {
+		info!("{}", result_set);
 	}
 	info!("✓ Namespace created\n");
 
@@ -36,8 +36,8 @@ fn main() {
 			Params::None,
 		)
 		.unwrap();
-	for frame in result {
-		info!("{}", frame);
+	for result_set in result {
+		info!("{}", result_set);
 	}
 	info!("✓ Table created\n");
 
@@ -63,8 +63,8 @@ fn main() {
 			Params::None,
 		)
 		.unwrap();
-	for frame in result {
-		info!("{}", frame);
+	for result_set in result {
+		info!("{}", result_set);
 	}
 	info!("✓ Data inserted\n");
 
@@ -72,16 +72,16 @@ fn main() {
 	info!("Querying all users:");
 	log_query("from app::users");
 
-	for frame in db.query_as_root("from app::users", Params::None).unwrap() {
-		info!("{}", frame);
+	for result_set in db.query_as_root("from app::users", Params::None).unwrap() {
+		info!("{}", result_set);
 	}
 
 	// Query with filter
 	info!("\nQuerying active users:");
 	log_query("from app::users filter active == true");
 
-	for frame in db.query_as_root("from app::users filter active == true", Params::None).unwrap() {
-		info!("{}", frame);
+	for result_set in db.query_as_root("from app::users filter active == true", Params::None).unwrap() {
+		info!("{}", result_set);
 	}
 
 	// Add more data
@@ -96,8 +96,8 @@ fn main() {
 			Params::None,
 		)
 		.unwrap();
-	for frame in result {
-		info!("{}", frame);
+	for result_set in result {
+		info!("{}", result_set);
 	}
 	info!("✓ User added\n");
 
@@ -105,7 +105,7 @@ fn main() {
 	info!("Querying all users after update:");
 	log_query("from app::users sort id");
 
-	for frame in db.query_as_root("from app::users sort id", Params::None).unwrap() {
-		info!("{}", frame);
+	for result_set in db.query_as_root("from app::users sort id", Params::None).unwrap() {
+		info!("{}", result_set);
 	}
 }

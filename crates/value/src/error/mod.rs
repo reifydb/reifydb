@@ -208,7 +208,7 @@ pub enum RuntimeErrorKind {
 	VariableNotFound {
 		fragment: Fragment,
 	},
-	VariableIsDataframe {
+	VariableIsResultSet {
 		name: String,
 	},
 	VariableIsClosure {
@@ -225,7 +225,7 @@ pub enum RuntimeErrorKind {
 		field: String,
 		available: Vec<String>,
 	},
-	AppendTargetNotFrame {
+	AppendTargetNotResultSet {
 		name: String,
 	},
 	AppendColumnMismatch {

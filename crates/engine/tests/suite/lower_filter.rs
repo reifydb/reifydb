@@ -12,7 +12,7 @@ fn query_err(t: &TestEngine, rql: &str) -> Diagnostic {
 	let r = t.inner().query_as(TestEngine::identity(), rql, Params::None);
 	match r.error {
 		Some(e) => e.diagnostic(),
-		None => panic!("expected an error, got frames {:?}\nrql: {rql}", r.frames),
+		None => panic!("expected an error, got result sets {:?}\nrql: {rql}", r.result_sets),
 	}
 }
 
@@ -53,9 +53,9 @@ fn between_over_a_nullable_column_keeps_the_rows_in_range() {
 	t.admin("CREATE TABLE test::t { a: Option(int32) }");
 	t.command("INSERT test::t [{ a: 1 }, { a: 5 }, { a: none }]");
 
-	let frames = t.query("FROM test::t FILTER a between 2 and 10");
+	let result_sets = t.query("FROM test::t FILTER a between 2 and 10");
 
-	assert_eq!(TestEngine::row_count(&frames), 1);
-	let values: Vec<Option<i32>> = frames[0].rows().map(|r| r.get::<i32>("a").unwrap()).collect();
+	assert_eq!(TestEngine::row_count(&result_sets), 1);
+	let values: Vec<Option<i32>> = result_sets[0].rows().map(|r| r.get::<i32>("a").unwrap()).collect();
 	assert_eq!(values, vec![Some(5)]);
 }

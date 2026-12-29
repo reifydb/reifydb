@@ -26,7 +26,7 @@ pub enum EngineError {
 		actual: usize,
 	},
 
-	#[error("Frame must have a __ROW__ID__ column for UPDATE operations")]
+	#[error("Result set must have a __ROW__ID__ column for UPDATE operations")]
 	MissingRowNumberColumn,
 
 	#[error("assertion failed: {message}")]

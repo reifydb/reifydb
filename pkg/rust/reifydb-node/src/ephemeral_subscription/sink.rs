@@ -5,25 +5,25 @@ use std::{collections::VecDeque, sync::Arc};
 
 use reifydb::{
 	codec::{
-		frame::{encode::encode_frames, options::EncodeOptions},
+		result_set::{encode::encode_result_sets, options::EncodeOptions},
 		wire::WireFormat as ClientWireFormat,
 	},
 	model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
 	runtime::sync::mutex::Mutex,
 	sub_core::{
 		envelope::encode_rbcf_change_envelope,
-		wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, frames_of},
+		wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, result_sets_of},
 	},
 	subscription::delivery::DeliveryResult,
 	transaction::staged::StagedCommit,
 	value::error::Diagnostic,
 };
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use tracing::warn;
 
 /// The only format this transport speaks.
 ///
-/// The WebSocket transport also carries json and frames because a browser may ask for them over a
+/// The WebSocket transport also carries json and results because a browser may ask for them over a
 /// url. Nothing can ask this transport for anything: the caller is a node process that already
 /// links the rbcf decoder, so a second encoding would be untested weight.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -102,7 +102,7 @@ impl WireSink for NodeWireSink {
 		let mut encoded: Vec<(String, Vec<u8>)> = Vec::with_capacity(entries.len());
 		let mut failed = Vec::new();
 		for (sub_id, commits) in entries {
-			match encode(&frames_of(sub_id, commits), sub_id) {
+			match encode(&result_sets_of(sub_id, commits), sub_id) {
 				Some(rbcf) => encoded.push((sub_id.to_string(), rbcf)),
 				None => failed.push(sub_id),
 			}
@@ -129,8 +129,8 @@ impl WireSink for NodeWireSink {
 }
 
 #[inline]
-fn encode(frames: &[Frame], sub_id: EphemeralSubscriptionId) -> Option<Vec<u8>> {
-	match encode_frames(frames, &EncodeOptions::fast()) {
+fn encode(result_sets: &[ResultSet], sub_id: EphemeralSubscriptionId) -> Option<Vec<u8>> {
+	match encode_result_sets(result_sets, &EncodeOptions::fast()) {
 		Ok(bytes) => Some(bytes),
 		Err(e) => {
 			warn!("Failed to RBCF-encode change for {}: {}", sub_id, e);

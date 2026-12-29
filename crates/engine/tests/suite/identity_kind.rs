@@ -16,9 +16,9 @@ use reifydb_value::{
 };
 
 fn lookup_identity(t: &TestEngine, name: &str) -> IdentityId {
-	let frames = t.query(&format!("from system::identities filter {{ name == '{name}' }}"));
-	let frame = frames.first().expect("identity frame");
-	let (_, _, col) = typed_columns(&frame.layout, &frame.rows)
+	let result_sets = t.query(&format!("from system::identities filter {{ name == '{name}' }}"));
+	let result_set = result_sets.first().expect("identity result set");
+	let (_, _, col) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "id")
 		.expect("id column");
@@ -29,9 +29,10 @@ fn lookup_identity(t: &TestEngine, name: &str) -> IdentityId {
 }
 
 fn kind_of(t: &TestEngine, name: &str) -> String {
-	let frames = t.query(&format!("from system::identities filter {{ name == '{name}' }} map {{ kind: kind }}"));
-	let frame = frames.first().expect("identity frame");
-	let (_, _, col) = typed_columns(&frame.layout, &frame.rows)
+	let result_sets =
+		t.query(&format!("from system::identities filter {{ name == '{name}' }} map {{ kind: kind }}"));
+	let result_set = result_sets.first().expect("identity result set");
+	let (_, _, col) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "kind")
 		.expect("kind column");
@@ -116,7 +117,7 @@ fn test_matching_drop_statements_succeed() {
 	t.admin("DROP SERVICE probe_a");
 
 	let remaining = t.query("from system::identities");
-	assert_eq!(remaining.first().expect("frame").row_count(), 0, "both identities should be gone");
+	assert_eq!(remaining.first().expect("result set").row_count(), 0, "both identities should be gone");
 }
 
 #[test]
@@ -159,13 +160,13 @@ fn test_identity_kind_is_visible_to_a_non_privileged_identity() {
 	t.admin("CREATE SESSION POLICY allow_query { query: { filter { true } } }");
 	let probe = lookup_identity(&t, "probe_a");
 
-	let frames = t
+	let result_sets = t
 		.inner()
 		.query_as(probe, "map { k: $identity.kind }", Params::None)
 		.check()
 		.unwrap_or_else(|e| panic!("query_as failed: {e:?}"));
-	let frame = frames.first().expect("frame");
-	let (_, _, col) = typed_columns(&frame.layout, &frame.rows)
+	let result_set = result_sets.first().expect("result set");
+	let (_, _, col) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "k")
 		.expect("k column");

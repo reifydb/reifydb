@@ -58,8 +58,8 @@ fn advance_past_the_seal(db: &TestDb) {
 
 fn join_operator(db: &TestDb) -> u64 {
 	let rql = "FROM system::flow::operators FILTER { kind == 'Join' } MAP { id }";
-	let frames = db.query(rql);
-	let values = column_values(frames.first().expect("system::flow::operators returned no frame"), "id");
+	let result_sets = db.query(rql);
+	let values = column_values(result_sets.first().expect("system::flow::operators returned no result set"), "id");
 	match values.as_slice() {
 		[Value::Uint64(id)] => *id,
 		other => panic!("expected exactly one join operator, found {other:?}"),

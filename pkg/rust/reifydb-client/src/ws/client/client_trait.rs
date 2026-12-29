@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_value::{error::ValueError, params::Params};
 
 use crate::{
@@ -48,7 +48,7 @@ impl ReifyClient for WsClient {
 		WsClient::logout(self).await
 	}
 
-	async fn admin(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
+	async fn admin(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
 		WsClient::admin(self, rql, params).await
 	}
 
@@ -56,7 +56,7 @@ impl ReifyClient for WsClient {
 		WsClient::admin_with_meta(self, rql, params).await
 	}
 
-	async fn command(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
+	async fn command(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
 		WsClient::command(self, rql, params).await
 	}
 
@@ -64,7 +64,7 @@ impl ReifyClient for WsClient {
 		WsClient::command_with_meta(self, rql, params).await
 	}
 
-	async fn query(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
+	async fn query(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
 		WsClient::query(self, rql, params).await
 	}
 
@@ -72,7 +72,7 @@ impl ReifyClient for WsClient {
 		WsClient::query_with_meta(self, rql, params).await
 	}
 
-	async fn call(&self, name: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
+	async fn call(&self, name: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
 		WsClient::call(self, name, params).await
 	}
 

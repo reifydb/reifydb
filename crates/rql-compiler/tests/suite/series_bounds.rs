@@ -16,7 +16,7 @@ fn engine() -> TestEngine {
 fn keys(engine: &TestEngine, rql: &str) -> Vec<Value> {
 	engine.query(rql)
 		.iter()
-		.flat_map(|frame| frame.to_rows())
+		.flat_map(|result_set| result_set.to_rows())
 		.filter_map(|row| row.into_iter().find(|(name, _)| name == "k").map(|(_, value)| value))
 		.collect()
 }

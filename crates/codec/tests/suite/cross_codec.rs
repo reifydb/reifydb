@@ -8,8 +8,10 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions},
 	key::serializer::KeySerializer,
+	result_set::{
+		ResultSet, decode::decode_result_sets, encode::encode_result_sets, options::EncodeOptions, rows::Rows,
+	},
 	row::{
 		layout::RowLayout,
 		shape::{id::RowShapeId, registered::RegisteredRowShape},
@@ -61,16 +63,17 @@ fn kind_byte_is_identical_across_codecs() {
 fn value_codec_and_rbcf_any_column_round_trip_identically() {
 	let values: Vec<Value> =
 		cross_codec_values().into_iter().map(|value| Value::list_literal(vec![value])).collect();
-	let frame = Frame {
+	let result_set = ResultSet {
 		layout: Arc::new(RowLayout::overlay([("c".to_string(), ValueType::Any.into())]).unwrap()),
-		rows: values
-			.iter()
-			.map(|value| Row::new(SmallVec::new(), smallvec![Value::Any(Box::new(value.clone()))]))
-			.collect(),
+		rows: Rows::new(
+			values.iter()
+				.map(|value| Row::new(SmallVec::new(), smallvec![Value::Any(Box::new(value.clone()))]))
+				.collect(),
+		),
 		op: None,
 	};
-	let bytes = encode_frames(&[frame], &EncodeOptions::fast()).unwrap();
-	let decoded = decode_frames(&bytes).unwrap();
+	let bytes = encode_result_sets(&[result_set], &EncodeOptions::fast()).unwrap();
+	let decoded = decode_result_sets(&bytes).unwrap();
 	let field = &decoded[0].layout.columns()[0].field_type;
 	assert_eq!(field.value_type, ValueType::Any, "expected any column, got {field:?}");
 	let container: Vec<Value> = row_values(&decoded[0].layout, &decoded[0].rows, "c")

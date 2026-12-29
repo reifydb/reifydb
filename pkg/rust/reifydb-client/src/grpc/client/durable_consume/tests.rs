@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
+use reifydb_codec::result_set::{ResultSet, encode::encode_result_sets, options::EncodeOptions};
 use reifydb_testing_core::rows::{layout_of, rows_of};
 use reifydb_value::{
 	fragment::sources::WithSources,
@@ -38,11 +38,11 @@ fn records_carry_the_connection_of_their_stream() {
 	let (reader, _) = reader();
 	let layout = layout_of(&[("token", TypeSpec::bare(ValueType::Utf8))]);
 	let rows = rows_of(&layout, vec![vec![("token", Value::Utf8("t1".to_string()))]]);
-	let frame = Frame::new(&layout, rows).expect("a utf8 column forms a frame");
+	let result_set = ResultSet::new(&layout, rows).expect("a utf8 column forms a result set");
 
 	let records = reader.records(DurableSubscriptionRecordsEvent {
 		consumer_id: "d-1".to_string(),
-		rbcf: encode_frames(&[frame], &EncodeOptions::default()).unwrap(),
+		rbcf: encode_result_sets(&[result_set], &EncodeOptions::default()).unwrap(),
 	});
 
 	assert_eq!(records.decode_error, None);

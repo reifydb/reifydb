@@ -11,8 +11,8 @@ use super::{GITHUB, committed, github_engine};
 #[test]
 fn a_declared_method_is_stored_with_its_typed_settings() {
 	let t = github_engine();
-	let frames = t.admin(GITHUB);
-	let row = frames[0].to_string();
+	let result_sets = t.admin(GITHUB);
+	let row = result_sets[0].to_string();
 	assert!(row.contains("github") && row.contains("created") && row.contains("true"), "{row}");
 
 	let method = committed(&t, "github").expect("github must be declared");

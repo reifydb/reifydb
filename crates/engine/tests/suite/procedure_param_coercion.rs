@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	error::Diagnostic,
@@ -30,18 +30,18 @@ fn named(entries: Vec<(&str, Value)>) -> Params {
 	Params::from(map)
 }
 
-fn call(t: &TestEngine, rql: &str, params: Params) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn call(t: &TestEngine, rql: &str, params: Params) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().command_as(TestEngine::identity(), rql, params);
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn column(frames: &[Frame], name: &str) -> Value {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	assert_eq!(frames[0].row_count(), 1, "expected exactly one row in {:?}", frames[0]);
-	typed_columns(&frames[0].layout, &frames[0].rows)
+fn column(result_sets: &[ResultSet], name: &str) -> Value {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	assert_eq!(result_sets[0].row_count(), 1, "expected exactly one row in {:?}", result_sets[0]);
+	typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("column {name} missing"))
@@ -49,8 +49,8 @@ fn column(frames: &[Frame], name: &str) -> Value {
 	.clone()
 }
 
-fn column_spec(frames: &[Frame], name: &str) -> TypeSpec {
-	let (_, field_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_spec(result_sets: &[ResultSet], name: &str) -> TypeSpec {
+	let (_, field_type, _) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("column {name} missing"));
@@ -66,7 +66,7 @@ fn a_typed_none_binds_as_a_none_of_the_parameter_type() {
 	// none of Utf8 and the inserted row must hold the same typed none.
 	let t = engine();
 
-	let frames = call(
+	let result_sets = call(
 		&t,
 		ADD,
 		named(vec![
@@ -77,8 +77,8 @@ fn a_typed_none_binds_as_a_none_of_the_parameter_type() {
 	)
 	.expect("typed none into Option(utf8)");
 
-	let note = column(&frames, "note");
-	assert_eq!(column_spec(&frames, "note"), TypeSpec::optional(ValueType::Utf8));
+	let note = column(&result_sets, "note");
+	assert_eq!(column_spec(&result_sets, "note"), TypeSpec::optional(ValueType::Utf8));
 	assert_eq!(
 		note,
 		Value::None {
@@ -107,12 +107,12 @@ fn an_untyped_none_binds_as_a_none_of_the_parameter_type() {
 	// variable into the body.
 	let t = engine();
 
-	let frames =
+	let result_sets =
 		call(&t, ADD, named(vec![("id", Value::Int32(1)), ("note", Value::none()), ("count", Value::none())]))
 			.expect("untyped none into Option(utf8)");
 
-	let note = column(&frames, "note");
-	assert_eq!(column_spec(&frames, "note"), TypeSpec::optional(ValueType::Utf8));
+	let note = column(&result_sets, "note");
+	assert_eq!(column_spec(&result_sets, "note"), TypeSpec::optional(ValueType::Utf8));
 	assert_eq!(
 		note,
 		Value::None {
@@ -120,7 +120,7 @@ fn an_untyped_none_binds_as_a_none_of_the_parameter_type() {
 		}
 	);
 	assert_eq!(
-		column(&frames, "count"),
+		column(&result_sets, "count"),
 		Value::None {
 			inner: ValueType::Int16
 		}
@@ -131,7 +131,7 @@ fn an_untyped_none_binds_as_a_none_of_the_parameter_type() {
 fn a_value_binds_as_the_parameter_type_and_is_stored() {
 	let t = engine();
 
-	let frames = call(
+	let result_sets = call(
 		&t,
 		ADD,
 		named(vec![
@@ -142,8 +142,8 @@ fn a_value_binds_as_the_parameter_type_and_is_stored() {
 	)
 	.expect("value into Option(utf8)");
 
-	assert_eq!(column(&frames, "note"), Value::Utf8("hello".to_string()));
-	assert_eq!(column(&frames, "count"), Value::Int16(3));
+	assert_eq!(column(&result_sets, "note"), Value::Utf8("hello".to_string()));
+	assert_eq!(column(&result_sets, "count"), Value::Int16(3));
 
 	let stored = t.query("FROM test::rows");
 	assert_eq!(column(&stored, "note"), Value::Utf8("hello".to_string()));
@@ -205,22 +205,22 @@ fn a_binding_call_binds_named_request_params_by_name_and_coerces_them() {
 	// they must reach the body typed exactly like ordinal arguments do.
 	let t = engine();
 
-	let frames = call(
+	let result_sets = call(
 		&t,
 		"CALL test::add()",
 		named(vec![("id", Value::Int32(1)), ("note", Value::none()), ("count", Value::Int16(7))]),
 	)
 	.expect("named params bound by name");
 
-	let note = column(&frames, "note");
-	assert_eq!(column_spec(&frames, "note"), TypeSpec::optional(ValueType::Utf8));
+	let note = column(&result_sets, "note");
+	assert_eq!(column_spec(&result_sets, "note"), TypeSpec::optional(ValueType::Utf8));
 	assert_eq!(
 		note,
 		Value::None {
 			inner: ValueType::Utf8
 		}
 	);
-	assert_eq!(column(&frames, "count"), Value::Int16(7));
+	assert_eq!(column(&result_sets, "count"), Value::Int16(7));
 
 	let stored = t.query("FROM test::rows");
 	assert_eq!(
@@ -278,14 +278,14 @@ fn int32_into_utf8_and_into_option_utf8_both_bind_the_text() {
 	assert_eq!(column(&plain, "v"), Value::Utf8("42".to_string()));
 	assert_eq!(column(&opt, "v"), column(&plain, "v"));
 
-	let stored_plain_frames = t.query("FROM test::text_plain_rows");
-	let stored_opt_frames = t.query("FROM test::text_opt_rows");
-	let stored_plain = column(&stored_plain_frames, "v");
-	let stored_opt = column(&stored_opt_frames, "v");
+	let stored_plain_result_sets = t.query("FROM test::text_plain_rows");
+	let stored_opt_result_sets = t.query("FROM test::text_opt_rows");
+	let stored_plain = column(&stored_plain_result_sets, "v");
+	let stored_opt = column(&stored_opt_result_sets, "v");
 	assert_eq!(stored_plain, Value::Utf8("42".to_string()));
 	assert_eq!(stored_opt, stored_plain);
-	assert_eq!(column_spec(&stored_plain_frames, "v"), TypeSpec::bare(ValueType::Utf8));
-	assert_eq!(column_spec(&stored_opt_frames, "v"), TypeSpec::optional(ValueType::Utf8));
+	assert_eq!(column_spec(&stored_plain_result_sets, "v"), TypeSpec::bare(ValueType::Utf8));
+	assert_eq!(column_spec(&stored_opt_result_sets, "v"), TypeSpec::optional(ValueType::Utf8));
 }
 
 #[test]

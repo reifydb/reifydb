@@ -39,20 +39,20 @@ impl testscript::runner::Runner for Runner {
 		match command.name.as_str() {
 			"admin" => {
 				let rql = command.args.iter().map(|a| a.value.as_str()).collect::<Vec<_>>().join(" ");
-				for frame in self.instance.admin_as_root(rql.as_str(), Params::None)? {
-					writeln!(output, "{}", frame).unwrap();
+				for result_set in self.instance.admin_as_root(rql.as_str(), Params::None)? {
+					writeln!(output, "{}", result_set).unwrap();
 				}
 			}
 			"command" => {
 				let rql = command.args.iter().map(|a| a.value.as_str()).collect::<Vec<_>>().join(" ");
-				for frame in self.instance.command_as_root(rql.as_str(), Params::None)? {
-					writeln!(output, "{}", frame).unwrap();
+				for result_set in self.instance.command_as_root(rql.as_str(), Params::None)? {
+					writeln!(output, "{}", result_set).unwrap();
 				}
 			}
 			"query" => {
 				let rql = command.args.iter().map(|a| a.value.as_str()).collect::<Vec<_>>().join(" ");
-				for frame in self.instance.query_as_root(rql.as_str(), Params::None)? {
-					writeln!(output, "{}", frame).unwrap();
+				for result_set in self.instance.query_as_root(rql.as_str(), Params::None)? {
+					writeln!(output, "{}", result_set).unwrap();
 				}
 			}
 			"query_fails" => {

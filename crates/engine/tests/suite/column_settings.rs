@@ -35,10 +35,10 @@ fn create(owner: &str, column: &str) -> Result<TestEngine, Box<Diagnostic>> {
 
 fn stored_column(owner: &str, column: &str) -> (String, Option<u64>) {
 	let t = create(owner, column).unwrap_or_else(|error| panic!("{owner} with {column} must work: {error:?}"));
-	let frames = t.query("FROM system::columns FILTER { name == 'c' }");
-	let mut stored: Vec<(String, Option<u64>)> = frames
+	let result_sets = t.query("FROM system::columns FILTER { name == 'c' }");
+	let mut stored: Vec<(String, Option<u64>)> = result_sets
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| {
 			let ty = row.get::<String>("type").unwrap().unwrap();
 			(ty, row.get::<u64>("dictionary_id").unwrap())
@@ -142,8 +142,8 @@ fn auto_increment_is_kept_except_on_a_series() {
 	// A lost flag would leave the column empty on insert; a series has no row counter to fill it.
 	for owner in [TABLE, RINGBUFFER, QUEUE] {
 		let t = create(owner, "int32 with { auto_increment }").unwrap();
-		let frames = t.query("FROM system::columns FILTER { name == 'c' }");
-		let row = frames[0].rows().next().unwrap();
+		let result_sets = t.query("FROM system::columns FILTER { name == 'c' }");
+		let row = result_sets[0].rows().next().unwrap();
 		assert_eq!(row.get::<bool>("auto_increment").unwrap(), Some(true), "{owner}");
 	}
 	let message = "auto_increment is not supported on series columns";
@@ -172,10 +172,10 @@ fn a_saturation_is_stored() {
 	// A lost setting would silently write the standard result instead of the chosen one.
 	for owner in STORED {
 		let t = create(owner, "int8 with { saturation: none }").unwrap();
-		let frames = t.query("FROM system::column::properties");
-		let values: Vec<String> = frames
+		let result_sets = t.query("FROM system::column::properties");
+		let values: Vec<String> = result_sets
 			.iter()
-			.flat_map(|frame| frame.rows())
+			.flat_map(|result_set| result_set.rows())
 			.map(|row| row.get::<String>("value").unwrap().unwrap())
 			.collect();
 		assert_eq!(values, vec!["none"], "{owner}");

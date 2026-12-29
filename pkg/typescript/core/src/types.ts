@@ -6,7 +6,7 @@ import {SourcedDiagnostic, SourcedDiagnosticValue, readDiagnostic} from './diagn
 
 export type Params = (TypeValuePair | null)[] | Record<string, TypeValuePair | null>;
 
-export interface Frame {
+export interface ResultSet {
     columns: Column[];
 }
 
@@ -120,28 +120,28 @@ function toSourced(diagnostic: Diagnostic, sources: string[]): SourcedDiagnostic
 }
 
 /**
- * Simplified type for inferring frame results to avoid deep instantiation
+ * Simplified type for inferring result set results to avoid deep instantiation
  * This provides a workaround for TypeScript's limitation with deeply nested types
  */
-export type FrameResults<S extends readonly ShapeNode[]> =
+export type TypedResults<S extends readonly ShapeNode[]> =
     S extends readonly [infer First, ...infer Rest]
         ? First extends ShapeNode
             ? Rest extends readonly ShapeNode[]
-                ? [InferShape<First>[], ...FrameResults<Rest>]
+                ? [InferShape<First>[], ...TypedResults<Rest>]
                 : [InferShape<First>[]]
             : never
         : [];
 
 /**
- * Helper type to extract a single frame result
+ * Helper type to extract a single result set result
  */
-export type SingleFrameResult<S extends ShapeNode> = InferShape<S>[];
+export type TypedResult<S extends ShapeNode> = InferShape<S>[];
 
 /**
- * Type-safe cast helper for frame results
+ * Type-safe cast helper for result set results
  */
-export function asFrameResults<S extends readonly ShapeNode[]>(
+export function asTypedResults<S extends readonly ShapeNode[]>(
     results: any
-): FrameResults<S> {
-    return results as FrameResults<S>;
+): TypedResults<S> {
+    return results as TypedResults<S>;
 }

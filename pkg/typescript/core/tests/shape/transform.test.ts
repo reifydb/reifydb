@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {describe, expect, it} from 'vitest';
-import {transformResult, transformFrames} from '../../src/shape/transform';
+import {transformResult, transformResults} from '../../src/shape/transform';
 import {ShapeMismatch} from '../../src/shape/check';
 import {Shape} from '../../src/shape/builder';
 import {columnsToRows} from '../../src/decoder';
 import {NONE_VALUE} from '../../src/constant';
 import {Int32Value, Int64Value, NoneValue, Option} from '../../src/value';
-import {Frame} from '../../src/types';
+import {ResultSet} from '../../src/types';
 
 describe('transformResult with option shapes', () => {
     const primitive = Shape.object({n: Shape.option(Shape.int32())});
@@ -68,10 +68,10 @@ describe('transformResult with option shapes', () => {
 
     it('carries both states of an optional column from the wire through decode into Option values', () => {
         // the marker must become a None and a value a Some, never the other way round
-        const frame: Frame = {
+        const result: ResultSet = {
             columns: [{name: 'n', type: {Option: 'Int32'}, payload: [NONE_VALUE, '7']}],
         };
-        const [rows] = transformFrames([columnsToRows(frame.columns)], [Shape.object({n: Shape.option(Shape.int32())})]);
+        const [rows] = transformResults([columnsToRows(result.columns)], [Shape.object({n: Shape.option(Shape.int32())})]);
         expect(rows[0].n.isNone()).toBe(true);
         expect(rows[1].n.unwrap()).toBe(7);
     });

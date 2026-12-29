@@ -31,7 +31,10 @@ fn without_panic(rql: &str, run: impl FnOnce() -> ExecutionResult) -> ExecutionR
 fn assert_window_rejected(t: &TestEngine, rql: &str) {
 	let result = without_panic(rql, || t.inner().admin_as(TestEngine::identity(), rql, Params::None));
 	let Some(err) = result.error else {
-		panic!("{rql} runs a window outside a deferred view, so it must be an error, got {:?}", result.frames);
+		panic!(
+			"{rql} runs a window outside a deferred view, so it must be an error, got {:?}",
+			result.result_sets
+		);
 	};
 	let diagnostic: Diagnostic = err.diagnostic();
 	assert_eq!(
@@ -121,9 +124,9 @@ fn a_window_in_a_test_body_reports_an_error_outcome_instead_of_panicking() {
 		t.inner().admin_as(TestEngine::identity(), "RUN TESTS test", Params::None)
 	});
 	assert!(result.error.is_none(), "a failing test body must not fail RUN TESTS itself, got: {:?}", result.error);
-	let rows: Vec<_> = result.frames[0].rows().collect();
-	assert_eq!(rows.len(), 1, "exactly the one test must run, got: {}", result.frames[0]);
-	assert_eq!(rows[0].get::<String>("outcome").unwrap().unwrap(), "error", "got: {}", result.frames[0]);
+	let rows: Vec<_> = result.result_sets[0].rows().collect();
+	assert_eq!(rows.len(), 1, "exactly the one test must run, got: {}", result.result_sets[0]);
+	assert_eq!(rows[0].get::<String>("outcome").unwrap().unwrap(), "error", "got: {}", result.result_sets[0]);
 	let message = rows[0].get::<String>("message").unwrap().unwrap();
 	assert!(message.contains("QUERY_007"), "the test outcome must carry the window refusal, got: {message}");
 }

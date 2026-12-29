@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, Frame, IdentityId, Value, ValueError, WithSubsystem, server,
+	Database, IdentityId, ResultSet, Value, ValueError, WithSubsystem, server,
 	value::{
 		params::Params,
 		value::{
@@ -47,23 +47,23 @@ fn admin(db: &Database, rql: &str) {
 	}
 }
 
-fn query_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<Frame>, ValueError> {
+fn query_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<ResultSet>, ValueError> {
 	let r = db.engine().query_as(id, rql, params);
 	match r.error {
 		Some(e) => Err(e),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn command_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<Frame>, ValueError> {
+fn command_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<ResultSet>, ValueError> {
 	let r = db.engine().command_as(id, rql, params);
 	match r.error {
 		Some(e) => Err(e),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn root_query(db: &Database, rql: &str, params: Params) -> Vec<Frame> {
+fn root_query(db: &Database, rql: &str, params: Params) -> Vec<ResultSet> {
 	query_as(db, IdentityId::root(), rql, params).unwrap_or_else(|e| panic!("root query failed for [{rql}]: {e:?}"))
 }
 
@@ -77,29 +77,35 @@ fn params(entries: &[(&str, Value)]) -> Params {
 	Params::from(map)
 }
 
-fn rows(frames: &[Frame]) -> usize {
-	frames.first().map(Frame::row_count).unwrap_or(0)
+fn rows(result_sets: &[ResultSet]) -> usize {
+	result_sets.first().map(ResultSet::row_count).unwrap_or(0)
 }
 
-fn column(frames: &[Frame], name: &str) -> Value {
-	let frame = frames.first().expect("frame");
-	assert_eq!(frame.row_count(), 1, "expected exactly one row when reading column {name}");
-	frame_column(&frame, name).expect("the column reads").unwrap_or_else(|| panic!("column {name}")).get_value(0)
+fn column(result_sets: &[ResultSet], name: &str) -> Value {
+	let result_set = result_sets.first().expect("result set");
+	assert_eq!(result_set.row_count(), 1, "expected exactly one row when reading column {name}");
+	result_set_column(&result_set, name)
+		.expect("the column reads")
+		.unwrap_or_else(|| panic!("column {name}"))
+		.get_value(0)
 }
 
-fn values(frames: &[Frame], name: &str) -> Vec<Value> {
-	let Some(frame) = frames.first() else {
+fn values(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	let Some(result_set) = result_sets.first() else {
 		return Vec::new();
 	};
-	let Some(col) = frame_column(&frame, name).expect("the column reads") else {
+	let Some(col) = result_set_column(&result_set, name).expect("the column reads") else {
 		return Vec::new();
 	};
-	(0..frame.row_count()).map(|i| col.get_value(i)).collect()
+	(0..result_set.row_count()).map(|i| col.get_value(i)).collect()
 }
 
-fn expect_error(result: Result<Vec<Frame>, ValueError>, code: &str, message: &str) {
+fn expect_error(result: Result<Vec<ResultSet>, ValueError>, code: &str, message: &str) {
 	match result {
-		Ok(frames) => panic!("expected a {code} error containing {message:?}, got {} frame(s)", frames.len()),
+		Ok(result_sets) => panic!(
+			"expected a {code} error containing {message:?}, got {} result set(s)",
+			result_sets.len()
+		),
 		Err(e) => {
 			assert_eq!(e.0.code, code, "wrong error code, message was {:?}", e.0.message);
 			assert!(
@@ -111,22 +117,22 @@ fn expect_error(result: Result<Vec<Frame>, ValueError>, code: &str, message: &st
 	}
 }
 
-fn expect_no_rows_changed(result: Result<Vec<Frame>, ValueError>, changed_column: &str) {
-	let frames = result.unwrap_or_else(|e| panic!("expected a write that matches no rows, got {e:?}"));
+fn expect_no_rows_changed(result: Result<Vec<ResultSet>, ValueError>, changed_column: &str) {
+	let result_sets = result.unwrap_or_else(|e| panic!("expected a write that matches no rows, got {e:?}"));
 	assert_eq!(
-		values(&frames, changed_column),
+		values(&result_sets, changed_column),
 		vec![Value::Uint64(0)],
 		"the read policy must hide every foreign row from the write"
 	);
 }
 
 fn lookup_identity(db: &Database, name: &str) -> IdentityId {
-	let frames = root_query(
+	let result_sets = root_query(
 		db,
 		"from system::identities filter { name == $name } map { id }",
 		params(&[("name", Value::Utf8(name.to_string()))]),
 	);
-	match column(&frames, "id") {
+	match column(&result_sets, "id") {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value for {name}: {other:?}"),
 	}
@@ -189,12 +195,12 @@ fn create(db: &Database, caller: IdentityId) -> Uuid7 {
 }
 
 fn region(db: &Database, label: &str) -> Uuid7 {
-	let frames = root_query(
+	let result_sets = root_query(
 		db,
 		"from uptime::regions filter { label == $label } map { id }",
 		params(&[("label", text(label))]),
 	);
-	match column(&frames, "id") {
+	match column(&result_sets, "id") {
 		Value::Uuid7(id) => id,
 		other => panic!("unexpected region id for {label}: {other:?}"),
 	}
@@ -211,7 +217,7 @@ fn id_params(id: Uuid7) -> Params {
 	params(&[("id", id.into_value())])
 }
 
-fn monitor_row(db: &Database, id: Uuid7) -> Vec<Frame> {
+fn monitor_row(db: &Database, id: Uuid7) -> Vec<ResultSet> {
 	root_query(
 		db,
 		"from uptime::monitors filter { id == $id } map { id, owner, name, kind, target, interval, timeout, \
@@ -349,25 +355,28 @@ fn owner_adds_regions_as_unchecked_rows_it_owns() {
 	command_as(&db, alice, ADD_REGION, region_params(id, us)).expect("add us");
 	command_as(&db, alice, ADD_REGION, region_params(id, eu)).expect("add eu");
 
-	let frames = root_query(
+	let result_sets = root_query(
 		&db,
 		"from uptime::monitor_regions filter { monitor_id == $m } \
 		 map { region_id, owner, status, last_checked_at, consecutive_failures }",
 		params(&[("m", id.into_value())]),
 	);
-	assert_eq!(rows(&frames), 2, "both regions must be attached");
-	let mut regions = values(&frames, "region_id");
+	assert_eq!(rows(&result_sets), 2, "both regions must be attached");
+	let mut regions = values(&result_sets, "region_id");
 	regions.sort_by_key(|v| format!("{v:?}"));
 	let mut expected = vec![us.into_value(), eu.into_value()];
 	expected.sort_by_key(|v| format!("{v:?}"));
 	assert_eq!(regions, expected);
-	assert!(values(&frames, "owner").iter().all(|v| *v == Value::IdentityId(alice)), "rows must be owned by alice");
-	assert!(values(&frames, "status").iter().all(|v| *v == text("unknown")), "rows must start unknown");
 	assert!(
-		values(&frames, "last_checked_at").iter().all(|v| matches!(v, Value::None { .. })),
+		values(&result_sets, "owner").iter().all(|v| *v == Value::IdentityId(alice)),
+		"rows must be owned by alice"
+	);
+	assert!(values(&result_sets, "status").iter().all(|v| *v == text("unknown")), "rows must start unknown");
+	assert!(
+		values(&result_sets, "last_checked_at").iter().all(|v| matches!(v, Value::None { .. })),
 		"rows must start never checked"
 	);
-	assert!(values(&frames, "consecutive_failures").iter().all(|v| *v == Value::Int32(0)));
+	assert!(values(&result_sets, "consecutive_failures").iter().all(|v| *v == Value::Int32(0)));
 
 	let visible =
 		query_as(&db, alice, "from uptime::monitor_regions map { region_id }", Params::None).expect("read");
@@ -910,14 +919,14 @@ fn keyword_and_expected_ip_are_length_limited_by_create_and_update() {
 	command_as(&db, alice, UPDATE, params(&at_limit)).expect("update at the limits");
 }
 
-struct FrameColumn(Vec<Value>);
+struct ResultSetColumn(Vec<Value>);
 
-impl FrameColumn {
+impl ResultSetColumn {
 	fn get_value(&self, index: usize) -> Value {
 		self.0[index].clone()
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
-	Ok(frame.column(name).map(|values| FrameColumn(values.collect())))
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<ResultSetColumn>, ValueError> {
+	Ok(result_set.column(name).map(|values| ResultSetColumn(values.collect())))
 }

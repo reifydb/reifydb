@@ -3,7 +3,6 @@
 
 pub mod constraint;
 pub mod error;
-pub mod frame;
 #[cfg(feature = "json")]
 pub mod json;
 pub mod key;
@@ -11,6 +10,7 @@ pub mod log;
 pub mod nesting_depth;
 pub mod primitive;
 pub mod reader;
+pub mod result_set;
 pub mod row;
 pub mod tag;
 pub mod typeinfo;

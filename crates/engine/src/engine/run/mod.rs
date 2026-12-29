@@ -212,7 +212,7 @@ fn attach_rql(outcome: &mut ExecutionResult, rql: &str) {
 
 fn strip_unnamed_system_columns(outcome: &mut ExecutionResult) {
 	if let Err(e) = outcome.strip_unnamed_system_columns() {
-		outcome.frames.clear();
+		outcome.result_sets.clear();
 		outcome.named_system_columns.clear();
 		outcome.error = Some(e);
 	}

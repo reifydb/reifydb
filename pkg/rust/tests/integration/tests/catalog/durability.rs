@@ -3,7 +3,7 @@
 
 use reifydb::value::value::Value;
 use reifydb_testing::{
-	assert::{FrameAssert, column_values},
+	assert::{ResultSetAssert, column_values},
 	db::TestDb,
 	prelude::*,
 };
@@ -76,10 +76,10 @@ fn an_unknown_durability_word_is_rejected_for_every_object_kind() {
 }
 
 fn listed(db: &TestDb, system_table: &str, name: &str) -> Value {
-	let frames = db.query(&format!("from system::{system_table} filter {{ name == '{name}' }}"));
-	let assert = frames.assert();
+	let result_sets = db.query(&format!("from system::{system_table} filter {{ name == '{name}' }}"));
+	let assert = result_sets.assert();
 	assert.row_count(1);
-	column_values(&frames[0], "durability").remove(0)
+	column_values(&result_sets[0], "durability").remove(0)
 }
 
 #[test]

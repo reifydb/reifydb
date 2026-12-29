@@ -4599,8 +4599,11 @@ fn a_row_removed_by_the_evictor_while_its_scan_runs_is_removed_once() {
 
 fn counted_rows(h: &Harness) -> usize {
 	// Returning every row would run into the memory limit of one query.
-	let frames = h.te.query("FROM app::v | aggregate { n: math::count(id) }");
-	let count = frames.first().and_then(|frame| frame.rows().next()).and_then(|row| row.get::<i64>("n").unwrap());
+	let result_sets = h.te.query("FROM app::v | aggregate { n: math::count(id) }");
+	let count = result_sets
+		.first()
+		.and_then(|result_set| result_set.rows().next())
+		.and_then(|row| row.get::<i64>("n").unwrap());
 	count.unwrap_or(0) as usize
 }
 

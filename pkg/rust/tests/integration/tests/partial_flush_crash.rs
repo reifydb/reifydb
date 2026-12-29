@@ -65,11 +65,11 @@ fn open(root: &Path) -> TestDb {
 }
 
 fn rows(db: &TestDb, rql: &str, columns: &[&str]) -> Vec<String> {
-	let frames = db.query(rql);
+	let result_sets = db.query(rql);
 	let mut out = Vec::new();
-	for frame in &frames {
-		let values: Vec<Vec<Value>> = columns.iter().map(|column| column_values(frame, column)).collect();
-		for at in 0..frame.row_count() {
+	for result_set in &result_sets {
+		let values: Vec<Vec<Value>> = columns.iter().map(|column| column_values(result_set, column)).collect();
+		for at in 0..result_set.row_count() {
 			let row: Vec<String> = values.iter().map(|column| format!("{}", column[at])).collect();
 			out.push(row.join(","));
 		}

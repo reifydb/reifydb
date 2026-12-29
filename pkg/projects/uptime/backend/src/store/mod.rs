@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use reifydb::{
-	Frame, FromFrame, IdentityId, Value,
+	FromRows, IdentityId, ResultSet, Value,
 	engine::engine::StandardEngine,
 	value::{
 		params,
@@ -22,7 +22,7 @@ mod probe_backend;
 pub const UPTIME_HISTORY_DAYS: i64 = 90;
 pub const DAY_NANOS: i64 = 24 * 3600 * 1_000_000_000;
 
-#[derive(FromFrame, Clone, Debug)]
+#[derive(FromRows, Clone, Debug)]
 pub struct MonitorRow {
 	pub id: Uuid7,
 	pub owner: IdentityId,
@@ -31,37 +31,37 @@ pub struct MonitorRow {
 	pub target: String,
 	pub interval: Duration,
 	pub timeout: Duration,
-	#[frame(optional)]
+	#[column(optional)]
 	pub http_method: Option<String>,
-	#[frame(optional)]
+	#[column(optional)]
 	pub expected_status: Option<i16>,
-	#[frame(optional)]
+	#[column(optional)]
 	pub keyword: Option<String>,
-	#[frame(optional)]
+	#[column(optional)]
 	pub expected_ip: Option<String>,
 	pub enabled: bool,
-	#[frame(optional)]
+	#[column(optional)]
 	pub last_checked_at: Option<DateTime>,
 	pub status: String,
 }
 
-#[derive(FromFrame, Clone, Debug)]
+#[derive(FromRows, Clone, Debug)]
 pub struct JobRow {
 	pub monitor_id: Uuid7,
 	pub region_id: Uuid7,
 }
 
-#[derive(FromFrame, Clone, Debug)]
+#[derive(FromRows, Clone, Debug)]
 pub struct MonitorRegionRow {
 	pub monitor_id: Uuid7,
 	pub owner: IdentityId,
 	pub region_id: Uuid7,
 	pub status: String,
-	#[frame(optional)]
+	#[column(optional)]
 	pub last_checked_at: Option<DateTime>,
 }
 
-#[derive(FromFrame, Clone, Debug)]
+#[derive(FromRows, Clone, Debug)]
 pub struct StatusPageRow {
 	pub id: Uuid7,
 	pub owner: IdentityId,
@@ -69,17 +69,17 @@ pub struct StatusPageRow {
 	pub title: String,
 }
 
-#[derive(FromFrame)]
+#[derive(FromRows)]
 struct MemberRow {
 	monitor_id: Uuid7,
 }
 
-#[derive(FromFrame)]
+#[derive(FromRows)]
 struct SuccessRow {
 	success: bool,
 }
 
-#[derive(FromFrame)]
+#[derive(FromRows)]
 struct IdentityRow {
 	id: IdentityId,
 	name: String,
@@ -89,13 +89,13 @@ pub fn opt_value<T: IntoValue>(v: Option<T>) -> Value {
 	v.map(IntoValue::into_value).unwrap_or_else(Value::none)
 }
 
-async fn exec_query(st: &AppState, rql: String, params: Params) -> Result<Vec<Frame>, ApiError> {
+async fn exec_query(st: &AppState, rql: String, params: Params) -> Result<Vec<ResultSet>, ApiError> {
 	let engine = st.engine.clone();
 	st.tokio.spawn_blocking(move || {
 		let r = engine.query_as(IdentityId::root(), &rql, params);
 		match r.error {
 			Some(e) => Err(e),
-			None => Ok(r.frames),
+			None => Ok(r.result_sets),
 		}
 	})
 	.await
@@ -103,13 +103,13 @@ async fn exec_query(st: &AppState, rql: String, params: Params) -> Result<Vec<Fr
 	.map_err(ApiError::from)
 }
 
-async fn exec_command(st: &AppState, rql: String, params: Params) -> Result<Vec<Frame>, ApiError> {
+async fn exec_command(st: &AppState, rql: String, params: Params) -> Result<Vec<ResultSet>, ApiError> {
 	let engine = st.engine.clone();
 	st.tokio.spawn_blocking(move || {
 		let r = engine.command_as(IdentityId::root(), &rql, params);
 		match r.error {
 			Some(e) => Err(e),
-			None => Ok(r.frames),
+			None => Ok(r.result_sets),
 		}
 	})
 	.await
@@ -128,11 +128,11 @@ pub enum ProbeBackend {
 	},
 }
 
-fn rows<T: FromFrame>(frames: &[Frame]) -> Result<Vec<T>, ApiError> {
-	let Some(frame) = frames.first() else {
+fn rows<T: FromRows>(result_sets: &[ResultSet]) -> Result<Vec<T>, ApiError> {
+	let Some(result_set) = result_sets.first() else {
 		return Ok(Vec::new());
 	};
-	T::from_frame(frame).map_err(|e| ApiError::internal("failed to decode frame", e))
+	T::from_rows(result_set).map_err(|e| ApiError::internal("failed to decode result set", e))
 }
 
 pub async fn find_monitor_owned_by(
@@ -140,23 +140,23 @@ pub async fn find_monitor_owned_by(
 	id: Uuid7,
 	owner: IdentityId,
 ) -> Result<Option<MonitorRow>, ApiError> {
-	let frames = exec_query(
+	let result_sets = exec_query(
 		st,
 		"from uptime::monitors filter { id == $id and owner == $owner }".to_string(),
 		params! { id: id, owner: owner },
 	)
 	.await?;
-	Ok(rows::<MonitorRow>(&frames)?.into_iter().next())
+	Ok(rows::<MonitorRow>(&result_sets)?.into_iter().next())
 }
 
 pub async fn enabled_monitors(st: &AppState) -> Result<Vec<MonitorRow>, ApiError> {
-	let frames =
+	let result_sets =
 		exec_query(st, "from uptime::monitors filter { enabled == true }".to_string(), Params::None).await?;
-	rows(&frames)
+	rows(&result_sets)
 }
 
 pub async fn all_monitor_regions(st: &AppState) -> Result<Vec<MonitorRegionRow>, ApiError> {
-	let frames = exec_query(
+	let result_sets = exec_query(
 		st,
 		"from uptime::monitor_regions \
 		 map { monitor_id, owner, region_id, status, last_checked_at }"
@@ -164,22 +164,22 @@ pub async fn all_monitor_regions(st: &AppState) -> Result<Vec<MonitorRegionRow>,
 		Params::None,
 	)
 	.await?;
-	rows(&frames)
+	rows(&result_sets)
 }
 
-#[derive(FromFrame)]
+#[derive(FromRows)]
 struct RegionCatalogRow {
 	id: Uuid7,
 	label: String,
 }
 
 pub async fn region_labels(st: &AppState) -> Result<HashMap<Uuid7, String>, ApiError> {
-	let frames = exec_query(st, "from uptime::regions map { id, label }".to_string(), Params::None).await?;
-	Ok(rows::<RegionCatalogRow>(&frames)?.into_iter().map(|r| (r.id, r.label)).collect())
+	let result_sets = exec_query(st, "from uptime::regions map { id, label }".to_string(), Params::None).await?;
+	Ok(rows::<RegionCatalogRow>(&result_sets)?.into_iter().map(|r| (r.id, r.label)).collect())
 }
 
 pub async fn monitor_regions_by_owner(st: &AppState, owner: IdentityId) -> Result<Vec<MonitorRegionRow>, ApiError> {
-	let frames = exec_query(
+	let result_sets = exec_query(
 		st,
 		"from uptime::monitor_regions filter { owner == $owner } \
 		 map { monitor_id, owner, region_id, status, last_checked_at }"
@@ -187,7 +187,7 @@ pub async fn monitor_regions_by_owner(st: &AppState, owner: IdentityId) -> Resul
 		params! { owner: owner },
 	)
 	.await?;
-	rows(&frames)
+	rows(&result_sets)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -242,8 +242,8 @@ pub async fn probe_heartbeat(backend: &ProbeBackend, probe: IdentityId, seen: Da
 }
 
 pub async fn probe_self(backend: &ProbeBackend) -> Result<(IdentityId, String), ApiError> {
-	let frames = backend.query("map { id: $identity.id, name: $identity.name }", Params::None).await?;
-	let row = rows::<IdentityRow>(&frames)?
+	let result_sets = backend.query("map { id: $identity.id, name: $identity.name }", Params::None).await?;
+	let row = rows::<IdentityRow>(&result_sets)?
 		.into_iter()
 		.next()
 		.ok_or_else(|| ApiError::internal("probe self", "identity query returned no rows"))?;
@@ -251,9 +251,9 @@ pub async fn probe_self(backend: &ProbeBackend) -> Result<(IdentityId, String), 
 }
 
 pub async fn find_monitor_for_check(backend: &ProbeBackend, monitor_id: Uuid7) -> Result<Option<MonitorRow>, ApiError> {
-	let frames =
+	let result_sets =
 		backend.command("CALL uptime::find_monitor($monitor_id)", params! { monitor_id: monitor_id }).await?;
-	Ok(rows::<MonitorRow>(&frames)?.into_iter().next())
+	Ok(rows::<MonitorRow>(&result_sets)?.into_iter().next())
 }
 
 pub async fn enqueue_job(st: &AppState, job_id: Uuid7, monitor_id: Uuid7, region_id: Uuid7) -> Result<(), ApiError> {
@@ -267,36 +267,36 @@ pub async fn enqueue_job(st: &AppState, job_id: Uuid7, monitor_id: Uuid7, region
 }
 
 pub async fn claim_job(backend: &ProbeBackend, monitor_id: Uuid7, region: Uuid7) -> Result<Option<JobRow>, ApiError> {
-	let frames = backend
+	let result_sets = backend
 		.command(
 			"CALL uptime::claim_job_in_region($monitor_id, $region)",
 			params! { monitor_id: monitor_id, region: region },
 		)
 		.await?;
-	match frames.first() {
-		Some(frame) if frame.column("monitor_id").is_some() && frame.row_count() > 0 => {
-			Ok(rows::<JobRow>(&frames)?.into_iter().next())
+	match result_sets.first() {
+		Some(result_set) if result_set.column("monitor_id").is_some() && result_set.row_count() > 0 => {
+			Ok(rows::<JobRow>(&result_sets)?.into_iter().next())
 		}
 		_ => Ok(None),
 	}
 }
 
 pub async fn pending_job_monitors(backend: &ProbeBackend, region: Uuid7) -> Result<Vec<Uuid7>, ApiError> {
-	let frames = backend
+	let result_sets = backend
 		.query(
 			"from uptime::jobs filter { region_id == $region } map { monitor_id }",
 			params! { region: region },
 		)
 		.await?;
-	let ids: HashSet<Uuid7> = rows::<MemberRow>(&frames)?.into_iter().map(|m| m.monitor_id).collect();
+	let ids: HashSet<Uuid7> = rows::<MemberRow>(&result_sets)?.into_iter().map(|m| m.monitor_id).collect();
 	Ok(ids.into_iter().collect())
 }
 
 pub async fn region_id_by_label(backend: &ProbeBackend, label: &str) -> Result<Option<Uuid7>, ApiError> {
-	let frames = backend
+	let result_sets = backend
 		.query("from uptime::regions filter { label == $label } map { id, label }", params! { label: label })
 		.await?;
-	Ok(rows::<RegionCatalogRow>(&frames)?.into_iter().next().map(|r| r.id))
+	Ok(rows::<RegionCatalogRow>(&result_sets)?.into_iter().next().map(|r| r.id))
 }
 
 pub fn history_since(now_nanos: i64) -> DateTime {
@@ -305,7 +305,7 @@ pub fn history_since(now_nanos: i64) -> DateTime {
 	DateTime::from_nanos(start_day * DAY_NANOS)
 }
 
-#[derive(FromFrame)]
+#[derive(FromRows)]
 struct DayCountRow {
 	monitor_id: Uuid7,
 	day: Date,
@@ -363,7 +363,7 @@ pub async fn daily_uptime_by_owner(
 	Ok(merged.into_iter().map(|(id, days)| (id, days.into_values().collect())).collect())
 }
 
-#[derive(FromFrame)]
+#[derive(FromRows)]
 struct RegionDayCountRow {
 	monitor_id: Uuid7,
 	region_id: Uuid7,
@@ -416,14 +416,14 @@ pub async fn daily_uptime_by_owner_region(
 }
 
 pub async fn uptime_since(st: &AppState, monitor_id: Uuid7, since: DateTime) -> Result<Option<f64>, ApiError> {
-	let frames = exec_query(
+	let result_sets = exec_query(
 		st,
 		"from uptime::results filter { monitor_id == $mid and checked_at >= $since } map { success }"
 			.to_string(),
 		params! { mid: monitor_id, since: since },
 	)
 	.await?;
-	let results: Vec<SuccessRow> = rows(&frames)?;
+	let results: Vec<SuccessRow> = rows(&result_sets)?;
 	if results.is_empty() {
 		return Ok(None);
 	}
@@ -432,17 +432,17 @@ pub async fn uptime_since(st: &AppState, monitor_id: Uuid7, since: DateTime) -> 
 }
 
 pub async fn find_status_page_by_slug(st: &AppState, slug: &str) -> Result<Option<StatusPageRow>, ApiError> {
-	let frames = exec_query(
+	let result_sets = exec_query(
 		st,
 		"from uptime::status_pages filter { slug == $slug }".to_string(),
 		params! { slug: slug },
 	)
 	.await?;
-	Ok(rows::<StatusPageRow>(&frames)?.into_iter().next())
+	Ok(rows::<StatusPageRow>(&result_sets)?.into_iter().next())
 }
 
 pub async fn status_page_members(st: &AppState, page_id: Uuid7, owner: IdentityId) -> Result<Vec<Uuid7>, ApiError> {
-	let frames = exec_query(
+	let result_sets = exec_query(
 		st,
 		"from uptime::status_page_monitors filter { status_page_id == $pid and owner == $owner } \
 		 sort {position} map { monitor_id }"
@@ -450,15 +450,15 @@ pub async fn status_page_members(st: &AppState, page_id: Uuid7, owner: IdentityI
 		params! { pid: page_id, owner: owner },
 	)
 	.await?;
-	Ok(rows::<MemberRow>(&frames)?.into_iter().map(|m| m.monitor_id).collect())
+	Ok(rows::<MemberRow>(&result_sets)?.into_iter().map(|m| m.monitor_id).collect())
 }
 
 pub async fn find_identity_by_name(st: &AppState, name: &str) -> Result<Option<IdentityId>, ApiError> {
-	let frames = exec_query(
+	let result_sets = exec_query(
 		st,
 		"from system::identities filter { name == $name } map { id, name }".to_string(),
 		params! { name: name },
 	)
 	.await?;
-	Ok(rows::<IdentityRow>(&frames)?.into_iter().next().map(|r| r.id))
+	Ok(rows::<IdentityRow>(&result_sets)?.into_iter().next().map(|r| r.id))
 }

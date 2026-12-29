@@ -28,7 +28,7 @@ fn query_err(t: &TestEngine, rql: &str) -> Diagnostic {
 	let r = t.inner().query_as(TestEngine::identity(), rql, with_digest());
 	match r.error {
 		Some(e) => e.diagnostic(),
-		None => panic!("expected an error, got frames {:?}\nrql: {rql}", r.frames),
+		None => panic!("expected an error, got result sets {:?}\nrql: {rql}", r.result_sets),
 	}
 }
 

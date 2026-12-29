@@ -22,8 +22,8 @@ fn test_insert_returning_post_image() {
 	// The post-image of an insert is the row now stored.
 	let db = plain();
 
-	let frames = db.command(r#"insert test::rb [{ id: 1, status: "new" }] returning { id, status }"#);
-	let f = &frames[0];
+	let result_sets = db.command(r#"insert test::rb [{ id: 1, status: "new" }] returning { id, status }"#);
+	let f = &result_sets[0];
 
 	assert_eq!(f.row_count(), 1);
 	assert_eq!(f.get::<String>("status", 0).unwrap().unwrap(), "new");
@@ -35,8 +35,8 @@ fn test_insert_returning_pre_image_is_none() {
 	// Erroring would make the clause's validity depend on the statement kind.
 	let db = plain();
 
-	let frames = db.command(r#"insert test::rb [{ id: 1, status: "new" }] returning { id, pre_status }"#);
-	let f = &frames[0];
+	let result_sets = db.command(r#"insert test::rb [{ id: 1, status: "new" }] returning { id, pre_status }"#);
+	let f = &result_sets[0];
 
 	assert_eq!(f.row_count(), 1);
 	assert!(f.get::<String>("pre_status", 0).unwrap().is_none());
@@ -48,9 +48,9 @@ fn test_insert_returning_pre_prefixed_column_is_the_stored_column() {
 	// Silently handing back the pre-image would return wrong data with no error.
 	let db = colliding();
 
-	let frames = db
+	let result_sets = db
 		.command(r#"insert test::rb [{ id: 1, status: "new", pre_status: "b" }] returning { id, pre_status }"#);
-	let f = &frames[0];
+	let f = &result_sets[0];
 
 	assert_eq!(f.row_count(), 1);
 	assert_eq!(f.get::<String>("pre_status", 0).unwrap().unwrap(), "b");

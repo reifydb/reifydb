@@ -255,7 +255,7 @@ fn a_rejected_create_registers_no_flow() {
 	let rows: usize = db
 		.query("from system::flows filter { name == 'v' }")
 		.iter()
-		.map(|frame| column_values(frame, "name").len())
+		.map(|result_set| column_values(result_set, "name").len())
 		.sum();
 
 	assert_eq!(rows, 0, "a refused create must leave no flow row, found {rows}");
@@ -521,7 +521,7 @@ fn refused_code(db: &TestDb, apply: &str) -> String {
 fn flow_rows(db: &TestDb, name: &str) -> usize {
 	db.query(&format!("from system::flows filter {{ name == '{name}' }}"))
 		.iter()
-		.map(|frame| column_values(frame, "name").len())
+		.map(|result_set| column_values(result_set, "name").len())
 		.sum()
 }
 

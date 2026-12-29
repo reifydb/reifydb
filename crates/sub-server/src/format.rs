@@ -8,7 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 pub enum WireFormat {
 	Json,
 	#[default]
-	Frames,
+	Results,
 	Rbcf,
 }
 
@@ -20,10 +20,10 @@ impl<'de> Deserialize<'de> for WireFormat {
 		let raw = String::deserialize(deserializer)?;
 		match raw.to_ascii_lowercase().as_str() {
 			"json" => Ok(WireFormat::Json),
-			"frames" => Ok(WireFormat::Frames),
+			"results" => Ok(WireFormat::Results),
 			"rbcf" => Ok(WireFormat::Rbcf),
 			other => Err(D::Error::custom(format!(
-				"unknown wire format `{other}`: expected json, frames, or rbcf"
+				"unknown wire format `{other}`: expected json, results, or rbcf"
 			))),
 		}
 	}

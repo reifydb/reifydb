@@ -202,8 +202,8 @@ fn migrate_applies_create_then_drop_and_recreate_across_migrations() {
 	);
 	t.admin("MIGRATE");
 
-	let frames = t.query("FROM system::views FILTER {name == \"v\"}");
-	assert_eq!(TestEngine::row_count(&frames), 1, "exactly one view named v must survive the migrations");
+	let result_sets = t.query("FROM system::views FILTER {name == \"v\"}");
+	assert_eq!(TestEngine::row_count(&result_sets), 1, "exactly one view named v must survive the migrations");
 }
 
 #[test]
@@ -215,6 +215,6 @@ fn single_migration_create_drop_create_succeeds() {
 	);
 	t.admin("MIGRATE");
 
-	let frames = t.query("FROM system::views FILTER {name == \"v\"}");
-	assert_eq!(TestEngine::row_count(&frames), 1, "exactly one view named v must survive the migration");
+	let result_sets = t.query("FROM system::views FILTER {name == \"v\"}");
+	assert_eq!(TestEngine::row_count(&result_sets), 1, "exactly one view named v must survive the migration");
 }

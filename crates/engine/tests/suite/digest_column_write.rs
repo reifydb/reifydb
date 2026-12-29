@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_catalog::catalog::primary_key::PrimaryKeyToCreate;
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::{execution::ExecutionResult, interface::catalog::object::ObjectId};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
@@ -47,14 +47,14 @@ fn params() -> Params {
 	]))
 }
 
-fn run(result: ExecutionResult) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn run(result: ExecutionResult) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	match result.error {
 		Some(e) => Err(e.0),
-		None => Ok(result.frames),
+		None => Ok(result.result_sets),
 	}
 }
 
-fn command(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn command(t: &TestEngine, rql: &str) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	run(t.inner().command_as(TestEngine::identity(), rql, params()))
 }
 

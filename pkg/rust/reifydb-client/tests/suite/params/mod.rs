@@ -6,7 +6,7 @@ mod ws;
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_client::{Frame, Params, Value, ValueType};
+use reifydb_client::{Params, ResultSet, Value, ValueType};
 use reifydb_testing_core::rows::typed_columns;
 use reifydb_value::value::value_type::type_spec::TypeSpec;
 
@@ -40,10 +40,12 @@ pub fn list_of_records(rows: Vec<Vec<(&str, Value)>>) -> Value {
 
 /// The echoed column must come back with the parameter's type, not just a value that
 /// prints the same, so the type is asserted separately from the single row.
-pub fn assert_echoed(frames: &[Frame], expected_type: TypeSpec, expected: Value) {
-	assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-	let (name, field_type, values) =
-		typed_columns(&frames[0].layout, &frames[0].rows).into_iter().next().expect("the first column reads");
+pub fn assert_echoed(result_sets: &[ResultSet], expected_type: TypeSpec, expected: Value) {
+	assert_eq!(result_sets.len(), 1, "expected one result set, got {}", result_sets.len());
+	let (name, field_type, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
+		.into_iter()
+		.next()
+		.expect("the first column reads");
 	assert_eq!(name, "v");
 	assert_eq!(values.len(), 1);
 	assert_eq!(

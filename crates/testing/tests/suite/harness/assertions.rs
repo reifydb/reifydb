@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_testing::{
-	assert::{FrameAssert, assert_frames_eq},
+	assert::{ResultSetAssert, assert_result_sets_eq},
 	db::TestDb,
 	prelude::*,
 };
@@ -29,7 +29,7 @@ fn row_count_mismatch_panics() {
 }
 
 #[test]
-#[should_panic(expected = "frame has no column")]
+#[should_panic(expected = "result set has no column")]
 fn unknown_column_panics() {
 	seeded().query("from test::items").assert().column("nonexistent", &[]);
 }
@@ -41,18 +41,18 @@ fn is_empty_on_non_empty_panics() {
 }
 
 #[test]
-fn identical_frames_are_equal() {
+fn identical_result_sets_are_equal() {
 	let db = seeded();
 	let a = db.query("from test::items");
 	let b = db.query("from test::items");
-	assert_frames_eq(&a, &b);
+	assert_result_sets_eq(&a, &b);
 }
 
 #[test]
 #[should_panic(expected = "mismatch")]
-fn different_frames_are_not_equal() {
+fn different_result_sets_are_not_equal() {
 	let db = seeded();
 	let all = db.query("from test::items");
 	let filtered = db.query("from test::items filter { id > 1 }");
-	assert_frames_eq(&all, &filtered);
+	assert_result_sets_eq(&all, &filtered);
 }

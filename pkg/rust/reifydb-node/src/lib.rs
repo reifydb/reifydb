@@ -15,7 +15,7 @@ use napi::{
 };
 use napi_derive::napi;
 use reifydb::{
-	Database, Frame as CoreFrame, IdentityId, Migration, MigrationSource, WithSubsystem,
+	Database, IdentityId, Migration, MigrationSource, ResultSet as CoreResultSet, WithSubsystem,
 	auth::service::AuthResponse,
 	core::actors::server::method_not_enabled_reason,
 	embedded,
@@ -24,7 +24,7 @@ use reifydb::{
 		id::ephemeral_subscription::EphemeralSubscriptionId,
 	},
 };
-use reifydb_codec::json::to::convert_frames;
+use reifydb_codec::json::to::convert_result_sets;
 use reifydb_sub_server::wire::{WireParams, WireValue};
 use reifydb_value::{
 	params::Params,
@@ -83,7 +83,7 @@ pub struct Column {
 }
 
 #[napi(object)]
-pub struct Frame {
+pub struct ResultSet {
 	pub columns: Vec<Column>,
 	pub row_numbers: Vec<String>,
 }
@@ -99,12 +99,13 @@ pub struct EphemeralSubscriptionTick {
 	pub closed: Vec<String>,
 }
 
-fn frames_to_napi(frames: &[CoreFrame]) -> Result<Vec<Frame>, NapiError> {
-	let converted = convert_frames(frames).map_err(|e| NapiError::from_reason(format!("{e:?}")))?;
-	frames.iter()
+fn result_sets_to_napi(result_sets: &[CoreResultSet]) -> Result<Vec<ResultSet>, NapiError> {
+	let converted = convert_result_sets(result_sets).map_err(|e| NapiError::from_reason(format!("{e:?}")))?;
+	result_sets
+		.iter()
 		.zip(converted)
-		.map(|(core, frame)| {
-			Ok(Frame {
+		.map(|(core, result_set)| {
+			Ok(ResultSet {
 				row_numbers: core.column(SystemColumn::RowNumbers.name()).map_or_else(
 					Vec::new,
 					|values| {
@@ -115,7 +116,7 @@ fn frames_to_napi(frames: &[CoreFrame]) -> Result<Vec<Frame>, NapiError> {
 						.collect()
 					},
 				),
-				columns: frame
+				columns: result_set
 					.columns
 					.into_iter()
 					.filter(|column| column.name != SystemColumn::RowNumbers.name())
@@ -241,19 +242,23 @@ pub fn open_with_migrations(entries: Vec<MigrationEntry>) -> Result<ReifydbNode,
 #[napi]
 impl ReifydbNode {
 	#[napi(js_name = "adminRoot")]
-	pub async fn admin_root(&self, rql: String, params: Option<ParamsInput>) -> Result<Vec<Frame>, NapiError> {
+	pub async fn admin_root(&self, rql: String, params: Option<ParamsInput>) -> Result<Vec<ResultSet>, NapiError> {
 		let node = self.clone();
 		offload(move || node.admin_root_now(rql, params)).await
 	}
 
 	#[napi(js_name = "commandRoot")]
-	pub async fn command_root(&self, rql: String, params: Option<ParamsInput>) -> Result<Vec<Frame>, NapiError> {
+	pub async fn command_root(
+		&self,
+		rql: String,
+		params: Option<ParamsInput>,
+	) -> Result<Vec<ResultSet>, NapiError> {
 		let node = self.clone();
 		offload(move || node.command_root_now(rql, params)).await
 	}
 
 	#[napi(js_name = "queryRoot")]
-	pub async fn query_root(&self, rql: String, params: Option<ParamsInput>) -> Result<Vec<Frame>, NapiError> {
+	pub async fn query_root(&self, rql: String, params: Option<ParamsInput>) -> Result<Vec<ResultSet>, NapiError> {
 		let node = self.clone();
 		offload(move || node.query_root_now(rql, params)).await
 	}
@@ -264,7 +269,7 @@ impl ReifydbNode {
 		identity: String,
 		rql: String,
 		params: Option<ParamsInput>,
-	) -> Result<Vec<Frame>, NapiError> {
+	) -> Result<Vec<ResultSet>, NapiError> {
 		let node = self.clone();
 		offload(move || node.admin_as_now(identity, rql, params)).await
 	}
@@ -275,7 +280,7 @@ impl ReifydbNode {
 		identity: String,
 		rql: String,
 		params: Option<ParamsInput>,
-	) -> Result<Vec<Frame>, NapiError> {
+	) -> Result<Vec<ResultSet>, NapiError> {
 		let node = self.clone();
 		offload(move || node.command_as_now(identity, rql, params)).await
 	}
@@ -286,7 +291,7 @@ impl ReifydbNode {
 		identity: String,
 		rql: String,
 		params: Option<ParamsInput>,
-	) -> Result<Vec<Frame>, NapiError> {
+	) -> Result<Vec<ResultSet>, NapiError> {
 		let node = self.clone();
 		offload(move || node.query_as_now(identity, rql, params)).await
 	}
@@ -361,17 +366,17 @@ impl ReifydbNode {
 }
 
 impl ReifydbNode {
-	fn admin_root_now(&self, rql: String, params: Option<ParamsInput>) -> Result<Vec<Frame>, NapiError> {
+	fn admin_root_now(&self, rql: String, params: Option<ParamsInput>) -> Result<Vec<ResultSet>, NapiError> {
 		let params = parse_params(params)?;
 		render(self.db.admin_as_root(&rql, params))
 	}
 
-	fn command_root_now(&self, rql: String, params: Option<ParamsInput>) -> Result<Vec<Frame>, NapiError> {
+	fn command_root_now(&self, rql: String, params: Option<ParamsInput>) -> Result<Vec<ResultSet>, NapiError> {
 		let params = parse_params(params)?;
 		render(self.db.command_as_root(&rql, params))
 	}
 
-	fn query_root_now(&self, rql: String, params: Option<ParamsInput>) -> Result<Vec<Frame>, NapiError> {
+	fn query_root_now(&self, rql: String, params: Option<ParamsInput>) -> Result<Vec<ResultSet>, NapiError> {
 		let params = parse_params(params)?;
 		render(self.db.query_as_root(&rql, params))
 	}
@@ -381,7 +386,7 @@ impl ReifydbNode {
 		identity: String,
 		rql: String,
 		params: Option<ParamsInput>,
-	) -> Result<Vec<Frame>, NapiError> {
+	) -> Result<Vec<ResultSet>, NapiError> {
 		let identity = parse_identity(&identity)?;
 		let params = parse_params(params)?;
 		render(self.db.admin_as(identity, &rql, params))
@@ -392,7 +397,7 @@ impl ReifydbNode {
 		identity: String,
 		rql: String,
 		params: Option<ParamsInput>,
-	) -> Result<Vec<Frame>, NapiError> {
+	) -> Result<Vec<ResultSet>, NapiError> {
 		let identity = parse_identity(&identity)?;
 		let params = parse_params(params)?;
 		render(self.db.command_as(identity, &rql, params))
@@ -403,7 +408,7 @@ impl ReifydbNode {
 		identity: String,
 		rql: String,
 		params: Option<ParamsInput>,
-	) -> Result<Vec<Frame>, NapiError> {
+	) -> Result<Vec<ResultSet>, NapiError> {
 		let identity = parse_identity(&identity)?;
 		let params = parse_params(params)?;
 		render(self.db.query_as(identity, &rql, params))
@@ -447,9 +452,9 @@ fn to_tick(pushes: Vec<NodePush>) -> EphemeralSubscriptionTick {
 	tick
 }
 
-fn render(result: Result<Vec<CoreFrame>, ValueError>) -> Result<Vec<Frame>, NapiError> {
-	let frames = result.map_err(|e| NapiError::from_reason(format!("{e:?}")))?;
-	frames_to_napi(&frames)
+fn render(result: Result<Vec<CoreResultSet>, ValueError>) -> Result<Vec<ResultSet>, NapiError> {
+	let result_sets = result.map_err(|e| NapiError::from_reason(format!("{e:?}")))?;
+	result_sets_to_napi(&result_sets)
 }
 
 fn parse_ephemeral_subscription_id(raw: &str) -> Result<EphemeralSubscriptionId, NapiError> {

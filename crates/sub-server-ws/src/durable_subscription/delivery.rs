@@ -4,14 +4,14 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::{Frame, encode::encode_frames, options::EncodeOptions},
-	json::to::convert_frames,
+	json::to::convert_result_sets,
+	result_set::{ResultSet, encode::encode_result_sets, options::EncodeOptions},
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_sub_core::envelope::{BinaryKind, encode_rbcf_envelope};
 use reifydb_sub_server::{
 	format::WireFormat,
-	response::{CONTENT_TYPE_FRAMES, CONTENT_TYPE_JSON, resolve_response_json},
+	response::{CONTENT_TYPE_JSON, CONTENT_TYPE_RESULT_SETS, resolve_response_json},
 };
 use reifydb_subscription::delivery::{DurableConsumerId, DurableDelivery, DurableSubscriptionDelivery};
 use reifydb_value::error::Diagnostic;
@@ -77,16 +77,17 @@ pub fn encode_records(
 	layout: &RowLayout,
 	rows: Vec<Row>,
 ) -> Result<PushMessage, String> {
-	let frames = vec![Frame::new(layout, rows).map_err(|e| e.to_string())?];
+	let result_sets = vec![ResultSet::new(layout, rows).map_err(|e| e.to_string())?];
 	Ok(match format {
 		WireFormat::Rbcf => {
-			let rbcf = encode_frames(&frames, &EncodeOptions::fast()).map_err(|e| e.to_string())?;
+			let rbcf =
+				encode_result_sets(&result_sets, &EncodeOptions::fast()).map_err(|e| e.to_string())?;
 			PushMessage::DurableRecordsRbcf {
 				envelope: encode_rbcf_envelope(BinaryKind::Records, &consumer.format(), &rbcf, None),
 			}
 		}
 		WireFormat::Json => {
-			let resolved = resolve_response_json(frames, false)?;
+			let resolved = resolve_response_json(result_sets, false)?;
 			PushMessage::DurableRecordsJson {
 				payload: DurableSubscriptionRecordsPayload {
 					consumer_id: consumer.format(),
@@ -95,11 +96,11 @@ pub fn encode_records(
 				},
 			}
 		}
-		WireFormat::Frames => PushMessage::DurableRecordsJson {
+		WireFormat::Results => PushMessage::DurableRecordsJson {
 			payload: DurableSubscriptionRecordsPayload {
 				consumer_id: consumer.format(),
-				content_type: CONTENT_TYPE_FRAMES.to_string(),
-				body: json!({ "frames": convert_frames(&frames).map_err(|e| e.to_string())? }),
+				content_type: CONTENT_TYPE_RESULT_SETS.to_string(),
+				body: json!({ "results": convert_result_sets(&result_sets).map_err(|e| e.to_string())? }),
 			},
 		},
 	})

@@ -22,7 +22,7 @@ fn main() {
   greater_equal: 10 >= 10
 }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			map {
@@ -39,7 +39,7 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 2: String comparisons
@@ -52,7 +52,7 @@ fn main() {
   string_greater_than: "zebra" > "apple"
 }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			map {
@@ -66,7 +66,7 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 3: Bool comparisons
@@ -78,7 +78,7 @@ fn main() {
   bool_not_equals: true != false
 }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			map {
@@ -91,7 +91,7 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Set up sample data
@@ -131,7 +131,7 @@ fn main() {
 	// Example 4: Equality comparisons in filters
 	info!("\nExample 4: Filter with equality (exact match)");
 	log_query(r#"from test::scores filter grade == "A""#);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from test::scores
@@ -141,13 +141,13 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 5: Inequality comparisons
 	info!("\nExample 5: Filter with inequality (not equal)");
 	log_query(r#"from test::scores filter grade != "F""#);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from test::scores
@@ -157,13 +157,13 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 6: Greater than comparison
 	info!("\nExample 6: Filter scores greater than 85");
 	log_query(r#"from test::scores filter score > 85"#);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from test::scores
@@ -173,13 +173,13 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 7: Less than or equal comparison
 	info!("\nExample 7: Filter scores less than or equal to 70");
 	log_query(r#"from test::scores filter score <= 70"#);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from test::scores
@@ -189,13 +189,13 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 8: BETWEEN operator
 	info!("\nExample 8: Filter scores between 70 and 90 (inclusive)");
 	log_query(r#"from test::scores filter score between 70 and 90"#);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from test::scores
@@ -205,7 +205,7 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 9: Comparisons in computed fields
@@ -220,7 +220,7 @@ map {
   needs_help: score < 60
 }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from test::scores
@@ -236,7 +236,7 @@ map {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 10: Chained comparisons
@@ -245,7 +245,7 @@ map {
 		r#"from test::scores
 filter score >= 80 and score < 95"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from test::scores
@@ -255,6 +255,6 @@ filter score >= 80 and score < 95"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 }

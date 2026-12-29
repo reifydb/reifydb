@@ -37,12 +37,12 @@ export class WsExecutor implements Executor {
     const startTime = performance.now();
 
     try {
-      const frames = await this.client.admin(query, null, []);
+      const results = await this.client.admin(query, null, []);
       const endTime = performance.now();
 
-      const results = frames[0] ?? [];
+      const rows = results[0] ?? [];
 
-      const data = results.map((row: unknown) => {
+      const data = rows.map((row: unknown) => {
         if (row && typeof row === 'object') {
           const plainRow: Record<string, unknown> = {};
           for (const [key, value] of Object.entries(row as Record<string, unknown>)) {
@@ -82,14 +82,14 @@ export class WsExecutor implements Executor {
 
   async getTables(): Promise<string[]> {
     try {
-      const frames = await this.client.admin(
+      const results = await this.client.admin(
         'FROM system::tables MAP { namespace, name }',
         null,
         []
       );
-      const results = frames[0] ?? [];
+      const rows = results[0] ?? [];
 
-      return results.map((row: unknown) => {
+      return rows.map((row: unknown) => {
         const r = row as Record<string, unknown>;
         const ns = this.extractValue(r.namespace) as string;
         const name = this.extractValue(r.name) as string;
@@ -102,15 +102,15 @@ export class WsExecutor implements Executor {
 
   async getShape(tableName: string): Promise<string | null> {
     try {
-      const frames = await this.client.admin(
+      const results = await this.client.admin(
         `FROM system::columns FILTER table = "${tableName}" MAP { name, type }`,
         null,
         []
       );
-      const results = frames[0] ?? [];
+      const rows = results[0] ?? [];
 
-      if (results.length > 0) {
-        const columns = results.map((row: unknown) => {
+      if (rows.length > 0) {
+        const columns = rows.map((row: unknown) => {
           const r = row as Record<string, unknown>;
           return `  ${this.extractValue(r.name)}: ${this.extractValue(r.type)}`;
         }).join(',\n');

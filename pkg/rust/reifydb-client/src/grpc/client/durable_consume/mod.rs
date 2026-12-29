@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, OnceLock};
 
-use reifydb_codec::frame::decode::decode_frames;
+use reifydb_codec::result_set::decode::decode_result_sets;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	value::{duration::Duration, queue::claim_count::ClaimCount},
@@ -167,7 +167,7 @@ impl DurableStreamReader {
 	}
 
 	pub(crate) fn records(&self, records: DurableSubscriptionRecordsEvent) -> DurableRecords {
-		let decoded = decode_frames(&records.rbcf).map_err(|e| e.to_string());
+		let decoded = decode_result_sets(&records.rbcf).map_err(|e| e.to_string());
 		DurableRecords::decoded(records.consumer_id, CONTENT_TYPE_RBCF.to_string(), JsonValue::Null, decoded)
 			.on_connection(self.connection_id.clone())
 	}

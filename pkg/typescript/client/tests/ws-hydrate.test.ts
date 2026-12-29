@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {describe, expect, it} from 'vitest';
-import {CONTENT_TYPE_FRAMES} from '../src/content-types';
+import {CONTENT_TYPE_RESULTS} from '../src/content-types';
 import {dispatchChange} from '../src/ephemeral-subscription-decode';
 import {rbcf} from '../src/rbcf';
 import {encodeEphemeralSubscribeOptions} from '../src/types';
 import type {EphemeralSubscriptionCallbacks} from '../src/types';
 
-function frame(op: number, ...ids: number[]) {
+function result(op: number, ...ids: number[]) {
     return {op, columns: [{name: 'id', type: {id: 'Int32'}, payload: ids.map(String)}]};
 }
 
@@ -45,7 +45,7 @@ describe('enter and leave', () => {
     it('reach their own callbacks in the order of the message', () => {
         // The leave must be seen before the enter, otherwise the client holds more rows than the limit.
         const {target, seen, errors} = record(['onInsert', 'onUpdate', 'onRemove', 'onEnter', 'onLeave']);
-        dispatchChange(target, CONTENT_TYPE_FRAMES, {frames: [frame(5, 1), frame(4, 7), frame(1, 8), frame(2, 7), frame(3, 8)]});
+        dispatchChange(target, CONTENT_TYPE_RESULTS, {results: [result(5, 1), result(4, 7), result(1, 8), result(2, 7), result(3, 8)]});
         expect(errors).toEqual([]);
         expect(seen).toEqual([['onLeave', [1]], ['onEnter', [7]], ['onInsert', [8]], ['onUpdate', [7]], ['onRemove', [8]]]);
     });
@@ -53,14 +53,14 @@ describe('enter and leave', () => {
     it('never fall back to onInsert or onRemove', () => {
         // A caller that treats remove as deleted would delete a row that still exists.
         const {target, seen, errors} = record(['onInsert', 'onUpdate', 'onRemove']);
-        dispatchChange(target, CONTENT_TYPE_FRAMES, {frames: [frame(5, 1), frame(4, 7)]});
+        dispatchChange(target, CONTENT_TYPE_RESULTS, {results: [result(5, 1), result(4, 7)]});
         expect(errors).toEqual([]);
         expect(seen).toEqual([]);
     });
 
     it('leave the first unknown op an error', () => {
         const {target, seen, errors} = record(['onInsert', 'onEnter', 'onLeave']);
-        dispatchChange(target, CONTENT_TYPE_FRAMES, {frames: [frame(6, 1)]});
+        dispatchChange(target, CONTENT_TYPE_RESULTS, {results: [result(6, 1)]});
         expect(seen).toEqual([]);
         expect(errors).toEqual(['Unknown change op 6']);
     });

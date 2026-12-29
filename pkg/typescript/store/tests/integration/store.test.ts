@@ -16,7 +16,7 @@ async function ephemeralSubscriptionCount(client: WsClient): Promise<number> {
     return rows.length;
 }
 
-describe.each(['frames', 'rbcf'] as const)('store against a live server (%s)', format => {
+describe.each(['results', 'rbcf'] as const)('store against a live server (%s)', format => {
     let client: WsClient;
     let store: Store;
     const table = `${ns}::items_${format}`;
@@ -95,7 +95,7 @@ describe.each(['frames', 'rbcf'] as const)('store against a live server (%s)', f
         expect(store.getSnapshot().entries).toEqual({});
     });
 
-    it('a command with two output statements returns two frames typed by two shapes', async () => {
+    it('a command with two output statements returns two result sets typed by two shapes', async () => {
         const count = Shape.object({n: Shape.int64()});
         const [rows, counts] = await store.command(
             writeSpec([items, count], `insert ${table} [{ id: 10, name: 'ten' }]; output from ${table} filter id == 10; output from ${table} filter id == 10 aggregate { n: math::count(id) }`),

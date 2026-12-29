@@ -4,7 +4,10 @@
 use std::{slice::from_ref, sync::Arc};
 
 use reifydb_codec::{
-	frame::{Frame, decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions},
+	result_set::{
+		ResultSet, decode::decode_result_sets, encode::encode_result_sets, format::Encoding,
+		options::EncodeOptions, rows::Rows,
+	},
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_runtime::context::rng::Rng;
@@ -137,7 +140,7 @@ fn column(draw: &Draw, rows: usize) -> (FieldType, Vec<Value>) {
 	}
 }
 
-fn random_frame(draw: &Draw) -> Frame {
+fn random_result_set(draw: &Draw) -> ResultSet {
 	let rows = match draw.below(4) {
 		0 => 0,
 		1 => 1,
@@ -148,7 +151,7 @@ fn random_frame(draw: &Draw) -> Frame {
 		_ => 1 + draw.below(4),
 	};
 	let columns: Vec<(FieldType, Vec<Value>)> = (0..width).map(|_| column(draw, rows)).collect();
-	Frame {
+	ResultSet {
 		layout: Arc::new(
 			RowLayout::overlay(
 				columns.iter()
@@ -157,14 +160,16 @@ fn random_frame(draw: &Draw) -> Frame {
 			)
 			.unwrap(),
 		),
-		rows: (0..rows)
-			.map(|row| {
-				Row::new(
-					SmallVec::new(),
-					columns.iter().map(|(_, values)| values[row].clone()).collect(),
-				)
-			})
-			.collect(),
+		rows: Rows::new(
+			(0..rows)
+				.map(|row| {
+					Row::new(
+						SmallVec::new(),
+						columns.iter().map(|(_, values)| values[row].clone()).collect(),
+					)
+				})
+				.collect(),
+		),
 		op: None,
 	}
 }
@@ -181,17 +186,17 @@ fn random_options(draw: &Draw) -> EncodeOptions {
 	}
 }
 
-fn decode_single(bytes: &[u8]) -> Result<Frame, String> {
-	let mut frames = decode_frames(bytes).map_err(|err| format!("decode failed: {err}"))?;
-	match frames.len() {
-		1 => Ok(frames.remove(0)),
-		n => Err(format!("decoded {n} frames, expected exactly one")),
+fn decode_single(bytes: &[u8]) -> Result<ResultSet, String> {
+	let mut result_sets = decode_result_sets(bytes).map_err(|err| format!("decode failed: {err}"))?;
+	match result_sets.len() {
+		1 => Ok(result_sets.remove(0)),
+		n => Err(format!("decoded {n} result sets, expected exactly one")),
 	}
 }
 
 fn check(seed: u64) -> Result<(), String> {
 	let draw = Draw::new(seed);
-	let input = random_frame(&draw);
+	let input = random_result_set(&draw);
 	let options = random_options(&draw);
 	let context = |err: String| {
 		format!(
@@ -200,8 +205,8 @@ fn check(seed: u64) -> Result<(), String> {
 			typed_columns(&input.layout, &input.rows)
 		)
 	};
-	let first =
-		encode_frames(from_ref(&input), &options).map_err(|err| context(format!("encode failed: {err}")))?;
+	let first = encode_result_sets(from_ref(&input), &options)
+		.map_err(|err| context(format!("encode failed: {err}")))?;
 	let decoded = decode_single(&first).map_err(context)?;
 	if decoded.rows.len() != input.rows.len() {
 		return Err(context(format!("decoded {} rows", decoded.rows.len())));
@@ -211,7 +216,7 @@ fn check(seed: u64) -> Result<(), String> {
 	if expected != actual {
 		return Err(context(format!("decoded columns {actual:?}")));
 	}
-	let second = encode_frames(from_ref(&decoded), &options)
+	let second = encode_result_sets(from_ref(&decoded), &options)
 		.map_err(|err| context(format!("re-encode failed: {err}")))?;
 	if first != second {
 		return Err(context("re-encoded bytes differ from the first encoding".to_string()));
@@ -220,8 +225,9 @@ fn check(seed: u64) -> Result<(), String> {
 }
 
 #[test]
-fn random_frames_round_trip_with_stable_bytes() {
-	// Decode then re-encode must keep every byte and every typed none, otherwise relays corrupt or reject frames.
+fn random_result_sets_round_trip_with_stable_bytes() {
+	// Decode then re-encode must keep every byte and every typed none, otherwise relays corrupt or reject result
+	// sets.
 	let failures: Vec<String> = (0..SEEDS).filter_map(|seed| check(seed).err()).collect();
 	assert!(
 		failures.is_empty(),
@@ -233,11 +239,11 @@ fn random_frames_round_trip_with_stable_bytes() {
 
 #[test]
 fn generator_reaches_any_columns_holding_none() {
-	// Without frames whose optional Any column holds a none the round trip cannot catch a dropped mask.
+	// Without result sets whose optional Any column holds a none the round trip cannot catch a dropped mask.
 	let hits = (0..SEEDS)
 		.filter(|seed| {
-			let frame = random_frame(&Draw::new(*seed));
-			typed_columns(&frame.layout, &frame.rows).iter().any(|(_, field_type, values)| {
+			let result_set = random_result_set(&Draw::new(*seed));
+			typed_columns(&result_set.layout, &result_set.rows).iter().any(|(_, field_type, values)| {
 				field_type.value_type == ValueType::Any
 					&& field_type.optional && values.iter().any(|value| matches!(value, Value::None { .. }))
 			})

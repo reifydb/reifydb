@@ -29,8 +29,8 @@ fn insert_evaluates_identity_functions_as_the_caller() {
 	);
 	assert!(r.error.is_none(), "alice's insert must pass the permissive policy, got: {:?}", r.error);
 
-	let frames = t.query("FROM test::t map { who, was_root, was_anon }");
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.query("FROM test::t map { who, was_root, was_anon }");
+	let rows: Vec<_> = result_sets[0].rows().collect();
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<IdentityId>("who").unwrap().unwrap(), alice, "row must be stamped with alice");
 	assert!(!rows[0].get::<bool>("was_root").unwrap().unwrap(), "is::root() must be false for alice");
@@ -50,7 +50,7 @@ fn insert_returning_evaluates_identity_functions_as_the_caller() {
 	);
 	assert!(r.error.is_none(), "alice's insert must pass the permissive policy, got: {:?}", r.error);
 
-	let rows: Vec<_> = r.frames[0].rows().collect();
+	let rows: Vec<_> = r.result_sets[0].rows().collect();
 	assert_eq!(rows[0].get::<IdentityId>("caller").unwrap().unwrap(), alice, "RETURNING must see alice");
 	assert!(!rows[0].get::<bool>("root").unwrap().unwrap(), "RETURNING is::root() must be false for alice");
 }
@@ -68,8 +68,8 @@ fn update_evaluates_identity_functions_as_the_caller() {
 	);
 	assert!(r.error.is_none(), "alice's update must pass the permissive policy, got: {:?}", r.error);
 
-	let frames = t.query("FROM test::t map { who, was_root }");
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.query("FROM test::t map { who, was_root }");
+	let rows: Vec<_> = result_sets[0].rows().collect();
 	assert_eq!(rows[0].get::<IdentityId>("who").unwrap().unwrap(), alice, "update must stamp alice");
 	assert!(!rows[0].get::<bool>("was_root").unwrap().unwrap(), "is::root() must be false for alice");
 }
@@ -87,7 +87,7 @@ fn delete_returning_evaluates_identity_functions_as_the_caller() {
 	);
 	assert!(r.error.is_none(), "alice's delete must pass the permissive policy, got: {:?}", r.error);
 
-	let rows: Vec<_> = r.frames[0].rows().collect();
+	let rows: Vec<_> = r.result_sets[0].rows().collect();
 	assert_eq!(rows[0].get::<IdentityId>("caller").unwrap().unwrap(), alice, "RETURNING must see alice");
 	assert!(!rows[0].get::<bool>("root").unwrap().unwrap(), "RETURNING is::root() must be false for alice");
 }

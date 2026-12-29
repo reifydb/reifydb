@@ -10,11 +10,11 @@ fn test_table_insert_returning() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
 
-	let frames = t
+	let result_sets = t
 		.command(r#"INSERT test::t [{ id: 1, name: "Alice" }, { id: 2, name: "Bob" }] RETURNING { id, name }"#);
-	let frame = &frames[0];
+	let result_set = &result_sets[0];
 
-	let rows: Vec<_> = frame.rows().collect();
+	let rows: Vec<_> = result_set.rows().collect();
 	assert_eq!(rows.len(), 2);
 	assert_eq!(rows[0].get::<i32>("id").unwrap().unwrap(), 1);
 	assert_eq!(rows[0].get::<String>("name").unwrap().unwrap(), "Alice");
@@ -29,10 +29,10 @@ fn test_table_update_returning() {
 	t.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
 	t.command(r#"INSERT test::t [{ id: 1, name: "Alice" }, { id: 2, name: "Bob" }]"#);
 
-	let frames = t.command(r#"UPDATE test::t { name: "Updated" } FILTER { id == 1 } RETURNING { id, name }"#);
-	let frame = &frames[0];
+	let result_sets = t.command(r#"UPDATE test::t { name: "Updated" } FILTER { id == 1 } RETURNING { id, name }"#);
+	let result_set = &result_sets[0];
 
-	let rows: Vec<_> = frame.rows().collect();
+	let rows: Vec<_> = result_set.rows().collect();
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<i32>("id").unwrap().unwrap(), 1);
 	assert_eq!(rows[0].get::<String>("name").unwrap().unwrap(), "Updated");
@@ -45,17 +45,17 @@ fn test_table_delete_returning() {
 	t.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
 	t.command(r#"INSERT test::t [{ id: 1, name: "Alice" }, { id: 2, name: "Bob" }]"#);
 
-	let frames = t.command(r#"DELETE test::t FILTER { id == 1 } RETURNING { id, name }"#);
-	let frame = &frames[0];
+	let result_sets = t.command(r#"DELETE test::t FILTER { id == 1 } RETURNING { id, name }"#);
+	let result_set = &result_sets[0];
 
-	let rows: Vec<_> = frame.rows().collect();
+	let rows: Vec<_> = result_set.rows().collect();
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<i32>("id").unwrap().unwrap(), 1);
 	assert_eq!(rows[0].get::<String>("name").unwrap().unwrap(), "Alice");
 
 	// RETURNING must describe a delete that really happened, not just echo the matched row.
-	let frames = t.query("FROM test::t");
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.query("FROM test::t");
+	let rows: Vec<_> = result_sets[0].rows().collect();
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<i32>("id").unwrap().unwrap(), 2);
 }
@@ -66,10 +66,10 @@ fn test_ringbuffer_insert_returning() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE RINGBUFFER test::rb { a: int32, b: utf8 } WITH { capacity: 10 }");
 
-	let frames = t.command(r#"INSERT test::rb [{ a: 1, b: "x" }] RETURNING { a, b }"#);
-	let frame = &frames[0];
+	let result_sets = t.command(r#"INSERT test::rb [{ a: 1, b: "x" }] RETURNING { a, b }"#);
+	let result_set = &result_sets[0];
 
-	let rows: Vec<_> = frame.rows().collect();
+	let rows: Vec<_> = result_set.rows().collect();
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<i32>("a").unwrap().unwrap(), 1);
 	assert_eq!(rows[0].get::<String>("b").unwrap().unwrap(), "x");
@@ -82,10 +82,10 @@ fn test_ringbuffer_update_returning() {
 	t.admin("CREATE RINGBUFFER test::rb { a: int32, b: utf8 } WITH { capacity: 10 }");
 	t.command(r#"INSERT test::rb [{ a: 1, b: "x" }]"#);
 
-	let frames = t.command(r#"UPDATE test::rb { b: "y" } FILTER { a == 1 } RETURNING { a, b }"#);
-	let frame = &frames[0];
+	let result_sets = t.command(r#"UPDATE test::rb { b: "y" } FILTER { a == 1 } RETURNING { a, b }"#);
+	let result_set = &result_sets[0];
 
-	let rows: Vec<_> = frame.rows().collect();
+	let rows: Vec<_> = result_set.rows().collect();
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<i32>("a").unwrap().unwrap(), 1);
 	assert_eq!(rows[0].get::<String>("b").unwrap().unwrap(), "y");
@@ -98,10 +98,10 @@ fn test_ringbuffer_delete_returning() {
 	t.admin("CREATE RINGBUFFER test::rb { a: int32, b: utf8 } WITH { capacity: 10 }");
 	t.command(r#"INSERT test::rb [{ a: 1, b: "x" }]"#);
 
-	let frames = t.command(r#"DELETE test::rb FILTER { a == 1 } RETURNING { a, b }"#);
-	let frame = &frames[0];
+	let result_sets = t.command(r#"DELETE test::rb FILTER { a == 1 } RETURNING { a, b }"#);
+	let result_set = &result_sets[0];
 
-	let rows: Vec<_> = frame.rows().collect();
+	let rows: Vec<_> = result_set.rows().collect();
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<i32>("a").unwrap().unwrap(), 1);
 	assert_eq!(rows[0].get::<String>("b").unwrap().unwrap(), "x");
@@ -113,10 +113,10 @@ fn test_table_insert_returning_computed() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE TABLE test::t { price: int32, qty: int32 }");
 
-	let frames = t.command("INSERT test::t [{ price: 10, qty: 3 }] RETURNING { total: price * qty }");
-	let frame = &frames[0];
+	let result_sets = t.command("INSERT test::t [{ price: 10, qty: 3 }] RETURNING { total: price * qty }");
+	let result_set = &result_sets[0];
 
-	let rows: Vec<_> = frame.rows().collect();
+	let rows: Vec<_> = result_set.rows().collect();
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<i64>("total").unwrap().unwrap(), 30);
 }
@@ -128,10 +128,10 @@ fn test_table_update_returning_empty() {
 	t.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
 	t.command(r#"INSERT test::t [{ id: 1, name: "Alice" }]"#);
 
-	let frames = t.command(r#"UPDATE test::t { name: "X" } FILTER { id == 999 } RETURNING { id }"#);
-	let frame = &frames[0];
+	let result_sets = t.command(r#"UPDATE test::t { name: "X" } FILTER { id == 999 } RETURNING { id }"#);
+	let result_set = &result_sets[0];
 
-	let rows: Vec<_> = frame.rows().collect();
+	let rows: Vec<_> = result_set.rows().collect();
 	assert_eq!(rows.len(), 0);
 }
 
@@ -141,10 +141,10 @@ fn test_table_insert_without_returning() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE TABLE test::t { id: int32, name: utf8 }");
 
-	let frames = t.command(r#"INSERT test::t [{ id: 1, name: "Alice" }]"#);
-	let frame = &frames[0];
+	let result_sets = t.command(r#"INSERT test::t [{ id: 1, name: "Alice" }]"#);
+	let result_set = &result_sets[0];
 
-	let rows: Vec<_> = frame.rows().collect();
+	let rows: Vec<_> = result_set.rows().collect();
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<String>("namespace").unwrap().unwrap(), "test");
 	assert_eq!(rows[0].get::<String>("table").unwrap().unwrap(), "t");
@@ -157,10 +157,10 @@ fn test_series_insert_returning() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }");
 
-	let frames = t.command("INSERT test::s [{ ts: 1000, val: 42 }] RETURNING { ts, val }");
-	let frame = &frames[0];
+	let result_sets = t.command("INSERT test::s [{ ts: 1000, val: 42 }] RETURNING { ts, val }");
+	let result_set = &result_sets[0];
 
-	let rows: Vec<_> = frame.rows().collect();
+	let rows: Vec<_> = result_set.rows().collect();
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<i64>("ts").unwrap().unwrap(), 1000);
 	assert_eq!(rows[0].get::<i64>("val").unwrap().unwrap(), 42);
@@ -173,10 +173,10 @@ fn test_series_update_returning() {
 	t.admin("CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }");
 	t.command("INSERT test::s [{ ts: 1000, val: 42 }]");
 
-	let frames = t.command("UPDATE test::s { val: 99 } FILTER { ts == 1000 } RETURNING { ts, val }");
-	let frame = &frames[0];
+	let result_sets = t.command("UPDATE test::s { val: 99 } FILTER { ts == 1000 } RETURNING { ts, val }");
+	let result_set = &result_sets[0];
 
-	let rows: Vec<_> = frame.rows().collect();
+	let rows: Vec<_> = result_set.rows().collect();
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<i64>("ts").unwrap().unwrap(), 1000);
 	assert_eq!(rows[0].get::<i64>("val").unwrap().unwrap(), 99);
@@ -189,10 +189,10 @@ fn test_series_delete_returning() {
 	t.admin("CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }");
 	t.command("INSERT test::s [{ ts: 1000, val: 42 }]");
 
-	let frames = t.command("DELETE test::s FILTER { ts == 1000 } RETURNING { ts, val }");
-	let frame = &frames[0];
+	let result_sets = t.command("DELETE test::s FILTER { ts == 1000 } RETURNING { ts, val }");
+	let result_set = &result_sets[0];
 
-	let rows: Vec<_> = frame.rows().collect();
+	let rows: Vec<_> = result_set.rows().collect();
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<i64>("ts").unwrap().unwrap(), 1000);
 	assert_eq!(rows[0].get::<i64>("val").unwrap().unwrap(), 42);
@@ -204,10 +204,10 @@ fn test_dictionary_insert_returning() {
 	t.admin("CREATE NAMESPACE test");
 	t.admin("CREATE DICTIONARY test::d FOR Utf8 AS Uint64");
 
-	let frames = t.command(r#"INSERT test::d [{ value: "hello" }] RETURNING { id, value }"#);
-	let frame = &frames[0];
+	let result_sets = t.command(r#"INSERT test::d [{ value: "hello" }] RETURNING { id, value }"#);
+	let result_set = &result_sets[0];
 
-	let rows: Vec<_> = frame.rows().collect();
+	let rows: Vec<_> = result_set.rows().collect();
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<String>("value").unwrap().unwrap(), "hello");
 	assert!(rows[0].get::<u64>("id").unwrap().unwrap() > 0);
@@ -224,8 +224,8 @@ fn test_table_update_returning_decodes_dictionary_column() {
 	t.admin("CREATE TABLE test::t { id: int32, sym: utf8 with { dictionary: test::syms } }");
 	t.command(r#"INSERT test::t [{ id: 1, sym: "alpha" }]"#);
 
-	let frames = t.command(r#"UPDATE test::t { sym: "beta" } FILTER { id == 1 } RETURNING { id, sym }"#);
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.command(r#"UPDATE test::t { sym: "beta" } FILTER { id == 1 } RETURNING { id, sym }"#);
+	let rows: Vec<_> = result_sets[0].rows().collect();
 
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<String>("sym").unwrap().unwrap(), "beta");
@@ -241,8 +241,8 @@ fn test_table_delete_returning_decodes_dictionary_column() {
 	t.admin("CREATE TABLE test::t { id: int32, sym: utf8 with { dictionary: test::syms } }");
 	t.command(r#"INSERT test::t [{ id: 1, sym: "alpha" }]"#);
 
-	let frames = t.command(r#"DELETE test::t FILTER { id == 1 } RETURNING { id, sym }"#);
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.command(r#"DELETE test::t FILTER { id == 1 } RETURNING { id, sym }"#);
+	let rows: Vec<_> = result_sets[0].rows().collect();
 
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<String>("sym").unwrap().unwrap(), "alpha");
@@ -260,8 +260,8 @@ fn test_ringbuffer_update_returning_decodes_dictionary_column() {
 	);
 	t.command(r#"INSERT test::rb [{ a: 1, sym: "alpha" }]"#);
 
-	let frames = t.command(r#"UPDATE test::rb { sym: "beta" } FILTER { a == 1 } RETURNING { a, sym }"#);
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.command(r#"UPDATE test::rb { sym: "beta" } FILTER { a == 1 } RETURNING { a, sym }"#);
+	let rows: Vec<_> = result_sets[0].rows().collect();
 
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<String>("sym").unwrap().unwrap(), "beta");
@@ -277,8 +277,8 @@ fn test_ringbuffer_delete_returning_decodes_dictionary_column() {
 	);
 	t.command(r#"INSERT test::rb [{ a: 1, sym: "alpha" }]"#);
 
-	let frames = t.command(r#"DELETE test::rb FILTER { a == 1 } RETURNING { a, sym }"#);
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.command(r#"DELETE test::rb FILTER { a == 1 } RETURNING { a, sym }"#);
+	let rows: Vec<_> = result_sets[0].rows().collect();
 
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<String>("sym").unwrap().unwrap(), "alpha");
@@ -293,16 +293,16 @@ fn test_series_update_returning_decodes_dictionary_column() {
 	t.admin("CREATE SERIES test::s { ts: int64, sym: utf8 with { dictionary: test::syms } } WITH { key: ts }");
 	t.command(r#"INSERT test::s [{ ts: 1000, sym: "alpha" }]"#);
 
-	let frames = t.command(r#"UPDATE test::s { sym: "beta" } FILTER { ts == 1000 } RETURNING { ts, sym }"#);
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.command(r#"UPDATE test::s { sym: "beta" } FILTER { ts == 1000 } RETURNING { ts, sym }"#);
+	let rows: Vec<_> = result_sets[0].rows().collect();
 
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<String>("sym").unwrap().unwrap(), "beta");
 
 	// The update must route the value through the dictionary, not write raw utf8 into
 	// the DictionaryId slot - otherwise the write itself is unrepresentable and aborts.
-	let frames = t.query("FROM test::s");
-	let stored: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.query("FROM test::s");
+	let stored: Vec<_> = result_sets[0].rows().collect();
 	assert_eq!(stored[0].get::<String>("sym").unwrap().unwrap(), "beta");
 }
 
@@ -316,13 +316,13 @@ fn test_series_update_returning_reports_the_stored_row() {
 
 	t.mock_clock().advance_millis(5_000);
 
-	let frames = t.command("UPDATE test::s { val: 99 } FILTER { ts == 1000 } RETURNING { ts, #time }");
-	let returned: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.command("UPDATE test::s { val: 99 } FILTER { ts == 1000 } RETURNING { ts, #time }");
+	let returned: Vec<_> = result_sets[0].rows().collect();
 	assert_eq!(returned.len(), 1);
 	let returned_time = returned[0].get::<DateTime>("time").unwrap().unwrap();
 
-	let frames = t.query("FROM test::s | map { ts, #time }");
-	let stored: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.query("FROM test::s | map { ts, #time }");
+	let stored: Vec<_> = result_sets[0].rows().collect();
 	let stored_time = stored[0].get::<DateTime>("time").unwrap().unwrap();
 
 	assert_eq!(returned_time, stored_time);
@@ -339,12 +339,12 @@ fn test_table_update_returning_reports_the_stored_row() {
 
 	t.mock_clock().advance_millis(5_000);
 
-	let frames = t.command("UPDATE test::t { val: 99 } FILTER { id == 1 } RETURNING { id, #time }");
-	let returned: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.command("UPDATE test::t { val: 99 } FILTER { id == 1 } RETURNING { id, #time }");
+	let returned: Vec<_> = result_sets[0].rows().collect();
 	let returned_time = returned[0].get::<DateTime>("time").unwrap().unwrap();
 
-	let frames = t.query("FROM test::t | map { id, #time }");
-	let stored: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.query("FROM test::t | map { id, #time }");
+	let stored: Vec<_> = result_sets[0].rows().collect();
 	let stored_time = stored[0].get::<DateTime>("time").unwrap().unwrap();
 
 	assert_eq!(returned_time, stored_time);
@@ -359,8 +359,8 @@ fn test_series_delete_filtered_returning_decodes_dictionary_column() {
 	t.admin("CREATE SERIES test::s { ts: int64, sym: utf8 with { dictionary: test::syms } } WITH { key: ts }");
 	t.command(r#"INSERT test::s [{ ts: 1000, sym: "alpha" }]"#);
 
-	let frames = t.command(r#"DELETE test::s FILTER { ts == 1000 } RETURNING { ts, sym }"#);
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.command(r#"DELETE test::s FILTER { ts == 1000 } RETURNING { ts, sym }"#);
+	let rows: Vec<_> = result_sets[0].rows().collect();
 
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<String>("sym").unwrap().unwrap(), "alpha");
@@ -374,8 +374,8 @@ fn test_queue_insert_returning_decodes_dictionary_column() {
 	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
 	t.admin("CREATE QUEUE test::q { id: int32, sym: utf8 with { dictionary: test::syms } } WITH { fifo: {} }");
 
-	let frames = t.command(r#"INSERT test::q [{ id: 1, sym: "alpha" }] RETURNING { id, sym }"#);
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.command(r#"INSERT test::q [{ id: 1, sym: "alpha" }] RETURNING { id, sym }"#);
+	let rows: Vec<_> = result_sets[0].rows().collect();
 
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<String>("sym").unwrap().unwrap(), "alpha");
@@ -390,8 +390,8 @@ fn test_table_insert_returning_decodes_dictionary_column() {
 	t.admin("CREATE DICTIONARY test::syms FOR utf8 AS uint16");
 	t.admin("CREATE TABLE test::t { id: int32, sym: utf8 with { dictionary: test::syms } }");
 
-	let frames = t.command(r#"INSERT test::t [{ id: 1, sym: "alpha" }] RETURNING { id, sym }"#);
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.command(r#"INSERT test::t [{ id: 1, sym: "alpha" }] RETURNING { id, sym }"#);
+	let rows: Vec<_> = result_sets[0].rows().collect();
 
 	assert_eq!(rows.len(), 1);
 	assert_eq!(rows[0].get::<String>("sym").unwrap().unwrap(), "alpha");
@@ -412,8 +412,8 @@ fn pre_prefixed(kind: &str, columns: &str, seed: &str) -> TestEngine {
 }
 
 fn returned(t: &TestEngine, rql: &str, columns: &[&str]) -> Vec<Option<String>> {
-	let frames = t.command(rql);
-	let row = frames[0].rows().next().unwrap_or_else(|| panic!("`{rql}` returned no row"));
+	let result_sets = t.command(rql);
+	let row = result_sets[0].rows().next().unwrap_or_else(|| panic!("`{rql}` returned no row"));
 	columns.iter().map(|column| row.get::<String>(column).unwrap()).collect()
 }
 

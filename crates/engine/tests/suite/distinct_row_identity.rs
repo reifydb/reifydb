@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::engine::TestEngine;
 
-fn row_count(frames: &[Frame]) -> usize {
-	assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-	frames[0].row_count()
+fn row_count(result_sets: &[ResultSet]) -> usize {
+	assert_eq!(result_sets.len(), 1, "expected one result set, got {}", result_sets.len());
+	result_sets[0].row_count()
 }
 
 #[test]
@@ -17,9 +17,9 @@ fn distinct_over_all_columns_keeps_rows_whose_text_only_matches_when_concatenate
 	t.admin("CREATE TABLE test::s { x: utf8, y: utf8 }");
 	t.command(r#"INSERT test::s [{ x: "ab", y: "c" }, { x: "a", y: "bc" }]"#);
 
-	let frames = t.query("FROM test::s | distinct {}");
+	let result_sets = t.query("FROM test::s | distinct {}");
 
-	assert_eq!(row_count(&frames), 2, "two different rows must both survive distinct:\n{}", frames[0]);
+	assert_eq!(row_count(&result_sets), 2, "two different rows must both survive distinct:\n{}", result_sets[0]);
 }
 
 #[test]
@@ -30,9 +30,9 @@ fn distinct_on_named_columns_keeps_rows_whose_text_only_matches_when_concatenate
 	t.admin("CREATE TABLE test::s { x: utf8, y: utf8 }");
 	t.command(r#"INSERT test::s [{ x: "ab", y: "c" }, { x: "a", y: "bc" }]"#);
 
-	let frames = t.query("FROM test::s | distinct { x, y }");
+	let result_sets = t.query("FROM test::s | distinct { x, y }");
 
-	assert_eq!(row_count(&frames), 2, "two different rows must both survive distinct:\n{}", frames[0]);
+	assert_eq!(row_count(&result_sets), 2, "two different rows must both survive distinct:\n{}", result_sets[0]);
 }
 
 #[test]
@@ -43,7 +43,7 @@ fn distinct_keeps_a_none_apart_from_the_text_none() {
 	t.admin("CREATE TABLE test::s { x: Option(utf8) }");
 	t.command(r#"INSERT test::s [{ x: none }, { x: "none" }]"#);
 
-	let frames = t.query("FROM test::s | distinct { x }");
+	let result_sets = t.query("FROM test::s | distinct { x }");
 
-	assert_eq!(row_count(&frames), 2, "none and \"none\" must both survive distinct:\n{}", frames[0]);
+	assert_eq!(row_count(&result_sets), 2, "none and \"none\" must both survive distinct:\n{}", result_sets[0]);
 }

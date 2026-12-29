@@ -67,20 +67,20 @@ impl ReifyDb for ReifyDbService {
 			return Err(Status::not_found("not found"));
 		}
 		let ctx = self.admin_context(request)?;
-		let (frames, metrics) = dispatch(&self.state, ctx).await.map_err(SubServerGrpcError::from)?;
-		Ok(Self::build_admin_response(encode_rbcf(frames)?, &metrics))
+		let (result_sets, metrics) = dispatch(&self.state, ctx).await.map_err(SubServerGrpcError::from)?;
+		Ok(Self::build_admin_response(encode_rbcf(result_sets)?, &metrics))
 	}
 
 	async fn command(&self, request: Request<CommandRequest>) -> Result<Response<CommandResponse>, Status> {
 		let ctx = self.command_context(request)?;
-		let (frames, metrics) = dispatch(&self.state, ctx).await.map_err(SubServerGrpcError::from)?;
-		Ok(Self::build_command_response(encode_rbcf(frames)?, &metrics))
+		let (result_sets, metrics) = dispatch(&self.state, ctx).await.map_err(SubServerGrpcError::from)?;
+		Ok(Self::build_command_response(encode_rbcf(result_sets)?, &metrics))
 	}
 
 	async fn query(&self, request: Request<QueryRequest>) -> Result<Response<QueryResponse>, Status> {
 		let ctx = self.query_context(request)?;
-		let (frames, metrics) = dispatch(&self.state, ctx).await.map_err(SubServerGrpcError::from)?;
-		Ok(Self::build_query_response(encode_rbcf(frames)?, &metrics))
+		let (result_sets, metrics) = dispatch(&self.state, ctx).await.map_err(SubServerGrpcError::from)?;
+		Ok(Self::build_query_response(encode_rbcf(result_sets)?, &metrics))
 	}
 
 	type EphemeralSubscriptionSubscribeStream = UnboundedReceiverStream<Result<EphemeralSubscriptionEvent, Status>>;
@@ -286,11 +286,11 @@ impl ReifyDb for ReifyDbService {
 		let params = Self::extract_params(inner.params)?;
 		Self::validate_call_params(&procedure, &params)?;
 
-		let (frames, metrics) =
+		let (result_sets, metrics) =
 			dispatch_binding(&self.state, namespace.name(), procedure.name(), params, identity, metadata)
 				.await
 				.map_err(SubServerGrpcError::from)?;
-		Ok(Self::build_call_response(encode_rbcf(frames)?, &metrics))
+		Ok(Self::build_call_response(encode_rbcf(result_sets)?, &metrics))
 	}
 
 	async fn queue_claim(
@@ -311,12 +311,12 @@ impl ReifyDb for ReifyDbService {
 		.into_claim_request()
 		.map_err(Status::invalid_argument)?;
 
-		let (frames, metrics) = dispatch_claim(&self.state, identity, claim, metadata)
+		let (result_sets, metrics) = dispatch_claim(&self.state, identity, claim, metadata)
 			.await
 			.map_err(SubServerGrpcError::from)?;
 
 		let mut response = Response::new(QueueClaimResponse {
-			rbcf: encode_rbcf(frames)?,
+			rbcf: encode_rbcf(result_sets)?,
 		});
 		insert_meta_headers(response.metadata_mut(), &metrics);
 		Ok(response)

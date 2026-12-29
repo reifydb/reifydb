@@ -4,7 +4,7 @@
 use std::{collections::HashMap, fs, sync::Arc, thread};
 
 use reifydb_codec::{
-	frame::cell_text,
+	result_set::cell_text,
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_routine::function::in_process_functions_default;
@@ -425,7 +425,7 @@ pub fn symbols(variables: Vec<(&str, Variable)>) -> SymbolTable {
 	symbols
 }
 
-pub fn frame(columns: &[(&str, TypeSpec)], rows: Vec<Vec<Value>>) -> Variable {
+pub fn result_set(columns: &[(&str, TypeSpec)], rows: Vec<Vec<Value>>) -> Variable {
 	let layout = RowLayout::overlay(columns.iter().map(|(name, type_spec)| {
 		(
 			name.to_string(),

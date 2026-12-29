@@ -254,12 +254,12 @@ import { writeFileSync } from 'node:fs'
 import { ListValue, Uint16Value } from '@reifydb/core'
 const keys = []
 for (let ty = 0; ty < 16; ty++) for (let tx = 0; tx < 16; tx++) keys.push(new Uint16Value(ty * 128 + tx))
-const frames = await client.query(
+const results = await client.query(
   'from canvas::tile filter { tile in $keys } aggregate { png: canvas::png(canvas::pack(tile, pixels), 4) }',
   { keys: new ListValue(keys, 'Uint16') },
   [],
 )
-writeFileSync('view.png', Buffer.from(frames[0][0].png.value))
+writeFileSync('view.png', Buffer.from(results[0][0].png.value))
 ```
 
 - The picture covers the bounding box of the tiles in `$keys`. Send a full rectangle: a tile missing inside the box is an error.
@@ -278,4 +278,4 @@ Run it as a query to read once, or open an ephemeral subscription to get every c
 - `tile` is `ty * 128 + tx`. `$keys` is a `ListValue` of `Uint16Value`, tagged `'Uint16'`.
 - `pixels` is the 64 x 64 tile, raw deflate. Inflate it (`zlib.inflateRawSync` or `DecompressionStream('deflate-raw')`) to exactly 4096 bytes: one color index per pixel, row by row. Pixel `(x, y)` is `bytes[(y % 64) * 64 + (x % 64)]`.
 - Pass `[]` as the third argument to `query`, same as `command`. Leaving it out crashes inside the client.
-- The result is a list of frames; `frames[0]` holds the rows. Each field is a wrapped value: use `.value`.
+- The result is a list of result sets; `results[0]` holds the rows. Each field is a wrapped value: use `.value`.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import type { FrameResults, InferShape, ReadSpec, ShapeNode, WriteSpec } from '@reifydb/react'
+import type { TypedResults, InferShape, ReadSpec, ShapeNode, WriteSpec } from '@reifydb/react'
 import type { TestDb } from '@reifydb/reifydb'
 
 export async function queryRoot<S extends ShapeNode, P extends object | null>(
@@ -17,7 +17,7 @@ export function commandRoot<const S extends readonly ShapeNode[], P extends obje
   db: TestDb,
   spec: WriteSpec<S, P>,
   params: NoInfer<P>,
-): Promise<FrameResults<S>> {
+): Promise<TypedResults<S>> {
   return db.commandRoot(spec.rql, params, spec.shape)
 }
 
@@ -26,7 +26,7 @@ export function commandAs<const S extends readonly ShapeNode[], P extends object
   identity: string,
   spec: WriteSpec<S, P>,
   params: NoInfer<P>,
-): Promise<FrameResults<S>> {
+): Promise<TypedResults<S>> {
   return db.commandAs(identity, spec.rql, params, spec.shape)
 }
 
@@ -34,6 +34,6 @@ export function adminRoot<const S extends readonly ShapeNode[], P extends object
   db: TestDb,
   spec: WriteSpec<S, P>,
   params: NoInfer<P>,
-): Promise<FrameResults<S>> {
+): Promise<TypedResults<S>> {
   return db.adminRoot(spec.rql, params, spec.shape)
 }

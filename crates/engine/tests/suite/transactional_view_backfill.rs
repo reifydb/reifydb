@@ -6,7 +6,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_core::interface::commit::CommitEntry;
 use reifydb_engine::lift::lift_entry_changes;
 use reifydb_model::{
@@ -29,7 +29,7 @@ const DICTIONARY_COLUMNS: &str = "id: int32, sym: utf8 with { dictionary: bf::sy
 
 type Script = fn(&str) -> Vec<String>;
 
-type Reader = fn(&[Frame]) -> Vec<String>;
+type Reader = fn(&[ResultSet]) -> Vec<String>;
 
 fn engine() -> TestEngine {
 	let t = TestEngine::new();
@@ -120,9 +120,10 @@ fn create(t: &TestEngine, view: &str, columns: &str, body: &str) {
 	t.admin(&format!("CREATE TRANSACTIONAL VIEW {view} {{ {columns} }} AS {{ {body} }}"));
 }
 
-fn cells(frames: &[Frame], keep: fn(&str) -> bool) -> Vec<String> {
-	frames.iter()
-		.flat_map(|frame| frame.to_rows())
+fn cells(result_sets: &[ResultSet], keep: fn(&str) -> bool) -> Vec<String> {
+	result_sets
+		.iter()
+		.flat_map(|result_set| result_set.to_rows())
 		.map(|row| {
 			assert!(
 				row.iter().any(|(name, _)| name == "#rownum"),
@@ -139,28 +140,31 @@ fn cells(frames: &[Frame], keep: fn(&str) -> bool) -> Vec<String> {
 		.collect()
 }
 
-fn rows(frames: &[Frame]) -> Vec<String> {
-	cells(frames, |name| name == "#rownum" || !name.starts_with('#'))
+fn rows(result_sets: &[ResultSet]) -> Vec<String> {
+	cells(result_sets, |name| name == "#rownum" || !name.starts_with('#'))
 }
 
-fn stamps(frames: &[Frame]) -> Vec<String> {
-	cells(frames, |name| matches!(name, "#rownum" | "#time"))
+fn stamps(result_sets: &[ResultSet]) -> Vec<String> {
+	cells(result_sets, |name| matches!(name, "#rownum" | "#time"))
 }
 
-fn ids(frames: &[Frame]) -> Vec<i32> {
-	let mut ids: Vec<i32> = frames
+fn ids(result_sets: &[ResultSet]) -> Vec<i32> {
+	let mut ids: Vec<i32> = result_sets
 		.iter()
-		.flat_map(|frame| frame.rows().map(|row| row.get::<i32>("id").unwrap().unwrap()).collect::<Vec<_>>())
+		.flat_map(|result_set| {
+			result_set.rows().map(|row| row.get::<i32>("id").unwrap().unwrap()).collect::<Vec<_>>()
+		})
 		.collect();
 	ids.sort();
 	ids
 }
 
-fn pairs(frames: &[Frame]) -> Vec<(i32, i32)> {
-	let mut pairs: Vec<(i32, i32)> = frames
+fn pairs(result_sets: &[ResultSet]) -> Vec<(i32, i32)> {
+	let mut pairs: Vec<(i32, i32)> = result_sets
 		.iter()
-		.flat_map(|frame| {
-			frame.rows()
+		.flat_map(|result_set| {
+			result_set
+				.rows()
 				.map(|row| {
 					(row.get::<i32>("id").unwrap().unwrap(), row.get::<i32>("v").unwrap().unwrap())
 				})
@@ -171,10 +175,11 @@ fn pairs(frames: &[Frame]) -> Vec<(i32, i32)> {
 	pairs
 }
 
-fn distinct_rownums(frames: &[Frame]) -> usize {
-	frames.iter()
-		.flat_map(|frame| {
-			row_values(&frame.layout, &frame.rows, SystemColumn::RowNumbers.name())
+fn distinct_rownums(result_sets: &[ResultSet]) -> usize {
+	result_sets
+		.iter()
+		.flat_map(|result_set| {
+			row_values(&result_set.layout, &result_set.rows, SystemColumn::RowNumbers.name())
 				.into_iter()
 				.map(|value| match value {
 					Value::Uint64(rownum) => rownum,
@@ -188,10 +193,14 @@ fn distinct_rownums(frames: &[Frame]) -> usize {
 
 fn agree(t: &TestEngine, twins: &[(&str, &str)], readers: &[Reader], when: &str) {
 	for (early, late) in twins {
-		let early_frames = t.query(&format!("FROM {early}"));
-		let late_frames = t.query(&format!("FROM {late}"));
+		let early_result_sets = t.query(&format!("FROM {early}"));
+		let late_result_sets = t.query(&format!("FROM {late}"));
 		for read in readers {
-			assert_eq!(read(&late_frames), read(&early_frames), "{late} diverged from {early} {when}");
+			assert_eq!(
+				read(&late_result_sets),
+				read(&early_result_sets),
+				"{late} diverged from {early} {when}"
+			);
 		}
 	}
 }
@@ -218,10 +227,10 @@ fn late_equals_early(
 	}
 }
 
-fn in_txn(txn: &mut AdminTransaction, rql: &str) -> Vec<Frame> {
+fn in_txn(txn: &mut AdminTransaction, rql: &str) -> Vec<ResultSet> {
 	let r = txn.rql(rql, Params::None);
 	assert!(r.error.is_none(), "{rql} failed: {:?}", r.error);
-	r.frames
+	r.result_sets
 }
 
 fn named(t: &TestEngine, catalog_table: &str, name: &str) -> usize {
@@ -675,8 +684,8 @@ fn partitioned_with_an_early_view() -> TestEngine {
 	t
 }
 
-fn sorted(frames: &[Frame]) -> Vec<String> {
-	let mut rows = rows(frames);
+fn sorted(result_sets: &[ResultSet]) -> Vec<String> {
+	let mut rows = rows(result_sets);
 	rows.sort();
 	rows
 }

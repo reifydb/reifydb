@@ -19,7 +19,7 @@ fn clamp_of_an_int_by_a_float_bound_keeps_the_fraction() {
 	if let Some(e) = r.error {
 		panic!("query failed: {e:?}")
 	}
-	let (_, value_type, values) = typed_columns(&r.frames[0].layout, &r.frames[0].rows)
+	let (_, value_type, values) = typed_columns(&r.result_sets[0].layout, &r.result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "v")
 		.expect("column v");

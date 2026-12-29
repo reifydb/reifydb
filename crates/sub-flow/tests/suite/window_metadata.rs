@@ -4,7 +4,7 @@
 // window::start, window::end, window::duration and window::last name the bucket a windowed row
 // aggregated. These tests pin what each one answers and which window kinds may ask.
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{
 	assert::{column_values, timed_rows},
 	db::TestDb,
@@ -21,12 +21,12 @@ fn setup() -> TestDb {
 	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
-fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
+fn query_internal(db: &TestDb, rql: &str) -> Vec<ResultSet> {
 	let result = db.engine().begin_query(IdentityId::root()).expect("begin query").rql(rql, Params::None);
 	if let Some(e) = result.error {
 		panic!("internal query failed: {e:?}\nrql: {rql}")
 	}
-	result.frames
+	result.result_sets
 }
 
 fn source(db: &TestDb) {
@@ -61,11 +61,11 @@ fn start_and_end_report_the_bucket_the_rows_fell_into() {
 	insert(&db, 3, 1, 7, "2026-01-01T00:02:30Z");
 	db.await_exact_row_count("FROM app::w", 2, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	let mut buckets: Vec<(String, String, Value)> = text(&column_values(&frames[0], "s"))
+	let result_sets = db.query("FROM app::w");
+	let mut buckets: Vec<(String, String, Value)> = text(&column_values(&result_sets[0], "s"))
 		.into_iter()
-		.zip(text(&column_values(&frames[0], "e")))
-		.zip(column_values(&frames[0], "n"))
+		.zip(text(&column_values(&result_sets[0], "e")))
+		.zip(column_values(&result_sets[0], "n"))
 		.map(|((start, end), n)| (start, end, n))
 		.collect();
 	buckets.sort();
@@ -103,9 +103,9 @@ fn a_partial_window_reports_its_whole_span_not_the_part_it_has_filled() {
 	insert(&db, 1, 1, 7, "2026-01-01T00:01:10Z");
 	db.await_exact_row_count("FROM app::w", 1, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	assert_eq!(text(&column_values(&frames[0], "s")), vec!["2026-01-01T00:01:00.000000000Z".to_string()]);
-	assert_eq!(text(&column_values(&frames[0], "e")), vec!["2026-01-01T00:02:00.000000000Z".to_string()]);
+	let result_sets = db.query("FROM app::w");
+	assert_eq!(text(&column_values(&result_sets[0], "s")), vec!["2026-01-01T00:01:00.000000000Z".to_string()]);
+	assert_eq!(text(&column_values(&result_sets[0], "e")), vec!["2026-01-01T00:02:00.000000000Z".to_string()]);
 }
 
 #[test]
@@ -123,8 +123,8 @@ fn duration_is_measured_from_the_boundary_not_read_from_the_configured_size() {
 	insert(&db, 1, 1, 7, "2026-01-01T00:01:10Z");
 	db.await_exact_row_count("FROM app::w", 1, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	let durations = column_values(&frames[0], "d");
+	let result_sets = db.query("FROM app::w");
+	let durations = column_values(&result_sets[0], "d");
 	assert_eq!(durations.len(), 1);
 	assert!(
 		durations[0].to_string().contains("45"),
@@ -152,9 +152,9 @@ fn window_last_reports_the_newest_event_in_the_bucket_not_the_boundary() {
 	let rows = db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 	assert_eq!(rows, 1, "both trades must land in the same bucket");
 
-	let frames = db.query("FROM app::w");
+	let result_sets = db.query("FROM app::w");
 	assert_eq!(
-		text(&column_values(&frames[0], "l")),
+		text(&column_values(&result_sets[0], "l")),
 		vec!["2026-01-01T00:01:50.000000000Z".to_string()],
 		"the out-of-order trade at 00:01:10 must not rewind the newest event time"
 	);
@@ -175,10 +175,10 @@ fn time_still_stamps_the_window_start() {
 	insert(&db, 1, 1, 7, "2026-01-01T00:01:10Z");
 	db.await_exact_row_count("FROM app::w", 1, TIMEOUT);
 
-	let frames = query_internal(&db, "FROM app::w");
-	let stamped: Vec<String> = timed_rows(&frames).into_iter().map(|row| row.time.to_string()).collect();
+	let result_sets = query_internal(&db, "FROM app::w");
+	let stamped: Vec<String> = timed_rows(&result_sets).into_iter().map(|row| row.time.to_string()).collect();
 	assert_eq!(stamped, vec!["2026-01-01T00:01:00.000000000Z".to_string()]);
-	assert_eq!(text(&column_values(&frames[0], "s")), stamped);
+	assert_eq!(text(&column_values(&result_sets[0], "s")), stamped);
 }
 
 #[test]
@@ -215,8 +215,8 @@ fn a_rolling_window_still_answers_window_last() {
 	insert(&db, 1, 1, 7, "2026-01-01T00:01:10Z");
 	db.await_exact_row_count("FROM app::w", 1, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	assert_eq!(text(&column_values(&frames[0], "l")), vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
+	let result_sets = db.query("FROM app::w");
+	assert_eq!(text(&column_values(&result_sets[0], "l")), vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
 }
 
 #[test]
@@ -251,11 +251,11 @@ fn a_session_window_starts_at_its_first_event_and_ends_one_gap_past_its_last() {
 	insert(&db, 2, 1, 7, "2026-01-01T00:01:20Z");
 	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 
-	let frames = query_internal(&db, "FROM app::w");
-	assert_eq!(text(&column_values(&frames[0], "s")), vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
-	assert_eq!(text(&column_values(&frames[0], "e")), vec!["2026-01-01T00:01:50.000000000Z".to_string()]);
-	assert_eq!(text(&column_values(&frames[0], "d")), vec!["40s".to_string()]);
-	let stamped: Vec<String> = timed_rows(&frames).into_iter().map(|row| row.time.to_string()).collect();
+	let result_sets = query_internal(&db, "FROM app::w");
+	assert_eq!(text(&column_values(&result_sets[0], "s")), vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
+	assert_eq!(text(&column_values(&result_sets[0], "e")), vec!["2026-01-01T00:01:50.000000000Z".to_string()]);
+	assert_eq!(text(&column_values(&result_sets[0], "d")), vec!["40s".to_string()]);
+	let stamped: Vec<String> = timed_rows(&result_sets).into_iter().map(|row| row.time.to_string()).collect();
 	assert_eq!(stamped, vec!["2026-01-01T00:01:10.000000000Z".to_string()], "#time must stamp the session start");
 }
 
@@ -275,10 +275,10 @@ fn a_late_event_that_extends_a_session_backwards_moves_its_start() {
 	insert(&db, 2, 1, 7, "2026-01-01T00:01:10Z");
 	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 
-	let frames = query_internal(&db, "FROM app::w");
-	assert_eq!(text(&column_values(&frames[0], "s")), vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
-	assert_eq!(text(&column_values(&frames[0], "e")), vec!["2026-01-01T00:01:50.000000000Z".to_string()]);
-	let stamped: Vec<String> = timed_rows(&frames).into_iter().map(|row| row.time.to_string()).collect();
+	let result_sets = query_internal(&db, "FROM app::w");
+	assert_eq!(text(&column_values(&result_sets[0], "s")), vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
+	assert_eq!(text(&column_values(&result_sets[0], "e")), vec!["2026-01-01T00:01:50.000000000Z".to_string()]);
+	let stamped: Vec<String> = timed_rows(&result_sets).into_iter().map(|row| row.time.to_string()).collect();
 	assert_eq!(stamped, vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
 }
 
@@ -299,9 +299,11 @@ fn two_sessions_of_one_group_each_report_their_own_span() {
 	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 	db.await_exact_row_count("FROM app::w", 2, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	let mut spans: Vec<(String, String)> =
-		text(&column_values(&frames[0], "s")).into_iter().zip(text(&column_values(&frames[0], "e"))).collect();
+	let result_sets = db.query("FROM app::w");
+	let mut spans: Vec<(String, String)> = text(&column_values(&result_sets[0], "s"))
+		.into_iter()
+		.zip(text(&column_values(&result_sets[0], "e")))
+		.collect();
 	spans.sort();
 	assert_eq!(
 		spans,
@@ -330,9 +332,9 @@ fn a_session_touched_only_by_a_removal_shrinks_its_published_span_to_the_rows_le
 	db.command("DELETE app::t FILTER { id == 2 }");
 	db.await_row_count_advancing("FROM app::w | filter { n == 1 }", 1, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	assert_eq!(text(&column_values(&frames[0], "s")), vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
-	assert_eq!(text(&column_values(&frames[0], "e")), vec!["2026-01-01T00:01:40.000000000Z".to_string()]);
+	let result_sets = db.query("FROM app::w");
+	assert_eq!(text(&column_values(&result_sets[0], "s")), vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
+	assert_eq!(text(&column_values(&result_sets[0], "e")), vec!["2026-01-01T00:01:40.000000000Z".to_string()]);
 }
 
 #[test]
@@ -354,9 +356,9 @@ fn an_update_moving_time_back_inside_a_sliding_window_takes_back_the_old_time() 
 	db.await_all_flows_advancing(TIMEOUT);
 	db.await_row_count_advancing("FROM app::w | filter { x == 4 }", 2, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	assert_eq!(text(&column_values(&frames[0], "l")), vec!["2026-01-01T00:01:15.000000000Z".to_string(); 2]);
-	assert_eq!(text(&column_values(&frames[0], "x")), vec!["4".to_string(); 2]);
+	let result_sets = db.query("FROM app::w");
+	assert_eq!(text(&column_values(&result_sets[0], "l")), vec!["2026-01-01T00:01:15.000000000Z".to_string(); 2]);
+	assert_eq!(text(&column_values(&result_sets[0], "x")), vec!["4".to_string(); 2]);
 }
 
 #[test]
@@ -384,10 +386,10 @@ fn an_aggregate_moving_time_inside_a_sliding_window_takes_back_the_old_time() {
 	db.await_row_count_advancing("FROM app::w | filter { x == 9 }", 2, TIMEOUT);
 	db.await_all_flows_advancing(TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	assert_eq!(text(&column_values(&frames[0], "n")), vec!["2".to_string(); 2]);
-	assert_eq!(text(&column_values(&frames[0], "l")), vec!["2026-01-01T00:01:20.000000000Z".to_string(); 2]);
-	assert_eq!(text(&column_values(&frames[0], "x")), vec!["9".to_string(); 2]);
+	let result_sets = db.query("FROM app::w");
+	assert_eq!(text(&column_values(&result_sets[0], "n")), vec!["2".to_string(); 2]);
+	assert_eq!(text(&column_values(&result_sets[0], "l")), vec!["2026-01-01T00:01:20.000000000Z".to_string(); 2]);
+	assert_eq!(text(&column_values(&result_sets[0], "x")), vec!["9".to_string(); 2]);
 }
 
 #[test]
@@ -410,10 +412,10 @@ fn an_update_moving_time_out_of_a_sliding_window_leaves_it_and_joins_the_new_one
 	db.await_exact_row_count("FROM app::w", 4, TIMEOUT);
 
 	let windows = |db: &TestDb| {
-		let frames = db.query("FROM app::w");
-		let mut rows: Vec<(String, String)> = text(&column_values(&frames[0], "s"))
+		let result_sets = db.query("FROM app::w");
+		let mut rows: Vec<(String, String)> = text(&column_values(&result_sets[0], "s"))
 			.into_iter()
-			.zip(text(&column_values(&frames[0], "n")))
+			.zip(text(&column_values(&result_sets[0], "n")))
 			.collect();
 		rows.sort();
 		rows
@@ -446,9 +448,9 @@ fn an_update_moving_time_back_inside_a_session_takes_back_the_old_time() {
 	db.await_all_flows_advancing(TIMEOUT);
 	db.await_row_count_advancing("FROM app::w | filter { x == 4 }", 1, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	assert_eq!(text(&column_values(&frames[0], "l")), vec!["2026-01-01T00:01:15.000000000Z".to_string()]);
-	assert_eq!(text(&column_values(&frames[0], "x")), vec!["4".to_string()]);
+	let result_sets = db.query("FROM app::w");
+	assert_eq!(text(&column_values(&result_sets[0], "l")), vec!["2026-01-01T00:01:15.000000000Z".to_string()]);
+	assert_eq!(text(&column_values(&result_sets[0], "x")), vec!["4".to_string()]);
 }
 
 #[test]
@@ -476,10 +478,10 @@ fn an_aggregate_moving_time_inside_a_session_takes_back_the_old_time() {
 	db.await_row_count_advancing("FROM app::w | filter { x == 9 }", 1, TIMEOUT);
 	db.await_all_flows_advancing(TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	assert_eq!(text(&column_values(&frames[0], "n")), vec!["2".to_string(); 1]);
-	assert_eq!(text(&column_values(&frames[0], "l")), vec!["2026-01-01T00:01:20.000000000Z".to_string(); 1]);
-	assert_eq!(text(&column_values(&frames[0], "x")), vec!["9".to_string(); 1]);
+	let result_sets = db.query("FROM app::w");
+	assert_eq!(text(&column_values(&result_sets[0], "n")), vec!["2".to_string(); 1]);
+	assert_eq!(text(&column_values(&result_sets[0], "l")), vec!["2026-01-01T00:01:20.000000000Z".to_string(); 1]);
+	assert_eq!(text(&column_values(&result_sets[0], "x")), vec!["9".to_string(); 1]);
 }
 
 #[test]
@@ -502,11 +504,11 @@ fn an_update_moving_time_out_of_a_session_leaves_it_and_opens_a_new_one() {
 	db.await_exact_row_count("FROM app::w", 2, TIMEOUT);
 
 	let sessions = |db: &TestDb| {
-		let frames = db.query("FROM app::w");
-		let mut rows: Vec<(String, String, String)> = text(&column_values(&frames[0], "s"))
+		let result_sets = db.query("FROM app::w");
+		let mut rows: Vec<(String, String, String)> = text(&column_values(&result_sets[0], "s"))
 			.into_iter()
-			.zip(text(&column_values(&frames[0], "e")))
-			.zip(text(&column_values(&frames[0], "n")))
+			.zip(text(&column_values(&result_sets[0], "e")))
+			.zip(text(&column_values(&result_sets[0], "n")))
 			.map(|((start, end), n)| (start, end, n))
 			.collect();
 		rows.sort();
@@ -542,11 +544,11 @@ fn an_update_moving_time_forward_past_the_gap_from_the_remaining_row_splits_off_
 	db.await_all_flows_advancing(TIMEOUT);
 	db.await_row_count_advancing("FROM app::w | filter { x == 4 }", 1, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	let mut rows: Vec<(String, String, String)> = text(&column_values(&frames[0], "e"))
+	let result_sets = db.query("FROM app::w");
+	let mut rows: Vec<(String, String, String)> = text(&column_values(&result_sets[0], "e"))
 		.into_iter()
-		.zip(text(&column_values(&frames[0], "n")))
-		.zip(text(&column_values(&frames[0], "x")))
+		.zip(text(&column_values(&result_sets[0], "n")))
+		.zip(text(&column_values(&result_sets[0], "x")))
 		.map(|((end, n), x)| (end, n, x))
 		.collect();
 	rows.sort();
@@ -578,11 +580,11 @@ fn an_update_moving_a_row_alone_in_its_session_moves_that_session_to_the_new_tim
 	db.await_all_flows_advancing(TIMEOUT);
 	db.await_row_count_advancing("FROM app::w | filter { x == 8 }", 1, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	let mut rows: Vec<(String, String, String)> = text(&column_values(&frames[0], "s"))
+	let result_sets = db.query("FROM app::w");
+	let mut rows: Vec<(String, String, String)> = text(&column_values(&result_sets[0], "s"))
 		.into_iter()
-		.zip(text(&column_values(&frames[0], "n")))
-		.zip(text(&column_values(&frames[0], "x")))
+		.zip(text(&column_values(&result_sets[0], "n")))
+		.zip(text(&column_values(&result_sets[0], "x")))
 		.map(|((start, n), x)| (start, n, x))
 		.collect();
 	rows.sort();
@@ -613,11 +615,11 @@ fn an_update_changing_the_group_moves_a_row_to_the_new_groups_sliding_windows() 
 	db.await_exact_row_count("FROM app::w", 4, TIMEOUT);
 
 	let windows = |db: &TestDb| {
-		let frames = db.query("FROM app::w");
-		let mut rows: Vec<(String, String, String)> = text(&column_values(&frames[0], "g"))
+		let result_sets = db.query("FROM app::w");
+		let mut rows: Vec<(String, String, String)> = text(&column_values(&result_sets[0], "g"))
 			.into_iter()
-			.zip(text(&column_values(&frames[0], "s")))
-			.zip(text(&column_values(&frames[0], "n")))
+			.zip(text(&column_values(&result_sets[0], "s")))
+			.zip(text(&column_values(&result_sets[0], "n")))
 			.map(|((g, start), n)| (g, start, n))
 			.collect();
 		rows.sort();
@@ -653,11 +655,11 @@ fn an_update_changing_the_group_moves_a_row_into_the_new_groups_session() {
 	db.command("UPDATE app::t { g: 2 } FILTER { id == 2 }");
 	db.await_row_count_advancing("FROM app::w | filter { g == 2 and n == 2 }", 1, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	let mut rows: Vec<(String, String, String)> = text(&column_values(&frames[0], "g"))
+	let result_sets = db.query("FROM app::w");
+	let mut rows: Vec<(String, String, String)> = text(&column_values(&result_sets[0], "g"))
 		.into_iter()
-		.zip(text(&column_values(&frames[0], "s")))
-		.zip(text(&column_values(&frames[0], "n")))
+		.zip(text(&column_values(&result_sets[0], "s")))
+		.zip(text(&column_values(&result_sets[0], "n")))
 		.map(|((g, start), n)| (g, start, n))
 		.collect();
 	rows.sort();
@@ -687,11 +689,11 @@ fn an_update_changing_the_group_opens_a_session_in_the_new_group_at_the_row_time
 	db.command("UPDATE app::t { g: 2 } FILTER { id == 1 }");
 	db.await_row_count_advancing("FROM app::w | filter { g == 2 }", 2, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	let mut rows: Vec<(String, String, String)> = text(&column_values(&frames[0], "g"))
+	let result_sets = db.query("FROM app::w");
+	let mut rows: Vec<(String, String, String)> = text(&column_values(&result_sets[0], "g"))
 		.into_iter()
-		.zip(text(&column_values(&frames[0], "s")))
-		.zip(text(&column_values(&frames[0], "n")))
+		.zip(text(&column_values(&result_sets[0], "s")))
+		.zip(text(&column_values(&result_sets[0], "n")))
 		.map(|((g, start), n)| (g, start, n))
 		.collect();
 	rows.sort();
@@ -728,11 +730,11 @@ fn a_row_moved_to_another_group_and_back_leaves_no_stale_sliding_windows() {
 	db.command("DELETE app::t FILTER { id == 2 }");
 	db.await_exact_row_count("FROM app::w", 2, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	let mut rows: Vec<(String, String, String)> = text(&column_values(&frames[0], "g"))
+	let result_sets = db.query("FROM app::w");
+	let mut rows: Vec<(String, String, String)> = text(&column_values(&result_sets[0], "g"))
 		.into_iter()
-		.zip(text(&column_values(&frames[0], "s")))
-		.zip(text(&column_values(&frames[0], "n")))
+		.zip(text(&column_values(&result_sets[0], "s")))
+		.zip(text(&column_values(&result_sets[0], "n")))
 		.map(|((g, start), n)| (g, start, n))
 		.collect();
 	rows.sort();
@@ -764,10 +766,10 @@ fn a_row_moved_to_another_group_and_back_leaves_no_stale_session() {
 	db.command("DELETE app::t FILTER { id == 2 }");
 	db.await_exact_row_count("FROM app::w", 1, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	assert_eq!(text(&column_values(&frames[0], "g")), vec!["1".to_string()]);
-	assert_eq!(text(&column_values(&frames[0], "s")), vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
-	assert_eq!(text(&column_values(&frames[0], "n")), vec!["1".to_string()]);
+	let result_sets = db.query("FROM app::w");
+	assert_eq!(text(&column_values(&result_sets[0], "g")), vec!["1".to_string()]);
+	assert_eq!(text(&column_values(&result_sets[0], "s")), vec!["2026-01-01T00:01:10.000000000Z".to_string()]);
+	assert_eq!(text(&column_values(&result_sets[0], "n")), vec!["1".to_string()]);
 }
 
 #[test]
@@ -796,11 +798,11 @@ fn a_row_moved_to_another_group_and_back_then_deleted_leaves_no_stale_session() 
 	db.await_exact_row_count("FROM app::w", 2, TIMEOUT);
 	db.await_all_flows_advancing(TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	let mut rows: Vec<(String, String, String)> = text(&column_values(&frames[0], "g"))
+	let result_sets = db.query("FROM app::w");
+	let mut rows: Vec<(String, String, String)> = text(&column_values(&result_sets[0], "g"))
 		.into_iter()
-		.zip(text(&column_values(&frames[0], "s")))
-		.zip(text(&column_values(&frames[0], "n")))
+		.zip(text(&column_values(&result_sets[0], "s")))
+		.zip(text(&column_values(&result_sets[0], "n")))
 		.map(|((g, start), n)| (g, start, n))
 		.collect();
 	rows.sort();
@@ -828,9 +830,11 @@ fn late_rows_within_the_gap_of_a_closed_session_are_refused_and_leave_both_spans
 	insert(&db, 5, 1, 7, "2026-01-01T00:01:55Z");
 	db.await_row_count_advancing("FROM app::w | filter { n == 2 }", 1, TIMEOUT);
 
-	let frames = db.query("FROM app::w");
-	let mut spans: Vec<(String, String)> =
-		text(&column_values(&frames[0], "s")).into_iter().zip(text(&column_values(&frames[0], "e"))).collect();
+	let result_sets = db.query("FROM app::w");
+	let mut spans: Vec<(String, String)> = text(&column_values(&result_sets[0], "s"))
+		.into_iter()
+		.zip(text(&column_values(&result_sets[0], "e")))
+		.collect();
 	spans.sort();
 	assert_eq!(
 		spans,

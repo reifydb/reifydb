@@ -4,7 +4,7 @@
 use std::{path::Path, sync::Arc};
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
-use reifydb::{Frame, SqliteConfig};
+use reifydb::{ResultSet, SqliteConfig};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_flow::{
 	aggregate::{AggregateContext, DIGEST_FUNCTION, PERCENTILE_FUNCTION, SlotKind},
@@ -557,8 +557,8 @@ fn insert(db: &TestDb, rows: &[String]) {
 	}
 }
 
-fn keyed(frames: &[Frame], keys: &[&str], values: &[&str]) -> Vec<(Vec<String>, Vec<Value>)> {
-	let mut out: Vec<(Vec<String>, Vec<Value>)> = rows(frames)
+fn keyed(result_sets: &[ResultSet], keys: &[&str], values: &[&str]) -> Vec<(Vec<String>, Vec<Value>)> {
+	let mut out: Vec<(Vec<String>, Vec<Value>)> = rows(result_sets)
 		.into_iter()
 		.map(|row| {
 			let cell = |name: &str| {
@@ -596,9 +596,9 @@ fn assert_percentile_views_match_batch(db: &TestDb, step: &str) {
 		assert!(!expected.is_empty(), "{step}: the batch query {batch} must not be empty");
 		let got = db.await_value(expected.clone(), TIMEOUT, || keyed(&db.query(view), view_keys, &names));
 		assert_eq!(got, expected, "{step}: {view} must read the same percentiles as {batch}");
-		let frames = db.query(view);
+		let result_sets = db.query(view);
 		assert!(
-			frames[0].layout.user_columns().all(|column| !column.name.starts_with("__aggregate")),
+			result_sets[0].layout.user_columns().all(|column| !column.name.starts_with("__aggregate")),
 			"{step}: {view} must not expose a slot column"
 		);
 	}

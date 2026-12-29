@@ -17,7 +17,7 @@ fn seeded() -> TestEngine {
 fn rows_as(t: &TestEngine, identity: IdentityId) -> usize {
 	let r = t.inner().query_as(identity, READ, Params::None);
 	assert!(r.error.is_none(), "query failed: {:?}", r.error);
-	r.frames.first().map(|f| f.row_count()).unwrap_or(0)
+	r.result_sets.first().map(|f| f.row_count()).unwrap_or(0)
 }
 
 #[test]

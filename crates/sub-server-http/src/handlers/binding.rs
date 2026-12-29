@@ -8,13 +8,13 @@ use axum::{
 	http::{Method, StatusCode, header},
 	response::{IntoResponse, Response},
 };
-use reifydb_codec::{frame::Frame, json::to::convert_frames};
+use reifydb_codec::{json::to::convert_result_sets, result_set::ResultSet};
 use reifydb_model::interface::catalog::{
 	binding::{Binding, BindingFormat, BindingProtocol, HttpMethod},
 	namespace::Namespace,
 	procedure::Procedure,
 };
-use reifydb_sub_server::response::{CONTENT_TYPE_RBCF, encode_frames_rbcf, resolve_response_json};
+use reifydb_sub_server::response::{CONTENT_TYPE_RBCF, encode_result_sets_rbcf, resolve_response_json};
 use reifydb_value::{
 	params::Params,
 	value::{Value, value_type::ValueType},
@@ -184,11 +184,11 @@ pub fn coerce_str_to_value(s: &str, ty: ValueType) -> Result<Value, String> {
 }
 
 pub(crate) fn encode_binding_response(
-	frames: Vec<Frame>,
+	result_sets: Vec<ResultSet>,
 	format: BindingFormat,
 ) -> Result<Response, SubServerHttpError> {
 	match format {
-		BindingFormat::Rbcf => match encode_frames_rbcf(&frames) {
+		BindingFormat::Rbcf => match encode_result_sets_rbcf(&result_sets) {
 			Ok(bytes) => {
 				Ok((StatusCode::OK, [(header::CONTENT_TYPE, CONTENT_TYPE_RBCF.to_string())], bytes)
 					.into_response())
@@ -196,12 +196,13 @@ pub(crate) fn encode_binding_response(
 			Err(e) => Err(SubServerHttpError::BadRequest(format!("RBCF encode error: {}", e))),
 		},
 		BindingFormat::Json => {
-			let resolved = resolve_response_json(frames, false).map_err(SubServerHttpError::BadRequest)?;
+			let resolved =
+				resolve_response_json(result_sets, false).map_err(SubServerHttpError::BadRequest)?;
 			Ok((StatusCode::OK, [(header::CONTENT_TYPE, resolved.content_type)], resolved.body)
 				.into_response())
 		}
-		BindingFormat::Frames => Ok(Json(QueryResponse {
-			frames: convert_frames(&frames)
+		BindingFormat::Results => Ok(Json(QueryResponse {
+			results: convert_result_sets(&result_sets)
 				.map_err(|e| SubServerHttpError::BadRequest(format!("JSON encode error: {}", e)))?,
 		})
 		.into_response()),

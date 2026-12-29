@@ -3,7 +3,7 @@
 
 #![cfg(feature = "column")]
 
-use reifydb::Frame;
+use reifydb::ResultSet;
 use reifydb_model::{execution::ExecutionResult, interface::catalog::column_block::ColumnBlock};
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_testing::{db::TestDb, flow::rows::row_values, prelude::*};
@@ -21,7 +21,7 @@ fn query(db: &TestDb, rql: &str) -> ExecutionResult {
 }
 
 fn row_count(result: &ExecutionResult) -> usize {
-	result.frames.iter().map(|f| f.row_count()).sum()
+	result.result_sets.iter().map(|f| f.row_count()).sum()
 }
 
 fn series_blocks(db: &TestDb, name: &str) -> Vec<ColumnBlock> {
@@ -46,12 +46,12 @@ fn await_sealed_rows(db: &TestDb, name: &str, want: u64) -> Vec<ColumnBlock> {
 	.unwrap_or_else(|| panic!("test::{name} never sealed {want} rows into blocks within 5 seconds"))
 }
 
-fn column_names(frame: &Frame) -> Vec<String> {
-	frame.layout.user_columns().map(|column| column.name.clone()).collect()
+fn column_names(result_set: &ResultSet) -> Vec<String> {
+	result_set.layout.user_columns().map(|column| column.name.clone()).collect()
 }
 
-fn has_rownum(frame: &Frame) -> bool {
-	frame.layout.position(SystemColumn::RowNumbers.name()).is_some()
+fn has_rownum(result_set: &ResultSet) -> bool {
+	result_set.layout.position(SystemColumn::RowNumbers.name()).is_some()
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn an_inverted_series_key_range_answers_no_rows() {
 
 #[test]
 fn a_never_written_series_reads_as_empty() {
-	// A never-written series must still answer one empty frame carrying its headers and #rownum.
+	// A never-written series must still answer one empty result set carrying its headers and #rownum.
 	let db = TestDb::builder().running_clock().memory();
 	db.admin("CREATE NAMESPACE test");
 	db.admin("CREATE SERIES test::s { k: uint64, value: float64 } WITH { key: k }");
@@ -81,10 +81,10 @@ fn a_never_written_series_reads_as_empty() {
 	let result = query(&db, "from test::s");
 
 	assert!(result.error.is_none(), "a never-written series must not raise: {:?}", result.error);
-	assert_eq!(result.frames.len(), 1, "an empty result still yields one frame");
-	assert_eq!(result.frames[0].row_count(), 0);
-	assert_eq!(column_names(&result.frames[0]), vec!["k", "value"]);
-	assert!(has_rownum(&result.frames[0]), "the empty answer must show #rownum");
+	assert_eq!(result.result_sets.len(), 1, "an empty result still yields one result set");
+	assert_eq!(result.result_sets[0].row_count(), 0);
+	assert_eq!(column_names(&result.result_sets[0]), vec!["k", "value"]);
+	assert!(has_rownum(&result.result_sets[0]), "the empty answer must show #rownum");
 }
 
 fn series_db() -> TestDb {
@@ -111,9 +111,10 @@ fn insert_partition_keys(db: &TestDb, target: &str, region: &str, keys: impl Int
 	db.command(&format!("INSERT {target} [{}]", rows.join(", ")));
 }
 
-fn uint64_cells(frames: &[Frame], name: &str) -> Vec<u64> {
-	frames.iter()
-		.flat_map(|frame| row_values(&frame.layout, &frame.rows, name))
+fn uint64_cells(result_sets: &[ResultSet], name: &str) -> Vec<u64> {
+	result_sets
+		.iter()
+		.flat_map(|result_set| row_values(&result_set.layout, &result_set.rows, name))
 		.map(|value| match value {
 			Value::Uint64(k) => k,
 			other => panic!("column {name}: expected Uint64, got {other:?}"),
@@ -121,9 +122,10 @@ fn uint64_cells(frames: &[Frame], name: &str) -> Vec<u64> {
 		.collect()
 }
 
-fn utf8_cells(frames: &[Frame], name: &str) -> Vec<String> {
-	frames.iter()
-		.flat_map(|frame| row_values(&frame.layout, &frame.rows, name))
+fn utf8_cells(result_sets: &[ResultSet], name: &str) -> Vec<String> {
+	result_sets
+		.iter()
+		.flat_map(|result_set| row_values(&result_set.layout, &result_set.rows, name))
 		.map(|value| match value {
 			Value::Utf8(s) => s,
 			other => panic!("column {name}: expected Utf8, got {other:?}"),
@@ -145,7 +147,7 @@ fn sealed_series_buckets_come_back_in_key_order() {
 
 	let result = query(&db, "from test::s");
 	assert!(result.error.is_none(), "{:?}", result.error);
-	let keys = uint64_cells(&result.frames, "k");
+	let keys = uint64_cells(&result.result_sets, "k");
 
 	assert_eq!(keys, (1..=25).rev().collect::<Vec<u64>>());
 }
@@ -162,7 +164,7 @@ fn an_emptied_series_returns_no_rows_and_keeps_its_headers() {
 	let result = query(&db, "from test::s");
 	assert!(result.error.is_none(), "an emptied series must not raise a diagnostic");
 	assert_eq!(row_count(&result), 0);
-	let names = column_names(&result.frames[0]);
+	let names = column_names(&result.result_sets[0]);
 	assert!(names.contains(&"k".to_string()), "the headers must survive an empty result: {names:?}");
 }
 
@@ -178,7 +180,7 @@ fn an_emptied_series_scan_keeps_rownum() {
 	let empty = query(&db, "from test::s");
 	assert!(empty.error.is_none(), "{:?}", empty.error);
 	assert_eq!(row_count(&empty), 0);
-	assert!(has_rownum(&empty.frames[0]), "an emptied series must keep #rownum");
+	assert!(has_rownum(&empty.result_sets[0]), "an emptied series must keep #rownum");
 }
 
 #[test]
@@ -192,7 +194,7 @@ fn series_headers_are_the_key_and_the_data_columns() {
 	let result = query(&db, "from test::s");
 	assert!(result.error.is_none(), "{:?}", result.error);
 
-	assert_eq!(column_names(&result.frames[0]), vec!["k", "value"]);
+	assert_eq!(column_names(&result.result_sets[0]), vec!["k", "value"]);
 }
 
 #[test]
@@ -219,7 +221,7 @@ fn a_tagged_series_puts_the_tag_column_after_the_key() {
 	let result = query(&db, "from test::tg");
 	assert!(result.error.is_none(), "{:?}", result.error);
 
-	assert_eq!(column_names(&result.frames[0]), vec!["k", "tag", "value"]);
+	assert_eq!(column_names(&result.result_sets[0]), vec!["k", "tag", "value"]);
 }
 
 #[test]
@@ -245,7 +247,7 @@ fn a_variant_tag_filter_returns_only_that_tag() {
 
 	let result = query(&db, "from test::tg filter tag == 0");
 	assert!(result.error.is_none(), "{:?}", result.error);
-	let keys = uint64_cells(&result.frames, "k");
+	let keys = uint64_cells(&result.result_sets, "k");
 
 	assert_eq!(keys, vec![25, 23, 21, 19, 17, 15, 13, 11, 9, 7, 5, 3, 1]);
 }
@@ -260,7 +262,7 @@ fn a_key_range_trims_rows_inside_the_edge_bucket() {
 
 	let result = query(&db, "from test::s filter k >= 15");
 	assert!(result.error.is_none(), "{:?}", result.error);
-	let keys = uint64_cells(&result.frames, "k");
+	let keys = uint64_cells(&result.result_sets, "k");
 
 	assert_eq!(keys, (15..=25).rev().collect::<Vec<u64>>());
 }
@@ -275,7 +277,7 @@ fn a_key_range_prunes_the_buckets_outside_it() {
 
 	let result = query(&db, "from test::s filter k >= 12 and k < 16");
 	assert!(result.error.is_none(), "{:?}", result.error);
-	let keys = uint64_cells(&result.frames, "k");
+	let keys = uint64_cells(&result.result_sets, "k");
 
 	assert_eq!(keys, vec![15, 14, 13, 12]);
 }
@@ -293,7 +295,7 @@ fn a_partition_filter_returns_only_that_partition() {
 
 	let result = query(&db, "from test::p filter region == 'us'");
 	assert!(result.error.is_none(), "{:?}", result.error);
-	let regions = utf8_cells(&result.frames, "region");
+	let regions = utf8_cells(&result.result_sets, "region");
 
 	assert_eq!(regions.len(), 25, "the filtered scan must return every us row: {regions:?}");
 	assert!(regions.iter().all(|r| r == "us"), "another partition's rows leaked in: {regions:?}");

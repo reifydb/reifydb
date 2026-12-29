@@ -122,7 +122,7 @@ fn a_token_outside_the_batch_refuses_the_whole_acknowledge() {
 	run(|ctx| async move {
 		ctx.root.admin(&feed_ddl("other"), None).await.unwrap();
 		insert(&ctx.root, &[1]).await;
-		let client = connect(ctx.port, WireFormat::Frames).await;
+		let client = connect(ctx.port, WireFormat::Results).await;
 		let mut feed = client.durable_consume(FEED, "w1", options(1, LONG_LEASE)).await.unwrap();
 		let mut other = client.durable_consume("app::other", "w1", options(1, LONG_LEASE)).await.unwrap();
 

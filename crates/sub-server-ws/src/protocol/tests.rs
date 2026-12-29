@@ -108,14 +108,14 @@ fn a_durable_consume_request_reads_every_field() {
 }
 
 #[test]
-fn a_durable_consume_request_defaults_to_frames_and_no_options() {
+fn a_durable_consume_request_defaults_to_results_and_no_options() {
 	let RequestPayload::DurableSubscriptionConsume(consume) = durable(
 		r#"{"id":"r1","type":"DurableSubscriptionConsume","payload":{"subscription":"alice::orders_feed","worker":"c1"}}"#,
 	) else {
 		panic!("expected a consume payload");
 	};
 
-	assert_eq!(consume.format, WireFormat::Frames);
+	assert_eq!(consume.format, WireFormat::Results);
 	assert_eq!(consume.batch, None);
 	assert_eq!(consume.lease_ttl, None);
 }

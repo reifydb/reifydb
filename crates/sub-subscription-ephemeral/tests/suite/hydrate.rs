@@ -8,7 +8,7 @@ use std::{
 
 use reifydb::Params;
 use reifydb_codec::{
-	frame::Frame,
+	result_set::ResultSet,
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError};
@@ -109,8 +109,9 @@ fn hydrate_returns_existing_rows_at_pinned_version() {
 }
 
 #[test]
-fn hydrate_500_rows_stages_scan_frame_batches_not_one_per_row() {
-	// Batch count must track scan frames, never row count: a Change per row re-pays the fixed process cost per row.
+fn hydrate_500_rows_stages_scan_result_set_batches_not_one_per_row() {
+	// Batch count must track scan result sets, never row count: a Change per row re-pays the fixed process cost per
+	// row.
 
 	let db = TestDb::builder().running_clock().memory();
 
@@ -136,7 +137,7 @@ fn hydrate_500_rows_stages_scan_frame_batches_not_one_per_row() {
 
 	assert!(
 		outcome.batches.len() <= 8,
-		"snapshot of {} rows staged {} batches; batch count must follow scan frames, not row count",
+		"snapshot of {} rows staged {} batches; batch count must follow scan result sets, not row count",
 		ROWS_BATCHED,
 		outcome.batches.len()
 	);
@@ -496,9 +497,9 @@ fn two_monitor_db() -> TestDb {
 }
 
 fn lookup_identity(db: &TestDb, name: &str) -> IdentityId {
-	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }}"));
-	let frame = frames.first().expect("identity frame");
-	let col = frame_column(&frame, "id").unwrap().expect("id column");
+	let result_sets = db.query(&format!("from system::identities filter {{ name == '{name}' }}"));
+	let result_set = result_sets.first().expect("identity result set");
+	let col = result_set_column(&result_set, "id").unwrap().expect("id column");
 	match col.get_value(0) {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value: {other:?}"),
@@ -715,8 +716,8 @@ fn hydrate_returns_ephemeral_subscription_not_found_for_unknown_id() {
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnValues>, ValueError> {
-	column_values(&collect_rows(&frame.layout, &frame.rows)?, name)
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<ColumnValues>, ValueError> {
+	column_values(&collect_rows(&result_set.layout, &result_set.rows)?, name)
 }
 
 struct RowBatch {

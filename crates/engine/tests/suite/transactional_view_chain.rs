@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeSet, sync::Arc};
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_core::interface::commit::CommitEntry;
 use reifydb_engine::lift::lift_entry_changes;
 use reifydb_model::interface::{
@@ -53,8 +53,9 @@ fn dictionary_chain() -> TestEngine {
 	t
 }
 
-fn syms(frames: &[Frame]) -> Vec<String> {
-	let mut syms: Vec<String> = frames[0].rows().map(|row| row.get::<String>("sym").unwrap().unwrap()).collect();
+fn syms(result_sets: &[ResultSet]) -> Vec<String> {
+	let mut syms: Vec<String> =
+		result_sets[0].rows().map(|row| row.get::<String>("sym").unwrap().unwrap()).collect();
 	syms.sort();
 	syms
 }
@@ -71,14 +72,14 @@ fn follows_the_dictionary_source(view: &str) {
 	}
 }
 
-fn ids(frames: &[Frame]) -> Vec<i32> {
-	let mut ids: Vec<i32> = frames[0].rows().map(|row| row.get::<i32>("id").unwrap().unwrap()).collect();
+fn ids(result_sets: &[ResultSet]) -> Vec<i32> {
+	let mut ids: Vec<i32> = result_sets[0].rows().map(|row| row.get::<i32>("id").unwrap().unwrap()).collect();
 	ids.sort();
 	ids
 }
 
-fn pairs(frames: &[Frame]) -> Vec<(i32, i32)> {
-	let mut pairs: Vec<(i32, i32)> = frames[0]
+fn pairs(result_sets: &[ResultSet]) -> Vec<(i32, i32)> {
+	let mut pairs: Vec<(i32, i32)> = result_sets[0]
 		.rows()
 		.map(|row| (row.get::<i32>("id").unwrap().unwrap(), row.get::<i32>("v").unwrap().unwrap()))
 		.collect();
@@ -166,7 +167,7 @@ fn a_read_later_in_the_same_txn_sees_both_hops() {
 	let mut txn = t.begin_command(IdentityId::system()).unwrap();
 	let r = txn.rql("INSERT ns::src [{ id: 2, v: 50 }]", Params::None);
 	assert!(r.error.is_none(), "insert failed: {:?}", r.error);
-	assert_eq!(ids(&txn.rql("FROM ns::b", Params::None).frames), vec![2]);
+	assert_eq!(ids(&txn.rql("FROM ns::b", Params::None).result_sets), vec![2]);
 	txn.commit().unwrap();
 	assert_eq!(ids(&t.query("FROM ns::b")), vec![2]);
 }
@@ -178,7 +179,7 @@ fn a_rollback_leaves_both_views_unchanged() {
 	let mut txn = t.begin_command(IdentityId::system()).unwrap();
 	let r = txn.rql("INSERT ns::src [{ id: 2, v: 50 }]", Params::None);
 	assert!(r.error.is_none(), "insert failed: {:?}", r.error);
-	assert_eq!(ids(&txn.rql("FROM ns::b", Params::None).frames), vec![2]);
+	assert_eq!(ids(&txn.rql("FROM ns::b", Params::None).result_sets), vec![2]);
 	txn.rollback().unwrap();
 	assert!(ids(&t.query("FROM ns::a")).is_empty());
 	assert!(ids(&t.query("FROM ns::b")).is_empty());
@@ -208,7 +209,7 @@ fn a_chain_created_and_written_in_one_admin_txn_is_maintained() {
 		let r = txn.rql(rql, Params::None);
 		assert!(r.error.is_none(), "{rql} failed: {:?}", r.error);
 	}
-	assert_eq!(ids(&txn.rql("FROM ns::b", Params::None).frames), vec![2]);
+	assert_eq!(ids(&txn.rql("FROM ns::b", Params::None).result_sets), vec![2]);
 	txn.commit().unwrap();
 	assert_eq!(ids(&t.query("FROM ns::b")), vec![2]);
 }
@@ -232,15 +233,16 @@ fn a_diamond_holds_each_branch_row_once() {
 	// both must run after lo and hi settle; running early misses a branch, running twice doubles one.
 	let t = diamond();
 	t.command("INSERT ns::src [{ id: 1, v: 10 }, { id: 2, v: 30 }, { id: 3, v: 70 }]");
-	let frames = t.query("FROM ns::both");
-	assert_eq!(ids(&frames), vec![1, 2, 2, 3]);
-	let rownums: BTreeSet<u64> = row_values(&frames[0].layout, &frames[0].rows, SystemColumn::RowNumbers.name())
-		.into_iter()
-		.map(|value| match value {
-			Value::Uint64(rownum) => rownum,
-			other => panic!("a row number must be a uint64, got {other:?}"),
-		})
-		.collect();
+	let result_sets = t.query("FROM ns::both");
+	assert_eq!(ids(&result_sets), vec![1, 2, 2, 3]);
+	let rownums: BTreeSet<u64> =
+		row_values(&result_sets[0].layout, &result_sets[0].rows, SystemColumn::RowNumbers.name())
+			.into_iter()
+			.map(|value| match value {
+				Value::Uint64(rownum) => rownum,
+				other => panic!("a row number must be a uint64, got {other:?}"),
+			})
+			.collect();
 	assert_eq!(rownums.len(), 4, "the two branch rows of id 2 must not share a row number: {rownums:?}");
 }
 

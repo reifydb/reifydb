@@ -57,8 +57,8 @@ fn base_values() -> Vec<Value> {
 	]
 }
 
-// the frame encoder writes a cell as its Display form, except blobs which are hex
-fn frame_text(value: &Value) -> String {
+// the result set encoder writes a cell as its Display form, except blobs which are hex
+fn result_set_text(value: &Value) -> String {
 	match value {
 		Value::Blob(b) => b.to_hex(),
 		other => other.to_string(),
@@ -66,10 +66,14 @@ fn frame_text(value: &Value) -> String {
 }
 
 #[test]
-fn every_base_type_round_trips_through_its_frame_text() {
+fn every_base_type_round_trips_through_its_result_set_text() {
 	for value in base_values() {
 		let ty = value.get_type();
-		assert_eq!(parse_value(&TypeSpec::bare(ty.clone()), &frame_text(&value)), Ok(value.clone()), "{ty}");
+		assert_eq!(
+			parse_value(&TypeSpec::bare(ty.clone()), &result_set_text(&value)),
+			Ok(value.clone()),
+			"{ty}"
+		);
 	}
 }
 

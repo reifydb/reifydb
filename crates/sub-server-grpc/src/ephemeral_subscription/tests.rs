@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::Frame,
+	result_set::{ResultSet, rows::Rows},
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_runtime::context::{
@@ -120,13 +120,13 @@ async fn one_flush_coalesces_two_ephemeral_subscriptions_into_one_change_event()
 }
 
 #[tokio::test]
-async fn test_push_frames_for_remote_ephemeral_subscription() {
+async fn test_push_result_sets_for_remote_ephemeral_subscription() {
 	let (registry, connection_id, sink, mut rx) = registry_with_sink();
 	let sub_remote = EphemeralSubscriptionId(42);
 	registry.ephemeral_subscribe_remote(sub_remote, connection_id, sink, WireFormat::Rbcf);
 
-	let frames = vec![frame_from_rows(single_int_columns("v", 99)).with_op(ChangeOp::Insert)];
-	assert!(registry.push_frames(sub_remote, frames));
+	let result_sets = vec![result_set_from_rows(single_int_columns("v", 99)).with_op(ChangeOp::Insert)];
+	assert!(registry.push_result_sets(sub_remote, result_sets));
 
 	registry.flush();
 	match next_event(&mut rx) {
@@ -143,7 +143,10 @@ async fn closing_a_remote_ephemeral_subscription_sends_its_pending_change_then_t
 	let (registry, connection_id, sink, mut rx) = registry_with_sink();
 	let sub = EphemeralSubscriptionId(123);
 	registry.ephemeral_subscribe_remote(sub, connection_id, sink, WireFormat::Rbcf);
-	assert!(registry.push_frames(sub, vec![frame_from_rows(single_int_columns("v", 1)).with_op(ChangeOp::Insert)]));
+	assert!(registry.push_result_sets(
+		sub,
+		vec![result_set_from_rows(single_int_columns("v", 1)).with_op(ChangeOp::Insert)]
+	));
 
 	assert!(registry.close(sub));
 
@@ -286,11 +289,11 @@ async fn test_warming_at_the_limit_keeps_every_change() {
 	}
 }
 
-fn frame_from_rows(columns: (RowLayout, Vec<Row>)) -> Frame {
+fn result_set_from_rows(columns: (RowLayout, Vec<Row>)) -> ResultSet {
 	let (layout, rows) = columns;
-	Frame {
+	ResultSet {
 		layout: Arc::new(layout),
-		rows,
+		rows: Rows::new(rows),
 		op: None,
 	}
 }

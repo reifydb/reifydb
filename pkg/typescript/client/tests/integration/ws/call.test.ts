@@ -26,7 +26,7 @@ describe('WS call RPC', () => {
         await client.admin(`CREATE NAMESPACE ${ns}`, {}, []);
         await client.admin(`CREATE PROCEDURE ${ns}::greet AS { MAP { result: 42 } }`, {}, []);
         await client.admin(`CREATE PROCEDURE ${ns}::echo { n: int32 } AS { MAP { out: $n } }`, {}, []);
-        // Default binding format is frames; the rbcf binding exercises the binary response path.
+        // Default binding format is results; the rbcf binding exercises the binary response path.
         await client.admin(`CREATE WS BINDING ${ns}::greet_ws FOR ${ns}::greet WITH { name: "${greetBinding}" }`, {}, []);
         await client.admin(`CREATE WS BINDING ${ns}::greet_rbcf_ws FOR ${ns}::greet WITH { name: "${greetRbcfBinding}", format: "rbcf" }`, {}, []);
         await client.admin(`CREATE WS BINDING ${ns}::echo_ws FOR ${ns}::echo WITH { name: "${echoBinding}" }`, {}, []);
@@ -36,40 +36,40 @@ describe('WS call RPC', () => {
         if (client) client.disconnect();
     });
 
-    it('invokes a zero-parameter binding and returns the procedure frame', async () => {
-        const frames = await client.call(greetBinding, {}, [
+    it('invokes a zero-parameter binding and returns the procedure result set', async () => {
+        const results = await client.call(greetBinding, {}, [
             Shape.object({result: Shape.float64()}),
         ]);
 
-        expect(frames).toHaveLength(1);
-        expect(frames[0]).toHaveLength(1);
-        expect(frames[0][0].result).toBe(42);
+        expect(results).toHaveLength(1);
+        expect(results[0]).toHaveLength(1);
+        expect(results[0][0].result).toBe(42);
     }, 10000);
 
     it('passes named params through to the procedure body', async () => {
         // A wrong result here means the client dropped/renamed params on the wire,
         // not merely that call returned something.
-        const frames = await client.call(echoBinding, {n: 7}, [
+        const results = await client.call(echoBinding, {n: 7}, [
             Shape.object({out: Shape.float64()}),
         ]);
 
-        expect(frames[0][0].out).toBe(7);
+        expect(results[0][0].out).toBe(7);
     }, 10000);
 
     it('decodes an rbcf-format binding response via the binary path', async () => {
-        const frames = await client.call(greetRbcfBinding, {}, [
+        const results = await client.call(greetRbcfBinding, {}, [
             Shape.object({result: Shape.float64()}),
         ]);
 
-        expect(frames[0][0].result).toBe(42);
+        expect(results[0][0].result).toBe(42);
     }, 10000);
 
-    it('returns server meta alongside frames', async () => {
-        const {frames, meta} = await client.callWithMeta(greetBinding, {}, [
+    it('returns server meta alongside result sets', async () => {
+        const {results, meta} = await client.callWithMeta(greetBinding, {}, [
             Shape.object({result: Shape.float64()}),
         ]);
 
-        expect(frames[0][0].result).toBe(42);
+        expect(results[0][0].result).toBe(42);
         expect(meta?.fingerprint).toEqual(expect.any(String));
         expect(meta?.duration).toEqual(expect.any(String));
     }, 10000);

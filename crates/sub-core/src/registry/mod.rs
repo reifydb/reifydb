@@ -4,7 +4,7 @@
 use std::{collections::HashSet, sync::Arc};
 
 use dashmap::DashMap;
-use reifydb_codec::{frame::Frame, wire::RawChangePayload};
+use reifydb_codec::{result_set::ResultSet, wire::RawChangePayload};
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
 use reifydb_transaction::staged::{StagedBatch, StagedCommit};
@@ -168,10 +168,18 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 		PromoteResult::Promoted(count)
 	}
 
-	pub fn push_frames(&self, ephemeral_subscription_id: EphemeralSubscriptionId, frames: Vec<Frame>) -> bool {
-		let Some(commit) = frames.into_iter().map(StagedBatch::from_frame).collect::<Option<StagedCommit>>()
+	pub fn push_result_sets(
+		&self,
+		ephemeral_subscription_id: EphemeralSubscriptionId,
+		result_sets: Vec<ResultSet>,
+	) -> bool {
+		let Some(commit) =
+			result_sets.into_iter().map(StagedBatch::from_result_set).collect::<Option<StagedCommit>>()
 		else {
-			warn!("Remote change for {} has a frame without an op, closing it", ephemeral_subscription_id);
+			warn!(
+				"Remote change for {} has a result set without an op, closing it",
+				ephemeral_subscription_id
+			);
 			return false;
 		};
 		{
@@ -189,8 +197,8 @@ impl<S: WireSink> EphemeralSubscriptionRegistry<S> {
 		ephemeral_subscription_id: EphemeralSubscriptionId,
 		payload: RawChangePayload,
 	) -> bool {
-		match payload.into_frames() {
-			Ok(frames) => self.push_frames(ephemeral_subscription_id, frames),
+		match payload.into_result_sets() {
+			Ok(result_sets) => self.push_result_sets(ephemeral_subscription_id, result_sets),
 			Err(e) => {
 				warn!(
 					"Failed to decode remote change for {}, closing it: {}",

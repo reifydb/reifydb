@@ -97,7 +97,7 @@ pub(crate) fn runtime(kind: RuntimeErrorKind, message: String) -> Diagnostic {
 					}),
 				)
 			}
-			RuntimeErrorKind::VariableIsDataframe { name } => (
+			RuntimeErrorKind::VariableIsResultSet { name } => (
 				"RUNTIME_002",
 				Some(format!("Take a column of the first row with '${}.column'", name)),
 			),
@@ -119,9 +119,9 @@ pub(crate) fn runtime(kind: RuntimeErrorKind, message: String) -> Diagnostic {
 				};
 				("RUNTIME_009", Some(help))
 			}
-			RuntimeErrorKind::AppendTargetNotFrame { .. } => (
+			RuntimeErrorKind::AppendTargetNotResultSet { .. } => (
 				"RUNTIME_008",
-				Some("APPEND can only target Frame variables. Use a new variable name or ensure the target was created by APPEND or FROM".to_string()),
+				Some("APPEND can only target result set variables. Use a new variable name or ensure the target was created by APPEND or FROM".to_string()),
 			),
 			RuntimeErrorKind::AppendColumnMismatch { .. } => (
 				"RUNTIME_011",
@@ -153,7 +153,7 @@ pub(crate) fn runtime(kind: RuntimeErrorKind, message: String) -> Diagnostic {
 		} => {
 			vec!["Only mutable variables can be reassigned".to_string()]
 		}
-		RuntimeErrorKind::VariableIsDataframe {
+		RuntimeErrorKind::VariableIsResultSet {
 			name,
 		} => {
 			vec![

@@ -4,7 +4,7 @@
 use std::{path::Path, sync::Arc};
 
 use reifydb::{SqliteConfig, WalMode};
-use reifydb_codec::{frame::Frame, key::encoded::EncodedKey};
+use reifydb_codec::{key::encoded::EncodedKey, result_set::ResultSet};
 use reifydb_engine::{
 	flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef},
 	lift::entry_changed_objects,
@@ -87,7 +87,7 @@ fn catalog_id(db: &TestDb, system: &str, name: &str) -> u64 {
 	let ids: Vec<u64> = db
 		.query(&format!("FROM system::{system} FILTER {{ name == '{name}' }}"))
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| row.get::<u64>("id").expect("the id column reads").expect("an id"))
 		.collect();
 	assert_eq!(ids.len(), 1, "'{name}' must name exactly one entry in system::{system}: {ids:?}");
@@ -119,10 +119,10 @@ fn commits(db: &TestDb, object: ObjectId) -> Vec<CommitVersion> {
 		.collect()
 }
 
-fn groups(frames: &[Frame]) -> Vec<(i32, i64, i32)> {
-	let mut groups: Vec<(i32, i64, i32)> = frames
+fn groups(result_sets: &[ResultSet]) -> Vec<(i32, i64, i32)> {
+	let mut groups: Vec<(i32, i64, i32)> = result_sets
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| {
 			(
 				row.get::<i32>("g").unwrap().unwrap(),
@@ -196,7 +196,7 @@ fn units(db: &TestDb) -> Vec<(u64, u64)> {
 	let mut units: Vec<(u64, u64)> = db
 		.query("FROM system::flow::units")
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| {
 			let flow = row.get::<u64>("flow_id").expect("the flow_id column reads").expect("a flow id");
 			let unit = row.get::<u64>("unit").expect("the unit column reads").expect("a unit");
@@ -352,7 +352,7 @@ fn sym_ids(db: &TestDb) -> Vec<(i32, i64)> {
 	let mut rows: Vec<(i32, i64)> = db
 		.query("FROM fu::b")
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| (row.get::<i32>("id").unwrap().unwrap(), row.get::<i64>("sym").unwrap().unwrap()))
 		.collect();
 	rows.sort();
@@ -695,7 +695,7 @@ fn dictionary_columns_reach_a_fused_child_as_they_reach_an_unfused_child() {
 			let mut syms: Vec<(i32, String)> = db
 				.query("FROM fu::b")
 				.iter()
-				.flat_map(|frame| frame.rows())
+				.flat_map(|result_set| result_set.rows())
 				.map(|row| {
 					(
 						row.get::<i32>("id").unwrap().unwrap(),

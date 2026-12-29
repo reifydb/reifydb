@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
-import {checkFrames, columnsToRows, envelopesToFrames, transformFrames} from "@reifydb/core";
+import {checkResults, columnsToRows, envelopesToResults, transformResults} from "@reifydb/core";
 import type {ShapeNode} from "@reifydb/core";
 
 /**
- * A `format=json` response is one envelope per frame, each carrying its rows and the type of every column.
+ * A `format=json` response is one envelope per result set, each carrying its rows and the type of every column.
  * A raw body and an unwrapped response carry neither, so they are recognised here and passed through.
  */
 function isEnvelopeList(data: any): boolean {
@@ -18,21 +18,21 @@ function isEnvelopeList(data: any): boolean {
  *
  * The wire writes every number as text so no value is rounded to a double or reformatted by a runtime on
  * the way, which means the rows alone cannot say what they hold. The envelope's types say it, so the rows
- * are decoded here into values that carry their own type, and a shape is checked exactly as the frames and
+ * are decoded here into values that carry their own type, and a shape is checked exactly as the results and
  * rbcf transports check it. Before the response carried types, a shape here only renamed keys: an Int32
  * stayed the string the wire sent, a value shape was never constructed, and a shape that did not describe
  * the data resolved instead of raising.
  */
 export function decodeJsonResponse(data: any, shapes?: readonly ShapeNode[]): any {
     if (!isEnvelopeList(data)) {
-        return transformFrames(data ?? [], shapes ?? []);
+        return transformResults(data ?? [], shapes ?? []);
     }
 
-    const frames = envelopesToFrames(data);
+    const results = envelopesToResults(data);
     if (shapes && shapes.length > 0) {
-        checkFrames(frames, shapes);
+        checkResults(results, shapes);
     }
-    return transformFrames(frames.map(frame => columnsToRows(frame.columns, frame.row_numbers)), shapes ?? []);
+    return transformResults(results.map(result => columnsToRows(result.columns, result.row_numbers)), shapes ?? []);
 }
 
 /**
@@ -40,7 +40,7 @@ export function decodeJsonResponse(data: any, shapes?: readonly ShapeNode[]): an
  * keeps the shape transform it has always had.
  */
 export function decodeUnwrappedJsonResponse(data: any, shapes?: readonly ShapeNode[]): any {
-    return transformFrames(data ?? [], shapes ?? []);
+    return transformResults(data ?? [], shapes ?? []);
 }
 
 /**
@@ -55,9 +55,9 @@ export function jsonResponseToRows(data: any, shapes?: readonly ShapeNode[]): an
         return data ?? [];
     }
 
-    const frames = envelopesToFrames(data);
+    const results = envelopesToResults(data);
     if (shapes && shapes.length > 0) {
-        checkFrames(frames, shapes);
+        checkResults(results, shapes);
     }
-    return frames.map(frame => columnsToRows(frame.columns, frame.row_numbers));
+    return results.map(result => columnsToRows(result.columns, result.row_numbers));
 }

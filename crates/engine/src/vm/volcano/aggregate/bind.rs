@@ -261,7 +261,7 @@ fn bind_group_keys(
 		.zip(found)
 		.map(|(key, index)| {
 			let index = index.ok_or_else(|| {
-				ValueError::from(CoreError::FrameError {
+				ValueError::from(CoreError::ResultSetError {
 					message: format!("Column '{}' not found", key),
 				})
 			})?;

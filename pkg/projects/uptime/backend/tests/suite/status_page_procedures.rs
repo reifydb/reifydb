@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, Frame, IdentityId, Value, ValueError, WithSubsystem, server,
+	Database, IdentityId, ResultSet, Value, ValueError, WithSubsystem, server,
 	value::{
 		params::Params,
 		value::{
@@ -44,23 +44,23 @@ fn admin(db: &Database, rql: &str) {
 	}
 }
 
-fn query_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<Frame>, ValueError> {
+fn query_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<ResultSet>, ValueError> {
 	let r = db.engine().query_as(id, rql, params);
 	match r.error {
 		Some(e) => Err(e),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn command_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<Frame>, ValueError> {
+fn command_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<ResultSet>, ValueError> {
 	let r = db.engine().command_as(id, rql, params);
 	match r.error {
 		Some(e) => Err(e),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn root_query(db: &Database, rql: &str, params: Params) -> Vec<Frame> {
+fn root_query(db: &Database, rql: &str, params: Params) -> Vec<ResultSet> {
 	query_as(db, IdentityId::root(), rql, params).unwrap_or_else(|e| panic!("root query failed for [{rql}]: {e:?}"))
 }
 
@@ -69,29 +69,35 @@ fn params(entries: &[(&str, Value)]) -> Params {
 	Params::from(map)
 }
 
-fn rows(frames: &[Frame]) -> usize {
-	frames.first().map(Frame::row_count).unwrap_or(0)
+fn rows(result_sets: &[ResultSet]) -> usize {
+	result_sets.first().map(ResultSet::row_count).unwrap_or(0)
 }
 
-fn column(frames: &[Frame], name: &str) -> Value {
-	let frame = frames.first().expect("frame");
-	assert_eq!(frame.row_count(), 1, "expected exactly one row when reading column {name}");
-	frame_column(&frame, name).expect("the column reads").unwrap_or_else(|| panic!("column {name}")).get_value(0)
+fn column(result_sets: &[ResultSet], name: &str) -> Value {
+	let result_set = result_sets.first().expect("result set");
+	assert_eq!(result_set.row_count(), 1, "expected exactly one row when reading column {name}");
+	result_set_column(&result_set, name)
+		.expect("the column reads")
+		.unwrap_or_else(|| panic!("column {name}"))
+		.get_value(0)
 }
 
-fn values(frames: &[Frame], name: &str) -> Vec<Value> {
-	let Some(frame) = frames.first() else {
+fn values(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	let Some(result_set) = result_sets.first() else {
 		return Vec::new();
 	};
-	let Some(col) = frame_column(&frame, name).expect("the column reads") else {
+	let Some(col) = result_set_column(&result_set, name).expect("the column reads") else {
 		return Vec::new();
 	};
-	(0..frame.row_count()).map(|i| col.get_value(i)).collect()
+	(0..result_set.row_count()).map(|i| col.get_value(i)).collect()
 }
 
-fn expect_error(result: Result<Vec<Frame>, ValueError>, code: &str, message: &str) {
+fn expect_error(result: Result<Vec<ResultSet>, ValueError>, code: &str, message: &str) {
 	match result {
-		Ok(frames) => panic!("expected a {code} error containing {message:?}, got {} frame(s)", frames.len()),
+		Ok(result_sets) => panic!(
+			"expected a {code} error containing {message:?}, got {} result set(s)",
+			result_sets.len()
+		),
 		Err(e) => {
 			assert_eq!(e.0.code, code, "wrong error code, message was {:?}", e.0.message);
 			assert!(
@@ -103,22 +109,22 @@ fn expect_error(result: Result<Vec<Frame>, ValueError>, code: &str, message: &st
 	}
 }
 
-fn expect_no_rows_changed(result: Result<Vec<Frame>, ValueError>, changed_column: &str) {
-	let frames = result.unwrap_or_else(|e| panic!("expected a write that matches no rows, got {e:?}"));
+fn expect_no_rows_changed(result: Result<Vec<ResultSet>, ValueError>, changed_column: &str) {
+	let result_sets = result.unwrap_or_else(|e| panic!("expected a write that matches no rows, got {e:?}"));
 	assert_eq!(
-		values(&frames, changed_column),
+		values(&result_sets, changed_column),
 		vec![Value::Uint64(0)],
 		"the read policy must hide every foreign row from the write"
 	);
 }
 
 fn lookup_identity(db: &Database, name: &str) -> IdentityId {
-	let frames = root_query(
+	let result_sets = root_query(
 		db,
 		"from system::identities filter { name == $name } map { id }",
 		params(&[("name", Value::Utf8(name.to_string()))]),
 	);
-	match column(&frames, "id") {
+	match column(&result_sets, "id") {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value for {name}: {other:?}"),
 	}
@@ -207,7 +213,7 @@ fn add(db: &Database, caller: IdentityId, page: Uuid7, monitor_ids: &[Uuid7]) {
 	command_as(db, caller, ADD_MEMBER, member_params(page, monitor_ids)).expect("add_status_page_monitors");
 }
 
-fn page_row(db: &Database, id: Uuid7) -> Vec<Frame> {
+fn page_row(db: &Database, id: Uuid7) -> Vec<ResultSet> {
 	root_query(
 		db,
 		"from uptime::status_pages filter { id == $id } map { id, owner, slug, title, created_at }",
@@ -216,13 +222,13 @@ fn page_row(db: &Database, id: Uuid7) -> Vec<Frame> {
 }
 
 fn members(db: &Database, page: Uuid7) -> Vec<(Value, Value)> {
-	let frames = root_query(
+	let result_sets = root_query(
 		db,
 		"from uptime::status_page_monitors filter { status_page_id == $p } map { monitor_id, position, owner }",
 		params(&[("p", page.into_value())]),
 	);
 	let mut pairs: Vec<(Value, Value)> =
-		values(&frames, "position").into_iter().zip(values(&frames, "monitor_id")).collect();
+		values(&result_sets, "position").into_iter().zip(values(&result_sets, "monitor_id")).collect();
 	pairs.sort_by_key(|(position, _)| format!("{position:?}"));
 	pairs
 }
@@ -246,10 +252,15 @@ fn owner_creates_a_page_it_owns_with_server_time() {
 	let id = new_id(&db);
 
 	let before_ms = db.clock().now().to_nanos() / 1_000_000;
-	let frames = command_as(&db, alice, CREATE, page_params(id, "my-status", "  My Status  ")).expect("create");
+	let result_sets =
+		command_as(&db, alice, CREATE, page_params(id, "my-status", "  My Status  ")).expect("create");
 	let after_ms = db.clock().now().to_nanos() / 1_000_000;
 
-	assert_eq!(column(&frames, "id"), id.into_value(), "create_status_page must return the id the caller passed");
+	assert_eq!(
+		column(&result_sets, "id"),
+		id.into_value(),
+		"create_status_page must return the id the caller passed"
+	);
 	let row = page_row(&db, id);
 	assert_eq!(column(&row, "owner"), Value::IdentityId(alice), "owner must be the caller");
 	assert_eq!(column(&row, "slug"), text("my-status"));
@@ -971,14 +982,14 @@ fn slug_with_a_character_outside_lowercase_letters_digits_and_hyphens_is_rejecte
 	}
 }
 
-struct FrameColumn(Vec<Value>);
+struct ResultSetColumn(Vec<Value>);
 
-impl FrameColumn {
+impl ResultSetColumn {
 	fn get_value(&self, index: usize) -> Value {
 		self.0[index].clone()
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
-	Ok(frame.column(name).map(|values| FrameColumn(values.collect())))
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<ResultSetColumn>, ValueError> {
+	Ok(result_set.column(name).map(|values| ResultSetColumn(values.collect())))
 }

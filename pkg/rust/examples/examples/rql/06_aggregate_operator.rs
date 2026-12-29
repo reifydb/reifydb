@@ -52,7 +52,7 @@ fn main() {
 		r#"from sales::transactions
 aggregate {math::avg(price)} by {product}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from sales::transactions
@@ -62,7 +62,7 @@ aggregate {math::avg(price)} by {product}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 2: Group by with average
@@ -72,7 +72,7 @@ aggregate {math::avg(price)} by {product}"#,
 aggregate {math::avg(price)} by {category}
 sort {category}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from sales::transactions
@@ -83,7 +83,7 @@ sort {category}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 3: Multiple aggregations
@@ -93,7 +93,7 @@ sort {category}"#,
 aggregate { math::avg(price), math::sum(quantity), math::count(id) } by {region}
 sort {region}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from sales::transactions
@@ -104,7 +104,7 @@ sort {region}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 4: Aggregate with filter
@@ -114,7 +114,7 @@ sort {region}"#,
 filter category == "Electronics"
 aggregate { math::avg(price), math::sum(quantity) } by {product}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from sales::transactions
@@ -125,7 +125,7 @@ aggregate { math::avg(price), math::sum(quantity) } by {product}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 5: Count aggregation
@@ -136,7 +136,7 @@ from sales::transactions
 aggregate {math::count(id)} by {month}
 sort {month}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from sales::transactions
@@ -147,7 +147,7 @@ sort {month}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 6: Sum aggregation
@@ -157,7 +157,7 @@ sort {month}"#,
 map { category, revenue: price * quantity }
 aggregate {math::sum(revenue)} by {category}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from sales::transactions
@@ -168,7 +168,7 @@ aggregate {math::sum(revenue)} by {category}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 7: Group by multiple columns
@@ -179,7 +179,7 @@ from sales::transactions
 aggregate { math::sum(quantity), math::avg(price) } by { category, region }
 sort { category, region }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from sales::transactions
@@ -190,6 +190,6 @@ sort { category, region }"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 }

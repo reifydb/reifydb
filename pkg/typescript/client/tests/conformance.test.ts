@@ -36,17 +36,17 @@ describe("RBCF Conformance", () => {
                     const cases = JSON.parse(fs.readFileSync(filePath, "utf-8"));
 
                     for (const [index, testCase] of cases.entries()) {
-                        const framesJson = JSON.stringify(testCase.frames);
+                        const resultsJson = JSON.stringify(testCase.results);
                         
                         // 1. Get golden bytes from Rust implementation via WASM
-                        const goldenBytes = encode_rbcf_fixture(framesJson, encoding);
+                        const goldenBytes = encode_rbcf_fixture(resultsJson, encoding);
                         
                         // 2. Decode using TypeScript implementation
-                        const decodedFrames = rbcf.decode(goldenBytes);
+                        const decodedResults = rbcf.decode(goldenBytes);
 
                         // 3. Assert equality
-                        // Normalize frames for comparison (handle row_numbers stringification, empty metadata arrays, and float precision)
-                        const normalize = (frames: any[]) => frames.map((f: any) => ({
+                        // Normalize result sets for comparison (handle row_numbers stringification, empty metadata arrays, and float precision)
+                        const normalize = (results: any[]) => results.map((f: any) => ({
                             columns: f.columns.map((c: any) => {
                                 if (c.type.value_type === "Float32") {
                                     return {
@@ -67,10 +67,10 @@ describe("RBCF Conformance", () => {
                             updated_at: f.updated_at || [],
                         }));
 
-                        const normalizedExpected = normalize(testCase.frames);
+                        const normalizedExpected = normalize(testCase.results);
                         const itemType = (t: any) =>
                             t?.Option !== undefined ? { value_type: t.Option, optional: true } : { value_type: t, optional: false };
-                        const normalizedDecoded = normalize(decodedFrames.map((f: any) => ({
+                        const normalizedDecoded = normalize(decodedResults.map((f: any) => ({
                             ...f,
                             columns: f.columns.map((c: any) => ({ ...c, type: itemType(c.type) })),
                         })));

@@ -24,9 +24,9 @@ fn create_view_error(db: &TestDb, accuracy: &str) -> String {
 }
 
 fn text(db: &TestDb, rql: &str, name: &str) -> Vec<String> {
-	let frames = db.query(rql);
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	column_values(&frames[0], name).iter().map(|v| v.to_string()).collect()
+	let result_sets = db.query(rql);
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	column_values(&result_sets[0], name).iter().map(|v| v.to_string()).collect()
 }
 
 fn groups(db: &TestDb, rql: &str) -> Vec<(String, String)> {

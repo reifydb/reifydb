@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_client::{Value, ValueType, WireFormat, WsClient};
-use reifydb_codec::{frame::Frame, row::layout::rows_layout};
+use reifydb_codec::{result_set::ResultSet, row::layout::rows_layout};
 use reifydb_value::{error::ValueError, value::value_type::type_spec::TypeSpec};
 use tokio::runtime::Runtime;
 
@@ -22,7 +22,7 @@ where
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 		test_fn(client).await;
 	});
@@ -33,11 +33,11 @@ where
 #[test]
 fn a_present_int32_param_echoes_as_int32() {
 	run(|client| async move {
-		let frames = client.query("MAP { v: $1 }", Some(ordinal(Value::Int32(5)))).await.unwrap();
-		assert_echoed(&frames, TypeSpec::bare(ValueType::Int32), Value::Int32(5));
+		let result_sets = client.query("MAP { v: $1 }", Some(ordinal(Value::Int32(5)))).await.unwrap();
+		assert_echoed(&result_sets, TypeSpec::bare(ValueType::Int32), Value::Int32(5));
 
-		let frames = client.query("MAP { v: $v }", Some(named(Value::Int32(5)))).await.unwrap();
-		assert_echoed(&frames, TypeSpec::bare(ValueType::Int32), Value::Int32(5));
+		let result_sets = client.query("MAP { v: $v }", Some(named(Value::Int32(5)))).await.unwrap();
+		assert_echoed(&result_sets, TypeSpec::bare(ValueType::Int32), Value::Int32(5));
 		client.close().await.unwrap();
 	});
 }
@@ -46,11 +46,11 @@ fn a_present_int32_param_echoes_as_int32() {
 fn a_none_of_int32_param_echoes_as_a_none_of_int32() {
 	run(|client| async move {
 		let none = Value::none_of(ValueType::Int32);
-		let frames = client.query("MAP { v: $1 }", Some(ordinal(none.clone()))).await.unwrap();
-		assert_echoed(&frames, option(ValueType::Int32), none.clone());
+		let result_sets = client.query("MAP { v: $1 }", Some(ordinal(none.clone()))).await.unwrap();
+		assert_echoed(&result_sets, option(ValueType::Int32), none.clone());
 
-		let frames = client.query("MAP { v: $v }", Some(named(none.clone()))).await.unwrap();
-		assert_echoed(&frames, option(ValueType::Int32), none);
+		let result_sets = client.query("MAP { v: $v }", Some(named(none.clone()))).await.unwrap();
+		assert_echoed(&result_sets, option(ValueType::Int32), none);
 		client.close().await.unwrap();
 	});
 }
@@ -72,8 +72,8 @@ fn regions_type() -> TypeSpec {
 #[test]
 fn a_list_of_records_param_echoes_as_list_of_records() {
 	run(|client| async move {
-		let frames = client.query("MAP { v: $v }", Some(named_as("v", regions()))).await.unwrap();
-		assert_echoed(&frames, regions_type(), regions());
+		let result_sets = client.query("MAP { v: $v }", Some(named_as("v", regions()))).await.unwrap();
+		assert_echoed(&result_sets, regions_type(), regions());
 		client.close().await.unwrap();
 	});
 }
@@ -81,8 +81,8 @@ fn a_list_of_records_param_echoes_as_list_of_records() {
 #[test]
 fn an_ordinal_list_of_records_param_echoes_as_list_of_records() {
 	run(|client| async move {
-		let frames = client.query("MAP { v: $1 }", Some(ordinal(regions()))).await.unwrap();
-		assert_echoed(&frames, regions_type(), regions());
+		let result_sets = client.query("MAP { v: $1 }", Some(ordinal(regions()))).await.unwrap();
+		assert_echoed(&result_sets, regions_type(), regions());
 		client.close().await.unwrap();
 	});
 }
@@ -101,10 +101,10 @@ fn a_list_of_records_param_inserts_one_row_per_element() {
 			.await
 			.unwrap();
 
-		let frames = client.query("FROM test::monitor_regions", None).await.unwrap();
-		assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-		let id_col = frame_column(&frames[0], "id").expect("the id column reads").unwrap();
-		let label_col = frame_column(&frames[0], "label").expect("the label column reads").unwrap();
+		let result_sets = client.query("FROM test::monitor_regions", None).await.unwrap();
+		assert_eq!(result_sets.len(), 1, "expected one result set, got {}", result_sets.len());
+		let id_col = result_set_column(&result_sets[0], "id").expect("the id column reads").unwrap();
+		let label_col = result_set_column(&result_sets[0], "label").expect("the label column reads").unwrap();
 		assert_eq!(id_col.len(), 2, "expected one row per list element");
 
 		let mut rows: Vec<(Value, Value)> =
@@ -133,10 +133,10 @@ fn an_ordinal_list_of_records_param_inserts_one_row_per_element() {
 
 		client.command("INSERT test::monitor_regions $1", Some(ordinal(regions()))).await.unwrap();
 
-		let frames = client.query("FROM test::monitor_regions", None).await.unwrap();
-		assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-		let id_col = frame_column(&frames[0], "id").expect("the id column reads").unwrap();
-		let label_col = frame_column(&frames[0], "label").expect("the label column reads").unwrap();
+		let result_sets = client.query("FROM test::monitor_regions", None).await.unwrap();
+		assert_eq!(result_sets.len(), 1, "expected one result set, got {}", result_sets.len());
+		let id_col = result_set_column(&result_sets[0], "id").expect("the id column reads").unwrap();
+		let label_col = result_set_column(&result_sets[0], "label").expect("the label column reads").unwrap();
 		assert_eq!(id_col.len(), 2, "expected one row per list element");
 
 		let mut rows: Vec<(Value, Value)> =
@@ -153,10 +153,10 @@ fn an_ordinal_list_of_records_param_inserts_one_row_per_element() {
 	});
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
-	let layout = rows_layout(&frame.layout, &frame.rows)?;
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&result_set.layout, &result_set.rows)?;
 	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
 		return Ok(None);
 	};
-	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
+	Ok(Some(result_set.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

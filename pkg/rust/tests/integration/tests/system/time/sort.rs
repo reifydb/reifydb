@@ -6,7 +6,7 @@
 //! a length that no longer matches the row count (loud), and a right length with shuffled entries.
 
 use reifydb::value::value::datetime::DateTime;
-use reifydb_codec::{frame::Frame, row::layout::rows_layout};
+use reifydb_codec::{result_set::ResultSet, row::layout::rows_layout};
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{
 	error::ValueError,
@@ -32,23 +32,24 @@ fn seeded_db() -> TestDb {
 	db
 }
 
-fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
+fn query_internal(db: &TestDb, rql: &str) -> Vec<ResultSet> {
 	let result = db.engine().begin_query(IdentityId::root()).expect("begin query").rql(rql, Params::None);
 	if let Some(e) = result.error {
 		panic!("internal query failed: {e:?}\nrql: {rql}")
 	}
-	result.frames
+	result.result_sets
 }
 
 /// `#time` is populated from `at`, so the two must agree row for row no matter how the rows were
 /// reordered or trimmed on the way out.
 fn assert_time_tracks_its_row(db: &TestDb, rql: &str, expected_rows: usize) {
-	let frames = query_internal(db, rql);
-	let frame = frames.first().unwrap_or_else(|| panic!("{rql}: no frame"));
-	let at = frame_column(&frame, "at")
+	let result_sets = query_internal(db, rql);
+	let result_set = result_sets.first().unwrap_or_else(|| panic!("{rql}: no result set"));
+	let at = result_set_column(&result_set, "at")
 		.expect("the column reads")
 		.unwrap_or_else(|| panic!("{rql}: no `at` column"));
-	let stamps = frame_column(&frame, SystemColumn::Time.name()).expect("#time reads").unwrap_or_default();
+	let stamps =
+		result_set_column(&result_set, SystemColumn::Time.name()).expect("#time reads").unwrap_or_default();
 
 	assert_eq!(at.len(), expected_rows, "{rql}: unexpected row count");
 	assert_eq!(
@@ -78,7 +79,7 @@ fn a_sort_carries_time_with_its_row() {
 #[test]
 fn a_sorted_take_trims_and_permutes_time_with_its_rows() {
 	// Sort followed by take both trims and reorders; an untrimmed #time keeps all five stamps for
-	// a three row frame, which surfaces downstream as a codec decode failure rather than as
+	// a three row result set, which surfaces downstream as a codec decode failure rather than as
 	// anything legible.
 	let db = seeded_db();
 	assert_time_tracks_its_row(&db, "FROM st::t | SORT { at: DESC } | TAKE 3", 3);
@@ -88,10 +89,10 @@ fn a_sorted_take_trims_and_permutes_time_with_its_rows() {
 	assert_time_tracks_its_row(&db, "FROM st::t | SORT { at: ASC } | TAKE 5", 5);
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
-	let layout = rows_layout(&frame.layout, &frame.rows)?;
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&result_set.layout, &result_set.rows)?;
 	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
 		return Ok(None);
 	};
-	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
+	Ok(Some(result_set.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

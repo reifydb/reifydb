@@ -63,27 +63,27 @@ impl RemoteFetchNode {
 				Params::Named(Arc::new(named_params))
 			};
 
-			let frames = registry.forward_query(&address, &remote_rql, params, token.as_deref()).map_err(
-				|mut err| {
+			let result_sets = registry
+				.forward_query(&address, &remote_rql, params, token.as_deref())
+				.map_err(|mut err| {
 					remap(&mut err.0, &map);
 					err
-				},
-			)?;
+				})?;
 
-			for (index, frame) in frames.into_iter().enumerate() {
-				let layout = Arc::unwrap_or_clone(frame.layout);
+			for (index, result_set) in result_sets.into_iter().enumerate() {
+				let layout = Arc::unwrap_or_clone(result_set.layout);
 				match index {
 					0 => node.layout = layout,
 					_ if layout != node.layout => {
 						return Err(internal_error!(
-							"remote frame {} of {} differs in columns from the first frame",
+							"remote result set {} of {} differs in columns from the first result set",
 							index,
 							address
 						));
 					}
 					_ => {}
 				}
-				node.rows.extend(frame.rows);
+				node.rows.extend(result_set.rows);
 			}
 		}
 		Ok(node)

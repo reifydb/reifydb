@@ -86,13 +86,13 @@ impl Executor {
 		params: &Params,
 	) -> ExecutionResult {
 		#[cfg(not(reifydb_single_threaded))]
-		if let Ok(Some(frames)) = self.try_forward_remote_query(
+		if let Ok(Some(result_sets)) = self.try_forward_remote_query(
 			&mut Transaction::Test(Box::new(txn.reborrow())),
 			&err,
 			rql,
 			params.clone(),
 		) {
-			return forwarded_result(frames);
+			return forwarded_result(result_sets);
 		}
 		error_result(err, ErrorOrigin::Statement, ExecutionMetrics::default())
 	}

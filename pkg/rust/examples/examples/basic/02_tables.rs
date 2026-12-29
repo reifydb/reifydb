@@ -83,8 +83,8 @@ fn main() {
 		)
 		.unwrap();
 
-	for frame in results {
-		info!("{}", frame);
+	for result_set in results {
+		info!("{}", result_set);
 	}
 
 	// Query with filter - find active employees in Engineering
@@ -99,8 +99,8 @@ fn main() {
 		)
 		.unwrap();
 
-	for frame in results {
-		info!("{}", frame);
+	for result_set in results {
+		info!("{}", result_set);
 	}
 
 	// Update operation - give everyone in Engineering a raise
@@ -126,8 +126,8 @@ fn main() {
 		)
 		.unwrap();
 
-	for frame in results {
-		info!("{}", frame);
+	for result_set in results {
+		info!("{}", result_set);
 	}
 
 	// Delete operation - remove inactive employees
@@ -152,8 +152,8 @@ fn main() {
 		)
 		.unwrap();
 
-	for frame in results {
-		info!("{}", frame);
+	for result_set in results {
+		info!("{}", result_set);
 	}
 
 	// Query with different filter - high earners
@@ -168,7 +168,7 @@ fn main() {
 		)
 		.unwrap();
 
-	for frame in results {
-		info!("{}", frame);
+	for result_set in results {
+		info!("{}", result_set);
 	}
 }

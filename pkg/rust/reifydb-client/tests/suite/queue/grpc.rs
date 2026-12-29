@@ -59,10 +59,10 @@ fn parked_grpc_claim_is_released_by_a_concurrent_insert() {
 		tokio::time::sleep(Duration::from_milliseconds_const(200).to_std()).await;
 		inserter.command("INSERT app::jobs [{ id: 1 }]", None).await.unwrap();
 
-		let frames = parked.await.unwrap().unwrap();
+		let result_sets = parked.await.unwrap().unwrap();
 		let elapsed = started.elapsed();
 
-		assert_eq!(row_count(&frames), 1, "the parked claim must receive the inserted item");
+		assert_eq!(row_count(&result_sets), 1, "the parked claim must receive the inserted item");
 		assert!(
 			elapsed < Duration::from_seconds_const(3).to_std(),
 			"the claim must return on the wake, not the budget: {elapsed:?}"
@@ -76,9 +76,9 @@ fn a_grpc_claim_that_times_out_returns_zero_rows_without_an_error_status() {
 	// DEADLINE_EXCEEDED would make every idle cycle look like a transport failure.
 	run(|client, _| async move {
 		let started = Clock::Real.instant();
-		let frames = client.queue_claim(claim("w1", Some("1s"))).await.unwrap();
+		let result_sets = client.queue_claim(claim("w1", Some("1s"))).await.unwrap();
 
-		assert_eq!(row_count(&frames), 0);
+		assert_eq!(row_count(&result_sets), 0);
 		assert!(
 			started.elapsed() >= Duration::from_seconds_const(1).to_std(),
 			"the claim must wait out its budget"

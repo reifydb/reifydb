@@ -16,8 +16,8 @@ fn a_procedure_body_accepts_a_pipe_like_a_test_body() {
 	let result = t.inner().admin_as(TestEngine::identity(), create, Params::None);
 	assert!(result.error.is_none(), "a piped procedure body must be accepted, got: {:?}", result.error);
 
-	let frames = t.query("CALL test::piped()");
-	let rows: Vec<_> = frames[0].rows().collect();
-	assert_eq!(rows.len(), 1, "the pipe must feed the filter, got: {}", frames[0]);
-	assert_eq!(rows[0].get::<i32>("g").unwrap().unwrap(), 2, "got: {}", frames[0]);
+	let result_sets = t.query("CALL test::piped()");
+	let rows: Vec<_> = result_sets[0].rows().collect();
+	assert_eq!(rows.len(), 1, "the pipe must feed the filter, got: {}", result_sets[0]);
+	assert_eq!(rows[0].get::<i32>("g").unwrap().unwrap(), 2, "got: {}", result_sets[0]);
 }

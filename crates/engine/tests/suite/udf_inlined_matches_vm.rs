@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::value::value_type::field::FieldType;
 
@@ -18,9 +18,10 @@ fn engine() -> TestEngine {
 }
 
 fn column(t: &TestEngine, udfs: &str, call: &str) -> (FieldType, Vec<String>) {
-	let frames: Vec<Frame> = t.query(&format!("{udfs}FROM test::t | sort {{ id: ASC }} | map {{ v: {call} }}"));
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, value_type, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+	let result_sets: Vec<ResultSet> =
+		t.query(&format!("{udfs}FROM test::t | sort {{ id: ASC }} | map {{ v: {call} }}"));
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, value_type, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "v")
 		.expect("column v");

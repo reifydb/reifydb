@@ -381,12 +381,12 @@ impl Database {
 		} else {
 			format!("from {}::{}", ns, name)
 		};
-		let frames = self.query_as_root(&query, Params::None)?;
+		let result_sets = self.query_as_root(&query, Params::None)?;
 
 		let mut columns: Vec<String> = Vec::new();
 		let mut rows: Vec<Vec<Value>> = Vec::new();
-		for frame in &frames {
-			for row in frame.to_rows() {
+		for result_set in &result_sets {
+			for row in result_set.to_rows() {
 				if columns.is_empty() {
 					columns = row.iter().map(|(k, _)| k.clone()).collect();
 				}

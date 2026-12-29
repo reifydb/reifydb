@@ -71,7 +71,7 @@ impl Payload {
 		}
 		let field = shape.fields()[index].constraint.get_type();
 		if !decodes(&self.base, &field) {
-			return Err(CoreError::FrameError {
+			return Err(CoreError::ResultSetError {
 				message: format!(
 					"type mismatch for column '{}'({}): incompatible with value {}",
 					name,

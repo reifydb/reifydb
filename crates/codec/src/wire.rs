@@ -5,14 +5,14 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
 	error::DecodeError,
-	frame::{Frame, decode::decode_frames},
+	result_set::{ResultSet, decode::decode_result_sets},
 };
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum WireFormat {
 	#[default]
-	Frames,
+	Results,
 	Rbcf,
 }
 
@@ -23,9 +23,9 @@ pub enum RawChangePayload {
 }
 
 impl RawChangePayload {
-	pub fn into_frames(self) -> Result<Vec<Frame>, DecodeError> {
+	pub fn into_result_sets(self) -> Result<Vec<ResultSet>, DecodeError> {
 		match self {
-			RawChangePayload::Rbcf(bytes) => decode_frames(&bytes),
+			RawChangePayload::Rbcf(bytes) => decode_result_sets(&bytes),
 			RawChangePayload::Empty => Ok(Vec::new()),
 		}
 	}

@@ -195,21 +195,21 @@ describe('Named Parameters - Primitive Types', () => {
     });
 
     it('bool_param', async () => {
-        const frames = await client.command(
+        const results = await client.command(
             'MAP $bool_val as result',
             {bool_val: true},
             [Schema.object({result: Schema.bool()})]
         );
-        expectSingleResult(frames, true, 'boolean');
+        expectSingleResult(results, true, 'boolean');
     });
 
     it('int8_param', async () => {
-        const frames = await client.command(
+        const results = await client.command(
             'MAP $int8_val as result',
             {int8_val: 42},
             [Schema.object({result: Schema.int8()})]
         );
-        expectSingleResult(frames, 42, 'number');
+        expectSingleResult(results, 42, 'number');
     });
     // ... more test cases
 });

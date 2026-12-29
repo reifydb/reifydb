@@ -111,7 +111,7 @@ fn an_async_query_future_is_send() {
 
 #[test]
 fn an_async_query_paused_inside_a_function_in_a_procedure_matches_the_sync_result() {
-	// A resume through the async shell that lost or repeated nested work would change the frames.
+	// A resume through the async shell that lost or repeated nested work would change the result sets.
 	let (engine, _seed) = engine();
 	let rql = "CALL ns::p(10)";
 	let sync = Session::trusted(engine.clone(), IdentityId::root()).query(rql, Params::None);
@@ -119,8 +119,8 @@ fn an_async_query_paused_inside_a_function_in_a_procedure_matches_the_sync_resul
 	let (paused, pending) = query_paused(&engine, rql);
 	assert!(paused.is_ok(), "{:?}", paused.error);
 	assert!(pending >= 3, "only {pending} pauses reached the async shell");
-	assert_eq!(paused.frames, sync.frames);
-	assert_eq!(paused.frames.last().expect("rows emitted").rows.len(), 5);
+	assert_eq!(paused.result_sets, sync.result_sets);
+	assert_eq!(paused.result_sets.last().expect("rows emitted").rows.len(), 5);
 }
 
 #[test]
@@ -134,7 +134,7 @@ fn an_async_query_whose_per_row_udf_body_pauses_matches_the_sync_result() {
 	let (paused, pending) = query_paused(&engine, rql);
 	assert!(paused.is_ok(), "{:?}", paused.error);
 	assert!(pending >= 5, "only {pending} pauses reached the async shell");
-	assert_eq!(paused.frames, sync.frames);
+	assert_eq!(paused.result_sets, sync.result_sets);
 }
 
 #[derive(Default)]
@@ -211,9 +211,9 @@ fn a_paused_async_command_matches_the_sync_result_and_writes_the_same_rows() {
 	let (paused, pending) = command_paused(&async_engine, rql);
 	assert!(paused.is_ok(), "{:?}", paused.error);
 	assert!(pending >= 3, "only {pending} pauses reached the async shell");
-	assert_eq!(paused.frames, sync.frames);
+	assert_eq!(paused.result_sets, sync.result_sets);
 	let read = "FROM ns::u | sort { k: ASC }";
-	assert_eq!(table(&async_engine, read).frames, table(&sync_engine, read).frames);
+	assert_eq!(table(&async_engine, read).result_sets, table(&sync_engine, read).result_sets);
 }
 
 #[test]
@@ -227,8 +227,8 @@ fn a_paused_async_admin_matches_the_sync_result_and_leaves_the_same_catalog() {
 	let (paused, pending) = admin_paused(&async_engine, rql);
 	assert!(paused.is_ok(), "{:?}", paused.error);
 	assert!(pending >= 3, "only {pending} pauses reached the async shell");
-	assert_eq!(paused.frames, sync.frames);
-	assert_eq!(table(&async_engine, "FROM ns::t").frames, table(&sync_engine, "FROM ns::t").frames);
+	assert_eq!(paused.result_sets, sync.result_sets);
+	assert_eq!(table(&async_engine, "FROM ns::t").result_sets, table(&sync_engine, "FROM ns::t").result_sets);
 }
 
 #[test]

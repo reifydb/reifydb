@@ -33,8 +33,8 @@ fn subscribe(db: &Database, hydrate: Option<u64>, rows_max: Option<u64>) -> Ephe
 fn drained(sub: &EphemeralSubscription, commits: usize) -> Vec<(ChangeOp, Vec<i32>)> {
 	sub.drain(commits)
 		.iter()
-		.map(|frame| {
-			let ids = frame
+		.map(|result_set| {
+			let ids = result_set
 				.to_rows()
 				.iter()
 				.map(|row| match row.iter().find(|(name, _)| name == "id") {
@@ -42,7 +42,7 @@ fn drained(sub: &EphemeralSubscription, commits: usize) -> Vec<(ChangeOp, Vec<i3
 					other => panic!("a row has no int32 id: {other:?}"),
 				})
 				.collect();
-			(frame.op.unwrap(), ids)
+			(result_set.op.unwrap(), ids)
 		})
 		.collect()
 }

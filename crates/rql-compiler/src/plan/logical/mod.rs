@@ -266,7 +266,7 @@ pub struct PipelineNode {
 pub enum LetValue {
 	Expression(Expression),
 	Statement(Vec<LogicalPlan>),
-	EmptyFrame,
+	EmptyResultSet,
 }
 
 #[derive(Debug)]

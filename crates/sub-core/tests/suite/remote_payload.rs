@@ -4,7 +4,9 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::{Frame, decode::decode_frames, encode::encode_frames, options::EncodeOptions},
+	result_set::{
+		ResultSet, decode::decode_result_sets, encode::encode_result_sets, options::EncodeOptions, rows::Rows,
+	},
 	row::{layout::RowLayout, view::Row},
 	wire::{RawChangePayload, WireFormat as ClientWireFormat},
 };
@@ -63,8 +65,8 @@ impl WireSink for OpenSink {
 }
 
 fn encoded_change() -> Vec<u8> {
-	let frames = vec![int64_frame("v", 99).with_op(ChangeOp::Insert)];
-	encode_frames(&frames, &EncodeOptions::fast()).unwrap()
+	let result_sets = vec![int64_result_set("v", 99).with_op(ChangeOp::Insert)];
+	encode_result_sets(&result_sets, &EncodeOptions::fast()).unwrap()
 }
 
 #[test]
@@ -79,7 +81,7 @@ fn a_remote_change_that_fails_to_decode_stops_the_proxy() {
 	let mut corrupt = bytes.clone();
 	corrupt.truncate(corrupt.len() / 2);
 	assert!(
-		decode_frames(&corrupt).is_err(),
+		decode_result_sets(&corrupt).is_err(),
 		"the truncated payload must be undecodable for this test to mean anything"
 	);
 	assert!(
@@ -121,7 +123,7 @@ fn a_remote_change_for_an_ephemeral_unsubscribed_subscription_is_refused() {
 	);
 }
 
-fn int64_frame(name: &str, value: i64) -> Frame {
+fn int64_result_set(name: &str, value: i64) -> ResultSet {
 	let layout = RowLayout::overlay([(
 		name.to_string(),
 		FieldType {
@@ -134,9 +136,9 @@ fn int64_frame(name: &str, value: i64) -> Frame {
 		},
 	)])
 	.unwrap();
-	Frame {
+	ResultSet {
 		layout: Arc::new(layout),
-		rows: vec![Row::new(Default::default(), vec![Value::Int64(value)].into())],
+		rows: Rows::new(vec![Row::new(Default::default(), vec![Value::Int64(value)].into())]),
 		op: None,
 	}
 }

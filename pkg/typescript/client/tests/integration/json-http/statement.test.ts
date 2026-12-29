@@ -18,160 +18,160 @@ describe('Statement', () => {
     describe('admin', () => {
 
         it('no statements', async () => {
-            const frames = await httpClient.admin('');
-            expect(frames).toHaveLength(0);
+            const results = await httpClient.admin('');
+            expect(results).toHaveLength(0);
         }, 1000);
 
         it('single empty statement', async () => {
-            const frames = await httpClient.admin(';');
-            expect(frames).toHaveLength(0);
+            const results = await httpClient.admin(';');
+            expect(results).toHaveLength(0);
         }, 1000);
 
 
         it('many empty statement', async () => {
-            const frames = await httpClient.admin(';;;;;');
-            expect(frames).toHaveLength(0);
+            const results = await httpClient.admin(';;;;;');
+            expect(results).toHaveLength(0);
         }, 1000);
 
         it('mixed empty and non empty', async () => {
-            const frames = await httpClient.admin(
+            const results = await httpClient.admin(
                 ';OUTPUT MAP {one: 1} ;;;OUTPUT MAP {two: 2}'
             );
-            expect(frames).toHaveLength(2);
+            expect(results).toHaveLength(2);
 
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[0][0].one.value).toBe(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[0][0].one.value).toBe(1);
 
-            expect(frames[1]).toHaveLength(1);
-            expect(frames[1][0].two.value).toBe(2);
+            expect(results[1]).toHaveLength(1);
+            expect(results[1][0].two.value).toBe(2);
 
         }, 1000);
 
         it('single statement', async () => {
-            const frames = await httpClient.admin('MAP {result: 1};');
+            const results = await httpClient.admin('MAP {result: 1};');
 
-            expect(frames).toHaveLength(1);
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[0][0].result.value).toBe(1);
+            expect(results).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[0][0].result.value).toBe(1);
         }, 1000);
 
         it('multiple statements, but same structure', async () => {
-            const frames = await httpClient.admin(
+            const results = await httpClient.admin(
                 'OUTPUT MAP {result: 1};' +
                 'OUTPUT MAP {result: 2};' +
                 'OUTPUT MAP {result: 3};'
             );
 
-            expect(frames).toHaveLength(3);
+            expect(results).toHaveLength(3);
 
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[1]).toHaveLength(1);
-            expect(frames[2]).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[1]).toHaveLength(1);
+            expect(results[2]).toHaveLength(1);
 
-            expect(frames[0][0].result.value).toBe(1);
-            expect(frames[1][0].result.value).toBe(2);
-            expect(frames[2][0].result.value).toBe(3);
+            expect(results[0][0].result.value).toBe(1);
+            expect(results[1][0].result.value).toBe(2);
+            expect(results[2][0].result.value).toBe(3);
         }, 1000);
 
         it('multiple statements, different structure', async () => {
-            const frames = await httpClient.admin(
+            const results = await httpClient.admin(
                 'OUTPUT MAP {result: 1};' +
                 'OUTPUT MAP { a: 2, b: 3 };' +
                 "OUTPUT MAP {result: 'ReifyDB'};"
             );
 
-            expect(frames).toHaveLength(3);
+            expect(results).toHaveLength(3);
 
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[1]).toHaveLength(1);
-            expect(frames[2]).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[1]).toHaveLength(1);
+            expect(results[2]).toHaveLength(1);
 
-            expect(frames[0][0].result.value).toBe(1);
+            expect(results[0][0].result.value).toBe(1);
 
-            expect(frames[1][0].a.value).toBe(2);
-            expect(frames[1][0].b.value).toBe(3);
+            expect(results[1][0].a.value).toBe(2);
+            expect(results[1][0].b.value).toBe(3);
 
-            expect(frames[2][0].result.value).toBe("ReifyDB");
+            expect(results[2][0].result.value).toBe("ReifyDB");
         }, 1000);
     });
 
     describe('command', () => {
 
         it('no statements', async () => {
-            const frames = await httpClient.command('');
-            expect(frames).toHaveLength(0);
+            const results = await httpClient.command('');
+            expect(results).toHaveLength(0);
         }, 1000);
 
         it('single empty statement', async () => {
-            const frames = await httpClient.command(';');
-            expect(frames).toHaveLength(0);
+            const results = await httpClient.command(';');
+            expect(results).toHaveLength(0);
         }, 1000);
 
 
         it('many empty statement', async () => {
-            const frames = await httpClient.command(';;;;;');
-            expect(frames).toHaveLength(0);
+            const results = await httpClient.command(';;;;;');
+            expect(results).toHaveLength(0);
         }, 1000);
 
         it('mixed empty and non empty', async () => {
-            const frames = await httpClient.command(
+            const results = await httpClient.command(
                 ';OUTPUT MAP {one: 1} ;;;OUTPUT MAP {two: 2}'
             );
-            expect(frames).toHaveLength(2);
+            expect(results).toHaveLength(2);
 
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[0][0].one.value).toBe(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[0][0].one.value).toBe(1);
 
-            expect(frames[1]).toHaveLength(1);
-            expect(frames[1][0].two.value).toBe(2);
+            expect(results[1]).toHaveLength(1);
+            expect(results[1][0].two.value).toBe(2);
 
         }, 1000);
 
         it('single statement', async () => {
-            const frames = await httpClient.command('MAP {result: 1};');
+            const results = await httpClient.command('MAP {result: 1};');
 
-            expect(frames).toHaveLength(1);
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[0][0].result.value).toBe(1);
+            expect(results).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[0][0].result.value).toBe(1);
         }, 1000);
 
         it('multiple statements, but same structure', async () => {
-            const frames = await httpClient.command(
+            const results = await httpClient.command(
                 'OUTPUT MAP {result: 1};' +
                 'OUTPUT MAP {result: 2};' +
                 'OUTPUT MAP {result: 3};'
             );
 
-            expect(frames).toHaveLength(3);
+            expect(results).toHaveLength(3);
 
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[1]).toHaveLength(1);
-            expect(frames[2]).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[1]).toHaveLength(1);
+            expect(results[2]).toHaveLength(1);
 
-            expect(frames[0][0].result.value).toBe(1);
-            expect(frames[1][0].result.value).toBe(2);
-            expect(frames[2][0].result.value).toBe(3);
+            expect(results[0][0].result.value).toBe(1);
+            expect(results[1][0].result.value).toBe(2);
+            expect(results[2][0].result.value).toBe(3);
         }, 1000);
 
         it('multiple statements, different structure', async () => {
-            const frames = await httpClient.command(
+            const results = await httpClient.command(
                 'OUTPUT MAP {result: 1};' +
                 'OUTPUT MAP { a: 2, b: 3 };' +
                 "OUTPUT MAP {result: 'ReifyDB'};"
             );
 
-            expect(frames).toHaveLength(3);
+            expect(results).toHaveLength(3);
 
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[1]).toHaveLength(1);
-            expect(frames[2]).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[1]).toHaveLength(1);
+            expect(results[2]).toHaveLength(1);
 
-            expect(frames[0][0].result.value).toBe(1);
+            expect(results[0][0].result.value).toBe(1);
 
-            expect(frames[1][0].a.value).toBe(2);
-            expect(frames[1][0].b.value).toBe(3);
+            expect(results[1][0].a.value).toBe(2);
+            expect(results[1][0].b.value).toBe(3);
 
-            expect(frames[2][0].result.value).toBe("ReifyDB");
+            expect(results[2][0].result.value).toBe("ReifyDB");
         }, 1000);
     });
 
@@ -179,80 +179,80 @@ describe('Statement', () => {
     describe('query', () => {
 
         it('no statements', async () => {
-            const frames = await httpClient.query('');
-            expect(frames).toHaveLength(0);
+            const results = await httpClient.query('');
+            expect(results).toHaveLength(0);
         }, 1000);
 
         it('single empty statement', async () => {
-            const frames = await httpClient.query(';');
-            expect(frames).toHaveLength(0);
+            const results = await httpClient.query(';');
+            expect(results).toHaveLength(0);
         }, 1000);
 
 
         it('many empty statement', async () => {
-            const frames = await httpClient.query(';;;;;');
-            expect(frames).toHaveLength(0);
+            const results = await httpClient.query(';;;;;');
+            expect(results).toHaveLength(0);
         }, 1000);
 
         it('mixed empty and non empty', async () => {
-            const frames = await httpClient.query(
+            const results = await httpClient.query(
                 ';OUTPUT MAP {one: 1} ;;;OUTPUT MAP {two: 2}'
             );
-            expect(frames).toHaveLength(2);
+            expect(results).toHaveLength(2);
 
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[0][0].one.value).toBe(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[0][0].one.value).toBe(1);
 
-            expect(frames[1]).toHaveLength(1);
-            expect(frames[1][0].two.value).toBe(2);
+            expect(results[1]).toHaveLength(1);
+            expect(results[1][0].two.value).toBe(2);
 
         }, 1000);
 
         it('single statement', async () => {
-            const frames = await httpClient.query('MAP {result: 1};');
+            const results = await httpClient.query('MAP {result: 1};');
 
-            expect(frames).toHaveLength(1);
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[0][0].result.value).toBe(1);
+            expect(results).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[0][0].result.value).toBe(1);
         }, 1000);
 
         it('multiple statements, but same structure', async () => {
-            const frames = await httpClient.query(
+            const results = await httpClient.query(
                 'OUTPUT MAP {result: 1};' +
                 'OUTPUT MAP {result: 2};' +
                 'OUTPUT MAP {result: 3};'
             );
 
-            expect(frames).toHaveLength(3);
+            expect(results).toHaveLength(3);
 
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[1]).toHaveLength(1);
-            expect(frames[2]).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[1]).toHaveLength(1);
+            expect(results[2]).toHaveLength(1);
 
-            expect(frames[0][0].result.value).toBe(1);
-            expect(frames[1][0].result.value).toBe(2);
-            expect(frames[2][0].result.value).toBe(3);
+            expect(results[0][0].result.value).toBe(1);
+            expect(results[1][0].result.value).toBe(2);
+            expect(results[2][0].result.value).toBe(3);
         }, 1000);
 
         it('multiple statements, different structure', async () => {
-            const frames = await httpClient.query(
+            const results = await httpClient.query(
                 'OUTPUT MAP {result: 1};' +
                 'OUTPUT MAP { a: 2, b: 3 };' +
                 "OUTPUT MAP {result: 'ReifyDB'};"
             );
 
-            expect(frames).toHaveLength(3);
+            expect(results).toHaveLength(3);
 
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[1]).toHaveLength(1);
-            expect(frames[2]).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[1]).toHaveLength(1);
+            expect(results[2]).toHaveLength(1);
 
-            expect(frames[0][0].result.value).toBe(1);
+            expect(results[0][0].result.value).toBe(1);
 
-            expect(frames[1][0].a.value).toBe(2);
-            expect(frames[1][0].b.value).toBe(3);
+            expect(results[1][0].a.value).toBe(2);
+            expect(results[1][0].b.value).toBe(3);
 
-            expect(frames[2][0].result.value).toBe("ReifyDB");
+            expect(results[2][0].result.value).toBe("ReifyDB");
         }, 1000);
 
     });

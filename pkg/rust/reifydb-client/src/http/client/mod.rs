@@ -3,8 +3,8 @@
 use std::collections::HashMap;
 
 use reifydb_codec::{
-	frame::{Frame, decode::decode_frames},
-	json::{excerpt, types::ResponseFrame},
+	json::{excerpt, types::ResponseResultSet},
+	result_set::{ResultSet, decode::decode_result_sets},
 };
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
@@ -26,31 +26,32 @@ use crate::{
 };
 
 #[derive(Debug, Deserialize)]
-struct HttpFrameResponse {
-	frames: Vec<ResponseFrame>,
+struct HttpResultSetResponse {
+	#[serde(rename = "results")]
+	result_sets: Vec<ResponseResultSet>,
 }
 
-impl HttpFrameResponse {
+impl HttpResultSetResponse {
 	fn into_admin(self, meta: Option<ResponseMeta>) -> AdminResponse {
 		AdminResponse {
-			content_type: "application/vnd.reifydb.frames".to_string(),
-			body: json!({ "frames": self.frames }),
+			content_type: "application/vnd.reifydb.results".to_string(),
+			body: json!({ "results": self.result_sets }),
 			meta,
 		}
 	}
 
 	fn into_command(self, meta: Option<ResponseMeta>) -> CommandResponse {
 		CommandResponse {
-			content_type: "application/vnd.reifydb.frames".to_string(),
-			body: json!({ "frames": self.frames }),
+			content_type: "application/vnd.reifydb.results".to_string(),
+			body: json!({ "results": self.result_sets }),
 			meta,
 		}
 	}
 
 	fn into_query(self, meta: Option<ResponseMeta>) -> QueryResponse {
 		QueryResponse {
-			content_type: "application/vnd.reifydb.frames".to_string(),
-			body: json!({ "frames": self.frames }),
+			content_type: "application/vnd.reifydb.results".to_string(),
+			body: json!({ "results": self.result_sets }),
 			meta,
 		}
 	}
@@ -189,8 +190,8 @@ impl HttpClient {
 		}
 	}
 
-	pub async fn admin(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		Ok(self.admin_with_meta(rql, params).await?.frames)
+	pub async fn admin(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
+		Ok(self.admin_with_meta(rql, params).await?.result_sets)
 	}
 
 	pub async fn admin_with_meta(&self, rql: &str, params: Option<Params>) -> Result<AdminResult, ValueError> {
@@ -201,9 +202,9 @@ impl HttpClient {
 		};
 
 		if self.format == WireFormat::Rbcf {
-			let (frames, meta) = self.send_rbcf("/v1/admin", &request).await?;
+			let (result_sets, meta) = self.send_rbcf("/v1/admin", &request).await?;
 			return Ok(AdminResult {
-				frames,
+				result_sets,
 				meta,
 			});
 		}
@@ -216,8 +217,8 @@ impl HttpClient {
 		parse_admin_response(ws_response)
 	}
 
-	pub async fn command(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		Ok(self.command_with_meta(rql, params).await?.frames)
+	pub async fn command(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
+		Ok(self.command_with_meta(rql, params).await?.result_sets)
 	}
 
 	pub async fn command_with_meta(&self, rql: &str, params: Option<Params>) -> Result<CommandResult, ValueError> {
@@ -228,9 +229,9 @@ impl HttpClient {
 		};
 
 		if self.format == WireFormat::Rbcf {
-			let (frames, meta) = self.send_rbcf("/v1/command", &request).await?;
+			let (result_sets, meta) = self.send_rbcf("/v1/command", &request).await?;
 			return Ok(CommandResult {
-				frames,
+				result_sets,
 				meta,
 			});
 		}
@@ -243,8 +244,8 @@ impl HttpClient {
 		parse_command_response(ws_response)
 	}
 
-	pub async fn query(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		Ok(self.query_with_meta(rql, params).await?.frames)
+	pub async fn query(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
+		Ok(self.query_with_meta(rql, params).await?.result_sets)
 	}
 
 	pub async fn query_with_meta(&self, rql: &str, params: Option<Params>) -> Result<QueryResult, ValueError> {
@@ -255,9 +256,9 @@ impl HttpClient {
 		};
 
 		if self.format == WireFormat::Rbcf {
-			let (frames, meta) = self.send_rbcf("/v1/query", &request).await?;
+			let (result_sets, meta) = self.send_rbcf("/v1/query", &request).await?;
 			return Ok(QueryResult {
-				frames,
+				result_sets,
 				meta,
 			});
 		}
@@ -271,42 +272,42 @@ impl HttpClient {
 	}
 
 	async fn send_admin(&self, request: &AdminRequest) -> Result<AdminResponse, ValueError> {
-		let url = format!("{}/v1/admin?format=frames", self.base_url);
+		let url = format!("{}/v1/admin?format=results", self.base_url);
 		let (response_body, meta) = self.send_request(&url, request).await?;
 
-		match from_str::<HttpFrameResponse>(&response_body) {
+		match from_str::<HttpResultSetResponse>(&response_body) {
 			Ok(response) => Ok(response.into_admin(meta)),
 			Err(_) => Err(self.parse_error_response(&response_body)),
 		}
 	}
 
 	async fn send_command(&self, request: &CommandRequest) -> Result<CommandResponse, ValueError> {
-		let url = format!("{}/v1/command?format=frames", self.base_url);
+		let url = format!("{}/v1/command?format=results", self.base_url);
 		let (response_body, meta) = self.send_request(&url, request).await?;
 
-		match from_str::<HttpFrameResponse>(&response_body) {
+		match from_str::<HttpResultSetResponse>(&response_body) {
 			Ok(response) => Ok(response.into_command(meta)),
 			Err(_) => Err(self.parse_error_response(&response_body)),
 		}
 	}
 
 	async fn send_query(&self, request: &QueryRequest) -> Result<QueryResponse, ValueError> {
-		let url = format!("{}/v1/query?format=frames", self.base_url);
+		let url = format!("{}/v1/query?format=results", self.base_url);
 		let (response_body, meta) = self.send_request(&url, request).await?;
 
-		match from_str::<HttpFrameResponse>(&response_body) {
+		match from_str::<HttpResultSetResponse>(&response_body) {
 			Ok(response) => Ok(response.into_query(meta)),
 			Err(_) => Err(self.parse_error_response(&response_body)),
 		}
 	}
 
-	pub async fn queue_claim(&self, request: QueueClaimRequest) -> Result<Vec<Frame>, ValueError> {
+	pub async fn queue_claim(&self, request: QueueClaimRequest) -> Result<Vec<ResultSet>, ValueError> {
 		let budget = request.wait_for.as_deref().and_then(|raw| parse_duration(Fragment::internal(raw)).ok());
 		let timeout = budget.unwrap_or(Duration::zero()).try_add(Duration::from_seconds(30).unwrap())?;
 
 		let url = format!("{}/v1/queue/claim?format=rbcf", self.base_url);
 		let (bytes, _) = self.send_request_bytes_with_timeout(&url, &request, timeout).await?;
-		decode_frames(&bytes)
+		decode_result_sets(&bytes)
 			.map_err(|e| ClientError::Decode(format!("Failed to decode RBCF response: {}", e)).into())
 	}
 
@@ -337,12 +338,12 @@ impl HttpClient {
 		&self,
 		path: &str,
 		body: &T,
-	) -> Result<(Vec<Frame>, Option<ResponseMeta>), ValueError> {
+	) -> Result<(Vec<ResultSet>, Option<ResponseMeta>), ValueError> {
 		let url = format!("{}{}?format=rbcf", self.base_url, path);
 		let (bytes, meta) = self.send_request_bytes(&url, body).await?;
-		let frames = decode_frames(&bytes)
+		let result_sets = decode_result_sets(&bytes)
 			.map_err(|e| ClientError::Decode(format!("Failed to decode RBCF response: {}", e)))?;
-		Ok((frames, meta))
+		Ok((result_sets, meta))
 	}
 
 	async fn send_request<T: Serialize>(

@@ -20,7 +20,7 @@ fn a_decimal_cast_to_utf8_gives_its_text() {
 		panic!("{source}: the cast to utf8 must succeed, got {:?}", err.diagnostic());
 	}
 	let (_, value_type, values) =
-		typed_columns(&result.frames[0].layout, &result.frames[0].rows).into_iter().next().unwrap();
+		typed_columns(&result.result_sets[0].layout, &result.result_sets[0].rows).into_iter().next().unwrap();
 	assert_eq!(
 		(value_type.value_type, value_type.optional, values[0].clone()),
 		(ValueType::Utf8, false, Value::Utf8(expected.to_string())),

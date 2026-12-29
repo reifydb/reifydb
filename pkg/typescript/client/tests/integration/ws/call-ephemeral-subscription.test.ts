@@ -430,11 +430,11 @@ describe('WebSocket Call Subscriptions', () => {
 
     describe('Linger Coalescing (regression)', () => {
         // A linger window coalesces several change-events into a single push whose
-        // body carries one frame per event. handleChangeMessage previously read
-        // only frames[0] and dropped the rest, so a linger'd subscription silently
+        // body carries one result set per event. handleChangeMessage previously read
+        // only results[0] and dropped the rest, so a linger'd subscription silently
         // lost every row except the first of each coalesced push (observed as 16
         // live inserts collapsing to 2). Without linger each change is its own
-        // single-frame push, which hid the bug. The fix dispatches every frame.
+        // single-result-set push, which hid the bug. The fix dispatches every result set.
         it('delivers every row when linger coalesces multiple changes into one push', async () => {
             const table = createTestTableName('linger_coalesce');
             await createTestTable(wsClient, table, ['id Int32']);
@@ -454,14 +454,14 @@ describe('WebSocket Call Subscriptions', () => {
                 }
             ]);
 
-            // N separate inserts (N transactions => N frames) fired inside one
+            // N separate inserts (N transactions => N result sets) fired inside one
             // linger window, so the server coalesces them into a single push whose
-            // body carries all N frames.
+            // body carries all N result sets.
             for (let i = 1; i <= N; i++) {
                 await wsClient.command(`INSERT test::${table} [{ id: ${i} }]`, null, []);
             }
 
-            // The pre-fix client surfaced only the first frame per push, so this
+            // The pre-fix client surfaced only the first result set per push, so this
             // would never reach N and would time out; the fix must surface all N.
             await tracker.waitForRows(N, LINGER_MS + 4000);
 

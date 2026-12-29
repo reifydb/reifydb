@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, sync::Arc, thread};
 
-use reifydb::{EphemeralSubscription, Frame, Params};
+use reifydb::{EphemeralSubscription, Params, ResultSet};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_engine::{
 	engine::StandardEngine,
@@ -241,9 +241,11 @@ fn render(batch: &RowBatch) -> Vec<String> {
 		.collect()
 }
 
-fn query_rows(frames: &[Frame]) -> Vec<String> {
-	let mut rows: Vec<String> =
-		frames.iter().flat_map(|frame| render(&collect_rows(&frame.layout, &frame.rows).unwrap())).collect();
+fn query_rows(result_sets: &[ResultSet]) -> Vec<String> {
+	let mut rows: Vec<String> = result_sets
+		.iter()
+		.flat_map(|result_set| render(&collect_rows(&result_set.layout, &result_set.rows).unwrap()))
+		.collect();
 	rows.sort();
 	rows
 }
@@ -744,15 +746,15 @@ fn collect_embedded(sub: &EphemeralSubscription) -> Vec<StagedBatch> {
 	let mut quiet = 0;
 	let deadline = Clock::Real.instant() + Duration::from_seconds(10).unwrap().to_std();
 	while quiet < 5 && Clock::Real.instant() < deadline {
-		let frames = sub.drain(usize::MAX);
-		if frames.is_empty() {
+		let result_sets = sub.drain(usize::MAX);
+		if result_sets.is_empty() {
 			quiet += 1;
 		} else {
 			quiet = 0;
-			out.extend(frames.into_iter().map(|frame| StagedBatch {
-				op: frame.op.unwrap_or(ChangeOp::Insert),
-				layout: frame.layout,
-				rows: frame.rows,
+			out.extend(result_sets.into_iter().map(|result_set| StagedBatch {
+				op: result_set.op.unwrap_or(ChangeOp::Insert),
+				layout: result_set.layout,
+				rows: result_set.rows.into_vec(),
 				numbers: None,
 				lease: None,
 			}));
@@ -1227,8 +1229,10 @@ fn a_write_inside_the_embedded_hand_off_window_arrives_once_from_the_prelude() {
 }
 
 fn lookup_identity(db: &TestDb, name: &str) -> IdentityId {
-	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }}"));
-	let column = frame_column(&frames.first().expect("identity frame"), "id").unwrap().expect("id column");
+	let result_sets = db.query(&format!("from system::identities filter {{ name == '{name}' }}"));
+	let column = result_set_column(&result_sets.first().expect("identity result set"), "id")
+		.unwrap()
+		.expect("id column");
 	match column.get_value(0) {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value: {other:?}"),
@@ -1389,8 +1393,8 @@ fn a_source_larger_than_the_batch_size_is_backfilled_completely_and_exactly_once
 	);
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnValues>, ValueError> {
-	column_values(&collect_rows(&frame.layout, &frame.rows)?, name)
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<ColumnValues>, ValueError> {
+	column_values(&collect_rows(&result_set.layout, &result_set.rows)?, name)
 }
 
 struct RowBatch {

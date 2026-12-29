@@ -20,7 +20,7 @@ fn test_password_login_success() {
 
 	runtime.block_on(async {
 		let mut client =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 		let result = client.login_with_password("alice", "alice-pass").await.unwrap();
 
 		assert!(!result.token.is_empty(), "Token should not be empty");
@@ -42,7 +42,7 @@ fn test_password_login_unknown_user() {
 
 	runtime.block_on(async {
 		let mut client =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 		let result = client.login_with_password("nonexistent", "password").await;
 		assert!(result.is_err(), "Should fail with unknown user");
 	});
@@ -59,7 +59,7 @@ fn test_token_login_success() {
 
 	runtime.block_on(async {
 		let mut client =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 		let result = client.login_with_token("bob-secret-token").await.unwrap();
 
 		assert!(!result.token.is_empty(), "Token should not be empty");
@@ -81,7 +81,7 @@ fn test_sequential_logins() {
 
 	runtime.block_on(async {
 		let mut client =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 
 		let result_a = client.login_with_password("alice", "alice-pass").await.unwrap();
 		assert!(!result_a.token.is_empty());
@@ -109,7 +109,7 @@ fn test_logout_success() {
 
 	runtime.block_on(async {
 		let mut client =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 		let result = client.login_with_password("alice", "alice-pass").await.unwrap();
 		let old_token = result.token.clone();
 
@@ -119,7 +119,7 @@ fn test_logout_success() {
 		client.logout().await.unwrap();
 
 		let mut client2 =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 		client2.authenticate(&old_token);
 		let result = client2.query("MAP {v: 2}", None).await;
 		assert!(result.is_err(), "Old token should be revoked after logout");
@@ -137,7 +137,7 @@ fn test_logout_twice() {
 
 	runtime.block_on(async {
 		let mut client =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 		client.login_with_password("alice", "alice-pass").await.unwrap();
 
 		client.logout().await.unwrap();
@@ -157,7 +157,7 @@ fn test_logout_without_token() {
 
 	runtime.block_on(async {
 		let mut client =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 
 		client.logout().await.unwrap();
 	});
@@ -174,7 +174,7 @@ fn test_logout_invalid_token() {
 
 	runtime.block_on(async {
 		let mut client =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 
 		client.authenticate("invalid-token-that-does-not-exist");
 
@@ -194,9 +194,9 @@ fn test_logout_independent_sessions() {
 
 	runtime.block_on(async {
 		let mut client_a =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 		let mut client_b =
-			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Frames).await.unwrap();
+			HttpClient::connect(&format!("http://[::1]:{}", http_port), WireFormat::Results).await.unwrap();
 
 		client_a.login_with_password("alice", "alice-pass").await.unwrap();
 		client_b.login_with_password("alice", "alice-pass").await.unwrap();

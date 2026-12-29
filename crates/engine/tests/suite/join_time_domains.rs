@@ -26,8 +26,8 @@ fn engine() -> TestEngine {
 }
 
 fn times(t: &TestEngine, rql: &str) -> Vec<DateTime> {
-	let frames = t.query(rql);
-	row_values(&frames[0].layout, &frames[0].rows, "x")
+	let result_sets = t.query(rql);
+	row_values(&result_sets[0].layout, &result_sets[0].rows, "x")
 		.into_iter()
 		.map(|value| match value {
 			Value::DateTime(time) => time,

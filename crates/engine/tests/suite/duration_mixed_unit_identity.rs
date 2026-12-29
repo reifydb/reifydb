@@ -1,21 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 
-fn ids(frames: &[Frame]) -> Vec<String> {
-	assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn ids(result_sets: &[ResultSet]) -> Vec<String> {
+	assert_eq!(result_sets.len(), 1, "expected one result set, got {}", result_sets.len());
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "id")
 		.expect("column id");
 	values.iter().map(|value| value.to_string()).collect()
 }
 
-fn row_count(frames: &[Frame]) -> usize {
-	assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-	frames[0].row_count()
+fn row_count(result_sets: &[ResultSet]) -> usize {
+	assert_eq!(result_sets.len(), 1, "expected one result set, got {}", result_sets.len());
+	result_sets[0].row_count()
 }
 
 #[test]

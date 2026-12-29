@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 
-use reifydb_codec::frame::{Frame, encode::encode_frames, options::EncodeOptions};
+use reifydb_codec::result_set::{ResultSet, encode::encode_result_sets, options::EncodeOptions};
 use reifydb_core::actors::server::Operation;
 use reifydb_engine::ephemeral_subscription::HydrateError;
 use reifydb_model::{
@@ -418,8 +418,8 @@ impl ReifyDbService {
 	}
 }
 
-fn encode_rbcf(frames: Vec<Frame>) -> Result<Vec<u8>, Status> {
-	encode_frames(&frames, &EncodeOptions::fast())
+fn encode_rbcf(result_sets: Vec<ResultSet>) -> Result<Vec<u8>, Status> {
+	encode_result_sets(&result_sets, &EncodeOptions::fast())
 		.map_err(|e| Status::internal(format!("failed to RBCF-encode response: {}", e)))
 }
 

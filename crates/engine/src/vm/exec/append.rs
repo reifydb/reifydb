@@ -54,7 +54,7 @@ impl Vm {
 				layout,
 				rows,
 			} => Ok((layout, rows)),
-			_ => Err(internal_error!("APPEND requires columns/frame data on stack")),
+			_ => Err(internal_error!("APPEND requires columns/result set data on stack")),
 		}
 	}
 
@@ -76,10 +76,10 @@ impl Vm {
 			| Some(Variable::ForIterator {
 				..
 			}) => Err(TypeError::Runtime {
-				kind: RuntimeErrorKind::AppendTargetNotFrame {
+				kind: RuntimeErrorKind::AppendTargetNotResultSet {
 					name: name.to_string(),
 				},
-				message: format!("Cannot APPEND to variable '{}' because it is not a Frame", name),
+				message: format!("Cannot APPEND to variable '{}' because it is not a result set", name),
 			}
 			.into()),
 		}
@@ -265,14 +265,14 @@ fn appended(existing: RowSet, incoming: RowSet, target: &Fragment) -> Result<Row
 fn check_column_names(existing: &RowLayout, incoming: &RowLayout) -> Result<(), ValueError> {
 	let (existing_columns, incoming_columns) = (existing.columns(), incoming.columns());
 	if existing_columns.len() != incoming_columns.len() {
-		return Err(CoreError::FrameError {
+		return Err(CoreError::ResultSetError {
 			message: "mismatched column count".to_string(),
 		}
 		.into());
 	}
 	for (index, (lead, part)) in existing_columns.iter().zip(incoming_columns).enumerate() {
 		if lead.name != part.name {
-			return Err(CoreError::FrameError {
+			return Err(CoreError::ResultSetError {
 				message: format!(
 					"column name mismatch at index {}: '{}' vs '{}'",
 					index, lead.name, part.name,

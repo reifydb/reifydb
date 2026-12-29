@@ -12,8 +12,8 @@ fn main() {
 	// Example 1: MAP with constants
 	info!("Example 1: MAP with constants");
 	log_query(r#"map { answer: 42, greeting: "hello" }"#);
-	for frame in db.query_as_root(r#"map { answer: 42, greeting: "hello" }"#, Params::None).unwrap() {
-		info!("{}", frame);
+	for result_set in db.query_as_root(r#"map { answer: 42, greeting: "hello" }"#, Params::None).unwrap() {
+		info!("{}", result_set);
 		// Output:
 		// +----------+------------+
 		// |  answer  |  greeting  |
@@ -25,10 +25,10 @@ fn main() {
 	// Example 2: MAP with arithmetic expressions
 	info!("\nExample 2: MAP with arithmetic expressions");
 	log_query(r#"map { sum: 10 + 5, product: 10 * 5, quotient: 10 / 5 }"#);
-	for frame in
+	for result_set in
 		db.query_as_root(r#"map { sum: 10 + 5, product: 10 * 5, quotient: 10 / 5 }"#, Params::None).unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Output:
 		// +-------+-----------+------------+
 		// |  sum  |  product  |  quotient  |
@@ -43,7 +43,7 @@ fn main() {
 		r#"from [{ id: 1, name: "Alice", age: 30, city: "NYC" }]
 map { name, age }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from [{ id: 1, name: "Alice", age: 30, city: "NYC" }]
@@ -53,7 +53,7 @@ map { name, age }"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Output:
 		// +--------+-------+
 		// |  name  |  age  |
@@ -68,7 +68,7 @@ map { name, age }"#,
 		r#"from [{ first_name: "Bob", years: 25 }]
 map { name: first_name, age: years }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from [{ first_name: "Bob", years: 25 }]
@@ -78,7 +78,7 @@ map { name: first_name, age: years }"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Output:
 		// +--------+-------+
 		// |  name  |  age  |
@@ -107,7 +107,7 @@ map {
 }"#,
 	);
 
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from [
@@ -127,7 +127,7 @@ map {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Output:
 		// +-----------+---------+------------+---------+-------+
 		// |  product  |  price  |  quantity  |  total  |  tax  |
@@ -179,7 +179,7 @@ map {
 }"#,
 	);
 
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from sales::orders
@@ -194,7 +194,7 @@ map {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Output:
 		// +------------+-----------+-------------------+---------------+
 		// |  customer  |  subtotal |  discount_amount  |  final_total  |
@@ -212,7 +212,7 @@ map {
 map { value, is_high: value > 15, is_low: value <= 10 }"#,
 	);
 
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from [{ value: 10 }, { value: 20 }, { value: 5 }]
@@ -222,7 +222,7 @@ map { value, is_high: value > 15, is_low: value <= 10 }"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Output:
 		// +---------+-----------+----------+
 		// |  value  |  is_high  |  is_low  |

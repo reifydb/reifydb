@@ -8,7 +8,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb::{Database, Frame, SqliteConfig};
+use reifydb::{Database, ResultSet, SqliteConfig};
 use reifydb_core::{
 	commit::queue::{CommitPull, CommitQueue, CommitQueuePosition},
 	interface::commit::{CommitEntry, CommitLog},
@@ -161,32 +161,32 @@ impl AsEngine for TestDb {
 }
 
 pub trait DbExt: AsDatabase {
-	fn admin(&self, rql: &str) -> Vec<Frame> {
+	fn admin(&self, rql: &str) -> Vec<ResultSet> {
 		self.database().admin_as_root(rql, ()).unwrap()
 	}
 
-	fn command(&self, rql: &str) -> Vec<Frame> {
+	fn command(&self, rql: &str) -> Vec<ResultSet> {
 		self.database().command_as_root(rql, ()).unwrap()
 	}
 
-	fn query(&self, rql: &str) -> Vec<Frame> {
+	fn query(&self, rql: &str) -> Vec<ResultSet> {
 		self.database().query_as_root(rql, ()).unwrap()
 	}
 
-	fn try_admin(&self, rql: &str) -> Result<Vec<Frame>, ValueError> {
+	fn try_admin(&self, rql: &str) -> Result<Vec<ResultSet>, ValueError> {
 		self.database().admin_as_root(rql, ())
 	}
 
-	fn try_command(&self, rql: &str) -> Result<Vec<Frame>, ValueError> {
+	fn try_command(&self, rql: &str) -> Result<Vec<ResultSet>, ValueError> {
 		self.database().command_as_root(rql, ())
 	}
 
-	fn try_query(&self, rql: &str) -> Result<Vec<Frame>, ValueError> {
+	fn try_query(&self, rql: &str) -> Result<Vec<ResultSet>, ValueError> {
 		self.database().query_as_root(rql, ())
 	}
 
 	fn row_count(&self, rql: &str) -> usize {
-		self.query(rql).iter().map(|frame| frame.row_count()).sum()
+		self.query(rql).iter().map(|result_set| result_set.row_count()).sum()
 	}
 
 	fn await_all_flows(&self, timeout: impl Into<Duration>) {

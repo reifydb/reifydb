@@ -19,13 +19,14 @@ fn columns(t: &TestEngine, rql: &str) -> Vec<(String, Vec<String>)> {
 	if let Some(err) = result.error {
 		panic!("{rql}: {}", err.diagnostic().message);
 	}
-	let frame = result.frames.last().expect("a frame");
-	frame.layout
+	let result_set = result.result_sets.last().expect("a result set");
+	result_set
+		.layout
 		.columns()
 		.iter()
 		.filter(|field| !field.name.starts_with('#'))
 		.map(|field| {
-			let (_, _, values) = typed_columns(&frame.layout, &frame.rows)
+			let (_, _, values) = typed_columns(&result_set.layout, &result_set.rows)
 				.into_iter()
 				.find(|(column, _, _)| column == &field.name)
 				.expect("column");

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::value::Value;
 
@@ -21,9 +21,9 @@ fn setup() -> TestEngine {
 	t
 }
 
-fn bools(frames: &[Frame]) -> Vec<Option<bool>> {
-	let frame = &frames[0];
-	let (_, _, out_col) = typed_columns(&frame.layout, &frame.rows).into_iter().last().unwrap();
+fn bools(result_sets: &[ResultSet]) -> Vec<Option<bool>> {
+	let result_set = &result_sets[0];
+	let (_, _, out_col) = typed_columns(&result_set.layout, &result_set.rows).into_iter().last().unwrap();
 	(0..out_col.len())
 		.map(|i| match out_col[i].clone() {
 			Value::Bool(b) => Some(b),
@@ -35,9 +35,9 @@ fn bools(frames: &[Frame]) -> Vec<Option<bool>> {
 		.collect()
 }
 
-fn strings(frames: &[Frame]) -> Vec<String> {
-	let frame = &frames[0];
-	let (_, _, out_col) = typed_columns(&frame.layout, &frame.rows).into_iter().last().unwrap();
+fn strings(result_sets: &[ResultSet]) -> Vec<String> {
+	let result_set = &result_sets[0];
+	let (_, _, out_col) = typed_columns(&result_set.layout, &result_set.rows).into_iter().last().unwrap();
 	(0..out_col.len())
 		.map(|i| match out_col[i].clone() {
 			Value::Utf8(s) => s,
@@ -46,9 +46,9 @@ fn strings(frames: &[Frame]) -> Vec<String> {
 		.collect()
 }
 
-fn ints(frames: &[Frame]) -> Vec<i64> {
-	let frame = &frames[0];
-	let (_, _, out_col) = typed_columns(&frame.layout, &frame.rows).into_iter().last().unwrap();
+fn ints(result_sets: &[ResultSet]) -> Vec<i64> {
+	let result_set = &result_sets[0];
+	let (_, _, out_col) = typed_columns(&result_set.layout, &result_set.rows).into_iter().last().unwrap();
 	(0..out_col.len())
 		.map(|i| match out_col[i].clone() {
 			Value::Int8(v) => v as i64,
@@ -64,53 +64,53 @@ fn ints(frames: &[Frame]) -> Vec<i64> {
 #[test]
 fn test_batch_udf_logic_and() {
 	let t = setup();
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF in_range ($x: int32) { RETURN $x > 2 AND $x < 8 };
 			FROM test::nums MAP { id, r: in_range(v) } SORT { id: ASC }
 		"#);
-	assert_eq!(bools(&frames), vec![Some(false), Some(true), Some(true), Some(true), Some(false)]);
+	assert_eq!(bools(&result_sets), vec![Some(false), Some(true), Some(true), Some(true), Some(false)]);
 }
 
 #[test]
 fn test_batch_udf_logic_or_xor() {
 	let t = setup();
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF or_check ($x: int32) { RETURN $x == 0 OR $x == 10 };
 			FROM test::nums MAP { id, r: or_check(v) } SORT { id: ASC }
 		"#);
-	assert_eq!(bools(&frames), vec![Some(true), Some(false), Some(false), Some(false), Some(true)]);
+	assert_eq!(bools(&result_sets), vec![Some(true), Some(false), Some(false), Some(false), Some(true)]);
 
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF xor_check ($x: int32) { RETURN ($x > 2) XOR ($x > 5) };
 			FROM test::nums MAP { id, r: xor_check(v) } SORT { id: ASC }
 		"#);
-	assert_eq!(bools(&frames), vec![Some(false), Some(true), Some(true), Some(false), Some(false)]);
+	assert_eq!(bools(&result_sets), vec![Some(false), Some(true), Some(true), Some(false), Some(false)]);
 }
 
 #[test]
 fn test_batch_udf_between() {
 	let t = setup();
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF in_range ($x: int32) { RETURN $x BETWEEN 3 AND 7 };
 			FROM test::nums MAP { id, r: in_range(v) } SORT { id: ASC }
 		"#);
-	assert_eq!(bools(&frames), vec![Some(false), Some(true), Some(true), Some(true), Some(false)]);
+	assert_eq!(bools(&result_sets), vec![Some(false), Some(true), Some(true), Some(true), Some(false)]);
 }
 
 #[test]
 fn test_batch_udf_in_list() {
 	let t = setup();
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF is_one_of ($x: int32) { RETURN $x IN [0, 5, 10] };
 			FROM test::nums MAP { id, r: is_one_of(v) } SORT { id: ASC }
 		"#);
-	assert_eq!(bools(&frames), vec![Some(true), Some(false), Some(true), Some(false), Some(true)]);
+	assert_eq!(bools(&result_sets), vec![Some(true), Some(false), Some(true), Some(false), Some(true)]);
 
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF not_in ($x: int32) { RETURN $x NOT IN [0, 10] };
 			FROM test::nums MAP { id, r: not_in(v) } SORT { id: ASC }
 		"#);
-	assert_eq!(bools(&frames), vec![Some(false), Some(true), Some(true), Some(true), Some(false)]);
+	assert_eq!(bools(&result_sets), vec![Some(false), Some(true), Some(true), Some(true), Some(false)]);
 }
 
 #[test]
@@ -118,11 +118,11 @@ fn test_batch_udf_cast() {
 	let t = setup();
 	// utf8 is the only target every integer round-trips through; CAST to boolean accepts
 	// literal 0 or 1 only.
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF as_utf8 ($x: int32) { RETURN CAST($x, utf8) };
 			FROM test::nums MAP { id, r: as_utf8(v) } SORT { id: ASC }
 		"#);
-	assert_eq!(strings(&frames), vec!["0", "3", "5", "7", "10"]);
+	assert_eq!(strings(&result_sets), vec!["0", "3", "5", "7", "10"]);
 }
 
 #[test]
@@ -130,12 +130,12 @@ fn test_batch_udf_calls_vectorizable_udf() {
 	let t = setup();
 	// The inner body is arithmetic only, so the outer's batch path must dispatch Call into the
 	// columnar user-function path rather than falling back.
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF helper ($y: int32) { RETURN $y * 2 };
 			UDF outer ($x: int32) { RETURN helper($x) + 1 };
 			FROM test::nums MAP { id, r: outer(v) } SORT { id: ASC }
 		"#);
-	assert_eq!(ints(&frames), vec![1, 7, 11, 15, 21]);
+	assert_eq!(ints(&result_sets), vec![1, 7, 11, 15, 21]);
 }
 
 #[test]
@@ -143,7 +143,7 @@ fn test_batch_udf_calls_non_vectorizable_udf() {
 	let t = setup();
 	// BREAK is not vectorizable, so the columnar Call path must fall back to per-row scalar
 	// execution instead of producing a wrong batch answer.
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF helper ($x: int32) : int16 {
 				LET $i = 0;
 				WHILE $i < 100 {
@@ -155,13 +155,13 @@ fn test_batch_udf_calls_non_vectorizable_udf() {
 			UDF outer ($x: int32) : int16 { RETURN helper($x) };
 			FROM test::nums MAP { id, r: outer(v) } SORT { id: ASC }
 		"#);
-	assert_eq!(ints(&frames), vec![0, 3, 5, 7, 10]);
+	assert_eq!(ints(&result_sets), vec![0, 3, 5, 7, 10]);
 }
 
 #[test]
 fn test_batch_udf_if_branches() {
 	let t = setup();
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF classify ($x: int32) {
 				IF $x > 2 AND $x < 8 {
 					RETURN TRUE
@@ -170,13 +170,13 @@ fn test_batch_udf_if_branches() {
 			};
 			FROM test::nums MAP { id, r: classify(v) } SORT { id: ASC }
 		"#);
-	assert_eq!(bools(&frames), vec![Some(false), Some(true), Some(true), Some(true), Some(false)]);
+	assert_eq!(bools(&result_sets), vec![Some(false), Some(true), Some(true), Some(true), Some(false)]);
 }
 
 #[test]
 fn test_batch_udf_if_else_if_else_chain() {
 	let t = setup();
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF classify ($x: int32) : int16 {
 				IF $x < 3 {
 					RETURN 1
@@ -190,13 +190,13 @@ fn test_batch_udf_if_else_if_else_chain() {
 			};
 			FROM test::nums MAP { id, r: classify(v) } SORT { id: ASC }
 		"#);
-	assert_eq!(ints(&frames), vec![1, 2, 2, 2, 3]);
+	assert_eq!(ints(&result_sets), vec![1, 2, 2, 2, 3]);
 }
 
 #[test]
 fn test_batch_udf_match_returns_without_else() {
 	let t = setup();
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF classify ($x: int32) : int16 {
 				MATCH {
 					$x < 3 => { RETURN 1 },
@@ -207,13 +207,13 @@ fn test_batch_udf_match_returns_without_else() {
 			FROM test::nums MAP { id, r: classify(v) } SORT { id: ASC }
 		"#);
 	// A row matching no arm must fall through to the trailing RETURN, not fault.
-	assert_eq!(ints(&frames), vec![1, 2, 2, 2, 3]);
+	assert_eq!(ints(&result_sets), vec![1, 2, 2, 2, 3]);
 }
 
 #[test]
 fn test_batch_udf_match_value_without_else_is_none() {
 	let t = setup();
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF flag ($x: int32) {
 				RETURN MATCH {
 					$x < 3 => TRUE,
@@ -223,13 +223,13 @@ fn test_batch_udf_match_value_without_else_is_none() {
 			FROM test::nums MAP { id, r: flag(v) } SORT { id: ASC }
 		"#);
 	// A MATCH expression with no matching arm yields none, not a fault or a default.
-	assert_eq!(bools(&frames), vec![Some(true), Some(false), Some(false), Some(false), None]);
+	assert_eq!(bools(&result_sets), vec![Some(true), Some(false), Some(false), Some(false), None]);
 }
 
 #[test]
 fn test_batch_udf_nested_if_returns() {
 	let t = setup();
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF classify ($x: int32) : int16 {
 				IF $x < 3 {
 					RETURN 1
@@ -248,13 +248,13 @@ fn test_batch_udf_nested_if_returns() {
 			};
 			FROM test::nums MAP { id, r: classify(v) } SORT { id: ASC }
 		"#);
-	assert_eq!(ints(&frames), vec![1, 2, 50, 2, 3]);
+	assert_eq!(ints(&result_sets), vec![1, 2, 50, 2, 3]);
 }
 
 #[test]
 fn test_batch_udf_return_inside_while() {
 	let t = setup();
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF first_at_least ($x: int32) : int16 {
 				LET $i = 0;
 				WHILE $i < 10 {
@@ -270,17 +270,17 @@ fn test_batch_udf_return_inside_while() {
 			FROM test::nums MAP { id, r: first_at_least(v) } SORT { id: ASC }
 		"#);
 	// 10 never satisfies the guard inside the bounded loop, so it must reach the fallthrough.
-	assert_eq!(ints(&frames), vec![0, 3, 5, 7, -1]);
+	assert_eq!(ints(&result_sets), vec![0, 3, 5, 7, -1]);
 }
 
 #[test]
 fn test_batch_udf_if_else_chain_single_line() {
 	let t = setup();
-	let frames = t.query(r#"
+	let result_sets = t.query(r#"
 			UDF classify ($x: int32) : int16 {
 				IF $x < 3 { RETURN 1 } ELSE IF $x < 8 { RETURN 2 } ELSE { RETURN 3 }
 			};
 			FROM test::nums MAP { id, r: classify(v) } SORT { id: ASC }
 		"#);
-	assert_eq!(ints(&frames), vec![1, 2, 2, 2, 3]);
+	assert_eq!(ints(&result_sets), vec![1, 2, 2, 2, 3]);
 }

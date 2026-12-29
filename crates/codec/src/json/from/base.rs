@@ -9,11 +9,11 @@ use reifydb_value::value::{
 
 use crate::{
 	error::DecodeError,
-	frame::decode::Cells,
 	json::from::{
 		cell_error, parse_blob, parse_date_text, parse_datetime_text, parse_decimal_text, parse_digest_text,
 		parse_duration_text, parse_identity_id, parse_time_text, parse_uuid4_text, parse_uuid7_text,
 	},
+	result_set::decode::Cells,
 };
 
 fn cells(

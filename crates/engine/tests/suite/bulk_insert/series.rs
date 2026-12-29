@@ -6,7 +6,7 @@ use std::sync::{
 	atomic::{AtomicBool, Ordering},
 };
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::{
 	interface::catalog::object::ObjectId, key::partition::PartitionKey, partition::partition_of_exact_values,
 };
@@ -20,9 +20,9 @@ use reifydb_value::{
 	value::{Value, identity::IdentityId, partition::Partition},
 };
 
-fn collect_n(frames: &[Frame]) -> Vec<i32> {
+fn collect_n(result_sets: &[ResultSet]) -> Vec<i32> {
 	let mut out: Vec<i32> =
-		frames.iter().flat_map(|f| f.rows().map(|r| r.get::<i32>("n").unwrap().unwrap())).collect();
+		result_sets.iter().flat_map(|f| f.rows().map(|r| r.get::<i32>("n").unwrap().unwrap())).collect();
 	out.sort();
 	out
 }

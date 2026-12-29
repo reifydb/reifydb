@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::identity::IdentityId;
 
@@ -40,9 +40,9 @@ fn help_of(t: &TestEngine, rql: &str, code: &str) -> Option<String> {
 	error.0.help.clone()
 }
 
-fn row_count(frames: &[Frame]) -> usize {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	TestEngine::row_count(frames)
+fn row_count(result_sets: &[ResultSet]) -> usize {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	TestEngine::row_count(result_sets)
 }
 
 #[test]
@@ -247,12 +247,12 @@ fn a_type_error_on_an_empty_table_without_by_passes_like_any_aggregate_until_the
 	// The percentile must give the same rows as math::count over no rows, never an error or an invented row.
 	let t = empty_engine();
 
-	let frames = t.query("FROM test::t | aggregate { p: stats::approx_percentile(ts, 0.99, 0.01) }");
+	let result_sets = t.query("FROM test::t | aggregate { p: stats::approx_percentile(ts, 0.99, 0.01) }");
 	let counted = t.query("FROM test::t | aggregate { n: math::count(a) }");
 
-	assert_eq!(row_count(&frames), row_count(&counted), "the percentile must follow the aggregate row rule");
+	assert_eq!(row_count(&result_sets), row_count(&counted), "the percentile must follow the aggregate row rule");
 	assert!(
-		frames[0].layout.user_columns().any(|column| column.name == "p"),
+		result_sets[0].layout.user_columns().any(|column| column.name == "p"),
 		"the read column must still come back"
 	);
 }

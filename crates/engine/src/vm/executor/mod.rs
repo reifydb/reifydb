@@ -11,7 +11,7 @@ use std::{ops::Deref, sync::Arc};
 
 use reifydb_catalog::{catalog::Catalog, vtable::system::operator_libary::OperatorLibrary};
 #[cfg(not(reifydb_single_threaded))]
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_model::metrics::execution::ExecutionMetrics;
 use reifydb_model::{
@@ -78,7 +78,7 @@ impl Executor {
 		err: &ValueError,
 		rql: &str,
 		params: Params,
-	) -> Result<Option<Vec<Frame>>, ValueError> {
+	) -> Result<Option<Vec<ResultSet>>, ValueError> {
 		if let Some(ref registry) = self.0.remote_registry
 			&& remote::is_remote_query(err)
 			&& let Some(namespace) = self.compiler.remote_target(tx, rql)?
@@ -187,8 +187,8 @@ impl Executor {
 		params: &Params,
 	) -> ExecutionResult {
 		#[cfg(not(reifydb_single_threaded))]
-		if let Ok(Some(frames)) = self.try_forward_remote_query(tx, &err, rql, params.clone()) {
-			return forwarded_result(frames);
+		if let Ok(Some(result_sets)) = self.try_forward_remote_query(tx, &err, rql, params.clone()) {
+			return forwarded_result(result_sets);
 		}
 		unexecuted_result(err, ErrorOrigin::above_scan(tx.identity()))
 	}
@@ -216,8 +216,8 @@ pub(crate) enum Started {
 }
 
 #[cfg(not(reifydb_single_threaded))]
-fn forwarded_result(frames: Vec<Frame>) -> ExecutionResult {
-	Emitted::forwarded(frames).into_result(ExecutionMetrics::default())
+fn forwarded_result(result_sets: Vec<ResultSet>) -> ExecutionResult {
+	Emitted::forwarded(result_sets).into_result(ExecutionMetrics::default())
 }
 
 #[cfg(test)]

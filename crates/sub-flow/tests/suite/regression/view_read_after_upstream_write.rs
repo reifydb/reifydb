@@ -29,8 +29,8 @@ fn read_after_upstream_write_in_one_command_fails_with_txn_015() {
 	);
 
 	// The failed request must not have committed anything.
-	let frames = db.query("FROM app::orders");
-	let row_count = frames.first().map(|f| f.row_count()).unwrap_or(0);
+	let result_sets = db.query("FROM app::orders");
+	let row_count = result_sets.first().map(|f| f.row_count()).unwrap_or(0);
 	assert_eq!(row_count, 0, "the rejected transaction must have rolled back its insert");
 }
 
@@ -158,8 +158,8 @@ fn deferred_view_created_and_written_in_one_request_is_guarded() {
 		"a view created, written, and read in one request must be guarded via the catalog fallback; got: {err:?}"
 	);
 
-	let frames = db.query("FROM app::orders");
-	let row_count = frames.first().map(|f| f.row_count()).unwrap_or(0);
+	let result_sets = db.query("FROM app::orders");
+	let row_count = result_sets.first().map(|f| f.row_count()).unwrap_or(0);
 	assert_eq!(row_count, 0, "the rejected transaction must have rolled back its insert");
 }
 

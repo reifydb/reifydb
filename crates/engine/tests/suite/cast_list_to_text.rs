@@ -18,10 +18,11 @@ fn casting_a_list_to_utf8_returns_instead_of_overflowing_the_stack() {
 		let t = TestEngine::new();
 		let result = t.inner().query_as(TestEngine::identity(), "map { x: cast([1, 2], utf8) }", Params::None);
 		if result.error.is_none() {
-			let (_, value_type, _) = typed_columns(&result.frames[0].layout, &result.frames[0].rows)
-				.into_iter()
-				.find(|(column, _, _)| column == "x")
-				.expect("x column");
+			let (_, value_type, _) =
+				typed_columns(&result.result_sets[0].layout, &result.result_sets[0].rows)
+					.into_iter()
+					.find(|(column, _, _)| column == "x")
+					.expect("x column");
 			assert_eq!((value_type.value_type, value_type.optional), (ValueType::Utf8, false));
 		}
 		return;

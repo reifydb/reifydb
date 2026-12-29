@@ -6,7 +6,7 @@
 // read path surfaces as a wrong count: a non-partitioned scan of a partitioned view returns zero.
 
 use reifydb::Params;
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{db::TestDb, flow::rows::row_values, prelude::*};
 use reifydb_value::{
 	error::ValueError,
@@ -26,9 +26,9 @@ fn err_code(db: &TestDb, rql: &str) -> String {
 }
 
 fn collect_n(db: &TestDb, rql: &str) -> Vec<i32> {
-	let frames = db.query(rql);
+	let result_sets = db.query(rql);
 	let mut out = Vec::new();
-	for f in &frames {
+	for f in &result_sets {
 		for r in 0..f.row_count() {
 			out.push(f.get::<i32>("n", r).expect("get n").expect("n defined"));
 		}
@@ -371,7 +371,9 @@ fn series_backed_partitioned_view_rows_keep_distinct_row_numbers() {
 	let mut seen: Vec<u64> = db
 		.query("FROM test::s")
 		.iter()
-		.flat_map(|frame| row_numbers(frame).expect("#rownum").iter().map(|rn| rn.0).collect::<Vec<_>>())
+		.flat_map(|result_set| {
+			row_numbers(result_set).expect("#rownum").iter().map(|rn| rn.0).collect::<Vec<_>>()
+		})
 		.collect();
 	seen.sort();
 	let mut distinct = seen.clone();
@@ -825,12 +827,12 @@ fn downstream_view_update_non_partition_column_allowed() {
 	db.await_row_count_advancing("FROM test::v FILTER n == 42", 1, Duration::from_seconds_const(5));
 }
 
-fn row_numbers(frame: &Frame) -> Result<Vec<RowNumber>, ValueError> {
+fn row_numbers(result_set: &ResultSet) -> Result<Vec<RowNumber>, ValueError> {
 	let name = SystemColumn::RowNumbers.name();
-	if frame.layout.position(name).is_none() {
+	if result_set.layout.position(name).is_none() {
 		return Ok(Vec::new());
 	}
-	let values = row_values(&frame.layout, &frame.rows, name);
+	let values = row_values(&result_set.layout, &result_set.rows, name);
 	if values.iter().all(|value| matches!(value, Value::None { .. })) {
 		return Ok(Vec::new());
 	}

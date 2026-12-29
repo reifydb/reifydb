@@ -5,7 +5,7 @@ import type { FixedPointKind, FixedPointType, OptionType, Type } from "@reifydb/
 import { FIXED_POINT_NARROW_PRECISION, NONE_VALUE, describeType, fixedPointType } from "@reifydb/core";
 
 import {
-    COL_FLAG_HAS_NONES, COLUMN_DESCRIPTOR_SIZE, ColumnEncoding, FRAME_HEADER_SIZE,
+    COL_FLAG_HAS_NONES, COLUMN_DESCRIPTOR_SIZE, ColumnEncoding, RESULT_SET_HEADER_SIZE,
     MESSAGE_HEADER_SIZE,
     RBCF_MAGIC, RBCF_VERSION, TAG_FREE_BIT, TAG_KIND_MASK, TAG_OPTIONAL_BIT, TYPE_CODE, dictIndexWidthFromFlags, typeNameFromCode,
 } from "./format";
@@ -13,13 +13,13 @@ import { BinaryReader } from "./reader";
 import { decodeBitvec } from "./nones";
 import { decodeTypeChildren } from "./typeinfo";
 import { digitCount, formatFixedPoint } from "./values";
-import type { WireColumn, WireFrame } from "./types";
+import type { WireColumn, WireResultSet } from "./types";
 import { decodeAny, decodeDigestPlain, decodePlain, decodePlainFixedPoint } from "./encoding/plain";
 import { decodeDict } from "./encoding/dict";
 import { decodeRle, decodeRleFixedPoint } from "./encoding/rle";
 import { decodeDelta, decodeDeltaFixedPoint, decodeDeltaRle } from "./encoding/delta";
 
-export function decode(bytes: Uint8Array): WireFrame[] {
+export function decode(bytes: Uint8Array): WireResultSet[] {
     const r = new BinaryReader(bytes);
 
     const magic = r.u32();
@@ -31,35 +31,35 @@ export function decode(bytes: Uint8Array): WireFrame[] {
         throw new Error(`RBCF: unsupported version ${version} (expected ${RBCF_VERSION})`);
     }
     r.u16();
-    const frameCount = r.u32();
+    const resultCount = r.u32();
     r.u32();
 
-    const frames: WireFrame[] = [];
-    for (let i = 0; i < frameCount; i++) frames.push(decodeFrame(r));
-    return frames;
+    const results: WireResultSet[] = [];
+    for (let i = 0; i < resultCount; i++) results.push(decodeResult(r));
+    return results;
 }
 
-function decodeFrame(r: BinaryReader): WireFrame {
-    const frameStart = r.pos;
-    if (r.remaining() < FRAME_HEADER_SIZE) throw new Error("RBCF: frame header truncated");
+function decodeResult(r: BinaryReader): WireResultSet {
+    const resultStart = r.pos;
+    if (r.remaining() < RESULT_SET_HEADER_SIZE) throw new Error("RBCF: result set header truncated");
 
     r.u32();
     const colCount = r.u16();
     const metaFlags = r.u8();
     const op = r.u8();
     r.u32();
-    void frameStart;
+    void resultStart;
 
     if (metaFlags !== 0) {
-        throw new Error(`RBCF: frame meta byte must be 0, found 0x${metaFlags.toString(16).toUpperCase().padStart(2, "0")}`);
+        throw new Error(`RBCF: result set meta byte must be 0, found 0x${metaFlags.toString(16).toUpperCase().padStart(2, "0")}`);
     }
 
-    const frame: WireFrame = { columns: [] };
-    if (op === 1 || op === 2 || op === 3 || op === 4 || op === 5) frame.op = op;
-    else if (op !== 0) throw new Error(`RBCF: unknown frame op ${op}`);
+    const result: WireResultSet = { columns: [] };
+    if (op === 1 || op === 2 || op === 3 || op === 4 || op === 5) result.op = op;
+    else if (op !== 0) throw new Error(`RBCF: unknown result set op ${op}`);
 
-    for (let c = 0; c < colCount; c++) frame.columns.push(decodeColumn(r));
-    return frame;
+    for (let c = 0; c < colCount; c++) result.columns.push(decodeColumn(r));
+    return result;
 }
 
 function decodeColumn(r: BinaryReader): WireColumn {

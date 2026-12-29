@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Frame, SqliteConfig, Value, value::value::duration::Duration};
+use reifydb::{ResultSet, SqliteConfig, Value, value::value::duration::Duration};
 use reifydb_testing::{assert::column_values, db::TestDb, prelude::*, tempdir::temp_dir};
 
-fn sorted_syms(frames: &[Frame]) -> Vec<Value> {
-	let mut values = column_values(&frames[0], "sym");
+fn sorted_syms(result_sets: &[ResultSet]) -> Vec<Value> {
+	let mut values = column_values(&result_sets[0], "sym");
 	values.sort_by_key(|v| format!("{v:?}"));
 	values
 }

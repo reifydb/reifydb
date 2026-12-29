@@ -43,17 +43,17 @@ fn test_ringbuffer_delete_partition_to_zero_then_refill_evicts_correctly() {
 
 	t.command(r#"DELETE test::rb FILTER { region == "us" }"#);
 
-	let frames = t.query(r#"FROM test::rb FILTER { region == "us" }"#);
-	assert_eq!(frames[0].rows().count(), 0);
+	let result_sets = t.query(r#"FROM test::rb FILTER { region == "us" }"#);
+	assert_eq!(result_sets[0].rows().count(), 0);
 
 	t.command(r#"INSERT test::rb [{ region: "us", n: 3 }, { region: "us", n: 4 }, { region: "us", n: 5 }]"#);
 
-	let frames = t.query(r#"FROM test::rb FILTER { region == "us" } SORT { n: asc }"#);
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.query(r#"FROM test::rb FILTER { region == "us" } SORT { n: asc }"#);
+	let rows: Vec<_> = result_sets[0].rows().collect();
 	assert_eq!(rows.len(), 2);
 	assert_eq!(rows[0].get::<i32>("n").unwrap().unwrap(), 4);
 	assert_eq!(rows[1].get::<i32>("n").unwrap().unwrap(), 5);
 
-	let frames = t.query(r#"FROM test::rb FILTER { region == "eu" }"#);
-	assert_eq!(frames[0].rows().count(), 1);
+	let result_sets = t.query(r#"FROM test::rb FILTER { region == "eu" }"#);
+	assert_eq!(result_sets[0].rows().count(), 1);
 }

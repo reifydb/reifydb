@@ -99,9 +99,9 @@ fn backlog(db: &TestDb, gate_name: &str, rounds: usize) -> Vec<CommitVersion> {
 }
 
 fn price_view(db: &TestDb) -> ObjectId {
-	let frames = db.query("FROM system::views FILTER { name == 'price' }");
-	let frame = frames.first().expect("system catalog frame");
-	let ids = typed_columns(&frame.layout, &frame.rows)
+	let result_sets = db.query("FROM system::views FILTER { name == 'price' }");
+	let result_set = result_sets.first().expect("system catalog result set");
+	let ids = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "id")
 		.map(|(_, _, values)| values)
@@ -216,14 +216,14 @@ fn a_producer_stays_exact_after_an_exact_reader_is_created() {
 
 	assert!(first < second, "precondition: each price is its own source commit");
 	assert!(price_commits_after(&db, first) < 2, "a producer with a new exact reader must still fold its backlog");
-	let frames = db.query("FROM app::cost SORT { id: asc }");
-	let frame = frames.first().expect("cost frame");
-	let ids = typed_columns(&frame.layout, &frame.rows)
+	let result_sets = db.query("FROM app::cost SORT { id: asc }");
+	let result_set = result_sets.first().expect("cost result set");
+	let ids = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "id")
 		.map(|(_, _, values)| values)
 		.expect("cost has id");
-	let usd = typed_columns(&frame.layout, &frame.rows)
+	let usd = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "usd")
 		.map(|(_, _, values)| values)
@@ -245,14 +245,14 @@ fn create_cost(db: &TestDb, view: &str) {
 }
 
 fn cost_rows(db: &TestDb) -> Vec<(Value, Option<Value>)> {
-	let frames = db.query("FROM app::cost SORT { id: asc }");
-	let frame = frames.first().expect("cost frame");
-	let ids = typed_columns(&frame.layout, &frame.rows)
+	let result_sets = db.query("FROM app::cost SORT { id: asc }");
+	let result_set = result_sets.first().expect("cost result set");
+	let ids = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "id")
 		.map(|(_, _, values)| values)
 		.expect("cost has id");
-	let usd = typed_columns(&frame.layout, &frame.rows)
+	let usd = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "usd")
 		.map(|(_, _, values)| values)
@@ -403,9 +403,9 @@ fn paced_left_script(db: &TestDb, gate_name: &str, read: &str, chained: bool) ->
 }
 
 fn left_commits_after(db: &TestDb, from: CommitVersion) -> usize {
-	let frames = db.query("FROM system::views FILTER { name == 'left' }");
-	let frame = frames.first().expect("system catalog frame");
-	let ids = typed_columns(&frame.layout, &frame.rows)
+	let result_sets = db.query("FROM system::views FILTER { name == 'left' }");
+	let result_set = result_sets.first().expect("system catalog result set");
+	let ids = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "id")
 		.map(|(_, _, values)| values)
@@ -511,7 +511,7 @@ fn fused_member_of(db: &TestDb, member: &str, head: &str) -> bool {
 		let ids: Vec<u64> = db
 			.query(&format!("FROM system::flows FILTER {{ name == '{name}' }}"))
 			.iter()
-			.flat_map(|frame| frame.rows())
+			.flat_map(|result_set| result_set.rows())
 			.map(|row| row.get::<u64>("id").expect("the id column reads").expect("an id"))
 			.collect();
 		assert_eq!(ids.len(), 1, "'{name}' must name exactly one flow: {ids:?}");
@@ -522,7 +522,7 @@ fn fused_member_of(db: &TestDb, member: &str, head: &str) -> bool {
 		|| {
 			db.query("FROM system::flow::units")
 				.iter()
-				.flat_map(|frame| frame.rows())
+				.flat_map(|result_set| result_set.rows())
 				.any(|row| {
 					row.get::<u64>("flow_id").expect("flow_id reads") == Some(member)
 						&& row.get::<u64>("unit").expect("unit reads") == Some(head)
@@ -639,9 +639,9 @@ fn a_re_emitting_lookup_matches_every_left_row_when_its_right_view_folds_a_backl
 }
 
 fn view_commits_after(db: &TestDb, name: &str, from: CommitVersion) -> usize {
-	let frames = db.query(&format!("FROM system::views FILTER {{ name == '{name}' }}"));
-	let frame = frames.first().expect("system catalog frame");
-	let ids = typed_columns(&frame.layout, &frame.rows)
+	let result_sets = db.query(&format!("FROM system::views FILTER {{ name == '{name}' }}"));
+	let result_set = result_sets.first().expect("system catalog result set");
+	let ids = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "id")
 		.map(|(_, _, values)| values)

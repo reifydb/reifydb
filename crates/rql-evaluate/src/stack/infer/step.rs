@@ -298,7 +298,7 @@ impl<'c, 'a> Infer<'c, 'a> {
 					&variables,
 					state.functions.as_slice(),
 				)?);
-				state.stack.push(Typed::Frame(schema));
+				state.stack.push(Typed::ResultSet(schema));
 			}
 			Instruction::EvalScalar(node) => {
 				let typed = self.scalar(&state, node)?;

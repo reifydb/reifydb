@@ -26,8 +26,13 @@ fn metadata(t: &TestEngine) -> SeriesPartitionMetadata {
 }
 
 fn row_numbers(t: &TestEngine) -> BTreeSet<String> {
-	let frames = t.query("FROM test::s | MAP { r: #rownum }");
-	frames.iter().flat_map(|frame| frame.to_rows()).flatten().map(|(_, value)| value.to_string()).collect()
+	let result_sets = t.query("FROM test::s | MAP { r: #rownum }");
+	result_sets
+		.iter()
+		.flat_map(|result_set| result_set.to_rows())
+		.flatten()
+		.map(|(_, value)| value.to_string())
+		.collect()
 }
 
 fn open(t: &TestEngine, rql: &[&str]) -> CommandTransaction {

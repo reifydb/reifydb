@@ -5,7 +5,7 @@ import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vite
 import { Client, WsClient } from '../../../src';
 import { Shape } from '@reifydb/core';
 import { waitForDatabase } from '../setup';
-import { CONTENT_TYPE_FRAMES } from '../../../src/content-types';
+import { CONTENT_TYPE_RESULTS } from '../../../src/content-types';
 import {
     createTestTableName,
     createTestTable,
@@ -47,14 +47,14 @@ describe('WebSocket Subscription Error Reporting', () => {
         }
     });
 
-    it('should report an undecodable frame to onError instead of dropping it', async () => {
+    it('should report an undecodable result set to onError instead of dropping it', async () => {
         const tableName = createTestTableName('sub_err_report');
         await createTestTable(wsClient, tableName, [
             'id Int32',
             'name Utf8'
         ]);
 
-        // The shape names a column the table does not have, so every frame the server sends for this
+        // The shape names a column the table does not have, so every result set the server sends for this
         // subscription fails the shape check on the way in.
         const shape = Shape.object({
             id: Shape.float64(),
@@ -91,7 +91,7 @@ describe('WebSocket Subscription Error Reporting', () => {
         await wsClient.ephemeralUnsubscribe([ephemeralSubscriptionId]);
     }, 15000);
 
-    it('should deliver the frames that follow an undecodable one in the same message', async () => {
+    it('should deliver the result sets that follow an undecodable one in the same message', async () => {
         const tableName = createTestTableName('sub_err_survive');
         await createTestTable(wsClient, tableName, [
             'id Int32',
@@ -118,15 +118,15 @@ describe('WebSocket Subscription Error Reporting', () => {
             }
         }]);
 
-        // A live server sends one frame per change message, so a message whose first frame fails
+        // A live server sends one result set per change message, so a message whose first result set fails
         // cannot be induced through a subscription; the handler is driven directly instead.
         (wsClient as any).handleChangeMessage({
             type: 'EphemeralSubscriptionChange',
             payload: { entries: [{
                 ephemeralSubscriptionId,
-                contentType: CONTENT_TYPE_FRAMES,
+                contentType: CONTENT_TYPE_RESULTS,
                 body: {
-                    frames: [
+                    results: [
                         {
                             op: 1,
                             columns: [
@@ -158,8 +158,8 @@ describe('WebSocket Subscription Error Reporting', () => {
         expect(errors.length).toBe(1);
         expect(errors[0]).toBeInstanceOf(Error);
 
-        // Both frames behind the failing one still reached their own callbacks, and each kept the
-        // identity its frame carried.
+        // Both result sets behind the failing one still reached their own callbacks, and each kept the
+        // identity its result set carried.
         expect(insertTracker.getAllRows()).toEqual([
             {id: 2, name: 'bob', '#rownum': 2}
         ]);
@@ -253,15 +253,15 @@ describe('WebSocket Subscription Error Reporting', () => {
         }]);
 
         // A bare string where a type descriptor object belongs is what a protocol mismatch looks
-        // like. Reading the wire types is per frame, so this is the first frame's problem only; a
+        // like. Reading the wire types is per result set, so this is the first result set's problem only; a
         // server cannot be made to send it, so the handler is driven directly.
         const deliver = () => (wsClient as any).handleChangeMessage({
             type: 'EphemeralSubscriptionChange',
             payload: { entries: [{
                 ephemeralSubscriptionId,
-                contentType: CONTENT_TYPE_FRAMES,
+                contentType: CONTENT_TYPE_RESULTS,
                 body: {
-                    frames: [
+                    results: [
                         {
                             op: 1,
                             columns: [

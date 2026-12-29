@@ -55,7 +55,7 @@ fn parse_optional_duration(field: &str, raw: Option<&str>) -> Result<Option<Dura
 pub mod native {
 	use std::{collections::HashMap, sync::Arc};
 
-	use reifydb_codec::frame::Frame;
+	use reifydb_codec::result_set::ResultSet;
 	use reifydb_core::actors::server::Operation;
 	use reifydb_engine::queue::{lookup::find_queue_id, wake::QueueWakeRegistry};
 	use reifydb_model::{interface::catalog::id::buffer::QueueId, metrics::execution::ExecutionMetrics};
@@ -86,7 +86,7 @@ pub mod native {
 		identity: IdentityId,
 		request: ClaimRequest,
 		metadata: RequestMetadata,
-	) -> Result<(Vec<Frame>, ExecutionMetrics), ExecuteError> {
+	) -> Result<(Vec<ResultSet>, ExecutionMetrics), ExecuteError> {
 		let lease_ttl = request.lease_ttl.unwrap_or_else(|| state.claim_lease_ttl());
 		let params = claim_params(&request.queue, &request.worker, request.count_max, lease_ttl);
 
@@ -176,8 +176,8 @@ pub mod native {
 		])))
 	}
 
-	fn claimed_any(frames: &[Frame]) -> bool {
-		frames.iter().any(|frame| frame.row_count() > 0)
+	fn claimed_any(result_sets: &[ResultSet]) -> bool {
+		result_sets.iter().any(|result_set| result_set.row_count() > 0)
 	}
 }
 

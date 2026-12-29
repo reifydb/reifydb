@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use rand::{RngExt, SeedableRng, rngs::StdRng};
-use reifydb::{Frame, SqliteConfig, Value};
+use reifydb::{ResultSet, SqliteConfig, Value};
 use reifydb_testing::{
 	assert::{column_values, rows},
 	db::TestDb,
@@ -131,8 +131,8 @@ fn insert(db: &TestDb, rows: &[String]) {
 	}
 }
 
-fn keyed(frames: &[Frame], keys: &[&str], values: &[&str]) -> Vec<(Vec<String>, Vec<Value>)> {
-	let mut out: Vec<(Vec<String>, Vec<Value>)> = rows(frames)
+fn keyed(result_sets: &[ResultSet], keys: &[&str], values: &[&str]) -> Vec<(Vec<String>, Vec<Value>)> {
+	let mut out: Vec<(Vec<String>, Vec<Value>)> = rows(result_sets)
 		.into_iter()
 		.map(|row| {
 			let cell = |name: &str| {

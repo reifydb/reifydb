@@ -5,10 +5,10 @@ use reifydb_testing::{db::TestDb, prelude::*};
 
 fn plan(db: &TestDb, rql: &str) -> Vec<(String, String)> {
 	let mut rows = Vec::new();
-	for frame in &db.query(&format!("CALL rql::explain('{rql}')")) {
-		for r in 0..frame.row_count() {
-			let kind = frame.get::<String>("kind", r).expect("kind").expect("kind defined");
-			let detail = frame.get::<String>("detail", r).expect("detail").expect("detail defined");
+	for result_set in &db.query(&format!("CALL rql::explain('{rql}')")) {
+		for r in 0..result_set.row_count() {
+			let kind = result_set.get::<String>("kind", r).expect("kind").expect("kind defined");
+			let detail = result_set.get::<String>("detail", r).expect("detail").expect("detail defined");
 			rows.push((kind, detail));
 		}
 	}
@@ -21,9 +21,9 @@ fn filter_detail(db: &TestDb, rql: &str) -> Option<String> {
 
 fn collect_n(db: &TestDb, rql: &str) -> Vec<i32> {
 	let mut out = Vec::new();
-	for frame in &db.query(rql) {
-		for r in 0..frame.row_count() {
-			out.push(frame.get::<i32>("n", r).expect("get n").expect("n defined"));
+	for result_set in &db.query(rql) {
+		for r in 0..result_set.row_count() {
+			out.push(result_set.get::<i32>("n", r).expect("get n").expect("n defined"));
 		}
 	}
 	out.sort();

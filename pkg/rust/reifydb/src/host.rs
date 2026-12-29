@@ -6,18 +6,19 @@ pub use reifydb_auth as auth;
 pub use reifydb_auth::error::AuthError;
 pub use reifydb_catalog as catalog;
 pub use reifydb_catalog::error::CatalogError;
-pub use reifydb_codec::frame::{
-	Frame,
-	extract::FrameError,
-	from_frame::{FromFrame, FromFrameError},
-	row::{FrameRow, FrameRows},
+pub use reifydb_codec::result_set::{
+	ResultSet,
+	extract::ResultSetError,
+	from_rows::{FromRows, FromRowsError},
+	row::{ResultSetRow, ResultSetRows},
+	rows::Rows,
 };
 pub use reifydb_core as core;
 #[cfg(feature = "sub_server")]
 pub use reifydb_core::actors::server::Operation;
 pub use reifydb_core::event::EventBus;
 pub use reifydb_derive as derive;
-pub use reifydb_derive::FromFrame;
+pub use reifydb_derive::FromRows;
 pub use reifydb_engine as engine;
 pub use reifydb_engine::error::EngineError;
 pub use reifydb_export as export;

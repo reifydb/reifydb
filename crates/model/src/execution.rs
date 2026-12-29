@@ -3,7 +3,7 @@
 
 use std::{ops::Deref, sync::Arc};
 
-use reifydb_codec::{frame::Frame, row::layout::RowLayout};
+use reifydb_codec::{result_set::ResultSet, row::layout::RowLayout};
 use reifydb_value::{
 	error::ValueError,
 	value::{identity::IdentityId, system_columns::SystemColumn},
@@ -29,7 +29,7 @@ impl ErrorOrigin {
 
 #[derive(Debug)]
 pub struct ExecutionResult {
-	pub frames: Vec<Frame>,
+	pub result_sets: Vec<ResultSet>,
 	pub named_system_columns: Vec<Vec<SystemColumn>>,
 	pub error: Option<ValueError>,
 	pub origin: Option<ErrorOrigin>,
@@ -39,7 +39,7 @@ pub struct ExecutionResult {
 impl ExecutionResult {
 	pub fn from_error(error: ValueError) -> Self {
 		Self {
-			frames: vec![],
+			result_sets: vec![],
 			named_system_columns: vec![],
 			error: Some(error),
 			origin: Some(ErrorOrigin::Statement),
@@ -48,17 +48,17 @@ impl ExecutionResult {
 	}
 
 	pub fn strip_unnamed_system_columns(&mut self) -> Result<(), ValueError> {
-		if self.frames.len() != self.named_system_columns.len() {
+		if self.result_sets.len() != self.named_system_columns.len() {
 			return internal_err!(
-				"{} frames but {} named system column sets; every frame needs exactly one",
-				self.frames.len(),
+				"{} result sets but {} named system column sets; every result set needs exactly one",
+				self.result_sets.len(),
 				self.named_system_columns.len()
 			);
 		}
-		for (frame, named) in self.frames.iter_mut().zip(&self.named_system_columns) {
+		for (result_set, named) in self.result_sets.iter_mut().zip(&self.named_system_columns) {
 			let mut keep = named.clone();
 			keep.push(SystemColumn::RowNumbers);
-			let kept = frame
+			let kept = result_set
 				.layout
 				.columns()
 				.iter()
@@ -68,7 +68,7 @@ impl ExecutionResult {
 				})
 				.cloned()
 				.collect();
-			frame.layout = Arc::new(RowLayout::new(kept));
+			result_set.layout = Arc::new(RowLayout::new(kept));
 		}
 		Ok(())
 	}
@@ -90,9 +90,9 @@ impl ExecutionResult {
 }
 
 impl Deref for ExecutionResult {
-	type Target = [Frame];
+	type Target = [ResultSet];
 
-	fn deref(&self) -> &[Frame] {
-		&self.frames
+	fn deref(&self) -> &[ResultSet] {
+		&self.result_sets
 	}
 }

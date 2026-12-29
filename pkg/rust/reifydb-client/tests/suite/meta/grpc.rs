@@ -56,7 +56,7 @@ fn query_with_meta_proto() {
 		let meta = result.meta.expect("meta should be populated");
 		assert_eq!(meta.fingerprint, "0xa5d375fb051630c832babaf34650804a");
 		assert_duration(&meta.duration);
-		assert_eq!(result.frames.len(), 1);
+		assert_eq!(result.result_sets.len(), 1);
 	});
 }
 
@@ -87,14 +87,14 @@ fn query_with_meta_rbcf() {
 		let meta = result.meta.expect("meta should be populated");
 		assert_eq!(meta.fingerprint, "0xa5d375fb051630c832babaf34650804a");
 		assert_duration(&meta.duration);
-		assert_eq!(result.frames.len(), 1);
+		assert_eq!(result.result_sets.len(), 1);
 	});
 }
 
 #[test]
 fn bare_query_drops_meta() {
 	run_with_format(WireFormat::Rbcf, |client| async move {
-		let frames = client.query("MAP {v: 1}", None).await.unwrap();
-		assert_eq!(frames.len(), 1);
+		let result_sets = client.query("MAP {v: 1}", None).await.unwrap();
+		assert_eq!(result_sets.len(), 1);
 	});
 }

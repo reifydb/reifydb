@@ -4,14 +4,17 @@
 use std::{slice::from_ref, sync::Arc};
 
 use reifydb_codec::{
-	frame::{Frame, decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions},
 	json::{
-		from::frames_from_json,
-		to::frames_to_json,
+		from::result_sets_from_json,
+		to::result_sets_to_json,
 		wire_type::{from_json, to_json},
 	},
 	key::serializer::KeySerializer,
 	reader::Reader,
+	result_set::{
+		ResultSet, decode::decode_result_sets, encode::encode_result_sets, format::Encoding,
+		options::EncodeOptions, rows::Rows,
+	},
 	row::{layout::RowLayout, view::Row},
 	tag::ValueKind,
 	typeinfo::{decode_type_spec, decode_value_type, encode_type_spec, encode_value_type},
@@ -81,10 +84,10 @@ fn digest_column(rows: Vec<Option<Digest>>, inner: ScalarType) -> (FieldType, Ve
 	(field_type, values)
 }
 
-fn frame((field_type, values): (FieldType, Vec<Value>)) -> Frame {
-	Frame {
+fn result_set((field_type, values): (FieldType, Vec<Value>)) -> ResultSet {
+	ResultSet {
 		layout: Arc::new(RowLayout::overlay([("d".to_string(), field_type)]).unwrap()),
-		rows: values.into_iter().map(|value| Row::new(SmallVec::new(), smallvec![value])).collect(),
+		rows: Rows::new(values.into_iter().map(|value| Row::new(SmallVec::new(), smallvec![value])).collect()),
 		op: None,
 	}
 }
@@ -117,8 +120,8 @@ impl ColumnRead {
 	}
 }
 
-fn view(frame: &Frame) -> ColumnRead {
-	let (_, field_type, values) = typed_columns(&frame.layout, &frame.rows).remove(0);
+fn view(result_set: &ResultSet) -> ColumnRead {
+	let (_, field_type, values) = typed_columns(&result_set.layout, &result_set.rows).remove(0);
 	ColumnRead {
 		value_type: field_type.value_type,
 		optional: field_type.optional,
@@ -223,9 +226,9 @@ fn value_codec_round_trips_a_digest_and_a_typed_none_of_digest() {
 }
 
 #[test]
-fn frame_round_trip_keeps_digests_nones_and_column_params_for_every_compression() {
+fn result_set_round_trip_keeps_digests_nones_and_column_params_for_every_compression() {
 	// Every compression level ends in plain for a digest; none of them may drop a row or the params.
-	let data = frame(digest_column(sample_rows(), ScalarType::Float64));
+	let data = result_set(digest_column(sample_rows(), ScalarType::Float64));
 	for options in [
 		EncodeOptions::default(),
 		EncodeOptions::none(),
@@ -234,8 +237,8 @@ fn frame_round_trip_keeps_digests_nones_and_column_params_for_every_compression(
 		EncodeOptions::forced(Encoding::Dict),
 		EncodeOptions::forced(Encoding::Rle),
 	] {
-		let bytes = encode_frames(from_ref(&data), &options).unwrap();
-		let decoded = decode_frames(&bytes).unwrap();
+		let bytes = encode_result_sets(from_ref(&data), &options).unwrap();
+		let decoded = decode_result_sets(&bytes).unwrap();
 		let column = view(&decoded[0]);
 		assert_same_cells(&view(&data), &column);
 		assert!(
@@ -256,55 +259,55 @@ fn frame_round_trip_keeps_digests_nones_and_column_params_for_every_compression(
 }
 
 #[test]
-fn frame_round_trip_keeps_a_duration_digest_column_without_nones() {
-	let data = frame(digest_column(
+fn result_set_round_trip_keeps_a_duration_digest_column_without_nones() {
+	let data = result_set(digest_column(
 		vec![Some(duration_digest(&[1, 2, 3])), Some(duration_digest(&[-7, 90_000]))],
 		ScalarType::Duration,
 	));
-	let bytes = encode_frames(from_ref(&data), &EncodeOptions::default()).unwrap();
-	let decoded = decode_frames(&bytes).unwrap();
+	let bytes = encode_result_sets(from_ref(&data), &EncodeOptions::default()).unwrap();
+	let decoded = decode_result_sets(&bytes).unwrap();
 	assert_same_cells(&view(&data), &view(&decoded[0]));
 	assert_eq!(view(&decoded[0]).get_type(), digest_type(ScalarType::Duration, ACCURACY));
 }
 
 #[test]
-fn a_decoded_frame_renders_a_digest_as_its_count() {
+fn a_decoded_result_set_renders_a_digest_as_its_count() {
 	// Rendering must show the count only, never the raw buckets.
 	let data = digest_column(vec![Some(float_digest(&[1.0, 2.0, 3.0])), None], ScalarType::Float64);
-	let bytes = encode_frames(&[frame(data)], &EncodeOptions::default()).unwrap();
-	let rendered = decode_frames(&bytes).unwrap()[0].to_string();
-	assert!(rendered.contains("digest(n: 3)"), "rendered frame lacks the digest count:\n{rendered}");
-	assert!(rendered.contains("none"), "rendered frame lacks the none row:\n{rendered}");
+	let bytes = encode_result_sets(&[result_set(data)], &EncodeOptions::default()).unwrap();
+	let rendered = decode_result_sets(&bytes).unwrap()[0].to_string();
+	assert!(rendered.contains("digest(n: 3)"), "rendered result set lacks the digest count:\n{rendered}");
+	assert!(rendered.contains("none"), "rendered result set lacks the none row:\n{rendered}");
 }
 
 #[test]
-fn frame_decode_rejects_a_row_digest_whose_params_differ_from_the_column() {
+fn result_set_decode_rejects_a_row_digest_whose_params_differ_from_the_column() {
 	// A row digest with another accuracy would merge wrongly later, so decode must refuse it.
 	let data = digest_column(vec![Some(float_digest(&[1.0]))], ScalarType::Float64);
-	let mut bytes = encode_frames(&[frame(data)], &EncodeOptions::default()).unwrap();
+	let mut bytes = encode_result_sets(&[result_set(data)], &EncodeOptions::default()).unwrap();
 	let column_params = [3, 0x10, 0x27, 0, 0];
 	let at = find(&bytes, &column_params);
-	assert_eq!(at.len(), 1, "column params must appear exactly once in the frame");
+	assert_eq!(at.len(), 1, "column params must appear exactly once in the result set");
 	bytes[at[0] + 1..at[0] + 5].copy_from_slice(&20_000u32.to_le_bytes());
-	assert!(decode_frames(&bytes).is_err(), "a mismatched row digest was accepted");
+	assert!(decode_result_sets(&bytes).is_err(), "a mismatched row digest was accepted");
 }
 
 #[test]
-fn frame_decode_rejects_digest_column_params_that_are_not_a_valid_digest_type() {
+fn result_set_decode_rejects_digest_column_params_that_are_not_a_valid_digest_type() {
 	let data = digest_column(vec![Some(float_digest(&[1.0]))], ScalarType::Float64);
-	let mut bytes = encode_frames(&[frame(data)], &EncodeOptions::default()).unwrap();
+	let mut bytes = encode_result_sets(&[result_set(data)], &EncodeOptions::default()).unwrap();
 	let at = find(&bytes, &[3, 0x10, 0x27, 0, 0]);
 	assert_eq!(at.len(), 1);
 	// Inner kind 9 is utf8, which a digest cannot hold.
 	bytes[at[0]] = 9;
-	assert!(decode_frames(&bytes).is_err(), "a utf8 digest column was accepted");
+	assert!(decode_result_sets(&bytes).is_err(), "a utf8 digest column was accepted");
 }
 
 #[test]
 fn json_round_trip_keeps_digests_nones_and_column_params() {
-	let data = frame(digest_column(sample_rows(), ScalarType::Float64));
-	let json = frames_to_json(from_ref(&data)).unwrap();
-	let decoded = frames_from_json(&json).unwrap();
+	let data = result_set(digest_column(sample_rows(), ScalarType::Float64));
+	let json = result_sets_to_json(from_ref(&data)).unwrap();
+	let decoded = result_sets_from_json(&json).unwrap();
 	let column = view(&decoded[0]);
 	assert_same_cells(&view(&data), &column);
 	assert_eq!(column.get_type(), view(&data).get_type());

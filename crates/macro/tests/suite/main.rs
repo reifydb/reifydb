@@ -2,5 +2,5 @@
 // Copyright (c) 2026 ReifyDB
 
 mod common;
-mod from_frame;
+mod from_rows;
 mod operator_state;

@@ -3,7 +3,7 @@
 
 #![cfg(feature = "column")]
 
-use reifydb::Frame;
+use reifydb::ResultSet;
 use reifydb_model::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_testing::{
@@ -104,8 +104,8 @@ fn await_sealed(db: &TestDb, want: u64) -> Vec<ColumnBlock> {
 	})
 }
 
-fn rows(frames: &[Frame]) -> Rows {
-	frames.iter().flat_map(|frame| frame.to_rows()).map(|row| row.into_iter().collect()).collect()
+fn rows(result_sets: &[ResultSet]) -> Rows {
+	result_sets.iter().flat_map(|result_set| result_set.to_rows()).map(|row| row.into_iter().collect()).collect()
 }
 
 fn cells(rows: &Rows, name: &str) -> Vec<Value> {
@@ -160,7 +160,7 @@ fn a_late_live_row_comes_out_between_the_sealed_rows_around_it() {
 	let read = held.rql("from test::s", Params::None);
 
 	assert!(read.error.is_none(), "{:?}", read.error);
-	assert_eq!(keys(&rows(&read.frames)), (1..=INSERTED).rev().collect::<Vec<_>>());
+	assert_eq!(keys(&rows(&read.result_sets)), (1..=INSERTED).rev().collect::<Vec<_>>());
 }
 
 #[test]
@@ -171,7 +171,7 @@ fn a_reader_opened_before_a_seal_and_a_merge_sees_each_row_once() {
 	let read = |held: &mut QueryTransaction| {
 		let result = held.rql("from test::s", Params::None);
 		assert!(result.error.is_none(), "{:?}", result.error);
-		keys(&rows(&result.frames))
+		keys(&rows(&result.result_sets))
 	};
 	db.command(&insert(1..=5, plain));
 	let mut before_seal = db.engine().begin_query(IdentityId::system()).expect("begin query");
@@ -240,7 +240,7 @@ fn system_columns_read_the_same_after_sealing() {
 	assert_eq!(time_of(3), time_of(12), "the updated row must carry the #time of its update");
 	for db in [&twins.sealed, &twins.live] {
 		let leaked = db.try_query("from test::s map { k, #commit_version }");
-		let code = leaked.map(|frames| rows(&frames)).map_err(|e| e.code.clone());
+		let code = leaked.map(|result_sets| rows(&result_sets)).map_err(|e| e.code.clone());
 		assert_eq!(code, Err("QUERY_001".to_string()), "the block's commit version leaked");
 	}
 }

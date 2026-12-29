@@ -42,25 +42,25 @@ fn several_workers_racing_a_timed_out_lease_receive_it_exactly_once() {
 					if let Some(e) = r.error {
 						panic!("command failed: {e:?}");
 					}
-					if r.frames.first().map(|f| f.row_count()).unwrap_or(0) == 0 {
+					if r.result_sets.first().map(|f| f.row_count()).unwrap_or(0) == 0 {
 						None
 					} else {
-						Some(r.frames)
+						Some(r.result_sets)
 					}
 				};
 				let pause = WaiterHandle::on_clock(Clock::Real);
 				let deadline = Clock::Real.instant() + Duration::from_seconds_const(2);
 				let won = loop {
-					if let Some(frames) = claim() {
-						break Some(frames);
+					if let Some(result_sets) = claim() {
+						break Some(result_sets);
 					}
 					if Clock::Real.instant() >= deadline {
 						break None;
 					}
 					pause.wait_timeout(POLL_STEP);
 				};
-				if let Some(frames) = won {
-					winners.lock().push(uint32(&frames, "attempt"));
+				if let Some(result_sets) = won {
+					winners.lock().push(uint32(&result_sets, "attempt"));
 				}
 			});
 		}

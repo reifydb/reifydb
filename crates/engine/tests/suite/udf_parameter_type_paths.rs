@@ -68,8 +68,8 @@ fn run(t: &TestEngine, rql: &str) -> Result<(FieldType, Vec<Value>), Box<Diagnos
 	if let Some(err) = result.error {
 		return Err(err.0);
 	}
-	assert_eq!(result.frames.len(), 1, "expected one frame for {rql}, got {:?}", result.frames);
-	let (_, value_type, values) = typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+	assert_eq!(result.result_sets.len(), 1, "expected one result set for {rql}, got {:?}", result.result_sets);
+	let (_, value_type, values) = typed_columns(&result.result_sets[0].layout, &result.result_sets[0].rows)
 		.into_iter()
 		.find(|(name, _, _)| name == "v")
 		.unwrap_or_else(|| panic!("no column v for {rql}"));

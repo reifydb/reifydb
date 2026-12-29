@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_value::value::{Value, duration::Duration};
 
 const TIMEOUT: Duration = Duration::from_seconds_const(10);
 
-fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let column = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_values(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let column = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.map(|(_, _, values)| values)
-		.unwrap_or_else(|| panic!("the {name} column is missing from {:?}", frames[0].layout));
+		.unwrap_or_else(|| panic!("the {name} column is missing from {:?}", result_sets[0].layout));
 	(0..column.len()).map(|row| column[row].clone()).collect()
 }
 

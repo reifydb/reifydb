@@ -13,7 +13,7 @@ const PERCENTILES = `from ${ns}::samples aggregate { amounts: stats::digest(amou
 
 const FLOAT64_DIGEST = digestType("Float64", 10_000);
 
-async function connect(format: "frames" | "rbcf"): Promise<WsClient> {
+async function connect(format: "results" | "rbcf"): Promise<WsClient> {
     return Client.connectWs(process.env.REIFYDB_WS_URL, {
         timeoutMs: 10000,
         token: process.env.REIFYDB_TOKEN,
@@ -23,7 +23,7 @@ async function connect(format: "frames" | "rbcf"): Promise<WsClient> {
 
 beforeAll(async () => {
     await waitForDatabase();
-    const client = await connect("frames");
+    const client = await connect("results");
     try {
         await client.admin(`create namespace ${ns}`, null, []);
         await client.admin(`create table ${ns}::samples { grp: utf8, amount: float64, hit: int32, latency: duration, maybe: Option(float64) }`, null, []);
@@ -42,7 +42,7 @@ beforeAll(async () => {
 }, 30000);
 
 describe.each([
-    {format: "frames"},
+    {format: "results"},
     {format: "rbcf"},
 ] as const)('Digest [$format]', ({format}) => {
     let wsClient: WsClient;
@@ -222,12 +222,12 @@ describe.each([
 });
 
 describe('Digest across encodings [ws]', () => {
-    it('gives byte-equal digests over the frames and rbcf encodings', async () => {
-        // The frames hex cell and the rbcf binary column must carry the same canonical bytes for every digest.
-        const frames = await connect("frames");
+    it('gives byte-equal digests over the results and rbcf encodings', async () => {
+        // The results hex cell and the rbcf binary column must carry the same canonical bytes for every digest.
+        const results = await connect("results");
         const rbcf = await connect("rbcf");
         try {
-            const [jsonRows] = await frames.query(DIGESTS, null, []);
+            const [jsonRows] = await results.query(DIGESTS, null, []);
             const [binaryRows] = await rbcf.query(DIGESTS, null, []);
             expect(binaryRows).toHaveLength(jsonRows.length);
             for (const [i, row] of (jsonRows as any[]).entries()) {
@@ -240,7 +240,7 @@ describe('Digest across encodings [ws]', () => {
             expect(jsonRows[0].maybes).toBeInstanceOf(NoneValue);
             expect(binaryRows[1].maybes.asBytes()).toEqual(jsonRows[1].maybes.asBytes());
         } finally {
-            frames.disconnect();
+            results.disconnect();
             rbcf.disconnect();
         }
     }, 10000);

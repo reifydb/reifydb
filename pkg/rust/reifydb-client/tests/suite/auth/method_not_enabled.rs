@@ -36,7 +36,7 @@ fn an_undeclared_method_is_refused_distinctly_on_every_transport() {
 		assert_eq!(body["status"], "method_not_enabled", "{body}");
 		assert_eq!(body["reason"], "authentication method 'solana' is not enabled", "{body}");
 
-		let mut ws = WsClient::connect(&format!("ws://[::1]:{}", ws_port), WireFormat::Frames).await.unwrap();
+		let mut ws = WsClient::connect(&format!("ws://[::1]:{}", ws_port), WireFormat::Results).await.unwrap();
 		let ws_err = ws.login("solana", solana_credentials()).await.unwrap_err().to_string();
 		assert!(ws_err.contains("AUTH_METHOD_NOT_ENABLED"), "{ws_err}");
 

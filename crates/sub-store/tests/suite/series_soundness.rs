@@ -10,7 +10,7 @@ use std::{
 	time::Instant,
 };
 
-use reifydb::Frame;
+use reifydb::ResultSet;
 use reifydb_model::interface::catalog::column_block::ColumnBlock;
 use reifydb_store_column::store::ColumnStore;
 use reifydb_sub_store::subsystem::StorageConfig;
@@ -67,8 +67,8 @@ fn await_sealed(db: &TestDb, want: u64) {
 	.unwrap_or_else(|| panic!("test::s never sealed {want} rows, blocks hold {}", sealed_rows(db)));
 }
 
-fn rows(frames: &[Frame]) -> Rows {
-	frames.iter().flat_map(|frame| frame.to_rows()).map(|row| row.into_iter().collect()).collect()
+fn rows(result_sets: &[ResultSet]) -> Rows {
+	result_sets.iter().flat_map(|result_set| result_set.to_rows()).map(|row| row.into_iter().collect()).collect()
 }
 
 struct Lcg(u64);
@@ -125,8 +125,9 @@ impl Twins {
 	fn same(&self, rql: &str, step: &str) -> Rows {
 		// The live twin must hold no block, otherwise both sides read sealed rows and agree on the same bug.
 		assert!(blocks(&self.live).is_empty(), "the live twin sealed rows");
-		let sealed = self.sealed.try_query(rql).map(|frames| rows(&frames)).map_err(|e| e.code.clone());
-		let live = self.live.try_query(rql).map(|frames| rows(&frames)).map_err(|e| e.code.clone());
+		let sealed =
+			self.sealed.try_query(rql).map(|result_sets| rows(&result_sets)).map_err(|e| e.code.clone());
+		let live = self.live.try_query(rql).map(|result_sets| rows(&result_sets)).map_err(|e| e.code.clone());
 		assert_eq!(sealed, live, "{step}: {rql}: sealing changed the answer");
 		sealed.unwrap_or_default()
 	}
@@ -566,8 +567,8 @@ fn rows_written_while_their_bucket_seals_are_read_exactly_once_by_every_scan() {
 	let scans = AtomicU64::new(0);
 	let started = Instant::now();
 	let limit = Duration::from_seconds(5).unwrap().to_std();
-	let ids_of = |frames: &[Frame]| -> Vec<u64> {
-		rows(frames)
+	let ids_of = |result_sets: &[ResultSet]| -> Vec<u64> {
+		rows(result_sets)
 			.iter()
 			.map(|row| match row.iter().find(|(name, _)| name == "id").expect("id").1 {
 				Value::Uint64(id) => id,

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{error::Diagnostic, params::Params, value::Value};
 
@@ -20,11 +20,11 @@ fn with_key(value: Value) -> Params {
 	Params::from(map)
 }
 
-fn query(t: &TestEngine, rql: &str, value: Value) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn query(t: &TestEngine, rql: &str, value: Value) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().query_as(TestEngine::identity(), rql, with_key(value));
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 

@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::{frame::decode::decode_frames, json::from::frames_from_envelope};
+use reifydb_codec::{json::from::result_sets_from_envelope, result_set::decode::decode_result_sets};
 use reifydb_value::{error::ValueError, fragment::sources::WithSources};
 use serde::Deserialize;
 use serde_json::{Value, from_str};
 
 use crate::{
-	ChangePayload, ErrResponse, FrameChange, Response, ResponseMeta, ResponsePayload, WireChangePayload,
-	WireDurableSubscriptionRecordsPayload, WireEphemeralSubscribeItem, changes::frames_to_changes,
+	ChangePayload, ErrResponse, Response, ResponseMeta, ResponsePayload, ResultSetChange, WireChangePayload,
+	WireDurableSubscriptionRecordsPayload, WireEphemeralSubscribeItem, changes::result_sets_to_changes,
 	durable_subscription::DurableRecords, ephemeral_subscription::EphemeralSubscribeItem,
 	ephemeral_subscription_options_to_wire, error::ClientError, ws::client::ClientResponse,
 };
@@ -80,8 +80,8 @@ pub(crate) fn parse_rbcf_change_envelope(data: &[u8]) -> Option<Vec<ChangePayloa
 }
 
 pub(crate) fn query_response_from_rbcf(id: String, rbcf: &[u8], meta: Option<ResponseMeta>) -> ClientResponse {
-	match decode_frames(rbcf) {
-		Ok(frames) => ClientResponse::Frames(frames, meta),
+	match decode_result_sets(rbcf) {
+		Ok(result_sets) => ClientResponse::ResultSets(result_sets, meta),
 		Err(e) => {
 			let error: ValueError =
 				ClientError::Decode(format!("failed to decode RBCF payload: {}", e)).into();
@@ -97,16 +97,16 @@ pub(crate) fn query_response_from_rbcf(id: String, rbcf: &[u8], meta: Option<Res
 	}
 }
 
-pub(crate) fn changes_from_rbcf(rbcf: &[u8]) -> (Vec<FrameChange>, Option<String>) {
-	match decode_frames(rbcf) {
-		Ok(frames) => (frames_to_changes(frames), None),
+pub(crate) fn changes_from_rbcf(rbcf: &[u8]) -> (Vec<ResultSetChange>, Option<String>) {
+	match decode_result_sets(rbcf) {
+		Ok(result_sets) => (result_sets_to_changes(result_sets), None),
 		Err(e) => (Vec::new(), Some(e.to_string())),
 	}
 }
 
-fn changes_from_envelope(body: Value) -> (Vec<FrameChange>, Option<String>) {
-	match frames_from_envelope(body) {
-		Ok(frames) => (frames_to_changes(frames), None),
+fn changes_from_envelope(body: Value) -> (Vec<ResultSetChange>, Option<String>) {
+	match result_sets_from_envelope(body) {
+		Ok(result_sets) => (result_sets_to_changes(result_sets), None),
 		Err(e) => (Vec::new(), Some(e.to_string())),
 	}
 }
@@ -128,11 +128,11 @@ pub(crate) fn change_entries_from_json(wire: WireChangePayload) -> Vec<ChangePay
 }
 
 pub(crate) fn durable_records_from_json(wire: WireDurableSubscriptionRecordsPayload) -> DurableRecords {
-	let decoded = frames_from_envelope(wire.body.clone()).map_err(|e| e.to_string());
+	let decoded = result_sets_from_envelope(wire.body.clone()).map_err(|e| e.to_string());
 	DurableRecords::decoded(wire.consumer_id, wire.content_type, wire.body, decoded)
 }
 
 pub(crate) fn durable_records_from_rbcf(consumer_id: String, rbcf: &[u8]) -> DurableRecords {
-	let decoded = decode_frames(rbcf).map_err(|e| e.to_string());
+	let decoded = decode_result_sets(rbcf).map_err(|e| e.to_string());
 	DurableRecords::decoded(consumer_id, CONTENT_TYPE_RBCF.to_string(), Value::Null, decoded)
 }

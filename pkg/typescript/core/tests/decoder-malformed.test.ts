@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 import { describe, expect, it } from 'vitest';
 import { columnsToRows, decode } from '../src/decoder';
-import { envelopesToFrames, Type } from '../src/value';
+import { envelopesToResults, Type } from '../src/value';
 import { NONE_VALUE } from '../src/constant';
 
 const NON_OPTION_TYPES: Type[] = [
@@ -14,7 +14,7 @@ const NON_OPTION_TYPES: Type[] = [
 ];
 
 function decodeEnvelopes(envelopes: any) {
-    return envelopesToFrames(envelopes).map(frame => columnsToRows(frame.columns));
+    return envelopesToResults(envelopes).map(result => columnsToRows(result.columns));
 }
 
 describe('decode rejects malformed cells', () => {
@@ -57,10 +57,10 @@ describe('columnsToRows rejects ragged columns', () => {
     });
 });
 
-describe('envelopesToFrames rejects malformed envelopes', () => {
+describe('envelopesToResults rejects malformed envelopes', () => {
     it('rejects an envelope list that is not an array', () => {
-        // a malformed envelope list must not read as zero frames
-        expect(() => envelopesToFrames({ rows: [] })).toThrow();
+        // a malformed envelope list must not read as zero result sets
+        expect(() => envelopesToResults({ rows: [] })).toThrow();
     });
 
     it('rejects an envelope with rows but no types', () => {

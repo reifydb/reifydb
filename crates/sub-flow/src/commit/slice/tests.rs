@@ -593,9 +593,9 @@ fn deferred_view_materializes_through_slice_step() {
 	}
 
 	assert!(committed_any, "expected at least one slice to commit view rows");
-	let frames = te.query("FROM app::v");
+	let result_sets = te.query("FROM app::v");
 	assert_eq!(
-		frames.first().map(|f| f.row_count()).unwrap_or(0),
+		result_sets.first().map(|f| f.row_count()).unwrap_or(0),
 		3,
 		"deferred view should materialize all three source rows"
 	);
@@ -1309,8 +1309,8 @@ impl LookupSteps {
 	}
 
 	fn right_value(&self) -> Option<i32> {
-		let frames = self.te.query("FROM app::j");
-		let row = frames[0].rows().next().expect("the left row is published");
+		let result_sets = self.te.query("FROM app::j");
+		let row = result_sets[0].rows().next().expect("the left row is published");
 		row.get::<i32>("v").expect("the v column reads")
 	}
 }

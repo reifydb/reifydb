@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::Frame,
+	result_set::{ResultSet, rows::Rows},
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_sub_server::response::{resolve_change_json, resolve_response_json};
@@ -32,7 +32,7 @@ fn hex_of(digest: &Digest) -> JsonValue {
 	JsonValue::String(format!("0x{}", encode(&digest.encode())))
 }
 
-fn digest_frame(rows: Vec<Option<Digest>>) -> Frame {
+fn digest_result_set(rows: Vec<Option<Digest>>) -> ResultSet {
 	let digest_type = ValueType::digest(ScalarType::Float64, ACCURACY);
 	let optional = rows.iter().any(Option::is_none);
 	let layout = RowLayout::overlay([(
@@ -57,9 +57,9 @@ fn digest_frame(rows: Vec<Option<Digest>>) -> Frame {
 			Row::new(Default::default(), vec![value].into())
 		})
 		.collect();
-	Frame {
+	ResultSet {
 		layout: Arc::new(layout),
-		rows,
+		rows: Rows::new(rows),
 		op: None,
 	}
 }
@@ -71,8 +71,9 @@ fn a_json_response_writes_a_digest_cell_as_the_hex_of_its_bytes() {
 	let second = float_digest(&[7.0]);
 	let expected = [hex_of(&first), JsonValue::Null, hex_of(&second)];
 
-	let body =
-		resolve_response_json(vec![digest_frame(vec![Some(first), None, Some(second)])], false).unwrap().body;
+	let body = resolve_response_json(vec![digest_result_set(vec![Some(first), None, Some(second)])], false)
+		.unwrap()
+		.body;
 	let parsed: JsonValue = from_str(&body).unwrap();
 
 	let cells: Vec<JsonValue> = parsed[0]["rows"].as_array().unwrap().iter().map(|row| row["d"].clone()).collect();
@@ -86,7 +87,7 @@ fn a_json_change_writes_a_digest_cell_as_the_hex_of_its_bytes() {
 	let digest = float_digest(&[3.0, 30.0]);
 	let expected = hex_of(&digest);
 
-	let body = resolve_change_json(vec![digest_frame(vec![Some(digest)])]).unwrap().body;
+	let body = resolve_change_json(vec![digest_result_set(vec![Some(digest)])]).unwrap().body;
 	let parsed: JsonValue = from_str(&body).unwrap();
 
 	assert_eq!(parsed[0]["rows"][0]["d"], expected);

@@ -21,7 +21,7 @@ fn a_cast_to_an_option_type_keeps_none_and_types_the_column_option() {
 		if let Some(err) = result.error {
 			panic!("{rql}: the cast must succeed, got {:?}", err.diagnostic());
 		}
-		let (_, value_type, values) = typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+		let (_, value_type, values) = typed_columns(&result.result_sets[0].layout, &result.result_sets[0].rows)
 			.into_iter()
 			.find(|(column, _, _)| column == "value")
 			.unwrap_or_else(|| panic!("{rql}: no value column"));
@@ -64,7 +64,7 @@ fn a_well_formed_cast_still_works() {
 	// The guards above must not reject the shape the language actually supports.
 	let t = TestEngine::new();
 
-	let frames = t.query("MAP { value: cast(1, int64) }");
+	let result_sets = t.query("MAP { value: cast(1, int64) }");
 
-	assert_eq!(TestEngine::row_count(&frames), 1);
+	assert_eq!(TestEngine::row_count(&result_sets), 1);
 }

@@ -6,19 +6,19 @@
 #![allow(clippy::tabs_in_doc_comments)]
 
 use reifydb::{
-	Database, Frame, IdentityId, ValueError, allocator, server,
+	Database, IdentityId, ResultSet, ValueError, allocator, server,
 	transaction::transaction::command::CommandTransaction, value::params::Params,
 };
 
 allocator::set_global_allocator!();
 
-fn show(label: &str, rql: &str, outcome: Result<Vec<Frame>, ValueError>) {
+fn show(label: &str, rql: &str, outcome: Result<Vec<ResultSet>, ValueError>) {
 	println!("\n--- {label} ---");
 	println!("> {rql}");
 	match outcome {
-		Ok(frames) => {
-			for frame in &frames {
-				println!("{frame}");
+		Ok(result_sets) => {
+			for result_set in &result_sets {
+				println!("{result_set}");
 			}
 		}
 		Err(e) => println!("ERROR: {e}"),
@@ -41,7 +41,7 @@ fn in_txn(txn: &mut CommandTransaction, label: &str, rql: &str) {
 	let result = txn.rql(rql, Params::None);
 	let outcome = match result.error {
 		Some(e) => Err(e),
-		None => Ok(result.frames),
+		None => Ok(result.result_sets),
 	};
 	show(label, rql, outcome);
 }

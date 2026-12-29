@@ -12,12 +12,12 @@ use reifydb_value::{
 use serde_json::{Error, Value as JsonValue, to_string};
 
 use crate::{
-	frame::{Frame, column_type},
 	json::{
 		none_marker,
-		types::{ResponseColumn, ResponseFrame},
+		types::{ResponseColumn, ResponseResultSet},
 		wire_type::WireColumnType,
 	},
+	result_set::{ResultSet, column_type},
 };
 
 pub fn value_to_json(value: &Value, declared: &TypeSpec) -> JsonValue {
@@ -62,15 +62,15 @@ pub fn value_to_json(value: &Value, declared: &TypeSpec) -> JsonValue {
 	}
 }
 
-pub fn convert_frames(frames: &[Frame]) -> Result<Vec<ResponseFrame>, Error> {
+pub fn convert_result_sets(result_sets: &[ResultSet]) -> Result<Vec<ResponseResultSet>, Error> {
 	let mut result = Vec::new();
 
-	for frame in frames {
+	for result_set in result_sets {
 		let mut columns = Vec::new();
 
-		for column in frame.layout.columns() {
+		for column in result_set.layout.columns() {
 			let column_type = column_type(&column.field_type);
-			let column_data: Vec<JsonValue> = frame
+			let column_data: Vec<JsonValue> = result_set
 				.rows
 				.iter()
 				.map(|row| value_to_json(&row.value(column.slot), &column_type))
@@ -85,8 +85,8 @@ pub fn convert_frames(frames: &[Frame]) -> Result<Vec<ResponseFrame>, Error> {
 			});
 		}
 
-		result.push(ResponseFrame {
-			op: frame.op.map(ChangeOp::as_u8),
+		result.push(ResponseResultSet {
+			op: result_set.op.map(ChangeOp::as_u8),
 			columns,
 		});
 	}
@@ -94,7 +94,7 @@ pub fn convert_frames(frames: &[Frame]) -> Result<Vec<ResponseFrame>, Error> {
 	Ok(result)
 }
 
-pub fn frames_to_json(frames: &[Frame]) -> Result<String, Error> {
-	let response_frames = convert_frames(frames)?;
-	to_string(&response_frames)
+pub fn result_sets_to_json(result_sets: &[ResultSet]) -> Result<String, Error> {
+	let response_result_sets = convert_result_sets(result_sets)?;
+	to_string(&response_result_sets)
 }

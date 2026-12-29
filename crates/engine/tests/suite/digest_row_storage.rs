@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::execution::ExecutionResult;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
@@ -34,32 +34,32 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn run(result: ExecutionResult) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn run(result: ExecutionResult) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	match result.error {
 		Some(e) => Err(e.0),
-		None => Ok(result.frames),
+		None => Ok(result.result_sets),
 	}
 }
 
-fn admin(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn admin(t: &TestEngine, rql: &str) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	run(t.inner().admin_as(TestEngine::identity(), rql, Params::None))
 }
 
-fn command(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn command(t: &TestEngine, rql: &str) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	run(t.inner().command_as(TestEngine::identity(), rql, Params::None))
 }
 
-fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_values(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("no column {name}"));
 	values
 }
 
-fn column_type(frames: &[Frame], name: &str) -> TypeSpec {
-	let (_, value_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_type(result_sets: &[ResultSet], name: &str) -> TypeSpec {
+	let (_, value_type, _) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("no column {name}"));

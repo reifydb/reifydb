@@ -2,13 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 // RBCF: ReifyDB Binary Columnar Format.
-// Wire layout mirrors crates/codec/src/frame/format.rs exactly.
+// Wire layout mirrors crates/codec/src/result_set/format.rs exactly.
 
 export const RBCF_MAGIC = 0x46434252; // "RBCF" little-endian
 export const RBCF_VERSION = 1;
 
 export const MESSAGE_HEADER_SIZE = 16;
-export const FRAME_HEADER_SIZE = 12;
+export const RESULT_SET_HEADER_SIZE = 12;
 export const COLUMN_DESCRIPTOR_SIZE = 28;
 
 export const COL_FLAG_HAS_NONES = 1 << 0;

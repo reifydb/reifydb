@@ -62,7 +62,7 @@ fn a_read_error_on_the_pool_becomes_the_async_query_error() {
 	let session = AsyncSession::trusted(engine, IdentityId::root());
 	let result = block_on_within(session.query(SCAN, Params::None), Duration::from_secs(30));
 	assert_eq!(result.error.expect("the pool read error must surface").0.code, POOL_READ_FAILED);
-	assert!(result.frames.is_empty(), "a failed scan must not return partial rows");
+	assert!(result.result_sets.is_empty(), "a failed scan must not return partial rows");
 }
 
 #[cfg(all(not(reifydb_single_threaded), not(reifydb_dst)))]

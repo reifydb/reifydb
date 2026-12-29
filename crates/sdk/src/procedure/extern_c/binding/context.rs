@@ -4,7 +4,7 @@
 use core::ffi::c_void;
 
 use reifydb_codec::{
-	frame::{Frame, decode::decode_frames},
+	result_set::{ResultSet, decode::decode_result_sets},
 	value::encode_params,
 };
 use reifydb_value::params::Params;
@@ -29,7 +29,7 @@ impl ExternCProcedureContext {
 		}
 	}
 
-	pub fn query(&self, query: &str, params: Params) -> Result<Vec<Frame>, SdkError> {
+	pub fn query(&self, query: &str, params: Params) -> Result<Vec<ResultSet>, SdkError> {
 		raw_procedure_query(self, query, params)
 	}
 }
@@ -38,7 +38,7 @@ pub(crate) fn raw_procedure_query(
 	ctx: &ExternCProcedureContext,
 	query: &str,
 	params: Params,
-) -> Result<Vec<Frame>, SdkError> {
+) -> Result<Vec<ResultSet>, SdkError> {
 	let params_bytes = encode_params(&params)
 		.map_err(|e| SdkError::Serialization(format!("failed to serialize params: {}", e)))?;
 
@@ -58,14 +58,14 @@ pub(crate) fn raw_procedure_query(
 			params_bytes.len(),
 			&mut output,
 		);
-		let decoded = (result == EXTERN_C_OK).then(|| decode_frames(output.as_slice()));
+		let decoded = (result == EXTERN_C_OK).then(|| decode_result_sets(output.as_slice()));
 		(callbacks.memory.free)(output.ptr.cast_mut(), output.len);
 		(result, decoded)
 	};
 
 	match decoded {
-		Some(frames) => {
-			frames.map_err(|e| SdkError::Serialization(format!("failed to deserialize result: {}", e)))
+		Some(result_sets) => {
+			result_sets.map_err(|e| SdkError::Serialization(format!("failed to deserialize result: {}", e)))
 		}
 		None => Err(SdkError::Other(format!("host_rql failed with code {}", result))),
 	}

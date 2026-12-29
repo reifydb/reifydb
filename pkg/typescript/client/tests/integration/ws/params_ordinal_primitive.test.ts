@@ -12,7 +12,7 @@ import {
 } from "./test-helper";
 
 describe.each([
-    {format: "frames"},
+    {format: "results"},
     {format: "rbcf"},
 ] as const)('Ordinal Parameters (primitive) [$format]', ({format}) => {
     let wsClient: WsClient;
@@ -48,245 +48,245 @@ describe.each([
     describe('admin', () => {
 
         it('Bool', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [true],
                 [Shape.object({result: Shape.bool()})]
             );
 
-            expectSingleResult(frames, true, 'boolean');
+            expectSingleResult(results, true, 'boolean');
         }, 1000);
 
         it('Int8', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [42],
                 [Shape.object({result: Shape.int8()})]
             );
 
-            expectSingleResult(frames, 42, 'number');
+            expectSingleResult(results, 42, 'number');
         }, 1000);
 
         it('Int16', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [1234],
                 [Shape.object({result: Shape.int16()})]
             );
 
-            expectSingleResult(frames, 1234, 'number');
+            expectSingleResult(results, 1234, 'number');
         }, 1000);
 
         it('Int32', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [12345678],
                 [Shape.object({result: Shape.int32()})]
             );
 
-            expectSingleResult(frames, 12345678, 'number');
+            expectSingleResult(results, 12345678, 'number');
         }, 1000);
 
         it('Int64', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [BigInt("9223372036854775807")],
                 [Shape.object({result: Shape.int64()})]
             );
 
-            expectSingleResult(frames, BigInt("9223372036854775807"), 'bigint');
+            expectSingleResult(results, BigInt("9223372036854775807"), 'bigint');
         }, 1000);
 
         it('Int128', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [BigInt("170141183460469231731687303715884105727")],
                 [Shape.object({result: Shape.int128()})]
             );
 
-            expectSingleResult(frames, BigInt("170141183460469231731687303715884105727"), 'bigint');
+            expectSingleResult(results, BigInt("170141183460469231731687303715884105727"), 'bigint');
         }, 1000);
 
         it('Uint8', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [255],
                 [Shape.object({result: Shape.uint8()})]
             );
 
-            expectSingleResult(frames, 255, 'number');
+            expectSingleResult(results, 255, 'number');
         }, 1000);
 
         it('Uint16', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [65535],
                 [Shape.object({result: Shape.uint16()})]
             );
 
-            expectSingleResult(frames, 65535, 'number');
+            expectSingleResult(results, 65535, 'number');
         }, 1000);
 
         it('Uint32', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [4294967295],
                 [Shape.object({result: Shape.uint32()})]
             );
 
-            expectSingleResult(frames, BigInt(4294967295), 'bigint');
+            expectSingleResult(results, BigInt(4294967295), 'bigint');
         }, 1000);
 
         it('Uint64', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [BigInt("18446744073709551615")],
                 [Shape.object({result: Shape.uint64()})]
             );
 
-            expectSingleResult(frames, BigInt("18446744073709551615"), 'bigint');
+            expectSingleResult(results, BigInt("18446744073709551615"), 'bigint');
         }, 1000);
 
         it('Uint128', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [BigInt("340282366920938463463374607431768211455")],
                 [Shape.object({result: Shape.uint128()})]
             );
 
-            expectSingleResult(frames, BigInt("340282366920938463463374607431768211455"), 'bigint');
+            expectSingleResult(results, BigInt("340282366920938463463374607431768211455"), 'bigint');
         }, 1000);
 
         it('Float32', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [3.14],
                 [Shape.object({result: Shape.float32()})]
             );
 
-            expectSingleResult(frames, 3.14, 'number');
+            expectSingleResult(results, 3.14, 'number');
         }, 1000);
 
         it('Float64', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [3.141592653589793],
                 [Shape.object({result: Shape.float64()})]
             );
 
-            expect(frames).toHaveLength(1);
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[0][0].result).toBeCloseTo(3.141592653589793, 14);
-            expect(typeof frames[0][0].result).toBe('number');
+            expect(results).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[0][0].result).toBeCloseTo(3.141592653589793, 14);
+            expect(typeof results[0][0].result).toBe('number');
         }, 1000);
 
         it('Decimal', async () => {
             const decimal = "123.456789";
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [decimal],
                 [Shape.object({result: Shape.decimal()})]
             );
 
-            expectSingleResult(frames, decimal, 'string');
+            expectSingleResult(results, decimal, 'string');
         }, 1000);
 
         it('Utf8', async () => {
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 ["Hello, World!"],
                 [Shape.object({result: Shape.utf8()})]
             );
 
-            expectSingleResult(frames, "Hello, World!", 'string');
+            expectSingleResult(results, "Hello, World!", 'string');
         }, 1000);
 
         it('Blob', async () => {
             const data = new Uint8Array([1, 2, 3, 4, 5]);
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [data],
                 [Shape.object({result: Shape.blob()})]
             );
 
-            expectSingleBlobResult(frames, data);
+            expectSingleBlobResult(results, data);
         }, 1000);
 
         it('Date', async () => {
             const date = new Date('2024-03-15');
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [date],
                 [Shape.object({result: Shape.date()})]
             );
 
-            expectSingleDateResult(frames, date);
+            expectSingleDateResult(results, date);
         }, 1000);
 
         it('Time', async () => {
             const time = new Date('1970-01-01T14:30:00.123Z');
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [time],
                 [Shape.object({result: Shape.time()})]
             );
 
-            expectSingleDateResult(frames, time);
+            expectSingleDateResult(results, time);
         }, 1000);
 
         it('DateTime', async () => {
             const datetime = new Date('2024-03-15T14:30:00.123Z');
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [datetime],
                 [Shape.object({result: Shape.datetime()})]
             );
 
-            expectSingleDateResult(frames, datetime);
+            expectSingleDateResult(results, datetime);
         }, 1000);
 
         it('Duration', async () => {
             const duration = "P1DT2H30M";
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [duration],
                 [Shape.object({result: Shape.duration()})]
             );
 
-            expectSingleResult(frames, duration, 'string');
+            expectSingleResult(results, duration, 'string');
         }, 1000);
 
         it('Uuid4', async () => {
             const uuid = "550e8400-e29b-41d4-a716-446655440000";
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [uuid],
                 [Shape.object({result: Shape.uuid4()})]
             );
 
-            expectSingleResult(frames, uuid, 'string');
+            expectSingleResult(results, uuid, 'string');
         }, 1000);
 
         it('Uuid7', async () => {
             const uuid = "018fad5d-f37a-7c94-a716-446655440000";
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [uuid],
                 [Shape.object({result: Shape.uuid7()})]
             );
 
-            expectSingleResult(frames, uuid, 'string');
+            expectSingleResult(results, uuid, 'string');
         }, 1000);
 
         it('IdentityId', async () => {
             const identityId = "018fad5d-f37a-7c94-a716-446655440001";
-            const frames = await wsClient.admin(
+            const results = await wsClient.admin(
                 'MAP {result: $1}',
                 [identityId],
                 [Shape.object({result: Shape.identityid()})]
             );
 
-            expectSingleResult(frames, identityId, 'string');
+            expectSingleResult(results, identityId, 'string');
         }, 1000);
 
     });
@@ -294,245 +294,245 @@ describe.each([
     describe('command', () => {
 
         it('Bool', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [true],
                 [Shape.object({result: Shape.bool()})]
             );
 
-            expectSingleResult(frames, true, 'boolean');
+            expectSingleResult(results, true, 'boolean');
         }, 1000);
 
         it('Int8', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [42],
                 [Shape.object({result: Shape.int8()})]
             );
 
-            expectSingleResult(frames, 42, 'number');
+            expectSingleResult(results, 42, 'number');
         }, 1000);
 
         it('Int16', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [1234],
                 [Shape.object({result: Shape.int16()})]
             );
 
-            expectSingleResult(frames, 1234, 'number');
+            expectSingleResult(results, 1234, 'number');
         }, 1000);
 
         it('Int32', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [12345678],
                 [Shape.object({result: Shape.int32()})]
             );
 
-            expectSingleResult(frames, 12345678, 'number');
+            expectSingleResult(results, 12345678, 'number');
         }, 1000);
 
         it('Int64', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [BigInt("9223372036854775807")],
                 [Shape.object({result: Shape.int64()})]
             );
 
-            expectSingleResult(frames, BigInt("9223372036854775807"), 'bigint');
+            expectSingleResult(results, BigInt("9223372036854775807"), 'bigint');
         }, 1000);
 
         it('Int128', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [BigInt("170141183460469231731687303715884105727")],
                 [Shape.object({result: Shape.int128()})]
             );
 
-            expectSingleResult(frames, BigInt("170141183460469231731687303715884105727"), 'bigint');
+            expectSingleResult(results, BigInt("170141183460469231731687303715884105727"), 'bigint');
         }, 1000);
 
         it('Uint8', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [255],
                 [Shape.object({result: Shape.uint8()})]
             );
 
-            expectSingleResult(frames, 255, 'number');
+            expectSingleResult(results, 255, 'number');
         }, 1000);
 
         it('Uint16', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [65535],
                 [Shape.object({result: Shape.uint16()})]
             );
 
-            expectSingleResult(frames, 65535, 'number');
+            expectSingleResult(results, 65535, 'number');
         }, 1000);
 
         it('Uint32', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [4294967295],
                 [Shape.object({result: Shape.uint32()})]
             );
 
-            expectSingleResult(frames, BigInt(4294967295), 'bigint');
+            expectSingleResult(results, BigInt(4294967295), 'bigint');
         }, 1000);
 
         it('Uint64', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [BigInt("18446744073709551615")],
                 [Shape.object({result: Shape.uint64()})]
             );
 
-            expectSingleResult(frames, BigInt("18446744073709551615"), 'bigint');
+            expectSingleResult(results, BigInt("18446744073709551615"), 'bigint');
         }, 1000);
 
         it('Uint128', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [BigInt("340282366920938463463374607431768211455")],
                 [Shape.object({result: Shape.uint128()})]
             );
 
-            expectSingleResult(frames, BigInt("340282366920938463463374607431768211455"), 'bigint');
+            expectSingleResult(results, BigInt("340282366920938463463374607431768211455"), 'bigint');
         }, 1000);
 
         it('Float32', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [3.14],
                 [Shape.object({result: Shape.float32()})]
             );
 
-            expectSingleResult(frames, 3.14, 'number');
+            expectSingleResult(results, 3.14, 'number');
         }, 1000);
 
         it('Float64', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [3.141592653589793],
                 [Shape.object({result: Shape.float64()})]
             );
 
-            expect(frames).toHaveLength(1);
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[0][0].result).toBeCloseTo(3.141592653589793, 14);
-            expect(typeof frames[0][0].result).toBe('number');
+            expect(results).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[0][0].result).toBeCloseTo(3.141592653589793, 14);
+            expect(typeof results[0][0].result).toBe('number');
         }, 1000);
 
         it('Decimal', async () => {
             const decimal = "123.456789";
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [decimal],
                 [Shape.object({result: Shape.decimal()})]
             );
 
-            expectSingleResult(frames, decimal, 'string');
+            expectSingleResult(results, decimal, 'string');
         }, 1000);
 
         it('Utf8', async () => {
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 ["Hello, World!"],
                 [Shape.object({result: Shape.utf8()})]
             );
 
-            expectSingleResult(frames, "Hello, World!", 'string');
+            expectSingleResult(results, "Hello, World!", 'string');
         }, 1000);
 
         it('Blob', async () => {
             const data = new Uint8Array([1, 2, 3, 4, 5]);
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [data],
                 [Shape.object({result: Shape.blob()})]
             );
 
-            expectSingleBlobResult(frames, data);
+            expectSingleBlobResult(results, data);
         }, 1000);
 
         it('Date', async () => {
             const date = new Date('2024-03-15');
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [date],
                 [Shape.object({result: Shape.date()})]
             );
 
-            expectSingleDateResult(frames, date);
+            expectSingleDateResult(results, date);
         }, 1000);
 
         it('Time', async () => {
             const time = new Date('1970-01-01T14:30:00.123Z');
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [time],
                 [Shape.object({result: Shape.time()})]
             );
 
-            expectSingleDateResult(frames, time);
+            expectSingleDateResult(results, time);
         }, 1000);
 
         it('DateTime', async () => {
             const datetime = new Date('2024-03-15T14:30:00.123Z');
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [datetime],
                 [Shape.object({result: Shape.datetime()})]
             );
 
-            expectSingleDateResult(frames, datetime);
+            expectSingleDateResult(results, datetime);
         }, 1000);
 
         it('Duration', async () => {
             const duration = "P1DT2H30M";
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [duration],
                 [Shape.object({result: Shape.duration()})]
             );
 
-            expectSingleResult(frames, duration, 'string');
+            expectSingleResult(results, duration, 'string');
         }, 1000);
 
         it('Uuid4', async () => {
             const uuid = "550e8400-e29b-41d4-a716-446655440000";
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [uuid],
                 [Shape.object({result: Shape.uuid4()})]
             );
 
-            expectSingleResult(frames, uuid, 'string');
+            expectSingleResult(results, uuid, 'string');
         }, 1000);
 
         it('Uuid7', async () => {
             const uuid = "018fad5d-f37a-7c94-a716-446655440000";
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [uuid],
                 [Shape.object({result: Shape.uuid7()})]
             );
 
-            expectSingleResult(frames, uuid, 'string');
+            expectSingleResult(results, uuid, 'string');
         }, 1000);
 
         it('IdentityId', async () => {
             const identityId = "018fad5d-f37a-7c94-a716-446655440001";
-            const frames = await wsClient.command(
+            const results = await wsClient.command(
                 'MAP {result: $1}',
                 [identityId],
                 [Shape.object({result: Shape.identityid()})]
             );
 
-            expectSingleResult(frames, identityId, 'string');
+            expectSingleResult(results, identityId, 'string');
         }, 1000);
 
     });
@@ -540,245 +540,245 @@ describe.each([
     describe('query', () => {
 
         it('Bool', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [true],
                 [Shape.object({result: Shape.bool()})]
             );
 
-            expectSingleResult(frames, true, 'boolean');
+            expectSingleResult(results, true, 'boolean');
         }, 1000);
 
         it('Int8', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [42],
                 [Shape.object({result: Shape.int8()})]
             );
 
-            expectSingleResult(frames, 42, 'number');
+            expectSingleResult(results, 42, 'number');
         }, 1000);
 
         it('Int16', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [1234],
                 [Shape.object({result: Shape.int16()})]
             );
 
-            expectSingleResult(frames, 1234, 'number');
+            expectSingleResult(results, 1234, 'number');
         }, 1000);
 
         it('Int32', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [12345678],
                 [Shape.object({result: Shape.int32()})]
             );
 
-            expectSingleResult(frames, 12345678, 'number');
+            expectSingleResult(results, 12345678, 'number');
         }, 1000);
 
         it('Int64', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [BigInt("9223372036854775807")],
                 [Shape.object({result: Shape.int64()})]
             );
 
-            expectSingleResult(frames, BigInt("9223372036854775807"), 'bigint');
+            expectSingleResult(results, BigInt("9223372036854775807"), 'bigint');
         }, 1000);
 
         it('Int128', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [BigInt("170141183460469231731687303715884105727")],
                 [Shape.object({result: Shape.int128()})]
             );
 
-            expectSingleResult(frames, BigInt("170141183460469231731687303715884105727"), 'bigint');
+            expectSingleResult(results, BigInt("170141183460469231731687303715884105727"), 'bigint');
         }, 1000);
 
         it('Uint8', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [255],
                 [Shape.object({result: Shape.uint8()})]
             );
 
-            expectSingleResult(frames, 255, 'number');
+            expectSingleResult(results, 255, 'number');
         }, 1000);
 
         it('Uint16', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [65535],
                 [Shape.object({result: Shape.uint16()})]
             );
 
-            expectSingleResult(frames, 65535, 'number');
+            expectSingleResult(results, 65535, 'number');
         }, 1000);
 
         it('Uint32', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [4294967295],
                 [Shape.object({result: Shape.uint32()})]
             );
 
-            expectSingleResult(frames, BigInt(4294967295), 'bigint');
+            expectSingleResult(results, BigInt(4294967295), 'bigint');
         }, 1000);
 
         it('Uint64', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [BigInt("18446744073709551615")],
                 [Shape.object({result: Shape.uint64()})]
             );
 
-            expectSingleResult(frames, BigInt("18446744073709551615"), 'bigint');
+            expectSingleResult(results, BigInt("18446744073709551615"), 'bigint');
         }, 1000);
 
         it('Uint128', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [BigInt("340282366920938463463374607431768211455")],
                 [Shape.object({result: Shape.uint128()})]
             );
 
-            expectSingleResult(frames, BigInt("340282366920938463463374607431768211455"), 'bigint');
+            expectSingleResult(results, BigInt("340282366920938463463374607431768211455"), 'bigint');
         }, 1000);
 
         it('Float32', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [3.14],
                 [Shape.object({result: Shape.float32()})]
             );
 
-            expectSingleResult(frames, 3.14, 'number');
+            expectSingleResult(results, 3.14, 'number');
         }, 1000);
 
         it('Float64', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [3.141592653589793],
                 [Shape.object({result: Shape.float64()})]
             );
 
-            expect(frames).toHaveLength(1);
-            expect(frames[0]).toHaveLength(1);
-            expect(frames[0][0].result).toBeCloseTo(3.141592653589793, 14);
-            expect(typeof frames[0][0].result).toBe('number');
+            expect(results).toHaveLength(1);
+            expect(results[0]).toHaveLength(1);
+            expect(results[0][0].result).toBeCloseTo(3.141592653589793, 14);
+            expect(typeof results[0][0].result).toBe('number');
         }, 1000);
 
         it('Decimal', async () => {
             const decimal = "123.456789";
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [decimal],
                 [Shape.object({result: Shape.decimal()})]
             );
 
-            expectSingleResult(frames, decimal, 'string');
+            expectSingleResult(results, decimal, 'string');
         }, 1000);
 
         it('Utf8', async () => {
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 ["Hello, World!"],
                 [Shape.object({result: Shape.utf8()})]
             );
 
-            expectSingleResult(frames, "Hello, World!", 'string');
+            expectSingleResult(results, "Hello, World!", 'string');
         }, 1000);
 
         it('Blob', async () => {
             const data = new Uint8Array([1, 2, 3, 4, 5]);
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [data],
                 [Shape.object({result: Shape.blob()})]
             );
 
-            expectSingleBlobResult(frames, data);
+            expectSingleBlobResult(results, data);
         }, 1000);
 
         it('Date', async () => {
             const date = new Date('2024-03-15');
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [date],
                 [Shape.object({result: Shape.date()})]
             );
 
-            expectSingleDateResult(frames, date);
+            expectSingleDateResult(results, date);
         }, 1000);
 
         it('Time', async () => {
             const time = new Date('1970-01-01T14:30:00.123Z');
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [time],
                 [Shape.object({result: Shape.time()})]
             );
 
-            expectSingleDateResult(frames, time);
+            expectSingleDateResult(results, time);
         }, 1000);
 
         it('DateTime', async () => {
             const datetime = new Date('2024-03-15T14:30:00.123Z');
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [datetime],
                 [Shape.object({result: Shape.datetime()})]
             );
 
-            expectSingleDateResult(frames, datetime);
+            expectSingleDateResult(results, datetime);
         }, 1000);
 
         it('Duration', async () => {
             const duration = "P1DT2H30M";
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [duration],
                 [Shape.object({result: Shape.duration()})]
             );
 
-            expectSingleResult(frames, duration, 'string');
+            expectSingleResult(results, duration, 'string');
         }, 1000);
 
         it('Uuid4', async () => {
             const uuid = "550e8400-e29b-41d4-a716-446655440000";
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [uuid],
                 [Shape.object({result: Shape.uuid4()})]
             );
 
-            expectSingleResult(frames, uuid, 'string');
+            expectSingleResult(results, uuid, 'string');
         }, 1000);
 
         it('Uuid7', async () => {
             const uuid = "018fad5d-f37a-7c94-a716-446655440000";
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [uuid],
                 [Shape.object({result: Shape.uuid7()})]
             );
 
-            expectSingleResult(frames, uuid, 'string');
+            expectSingleResult(results, uuid, 'string');
         }, 1000);
 
         it('IdentityId', async () => {
             const identityId = "018fad5d-f37a-7c94-a716-446655440001";
-            const frames = await wsClient.query(
+            const results = await wsClient.query(
                 'MAP {result: $1}',
                 [identityId],
                 [Shape.object({result: Shape.identityid()})]
             );
 
-            expectSingleResult(frames, identityId, 'string');
+            expectSingleResult(results, identityId, 'string');
         }, 1000);
 
     });

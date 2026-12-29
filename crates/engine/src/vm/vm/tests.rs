@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::interface::catalog::policy::SessionOp;
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_compiler::compiler::CompilationResult;
@@ -26,9 +26,9 @@ use crate::vm::{
 	volcano::query::tests::pending::{pause_every, pauses},
 };
 
-fn column(frames: &[Frame], name: &str) -> Value {
-	let frame = frames.last().expect("script must emit a frame");
-	let (_, _, values) = typed_columns(&frame.layout, &frame.rows)
+fn column(result_sets: &[ResultSet], name: &str) -> Value {
+	let result_set = result_sets.last().expect("script must emit a result set");
+	let (_, _, values) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("column {name} missing"));
@@ -60,7 +60,7 @@ fn run_paused(
 	vm: &mut Vm,
 	rql: &str,
 	mut on_pause: impl FnMut(&mut Vm, &mut Transaction<'_>),
-) -> Result<Vec<Frame>, ValueError> {
+) -> Result<Vec<ResultSet>, ValueError> {
 	let mut result = Vec::new();
 	let CompilationResult::Ready(units) = services.compiler.compile(tx, rql, inject_from_policies)? else {
 		panic!("script must compile at once");
@@ -100,8 +100,8 @@ fn new_vm(services: &Arc<Services>) -> Vm {
 
 fn row_count(services: &Arc<Services>, tx: &mut Transaction<'_>, rql: &str) -> usize {
 	let mut vm = new_vm(services);
-	let frames = run_paused(services, tx, &mut vm, rql, |_, _| {}).expect("count query must run");
-	frames.last().map(|frame| frame.rows.len()).unwrap_or(0)
+	let result_sets = run_paused(services, tx, &mut vm, rql, |_, _| {}).expect("count query must run");
+	result_sets.last().map(|result_set| result_set.rows.len()).unwrap_or(0)
 }
 
 #[test]
@@ -111,8 +111,8 @@ fn a_caught_migration_failure_writes_no_applied_event() {
 	t.admin("CREATE NAMESPACE m");
 	t.admin("CREATE TABLE m::strict { n: int32 }");
 	t.admin("CREATE MIGRATION '001_bad' { INSERT m::strict [{ n: \"not a number\" }] }");
-	let frames = t.admin("ASSERT ERROR { MIGRATE }; ROLLBACK MIGRATION");
-	assert_eq!(column(&frames, "migrations_rolled_back"), Value::Uint32(0));
+	let result_sets = t.admin("ASSERT ERROR { MIGRATE }; ROLLBACK MIGRATION");
+	assert_eq!(column(&result_sets, "migrations_rolled_back"), Value::Uint32(0));
 	let err = t.admin_err("MIGRATE");
 	// The failed body must leave the migration pending, otherwise MIGRATE would apply nothing and succeed.
 	assert!(err.contains("failed to cast to Int32"), "got: {err}");
@@ -128,11 +128,11 @@ fn a_migration_writes_its_event_only_after_its_whole_body_ran() {
 	t.admin(
 		"CREATE MIGRATION '001_two_units' { INSERT m::rows [{ n: 1 }]; INSERT m::rows [{ n: 2 }] } ROLLBACK { DELETE m::rows FILTER { n > 0 } }",
 	);
-	let frames = t.admin("MIGRATE");
-	assert_eq!(column(&frames, "migrations_applied"), Value::Uint32(1));
+	let result_sets = t.admin("MIGRATE");
+	assert_eq!(column(&result_sets, "migrations_applied"), Value::Uint32(1));
 	assert_eq!(TestEngine::row_count(&t.query("FROM m::rows")), 2);
-	let frames = t.admin("ROLLBACK MIGRATION");
-	assert_eq!(column(&frames, "migrations_rolled_back"), Value::Uint32(1));
+	let result_sets = t.admin("ROLLBACK MIGRATION");
+	assert_eq!(column(&result_sets, "migrations_rolled_back"), Value::Uint32(1));
 	assert_eq!(TestEngine::row_count(&t.query("FROM m::rows")), 0);
 }
 
@@ -148,8 +148,8 @@ fn an_assert_error_block_that_succeeds_still_fails_the_statement() {
 fn an_outer_assert_error_catches_an_inner_assert_that_got_no_error() {
 	// The inner failure is raised after its frame is gone, so only the outer frame may catch it.
 	let t = TestEngine::new();
-	let frames = t.command("ASSERT ERROR { ASSERT ERROR { MAP { a: 1 } } }; MAP { after: 3 }");
-	assert_eq!(column(&frames, "after"), Value::Int8(3));
+	let result_sets = t.command("ASSERT ERROR { ASSERT ERROR { MAP { a: 1 } } }; MAP { after: 3 }");
+	assert_eq!(column(&result_sets, "after"), Value::Int8(3));
 }
 
 #[test]
@@ -313,7 +313,7 @@ fn a_pause_inside_assert_error_still_lets_the_later_error_be_caught() {
 	let scope_depth = vm.symbols.scope_depth();
 	let _pause = pause_every(1);
 	let mut in_assert = 0;
-	let frames = run_paused(
+	let result_sets = run_paused(
 		&services,
 		&mut tx,
 		&mut vm,
@@ -329,7 +329,7 @@ fn a_pause_inside_assert_error_still_lets_the_later_error_be_caught() {
 	.expect("the body error must be caught by the assert block");
 	assert!(in_assert >= 2, "only {in_assert} pauses inside the assert body");
 	assert!(pauses() >= in_assert);
-	assert_eq!(column(&frames, "after"), Value::Int8(3));
+	assert_eq!(column(&result_sets, "after"), Value::Int8(3));
 	assert_eq!(vm.symbols.scope_depth(), scope_depth);
 	assert!(vm.frames.is_empty());
 }
@@ -370,20 +370,20 @@ fn a_pause_inside_a_dispatch_handler_restores_depth_and_caller_context_after_res
 	assert_eq!(row_count(&services, &mut tx, "FROM ns::audit"), 1);
 }
 
-fn texts(frames: &[Frame], name: &str) -> Vec<String> {
-	let frame = frames.last().expect("query must emit a frame");
-	let (_, _, values) = typed_columns(&frame.layout, &frame.rows)
+fn texts(result_sets: &[ResultSet], name: &str) -> Vec<String> {
+	let result_set = result_sets.last().expect("query must emit a result set");
+	let (_, _, values) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("column {name} missing"));
 	values.iter().map(|value| value.to_string()).collect()
 }
 
-fn count_pauses(services: &Arc<Services>, tx: &mut Transaction<'_>, rql: &str) -> (Vec<Frame>, usize) {
+fn count_pauses(services: &Arc<Services>, tx: &mut Transaction<'_>, rql: &str) -> (Vec<ResultSet>, usize) {
 	let mut count = 0;
-	let frames = run_paused(services, tx, &mut new_vm(services), rql, |_, _| count += 1)
+	let result_sets = run_paused(services, tx, &mut new_vm(services), rql, |_, _| count += 1)
 		.expect("paused run must finish");
-	(frames, count)
+	(result_sets, count)
 }
 
 fn setup_rows(services: &Arc<Services>, tx: &mut Transaction<'_>) {

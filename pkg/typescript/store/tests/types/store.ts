@@ -70,12 +70,12 @@ function specKindsStayOnTheirOwnMethods() {
 }
 
 function returnTypesComeFromTheSpec() {
-    // A result type that drifts from the spec lets a caller read a frame or field that never arrives.
+    // A result type that drifts from the spec lets a caller read a result set or field that never arrives.
     const one = store.query(byId, {id});
     const oneIsRows: Equal<typeof one, Promise<Monitor[]>> = true;
 
     const both = store.query(pair, null);
-    const bothIsOneArrayPerFrame: Equal<typeof both, Promise<[Monitor[], MonitorRegion[]]>> = true;
+    const bothIsOneArrayPerResult: Equal<typeof both, Promise<[Monitor[], MonitorRegion[]]>> = true;
 
     const entry = store.getEntry(byId, {id});
     const entryIsTypedByData: Equal<typeof entry, Entry<Monitor[]>> = true;
@@ -83,15 +83,15 @@ function returnTypesComeFromTheSpec() {
     const entryDataIsRows: Equal<typeof entry.data, Monitor[]> = true;
 
     const tuple = store.getEntry(pair, null);
-    const tupleRowsIsOneMapPerFrame: Equal<typeof tuple.rows, [ReadonlyMap<number, Monitor>, ReadonlyMap<number, MonitorRegion>]> = true;
-    const tupleDataIsOneArrayPerFrame: Equal<typeof tuple.data, [Monitor[], MonitorRegion[]]> = true;
+    const tupleRowsIsOneMapPerResult: Equal<typeof tuple.rows, [ReadonlyMap<number, Monitor>, ReadonlyMap<number, MonitorRegion>]> = true;
+    const tupleDataIsOneArrayPerResult: Equal<typeof tuple.data, [Monitor[], MonitorRegion[]]> = true;
 
     const created = store.command(create, {id});
-    const commandIsOneArrayPerFrame: Equal<typeof created, Promise<[Monitor[]]>> = true;
+    const commandIsOneArrayPerResult: Equal<typeof created, Promise<[Monitor[]]>> = true;
 
     const inserted = store.command(rql.write([])`insert uptime::monitors [{ id: 1 }]`, null);
     const noShapesIsEmpty: Equal<typeof inserted, Promise<[]>> = true;
 
     const admined = store.admin(create, {id});
-    const adminIsOneArrayPerFrame: Equal<typeof admined, Promise<[Monitor[]]>> = true;
+    const adminIsOneArrayPerResult: Equal<typeof admined, Promise<[Monitor[]]>> = true;
 }

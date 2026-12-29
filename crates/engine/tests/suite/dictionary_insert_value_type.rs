@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	error::Diagnostic,
@@ -15,20 +15,20 @@ use reifydb_value::{
 	},
 };
 
-fn command(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn command(t: &TestEngine, rql: &str) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().command_as(TestEngine::identity(), rql, Params::None);
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_values(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
-		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].layout));
+		.unwrap_or_else(|| panic!("column {name} missing from {:?}", result_sets[0].layout));
 	values
 }
 
@@ -90,9 +90,9 @@ fn the_insert_result_reports_the_value_in_the_dictionary_value_type() {
 	t.admin("CREATE NAMESPACE s");
 	t.admin("CREATE DICTIONARY s::d FOR float64 AS uint32");
 
-	let frames = command(&t, "INSERT s::d [{ value: 1.5 }]").expect("a float64 dictionary must accept 1.5");
+	let result_sets = command(&t, "INSERT s::d [{ value: 1.5 }]").expect("a float64 dictionary must accept 1.5");
 
-	assert_eq!(column_values(&frames, "value"), vec![Value::float64(1.5)]);
+	assert_eq!(column_values(&result_sets, "value"), vec![Value::float64(1.5)]);
 	assert_eq!(column_values(&t.query("FROM s::d"), "value"), vec![Value::float64(1.5)]);
 }
 
@@ -139,9 +139,9 @@ fn every_dictionary_value_type_reports_and_stores_the_inserted_value_in_that_typ
 		t.admin(&format!("CREATE DICTIONARY s::d FOR {ty} AS uint32"));
 		let rql = format!("INSERT s::d [{{ value: {literal} }}]");
 
-		let frames = command(&t, &rql).unwrap_or_else(|e| panic!("{rql}: {e:?}"));
+		let result_sets = command(&t, &rql).unwrap_or_else(|e| panic!("{rql}: {e:?}"));
 
-		let reported = column_values(&frames, "value");
+		let reported = column_values(&result_sets, "value");
 		let typed: Vec<(ValueType, String)> = reported.iter().map(|v| (v.get_type(), v.to_string())).collect();
 		assert_eq!(typed, vec![(value_type, text.to_string())], "{rql}");
 		assert_eq!(column_values(&t.query("FROM s::d"), "value"), reported, "{rql}");

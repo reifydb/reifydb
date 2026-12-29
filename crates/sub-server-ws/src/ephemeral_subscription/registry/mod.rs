@@ -2,18 +2,18 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::{
-	frame::{Frame, encode::encode_frames, options::EncodeOptions},
-	json::to::convert_frames,
+	json::to::convert_result_sets,
+	result_set::{ResultSet, encode::encode_result_sets, options::EncodeOptions},
 	wire::WireFormat as ClientWireFormat,
 };
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_sub_core::{
 	envelope::encode_rbcf_change_envelope,
-	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, frames_of},
+	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, result_sets_of},
 };
 use reifydb_sub_server::{
 	format::WireFormat,
-	response::{CONTENT_TYPE_FRAMES, CONTENT_TYPE_JSON, resolve_change_json},
+	response::{CONTENT_TYPE_JSON, CONTENT_TYPE_RESULT_SETS, resolve_change_json},
 };
 use reifydb_subscription::delivery::DeliveryResult;
 use reifydb_transaction::staged::StagedCommit;
@@ -76,7 +76,7 @@ impl WireSink for WsWireSink {
 	fn client_wire_format(format: Self::Format) -> ClientWireFormat {
 		match format {
 			WireFormat::Rbcf => ClientWireFormat::Rbcf,
-			WireFormat::Json | WireFormat::Frames => ClientWireFormat::Rbcf,
+			WireFormat::Json | WireFormat::Results => ClientWireFormat::Rbcf,
 		}
 	}
 
@@ -129,7 +129,7 @@ pub fn encode_entries(
 		WireFormat::Rbcf => {
 			let mut encoded = Vec::with_capacity(entries.len());
 			for (sub_id, commits) in entries {
-				match encode_frames(&frames_of(sub_id, commits), &EncodeOptions::fast()) {
+				match encode_result_sets(&result_sets_of(sub_id, commits), &EncodeOptions::fast()) {
 					Ok(rbcf) => encoded.push((sub_id.to_string(), rbcf)),
 					Err(e) => {
 						warn!("Failed to RBCF-encode change for {}, closing it: {}", sub_id, e);
@@ -141,10 +141,10 @@ pub fn encode_entries(
 				envelope: encode_rbcf_change_envelope(&encoded),
 			})
 		}
-		WireFormat::Frames | WireFormat::Json => {
+		WireFormat::Results | WireFormat::Json => {
 			let mut encoded = Vec::with_capacity(entries.len());
 			for (sub_id, commits) in entries {
-				match encode_json_entry(format, sub_id, frames_of(sub_id, commits)) {
+				match encode_json_entry(format, sub_id, result_sets_of(sub_id, commits)) {
 					Ok(entry) => encoded.push(entry),
 					Err(e) => {
 						warn!("Failed to encode change for {}, closing it: {}", sub_id, e);
@@ -163,21 +163,21 @@ pub fn encode_entries(
 fn encode_json_entry(
 	format: WireFormat,
 	sub_id: EphemeralSubscriptionId,
-	frames: Vec<Frame>,
+	result_sets: Vec<ResultSet>,
 ) -> Result<ChangeEntry, String> {
 	Ok(match format {
 		WireFormat::Json => {
-			let resolved = resolve_change_json(frames)?;
+			let resolved = resolve_change_json(result_sets)?;
 			ChangeEntry {
 				ephemeral_subscription_id: sub_id.to_string(),
 				content_type: CONTENT_TYPE_JSON.to_string(),
 				body: from_str(&resolved.body).unwrap_or(JsonValue::String(resolved.body)),
 			}
 		}
-		WireFormat::Frames | WireFormat::Rbcf => ChangeEntry {
+		WireFormat::Results | WireFormat::Rbcf => ChangeEntry {
 			ephemeral_subscription_id: sub_id.to_string(),
-			content_type: CONTENT_TYPE_FRAMES.to_string(),
-			body: json!({ "frames": convert_frames(&frames).map_err(|e| e.to_string())? }),
+			content_type: CONTENT_TYPE_RESULT_SETS.to_string(),
+			body: json!({ "results": convert_result_sets(&result_sets).map_err(|e| e.to_string())? }),
 		},
 	})
 }

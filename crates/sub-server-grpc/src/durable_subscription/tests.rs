@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::decode::decode_frames;
+use reifydb_codec::result_set::decode::decode_result_sets;
 use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	rng::Rng,
@@ -90,8 +90,8 @@ fn records_delivered_before_the_start_follow_the_consuming_event() {
 		match next_event(&mut rx) {
 			Event::DurableSubscriptionRecords(event) => {
 				assert_eq!(event.consumer_id, "d-1");
-				let frames = decode_frames(&event.rbcf).expect("records must be RBCF");
-				let rows = frames[0].to_rows();
+				let result_sets = decode_result_sets(&event.rbcf).expect("records must be RBCF");
+				let rows = result_sets[0].to_rows();
 				assert_eq!(rows[0], [("token".to_string(), Value::Utf8(token.to_string()))]);
 			}
 			other => panic!("expected records, got {other:?}"),

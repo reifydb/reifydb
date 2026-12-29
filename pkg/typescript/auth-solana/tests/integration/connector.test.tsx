@@ -104,12 +104,12 @@ describe("useSolanaWalletConnector — end-to-end with mock wallet adapter", () 
     // authenticated query, not just shape-matched at handshake time.
     const authed = await wsTransport.connect(WS_URL, result!.session!.token);
     try {
-      const frames = await authed.query(
+      const results = await authed.query(
         "MAP {v: 42}",
         {},
         [Shape.object({ v: Shape.float64() })],
       );
-      expect(frames[0][0].v).toBe(42);
+      expect(results[0][0].v).toBe(42);
     } finally {
       wsTransport.release(authed);
     }

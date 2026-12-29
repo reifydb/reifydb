@@ -21,9 +21,9 @@ fn db_with(ddl: &[&str]) -> TestDb {
 
 fn plan_kinds(db: &TestDb, rql: &str) -> Vec<String> {
 	let mut kinds = Vec::new();
-	for frame in &db.query(&format!("CALL rql::explain('{rql}')")) {
-		for r in 0..frame.row_count() {
-			kinds.push(frame.get::<String>("kind", r).expect("kind").expect("kind defined"));
+	for result_set in &db.query(&format!("CALL rql::explain('{rql}')")) {
+		for r in 0..result_set.row_count() {
+			kinds.push(result_set.get::<String>("kind", r).expect("kind").expect("kind defined"));
 		}
 	}
 	kinds
@@ -31,10 +31,10 @@ fn plan_kinds(db: &TestDb, rql: &str) -> Vec<String> {
 
 fn rows_of(db: &TestDb, object: &str) -> Vec<(u64, i32)> {
 	let mut out = Vec::new();
-	for frame in &db.query(&format!("from {object} map {{ #rownum, n }}")) {
-		for r in 0..frame.row_count() {
-			let rownum = frame.get::<u64>("rownum", r).expect("rownum").expect("rownum defined");
-			let n = frame.get::<i32>("n", r).expect("n").expect("n defined");
+	for result_set in &db.query(&format!("from {object} map {{ #rownum, n }}")) {
+		for r in 0..result_set.row_count() {
+			let rownum = result_set.get::<u64>("rownum", r).expect("rownum").expect("rownum defined");
+			let n = result_set.get::<i32>("n", r).expect("n").expect("n defined");
 			out.push((rownum, n));
 		}
 	}
@@ -44,9 +44,9 @@ fn rows_of(db: &TestDb, object: &str) -> Vec<(u64, i32)> {
 
 fn n_at_rownum(db: &TestDb, object: &str, rownum: u64) -> Vec<i32> {
 	let mut out = Vec::new();
-	for frame in &db.query(&format!("from {object} filter #rownum == {rownum}")) {
-		for r in 0..frame.row_count() {
-			out.push(frame.get::<i32>("n", r).expect("n").expect("n defined"));
+	for result_set in &db.query(&format!("from {object} filter #rownum == {rownum}")) {
+		for r in 0..result_set.row_count() {
+			out.push(result_set.get::<i32>("n", r).expect("n").expect("n defined"));
 		}
 	}
 	out
@@ -163,9 +163,9 @@ fn a_series_backed_view_answers_a_rownum_list_lookup() {
 	]);
 
 	let mut got = Vec::new();
-	for frame in &db.query("from test::v filter #rownum in [1, 3]") {
-		for r in 0..frame.row_count() {
-			got.push(frame.get::<i32>("n", r).expect("n").expect("n defined"));
+	for result_set in &db.query("from test::v filter #rownum in [1, 3]") {
+		for r in 0..result_set.row_count() {
+			got.push(result_set.get::<i32>("n", r).expect("n").expect("n defined"));
 		}
 	}
 	got.sort();

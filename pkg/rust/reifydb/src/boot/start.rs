@@ -104,8 +104,8 @@ pub(crate) fn apply_migrations(engine: &StandardEngine, migrations: &[MigrationS
 	if let Some(e) = result.error {
 		return Err(e);
 	}
-	if let Some(frame) = result.frames.first()
-		&& let Ok(Some(count)) = frame.get::<u32>("migrations_applied", 0)
+	if let Some(result_set) = result.result_sets.first()
+		&& let Ok(Some(count)) = result_set.get::<u32>("migrations_applied", 0)
 	{
 		info!("Applied {} pending migrations", count);
 	}

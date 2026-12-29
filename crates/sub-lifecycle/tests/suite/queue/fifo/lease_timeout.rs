@@ -9,7 +9,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::Frame,
+	result_set::ResultSet,
 	row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow},
 };
 use reifydb_core::interface::store::{SingleVersionGet, SingleVersionRange};
@@ -110,10 +110,10 @@ fn attempts(t: &TestEngine, queue: QueueId) -> Vec<(QueueAttemptKey, QueueAttemp
 	out
 }
 
-fn token_of(frames: &[Frame]) -> String {
-	let frame = frames.first().expect("claim must return a frame");
-	assert_eq!(frame.row_count(), 1, "expected exactly one claimed item");
-	match row_values(&frame.layout, &frame.rows, "token")[0].clone() {
+fn token_of(result_sets: &[ResultSet]) -> String {
+	let result_set = result_sets.first().expect("claim must return a result set");
+	assert_eq!(result_set.row_count(), 1, "expected exactly one claimed item");
+	match row_values(&result_set.layout, &result_set.rows, "token")[0].clone() {
 		Value::Utf8(t) => t,
 		other => panic!("token must be Utf8, got {other:?}"),
 	}

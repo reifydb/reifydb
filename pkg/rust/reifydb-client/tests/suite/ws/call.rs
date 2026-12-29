@@ -39,7 +39,7 @@ where
 	};
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		client.admin(&format!("CREATE NAMESPACE {ns}"), None).await.unwrap();
@@ -49,7 +49,7 @@ where
 		client.admin(&format!("CREATE PROCEDURE {ns}::echo {{ n: int32 }} AS {{ MAP {{ out: $n }} }}"), None)
 			.await
 			.unwrap();
-		// Default binding format is frames (text path); the rbcf binding drives the binary path.
+		// Default binding format is results (text path); the rbcf binding drives the binary path.
 		client.admin(
 			&format!(
 				"CREATE WS BINDING {ns}::greet_ws FOR {ns}::greet WITH {{ name: \"{}\" }}",
@@ -89,11 +89,11 @@ fn named_n(n: i32) -> Params {
 }
 
 #[test]
-fn call_zero_param_binding_returns_procedure_frame() {
+fn call_zero_param_binding_returns_procedure_result_set() {
 	run(|client, fx, _url| async move {
-		let frames = client.call(&fx.greet, None).await.unwrap();
-		assert_eq!(frames.len(), 1);
-		assert!(frames[0].to_string().contains("42"));
+		let result_sets = client.call(&fx.greet, None).await.unwrap();
+		assert_eq!(result_sets.len(), 1);
+		assert!(result_sets[0].to_string().contains("42"));
 		client.close().await.unwrap();
 	});
 }
@@ -103,33 +103,33 @@ fn call_passes_named_params_through() {
 	run(|client, fx, _url| async move {
 		// 12345 appears only if the param reached the procedure body; a dropped
 		// param would surface an INVALID_PARAMS error instead of this value.
-		let frames = client.call(&fx.echo, Some(named_n(12345))).await.unwrap();
-		assert!(frames[0].to_string().contains("12345"));
+		let result_sets = client.call(&fx.echo, Some(named_n(12345))).await.unwrap();
+		assert!(result_sets[0].to_string().contains("12345"));
 		client.close().await.unwrap();
 	});
 }
 
 #[test]
-fn rbcf_client_and_frames_binding_interop() {
-	// An rbcf client calling a frames-format binding must still decode. The Rust client handles
+fn rbcf_client_and_results_binding_interop() {
+	// An rbcf client calling a results-format binding must still decode. The Rust client handles
 	// both encodings transparently, so this asserts interop, not which encoding was chosen.
 	run(|_client, fx, url| async move {
 		let mut rbcf_client = WsClient::connect(&url, WireFormat::Rbcf).await.unwrap();
 		rbcf_client.authenticate("mysecrettoken").await.unwrap();
-		let frames = rbcf_client.call(&fx.greet, None).await.unwrap();
-		assert_eq!(frames.len(), 1);
-		assert!(frames[0].to_string().contains("42"));
+		let result_sets = rbcf_client.call(&fx.greet, None).await.unwrap();
+		assert_eq!(result_sets.len(), 1);
+		assert!(result_sets[0].to_string().contains("42"));
 		rbcf_client.close().await.unwrap();
 	});
 }
 
 #[test]
-fn frames_client_and_rbcf_binding_interop() {
-	// The reverse direction: a frames client calling an rbcf-format binding still decodes.
+fn results_client_and_rbcf_binding_interop() {
+	// The reverse direction: a results client calling an rbcf-format binding still decodes.
 	run(|client, fx, _url| async move {
-		let frames = client.call(&fx.greet_rbcf, None).await.unwrap();
-		assert_eq!(frames.len(), 1);
-		assert!(frames[0].to_string().contains("42"));
+		let result_sets = client.call(&fx.greet_rbcf, None).await.unwrap();
+		assert_eq!(result_sets.len(), 1);
+		assert!(result_sets[0].to_string().contains("42"));
 		client.close().await.unwrap();
 	});
 }
@@ -141,7 +141,7 @@ fn call_with_meta_populates_meta() {
 		let meta = result.meta.expect("meta should be populated");
 		assert!(!meta.fingerprint.is_empty());
 		assert!(!meta.duration.is_empty());
-		assert_eq!(result.frames.len(), 1);
+		assert_eq!(result.result_sets.len(), 1);
 		client.close().await.unwrap();
 	});
 }

@@ -17,7 +17,7 @@ fn outcome(t: &TestEngine, rql: &str) -> String {
 		),
 		Ok(result) => match result.error {
 			Some(err) => format!("error {}", err.diagnostic().code),
-			None => format!("ok {}", result.frames.iter().map(|f| f.to_string()).collect::<String>()),
+			None => format!("ok {}", result.result_sets.iter().map(|f| f.to_string()).collect::<String>()),
 		},
 	}
 }

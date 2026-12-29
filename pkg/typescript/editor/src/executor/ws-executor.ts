@@ -55,11 +55,11 @@ export class WsExecutor implements Executor {
 
     const startTime = performance.now();
     try {
-      const frames = await this.client[this.transactionType](query, null, []);
+      const results = await this.client[this.transactionType](query, null, []);
       const executionTime = Math.round(performance.now() - startTime);
-      const results = frames[0] ?? [];
+      const rows = results[0] ?? [];
 
-      const data = results.map((row: unknown) => {
+      const data = rows.map((row: unknown) => {
         if (row && typeof row === 'object') {
           const plainRow: Record<string, unknown> = {};
           for (const [key, value] of Object.entries(row as Record<string, unknown>)) {

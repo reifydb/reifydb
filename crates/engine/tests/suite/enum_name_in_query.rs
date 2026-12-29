@@ -3,7 +3,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{error::Diagnostic, params::Params};
 
@@ -20,31 +20,31 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn query(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn query(t: &TestEngine, rql: &str) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().query_as(TestEngine::identity(), rql, Params::None);
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn command(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn command(t: &TestEngine, rql: &str) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().command_as(TestEngine::identity(), rql, Params::None);
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn error_text(result: Result<Vec<Frame>, Box<Diagnostic>>) -> String {
+fn error_text(result: Result<Vec<ResultSet>, Box<Diagnostic>>) -> String {
 	match result {
 		Err(diagnostic) => format!("{} at {:?}", diagnostic.code, diagnostic.fragment.text()),
-		Ok(frames) => format!("no error, got {frames:?}"),
+		Ok(result_sets) => format!("no error, got {result_sets:?}"),
 	}
 }
 
-fn ids(frames: &[Frame]) -> Vec<String> {
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn ids(result_sets: &[ResultSet]) -> Vec<String> {
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "id")
 		.expect("column id");
@@ -105,7 +105,7 @@ fn a_name_after_an_extend_keeps_the_rows_of_that_variant_or_is_an_error_at_the_v
 	let t = engine();
 
 	match query(&t, "FROM s::e | extend { y: 1 } | filter { status == 'active' }") {
-		Ok(frames) => assert_eq!(ids(&frames), ["1"]),
+		Ok(result_sets) => assert_eq!(ids(&result_sets), ["1"]),
 		Err(err) => {
 			assert!(err.fragment.text().contains("Active"), "the error must point at the variant: {err:?}")
 		}
@@ -126,7 +126,7 @@ fn a_name_in_a_map_or_extend_gives_the_result_a_filter_gives() {
 		"nope == 'active'",
 	] {
 		let filter = match query(&t, &format!("FROM s::e FILTER {{ {condition} }}")) {
-			Ok(frames) => format!("{:?}", ids(&frames)),
+			Ok(result_sets) => format!("{:?}", ids(&result_sets)),
 			Err(diagnostic) => error_text(Err(diagnostic)),
 		};
 		for rql in [
@@ -135,7 +135,7 @@ fn a_name_in_a_map_or_extend_gives_the_result_a_filter_gives() {
 		] {
 			let got = match catch_unwind(AssertUnwindSafe(|| query(&t, &rql))) {
 				Err(_) => "panicked".to_string(),
-				Ok(Ok(frames)) => format!("{:?}", true_ids(&frames)),
+				Ok(Ok(result_sets)) => format!("{:?}", true_ids(&result_sets)),
 				Ok(Err(diagnostic)) => error_text(Err(diagnostic)),
 			};
 			assert_eq!(got, filter, "{rql}");
@@ -161,7 +161,7 @@ fn a_name_inside_parentheses_keeps_the_rows_of_that_variant() {
 		match catch_unwind(AssertUnwindSafe(|| query(&t, &rql))) {
 			Err(_) => panic!("{rql}: panicked"),
 			Ok(result) => assert_eq!(
-				result.map(|frames| ids(&frames)).map_err(|d| error_text(Err(d))),
+				result.map(|result_sets| ids(&result_sets)).map_err(|d| error_text(Err(d))),
 				Ok(expected.iter().map(|id| id.to_string()).collect()),
 				"{rql}"
 			),
@@ -196,7 +196,7 @@ fn a_name_in_a_patch_or_update_assignment_selects_by_the_stored_tag() {
 	let patched = catch_unwind(AssertUnwindSafe(|| query(&t, &format!("FROM s::e PATCH {{ {assignment} }}"))))
 		.map_err(|_| "panicked");
 	assert_eq!(
-		patched.map(|result| result.map(|frames| ids(&frames))),
+		patched.map(|result| result.map(|result_sets| ids(&result_sets))),
 		Ok(Ok(vec!["10".to_string(), "20".to_string()]))
 	);
 
@@ -208,8 +208,8 @@ fn a_name_in_a_patch_or_update_assignment_selects_by_the_stored_tag() {
 	assert_eq!(ids(&t.query("FROM s::e")), ["10", "20"]);
 }
 
-fn true_ids(frames: &[Frame]) -> Vec<String> {
-	let columns = typed_columns(&frames[0].layout, &frames[0].rows);
+fn true_ids(result_sets: &[ResultSet]) -> Vec<String> {
+	let columns = typed_columns(&result_sets[0].layout, &result_sets[0].rows);
 	let (_, _, x) = columns.iter().find(|(column, _, _)| column == "x").expect("column x");
 	let (_, _, id) = columns.iter().find(|(column, _, _)| column == "id").expect("column id");
 	let mut ids: Vec<String> =
@@ -228,7 +228,7 @@ fn a_filter_after_a_map_that_keeps_the_enum_tag_still_selects_the_rows_of_that_v
 		"FROM s::e | map { id, status_tag: status_tag } | filter { status == 'active' }",
 		"FROM s::e | map { id, status_tag } | filter { status == 'active' }",
 	] {
-		let got = query(&t, rql).map(|frames| ids(&frames)).map_err(|d| error_text(Err(d)));
+		let got = query(&t, rql).map(|result_sets| ids(&result_sets)).map_err(|d| error_text(Err(d)));
 		assert_eq!(got, Ok(vec!["1".to_string()]), "{rql}");
 	}
 }

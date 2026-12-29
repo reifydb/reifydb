@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
-import type { Params, Frame, Column, Diagnostic, ErrorResponse, ShapeNode, DurationValue, WireType, SourcedDiagnostic } from "@reifydb/core";
+import type { Params, ResultSet, Column, Diagnostic, ErrorResponse, ShapeNode, DurationValue, WireType, SourcedDiagnostic } from "@reifydb/core";
 import { ReifyError } from "@reifydb/core";
 import { encodeParams } from "./encoder";
 
-export type { Params, Frame, Column, ErrorResponse } from "@reifydb/core";
+export type { Params, ResultSet, Column, ErrorResponse } from "@reifydb/core";
 export { ReifyError } from "@reifydb/core";
 
 export interface AdminRequest {
@@ -104,7 +104,7 @@ export interface EphemeralSubscriptionSubscribeRequest {
             params?: Params;
             options?: EphemeralSubscribeOptions;
         }[];
-        format?: "json" | "frames" | "rbcf";
+        format?: "json" | "results" | "rbcf";
     };
 }
 

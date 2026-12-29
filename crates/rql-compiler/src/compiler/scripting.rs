@@ -39,7 +39,7 @@ impl InstructionCompiler {
 					self.compile_bound_plan(inner)?;
 				}
 			}
-			physical::scripting::LetValue::EmptyFrame => {
+			physical::scripting::LetValue::EmptyResultSet => {
 				self.emit(Instruction::PushNone);
 			}
 		}

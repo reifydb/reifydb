@@ -110,7 +110,7 @@ pub(crate) fn first_user(schema: &[NamedType]) -> Result<NamedType, ValueError> 
 pub(crate) fn column_of(typed: &Typed) -> Result<NamedType, ValueError> {
 	match typed {
 		Typed::Column(field) => Ok(field.clone()),
-		Typed::Frame(schema) => first_user(schema),
+		Typed::ResultSet(schema) => first_user(schema),
 		Typed::Closure {
 			..
 		} => Err(TypeError::Runtime {
@@ -138,7 +138,9 @@ pub(crate) fn value_type_of(typed: &Typed) -> Result<ValueType, ValueError> {
 
 pub(crate) fn field_of(typed: &Typed, variable: &str, name: &str) -> Result<NamedType, ValueError> {
 	let found = match typed {
-		Typed::Frame(schema) => schema.iter().find(|field| !is_system(field) && field.name == name).cloned(),
+		Typed::ResultSet(schema) => {
+			schema.iter().find(|field| !is_system(field) && field.name == name).cloned()
+		}
 		Typed::Column(field) if field.name == name => Some(field.clone()),
 		Typed::Column(field) => match &field.field_type.value_type {
 			ValueType::Record(fields) => fields
@@ -160,11 +162,11 @@ pub(crate) fn element_of(typed: &Typed) -> Result<Typed, ValueError> {
 			}
 			_ => Ok(Typed::Column(field.clone())),
 		},
-		Typed::Frame(schema) => {
+		Typed::ResultSet(schema) => {
 			let user: Vec<&NamedType> = schema.iter().filter(|field| !is_system(field)).collect();
 			match user.as_slice() {
 				[field] => Ok(Typed::Column((*field).clone())),
-				_ => Ok(Typed::Frame(schema.clone())),
+				_ => Ok(Typed::ResultSet(schema.clone())),
 			}
 		}
 		Typed::Iterator(element) => Ok(element.as_ref().clone()),

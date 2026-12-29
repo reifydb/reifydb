@@ -3,7 +3,7 @@
 
 use std::fmt::Debug;
 
-use reifydb_codec::{frame::Frame, wire::WireFormat as ClientWireFormat};
+use reifydb_codec::{result_set::ResultSet, wire::WireFormat as ClientWireFormat};
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_subscription::delivery::DeliveryResult;
 use reifydb_transaction::staged::{StagedBatch, StagedCommit};
@@ -23,15 +23,20 @@ pub enum ChangeDelivery {
 	Disconnected,
 }
 
-pub fn frames_of(ephemeral_subscription_id: EphemeralSubscriptionId, commits: Vec<StagedCommit>) -> Vec<Frame> {
-	commits.into_iter().flatten().map(StagedBatch::into_frame).collect::<Result<_, ValueError>>().unwrap_or_else(
-		|error| {
+pub fn result_sets_of(
+	ephemeral_subscription_id: EphemeralSubscriptionId,
+	commits: Vec<StagedCommit>,
+) -> Vec<ResultSet> {
+	commits.into_iter()
+		.flatten()
+		.map(StagedBatch::into_result_set)
+		.collect::<Result<_, ValueError>>()
+		.unwrap_or_else(|error| {
 			panic!(
-				"subscription {} staged rows do not collect into a frame: {error}",
+				"subscription {} staged rows do not collect into a result set: {error}",
 				ephemeral_subscription_id.0
 			)
-		},
-	)
+		})
 }
 
 pub trait WireSink: Clone + Send + Sync + 'static {

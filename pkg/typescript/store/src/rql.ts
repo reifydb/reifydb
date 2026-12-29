@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
-import type {FrameResults, InferShape, ShapeNode} from '@reifydb/core';
+import type {TypedResults, InferShape, ShapeNode} from '@reifydb/core';
 import type {EphemeralSubscriptionConfig} from '@reifydb/client';
 
 declare const paramsType: unique symbol;
@@ -24,9 +24,9 @@ export interface WriteSpec<S extends readonly ShapeNode[], P extends object | nu
 
 export type SpecData<Spec> =
     Spec extends ReadSpec<infer S, any>
-        ? S extends readonly ShapeNode[] ? FrameResults<S> : InferShape<S>[]
+        ? S extends readonly ShapeNode[] ? TypedResults<S> : InferShape<S>[]
         : Spec extends WriteSpec<infer S, any>
-            ? FrameResults<S>
+            ? TypedResults<S>
             : never;
 
 function templateText(strings: TemplateStringsArray): string {

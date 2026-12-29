@@ -9,7 +9,7 @@ use futures_util::{
 	StreamExt,
 	stream::{SplitSink, SplitStream},
 };
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,
@@ -42,7 +42,7 @@ mod wire;
 
 pub(crate) enum ClientResponse {
 	Json(Box<Response>),
-	Frames(Vec<Frame>, Option<ResponseMeta>),
+	ResultSets(Vec<ResultSet>, Option<ResponseMeta>),
 }
 
 type WsWrite = SplitSink<WebSocketStream<MaybeTlsStream<TcpStream>>, Message>;
@@ -292,8 +292,8 @@ impl WsClient {
 		}
 	}
 
-	pub async fn admin(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		Ok(self.admin_with_meta(rql, params).await?.frames)
+	pub async fn admin(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
+		Ok(self.admin_with_meta(rql, params).await?.result_sets)
 	}
 
 	pub async fn admin_with_meta(&self, rql: &str, params: Option<Params>) -> Result<AdminResult, ValueError> {
@@ -308,16 +308,16 @@ impl WsClient {
 		};
 
 		match self.send_request(request).await? {
-			ClientResponse::Frames(frames, meta) => Ok(AdminResult {
-				frames,
+			ClientResponse::ResultSets(result_sets, meta) => Ok(AdminResult {
+				result_sets,
 				meta,
 			}),
 			ClientResponse::Json(resp) => parse_admin_response(*resp),
 		}
 	}
 
-	pub async fn command(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		Ok(self.command_with_meta(rql, params).await?.frames)
+	pub async fn command(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
+		Ok(self.command_with_meta(rql, params).await?.result_sets)
 	}
 
 	pub async fn command_with_meta(&self, rql: &str, params: Option<Params>) -> Result<CommandResult, ValueError> {
@@ -332,16 +332,16 @@ impl WsClient {
 		};
 
 		match self.send_request(request).await? {
-			ClientResponse::Frames(frames, meta) => Ok(CommandResult {
-				frames,
+			ClientResponse::ResultSets(result_sets, meta) => Ok(CommandResult {
+				result_sets,
 				meta,
 			}),
 			ClientResponse::Json(resp) => parse_command_response(*resp),
 		}
 	}
 
-	pub async fn query(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		Ok(self.query_with_meta(rql, params).await?.frames)
+	pub async fn query(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
+		Ok(self.query_with_meta(rql, params).await?.result_sets)
 	}
 
 	pub async fn query_with_meta(&self, rql: &str, params: Option<Params>) -> Result<QueryResult, ValueError> {
@@ -356,16 +356,16 @@ impl WsClient {
 		};
 
 		match self.send_request(request).await? {
-			ClientResponse::Frames(frames, meta) => Ok(QueryResult {
-				frames,
+			ClientResponse::ResultSets(result_sets, meta) => Ok(QueryResult {
+				result_sets,
 				meta,
 			}),
 			ClientResponse::Json(resp) => parse_query_response(*resp),
 		}
 	}
 
-	pub async fn call(&self, name: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
-		Ok(self.call_with_meta(name, params).await?.frames)
+	pub async fn call(&self, name: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
+		Ok(self.call_with_meta(name, params).await?.result_sets)
 	}
 
 	pub async fn call_with_meta(&self, name: &str, params: Option<Params>) -> Result<CommandResult, ValueError> {
@@ -380,15 +380,15 @@ impl WsClient {
 		};
 
 		match self.send_request(request).await? {
-			ClientResponse::Frames(frames, meta) => Ok(CommandResult {
-				frames,
+			ClientResponse::ResultSets(result_sets, meta) => Ok(CommandResult {
+				result_sets,
 				meta,
 			}),
 			ClientResponse::Json(resp) => parse_call_response(*resp),
 		}
 	}
 
-	pub async fn queue_claim(&self, request: QueueClaimRequest) -> Result<Vec<Frame>, ValueError> {
+	pub async fn queue_claim(&self, request: QueueClaimRequest) -> Result<Vec<ResultSet>, ValueError> {
 		let id = generate_request_id();
 		let request = Request {
 			id,
@@ -403,8 +403,8 @@ impl WsClient {
 		};
 
 		match self.send_request(request).await? {
-			ClientResponse::Frames(frames, _) => Ok(frames),
-			ClientResponse::Json(resp) => parse_call_response(*resp).map(|result| result.frames),
+			ClientResponse::ResultSets(result_sets, _) => Ok(result_sets),
+			ClientResponse::Json(resp) => parse_call_response(*resp).map(|result| result.result_sets),
 		}
 	}
 
@@ -424,8 +424,8 @@ impl WsClient {
 	async fn send_request_json(&self, request: Request) -> Result<Response, ValueError> {
 		match self.send_request(request).await? {
 			ClientResponse::Json(resp) => Ok(*resp),
-			ClientResponse::Frames(_, _) => Err(ClientError::UnexpectedResponse(
-				"expected a json response, got binary frames".to_string(),
+			ClientResponse::ResultSets(_, _) => Err(ClientError::UnexpectedResponse(
+				"expected a json response, got binary result sets".to_string(),
 			)
 			.into()),
 		}

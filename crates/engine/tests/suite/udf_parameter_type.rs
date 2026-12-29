@@ -16,7 +16,7 @@ fn a_udf_called_with_a_list_for_a_utf8_parameter_is_an_error_naming_the_paramete
 	);
 
 	let Some(err) = result.error else {
-		panic!("a list is not utf8, so the call must fail, got {:?}", result.frames);
+		panic!("a list is not utf8, so the call must fail, got {:?}", result.result_sets);
 	};
 	let diagnostic = err.diagnostic();
 	assert!(

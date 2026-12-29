@@ -53,11 +53,11 @@ fn test_insert_then_scan_roundtrip() {
 
 	t.command(r#"INSERT test::jobs [{ id: 1, payload: "a" }, { id: 2, payload: "b" }, { id: 3, payload: "c" }]"#);
 
-	let frames = t.query("FROM test::jobs");
-	let names: Vec<&str> = frames[0].layout.user_columns().map(|column| column.name.as_str()).collect();
+	let result_sets = t.query("FROM test::jobs");
+	let names: Vec<&str> = result_sets[0].layout.user_columns().map(|column| column.name.as_str()).collect();
 	assert_eq!(names, vec!["id", "payload"], "the trailing not_before field must not surface");
 
-	let rows: Vec<_> = frames[0].rows().collect();
+	let rows: Vec<_> = result_sets[0].rows().collect();
 	assert_eq!(rows.len(), 3);
 	assert_eq!(rows[0].get::<i32>("id").unwrap().unwrap(), 1);
 	assert_eq!(rows[1].get::<i32>("id").unwrap().unwrap(), 2);
@@ -71,8 +71,8 @@ fn test_insert_result_reports_inserted_and_duplicates() {
 	// The statement result is the only enqueue signal a caller gets without re-querying.
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
-	let frames = t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }]");
-	let row = frames[0].rows().next().unwrap();
+	let result_sets = t.command("INSERT test::jobs [{ id: 1 }, { id: 2 }]");
+	let row = result_sets[0].rows().next().unwrap();
 
 	assert_eq!(row.get::<String>("namespace").unwrap().unwrap(), "test");
 	assert_eq!(row.get::<String>("queue").unwrap().unwrap(), "jobs");
@@ -202,8 +202,8 @@ fn test_insert_rejects_a_value_the_column_constraint_forbids() {
 	let err = t.command_err(r#"INSERT test::jobs [{ id: "not-a-number" }]"#);
 	assert!(!err.is_empty(), "a type violation must fault rather than enqueue a malformed item");
 
-	let frames = t.query("FROM test::jobs");
-	assert_eq!(frames[0].rows().count(), 0, "the rejected statement must not have enqueued anything");
+	let result_sets = t.query("FROM test::jobs");
+	assert_eq!(result_sets[0].rows().count(), 0, "the rejected statement must not have enqueued anything");
 }
 
 #[test]
@@ -213,8 +213,8 @@ fn test_an_omitted_column_enqueues_as_none() {
 
 	t.command("INSERT test::jobs [{ id: 1 }]");
 
-	let frames = t.query("FROM test::jobs");
-	let row = frames[0].rows().next().unwrap();
+	let result_sets = t.query("FROM test::jobs");
+	let row = result_sets[0].rows().next().unwrap();
 	assert_eq!(row.get::<i32>("id").unwrap().unwrap(), 1);
 	assert_eq!(row.get::<String>("payload").unwrap(), None);
 }
@@ -224,11 +224,11 @@ fn test_returning_projects_the_declared_columns_only() {
 	// The hidden not_before field shares the encoded row, so a projection that keeps it shows up here.
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, payload: Option(utf8) } WITH { fifo: {} }");
 
-	let frames = t.command(r#"INSERT test::jobs [{ id: 7, payload: "x" }] RETURNING { id, payload }"#);
-	let names: Vec<&str> = frames[0].layout.user_columns().map(|column| column.name.as_str()).collect();
+	let result_sets = t.command(r#"INSERT test::jobs [{ id: 7, payload: "x" }] RETURNING { id, payload }"#);
+	let names: Vec<&str> = result_sets[0].layout.user_columns().map(|column| column.name.as_str()).collect();
 	assert_eq!(names, vec!["id", "payload"]);
 
-	let row = frames[0].rows().next().unwrap();
+	let row = result_sets[0].rows().next().unwrap();
 	assert_eq!(row.get::<i32>("id").unwrap().unwrap(), 7);
 	assert_eq!(row.get::<String>("payload").unwrap().unwrap(), "x");
 }
@@ -242,8 +242,8 @@ fn test_row_numbers_continue_across_statements() {
 	t.command("INSERT test::jobs [{ id: 2 }]");
 	t.command("INSERT test::jobs [{ id: 3 }]");
 
-	let frames = t.query("FROM test::jobs");
-	let ids: Vec<i32> = frames[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
+	let result_sets = t.query("FROM test::jobs");
+	let ids: Vec<i32> = result_sets[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
 	assert_eq!(ids, vec![1, 2, 3], "later statements must enqueue after earlier ones");
 }
 
@@ -303,8 +303,8 @@ fn test_an_empty_insert_enqueues_nothing() {
 	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 	t.admin("CREATE TABLE test::empty { id: int32 }");
 
-	let frames = t.command("INSERT test::jobs FROM test::empty");
-	let row = frames[0].rows().next().unwrap();
+	let result_sets = t.command("INSERT test::jobs FROM test::empty");
+	let row = result_sets[0].rows().next().unwrap();
 	assert_eq!(row.get::<u64>("inserted").unwrap().unwrap(), 0);
 
 	assert!(recorded.queue_inserts().is_empty(), "an empty insert must emit no records");
@@ -319,8 +319,8 @@ fn test_every_declared_column_round_trips_through_the_shape() {
 
 	t.command(r#"INSERT test::jobs [{ a: 42, b: "text", c: true }]"#);
 
-	let frames = t.query("FROM test::jobs");
-	let row = frames[0].rows().next().unwrap();
+	let result_sets = t.query("FROM test::jobs");
+	let row = result_sets[0].rows().next().unwrap();
 	assert_eq!(row.get::<i32>("a").unwrap().unwrap(), 42);
 	assert_eq!(row.get::<String>("b").unwrap().unwrap(), "text");
 	assert!(row.get::<bool>("c").unwrap().unwrap());
@@ -335,8 +335,8 @@ fn test_insert_from_a_query_source_enqueues_its_rows() {
 	t.admin("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
 	t.command("INSERT test::src [{ id: 5 }, { id: 6 }]");
-	let frames = t.command("INSERT test::jobs FROM test::src");
-	assert_eq!(frames[0].rows().next().unwrap().get::<u64>("inserted").unwrap().unwrap(), 2);
+	let result_sets = t.command("INSERT test::jobs FROM test::src");
+	assert_eq!(result_sets[0].rows().next().unwrap().get::<u64>("inserted").unwrap().unwrap(), 2);
 
 	let mut ids: Vec<i32> =
 		t.query("FROM test::jobs")[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
@@ -375,11 +375,11 @@ fn test_the_insert_result_column_set_is_pinned() {
 	// catches a silent rename or reordering.
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
-	let frames = t.command("INSERT test::jobs [{ id: 1 }]");
-	let names: Vec<&str> = frames[0].layout.user_columns().map(|column| column.name.as_str()).collect();
+	let result_sets = t.command("INSERT test::jobs [{ id: 1 }]");
+	let names: Vec<&str> = result_sets[0].layout.user_columns().map(|column| column.name.as_str()).collect();
 	assert_eq!(names, vec!["namespace", "queue", "inserted", "duplicates"]);
 
-	let row = frames[0].rows().next().unwrap();
+	let row = result_sets[0].rows().next().unwrap();
 	assert_eq!(row.get::<Value>("inserted").unwrap().unwrap(), Value::Uint64(1));
 }
 
@@ -406,8 +406,8 @@ fn test_deduplication_dedups_inside_a_single_statement() {
 	// If dedup depended on commit boundaries, a batch retry would smuggle duplicates in.
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }");
 
-	let frames = t.command(r#"INSERT test::jobs [{ id: 1 }, { id: 2 }] WITH { deduplication_key: "same" }"#);
-	let row = frames[0].rows().next().unwrap();
+	let result_sets = t.command(r#"INSERT test::jobs [{ id: 1 }, { id: 2 }] WITH { deduplication_key: "same" }"#);
+	let row = result_sets[0].rows().next().unwrap();
 
 	assert_eq!(row.get::<u64>("inserted").unwrap().unwrap(), 1);
 	assert_eq!(row.get::<u64>("duplicates").unwrap().unwrap(), 1);
@@ -419,10 +419,10 @@ fn test_the_deduplication_key_is_evaluated_per_row() {
 	// Evaluated once per statement, a batch of genuinely different items would collapse into one.
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, tag: utf8 } WITH { fifo: {} }");
 
-	let frames = t.command(
+	let result_sets = t.command(
 		r#"INSERT test::jobs [{ id: 1, tag: "a" }, { id: 2, tag: "b" }] WITH { deduplication_key: tag }"#,
 	);
-	let row = frames[0].rows().next().unwrap();
+	let row = result_sets[0].rows().next().unwrap();
 
 	assert_eq!(row.get::<u64>("inserted").unwrap().unwrap(), 2, "distinct keys must both enqueue");
 	assert_eq!(row.get::<u64>("duplicates").unwrap().unwrap(), 0);
@@ -435,9 +435,9 @@ fn test_returning_on_a_duplicate_yields_the_existing_item() {
 
 	t.command(r#"INSERT test::jobs [{ id: 1 }] WITH { deduplication_key: "job-1" }"#);
 
-	let frames =
+	let result_sets =
 		t.command(r#"INSERT test::jobs [{ id: 99 }] WITH { deduplication_key: "job-1" } RETURNING { id }"#);
-	let row = frames[0].rows().next().unwrap();
+	let row = result_sets[0].rows().next().unwrap();
 
 	assert_eq!(
 		row.get::<i32>("id").unwrap().unwrap(),
@@ -455,9 +455,9 @@ fn test_the_same_deduplication_key_is_independent_per_queue() {
 	t.admin("CREATE QUEUE test::b { id: int32 } WITH { fifo: {} }");
 
 	t.command(r#"INSERT test::a [{ id: 1 }] WITH { deduplication_key: "shared" }"#);
-	let frames = t.command(r#"INSERT test::b [{ id: 1 }] WITH { deduplication_key: "shared" }"#);
+	let result_sets = t.command(r#"INSERT test::b [{ id: 1 }] WITH { deduplication_key: "shared" }"#);
 
-	assert_eq!(frames[0].rows().next().unwrap().get::<u64>("inserted").unwrap().unwrap(), 1);
+	assert_eq!(result_sets[0].rows().next().unwrap().get::<u64>("inserted").unwrap().unwrap(), 1);
 	assert_eq!(t.query("FROM test::b")[0].rows().count(), 1);
 }
 
@@ -467,8 +467,8 @@ fn test_a_none_deduplication_key_is_a_key() {
 	// key" would silently disable the guarantee an Option column's producer asked for.
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, tag: Option(utf8) } WITH { fifo: {} }");
 
-	let frames = t.command(r#"INSERT test::jobs [{ id: 1 }, { id: 2 }] WITH { deduplication_key: tag }"#);
-	let row = frames[0].rows().next().unwrap();
+	let result_sets = t.command(r#"INSERT test::jobs [{ id: 1 }, { id: 2 }] WITH { deduplication_key: tag }"#);
+	let row = result_sets[0].rows().next().unwrap();
 
 	assert_eq!(row.get::<u64>("inserted").unwrap().unwrap(), 1);
 	assert_eq!(row.get::<u64>("duplicates").unwrap().unwrap(), 1);
@@ -479,8 +479,9 @@ fn test_a_none_deduplication_key_differs_from_the_empty_string() {
 	// None and "" must be distinct keys, otherwise an unset tag merges with an empty one.
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, tag: Option(utf8) } WITH { fifo: {} }");
 
-	let frames = t.command(r#"INSERT test::jobs [{ id: 1 }, { id: 2, tag: "" }] WITH { deduplication_key: tag }"#);
-	let row = frames[0].rows().next().unwrap();
+	let result_sets =
+		t.command(r#"INSERT test::jobs [{ id: 1 }, { id: 2, tag: "" }] WITH { deduplication_key: tag }"#);
+	let row = result_sets[0].rows().next().unwrap();
 
 	assert_eq!(row.get::<u64>("inserted").unwrap().unwrap(), 2);
 	assert_eq!(row.get::<u64>("duplicates").unwrap().unwrap(), 0);
@@ -492,10 +493,10 @@ fn test_an_intra_batch_duplicate_returns_the_surviving_item() {
 	// number 0 with every value none would tell it nothing.
 	let t = engine_with_queue("CREATE QUEUE test::jobs { id: int32, tag: utf8 } WITH { fifo: {} }");
 
-	let frames = t.command(
+	let result_sets = t.command(
 		r#"INSERT test::jobs [{ id: 1, tag: "t" }, { id: 2, tag: "t" }] WITH { deduplication_key: tag } RETURNING { id, tag }"#,
 	);
-	let rows: Vec<_> = frames[0].rows().collect();
+	let rows: Vec<_> = result_sets[0].rows().collect();
 
 	assert_eq!(rows.len(), 2, "RETURNING must preserve input row count");
 	for row in &rows {
@@ -528,9 +529,9 @@ fn test_a_delayed_item_is_still_visible_to_a_scan() {
 
 	t.command(r#"INSERT test::jobs [{ id: 1 }] WITH { not_before: datetime::from_epoch_millis(1800000000000) }"#);
 
-	let frames = t.query("FROM test::jobs");
-	assert_eq!(frames[0].rows().count(), 1);
-	let names: Vec<&str> = frames[0].layout.user_columns().map(|column| column.name.as_str()).collect();
+	let result_sets = t.query("FROM test::jobs");
+	assert_eq!(result_sets[0].rows().count(), 1);
+	let names: Vec<&str> = result_sets[0].layout.user_columns().map(|column| column.name.as_str()).collect();
 	assert_eq!(names, vec!["id"], "the hidden not_before field must still not surface");
 }
 

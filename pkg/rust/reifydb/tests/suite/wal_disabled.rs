@@ -11,7 +11,7 @@ use reifydb::{
 	Database, EmbeddedRuntimeConfig, Params, SqliteConfig, WalMode, embedded,
 	runtime::fatal::{FatalConfig, disarm},
 };
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::tempdir::temp_dir;
 use reifydb_value::value::identity::IdentityId;
 
@@ -43,8 +43,8 @@ fn insert(db: &Database, id: i32) {
 	db.command_as_root(&format!("INSERT app::t [{{ id: {id} }}]"), Params::None).expect("insert");
 }
 
-fn row_count(frames: &[Frame]) -> usize {
-	frames.iter().map(|frame| frame.row_count()).sum()
+fn row_count(result_sets: &[ResultSet]) -> usize {
+	result_sets.iter().map(|result_set| result_set.row_count()).sum()
 }
 
 fn panic_message(build: impl FnOnce() -> Database) -> String {
@@ -115,8 +115,8 @@ fn enabled_wal_replays_single_records_after_restart() {
 		}
 		let db = boot(path, true);
 		insert(&db, 3);
-		let frames = db.query_as_root("FROM app::t", Params::None).expect("query rows");
-		assert_eq!(row_count(&frames), 3, "a row was overwritten, so the sequence was not replayed");
+		let result_sets = db.query_as_root("FROM app::t", Params::None).expect("query rows");
+		assert_eq!(row_count(&result_sets), 3, "a row was overwritten, so the sequence was not replayed");
 		Ok(())
 	})
 	.expect("temp dir must succeed");
@@ -132,8 +132,8 @@ fn a_commit_returns_with_the_wal_off() {
 		let inserted = txn.rql("INSERT app::t [{ id: 1 }]", Params::None);
 		assert!(inserted.error.is_none(), "insert in command failed: {:?}", inserted.error);
 		txn.commit().expect("commit returns");
-		let frames = db.query_as_root("FROM app::t", Params::None).expect("query rows");
-		assert_eq!(row_count(&frames), 1, "the commit must be visible");
+		let result_sets = db.query_as_root("FROM app::t", Params::None).expect("query rows");
+		assert_eq!(row_count(&result_sets), 1, "the commit must be visible");
 		Ok(())
 	})
 	.expect("temp dir must succeed");

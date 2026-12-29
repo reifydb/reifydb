@@ -11,7 +11,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::{frame::Frame, row::layout::rows_layout};
+use reifydb_codec::{result_set::ResultSet, row::layout::rows_layout};
 use reifydb_testing::{auth::AuthResponseAssert, db::TestDb, prelude::*};
 use reifydb_value::{
 	error::ValueError,
@@ -19,9 +19,9 @@ use reifydb_value::{
 };
 
 fn id_of(db: &TestDb, name: &str) -> IdentityId {
-	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }} map {{ id: id }}"));
-	let frame = frames.first().expect("identity frame");
-	let col = frame_column(&frame, "id").expect("the column reads").expect("id column");
+	let result_sets = db.query(&format!("from system::identities filter {{ name == '{name}' }} map {{ id: id }}"));
+	let result_set = result_sets.first().expect("identity result set");
+	let col = result_set_column(&result_set, "id").expect("the column reads").expect("id column");
 	match col[0].clone() {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected id value: {other:?}"),
@@ -29,10 +29,11 @@ fn id_of(db: &TestDb, name: &str) -> IdentityId {
 }
 
 fn kind_of(db: &TestDb, name: &str) -> String {
-	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }} map {{ kind: kind }}"));
-	let frame = frames.first().expect("identity frame");
-	let col = frame_column(&frame, "kind").expect("the column reads").expect("kind column");
-	assert_eq!(frame.row_count(), 1, "expected exactly one identity named `{name}`");
+	let result_sets =
+		db.query(&format!("from system::identities filter {{ name == '{name}' }} map {{ kind: kind }}"));
+	let result_set = result_sets.first().expect("identity result set");
+	let col = result_set_column(&result_set, "kind").expect("the column reads").expect("kind column");
+	assert_eq!(result_set.row_count(), 1, "expected exactly one identity named `{name}`");
 	match col[0].clone() {
 		Value::Utf8(s) => s,
 		other => panic!("unexpected kind value: {other:?}"),
@@ -129,17 +130,17 @@ fn root_can_still_be_given_credentials() {
 	// The builtin guard must never extend to credentials.
 	let db = TestDb::builder().running_clock().memory();
 	db.admin("create authentication method token with { ttl: forever }");
-	let frames = db.admin("create authentication for root { method: token; token: 'roottok' }");
+	let result_sets = db.admin("create authentication for root { method: token; token: 'roottok' }");
 
-	let frame = frames.first().expect("authentication frame");
-	let created = frame_column(&frame, "created").expect("the column reads").expect("created column");
+	let result_set = result_sets.first().expect("authentication result set");
+	let created = result_set_column(&result_set, "created").expect("the column reads").expect("created column");
 	assert_eq!(created[0].clone(), Value::Bool(true));
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
-	let layout = rows_layout(&frame.layout, &frame.rows)?;
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&result_set.layout, &result_set.rows)?;
 	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
 		return Ok(None);
 	};
-	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
+	Ok(Some(result_set.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

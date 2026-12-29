@@ -55,7 +55,7 @@ fn no_hydration() -> EphemeralSubscriptionConfig {
 
 fn options(reconnect: ReconnectOptions) -> WsClientOptions {
 	WsClientOptions {
-		format: WireFormat::Frames,
+		format: WireFormat::Results,
 		reconnect,
 	}
 }

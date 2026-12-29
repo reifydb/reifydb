@@ -117,7 +117,7 @@ pub fn view_rows(db: &TestDb, view: &str) -> Vec<String> {
 	let mut rows: Vec<String> = db
 		.query(&format!("FROM app::{view}"))
 		.iter()
-		.flat_map(|frame| frame.to_rows())
+		.flat_map(|result_set| result_set.to_rows())
 		.map(|row| {
 			let kept: Vec<(String, Value)> = row
 				.into_iter()
@@ -131,8 +131,8 @@ pub fn view_rows(db: &TestDb, view: &str) -> Vec<String> {
 }
 
 pub fn view_id(db: &TestDb, view: &str) -> ViewId {
-	let frames = db.query(&format!("FROM system::views FILTER {{ name == '{view}' }} MAP {{ id }}"));
-	let values = column_values(frames.first().expect("system::views returned no frame"), "id");
+	let result_sets = db.query(&format!("FROM system::views FILTER {{ name == '{view}' }} MAP {{ id }}"));
+	let values = column_values(result_sets.first().expect("system::views returned no result set"), "id");
 	match values.as_slice() {
 		[Value::Uint64(id)] => ViewId(*id),
 		other => panic!("expected exactly one view named {view}, found {other:?}"),

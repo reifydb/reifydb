@@ -132,7 +132,7 @@ fn insert_row(db: &TestDb, (id, g, v, ts): (i32, i32, i32, &str)) {
 	db.command(&format!(r#"INSERT app::t [{{ id: {id}, g: {g}, v: {v}, ts: "{ts}" }}]"#));
 }
 
-fn view_rows(db: &TestDb) -> Vec<reifydb::Frame> {
+fn view_rows(db: &TestDb) -> Vec<reifydb::ResultSet> {
 	db.query_as_root("FROM app::w | map { g, total }", ()).expect("query view")
 }
 

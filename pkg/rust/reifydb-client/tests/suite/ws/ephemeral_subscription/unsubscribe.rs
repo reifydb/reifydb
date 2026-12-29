@@ -23,7 +23,7 @@ fn test_no_changes_after_ephemeral_unsubscribe() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_after_unsub");
@@ -60,7 +60,7 @@ fn test_close_cleans_up_ephemeral_subscriptions() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_close");
@@ -90,7 +90,7 @@ fn test_rapid_ephemeral_subscribe_unsubscribe() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_rapid");
@@ -246,7 +246,7 @@ fn another_connection_cannot_ephemeral_unsubscribe_a_subscription_it_does_not_ow
 
 	runtime.block_on(async {
 		let url = format!("ws://[::1]:{}", port);
-		let mut setup = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+		let mut setup = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table = unique_table_name("sub_foreign_unsub");
 		create_test_table(&setup, &table, &[("id", "int32")]).await.unwrap();
@@ -292,7 +292,7 @@ fn a_foreign_list_ephemeral_unsubscribe_leaves_every_listed_subscription_streami
 
 	runtime.block_on(async {
 		let url = format!("ws://[::1]:{}", port);
-		let mut setup = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+		let mut setup = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table = unique_table_name("sub_foreign_list_unsub");
 		create_test_table(&setup, &table, &[("id", "int32")]).await.unwrap();
@@ -330,7 +330,7 @@ fn a_grpc_ephemeral_unsubscribe_cannot_end_a_websocket_subscription() {
 
 	runtime.block_on(async {
 		let url = format!("ws://[::1]:{}", port);
-		let mut setup = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+		let mut setup = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table = unique_table_name("sub_grpc_unsub_ws");
 		create_test_table(&setup, &table, &[("id", "int32")]).await.unwrap();
@@ -373,7 +373,7 @@ fn one_ephemeral_subscribe_frame_opens_every_item_in_index_order() {
 
 	runtime.block_on(async {
 		let url = format!("ws://[::1]:{}", port);
-		let mut setup = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+		let mut setup = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table_a = unique_table_name("sub_frame_order_a");
 		let table_b = unique_table_name("sub_frame_order_b");
@@ -415,7 +415,7 @@ fn one_change_push_carries_every_ready_ephemeral_subscription() {
 
 	runtime.block_on(async {
 		let url = format!("ws://[::1]:{}", port);
-		let mut setup = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+		let mut setup = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table = unique_table_name("sub_one_push");
 		create_test_table(&setup, &table, &[("id", "int32")]).await.unwrap();
@@ -449,7 +449,7 @@ fn one_ephemeral_unsubscribe_frame_ends_every_listed_subscription_and_no_other()
 
 	runtime.block_on(async {
 		let url = format!("ws://[::1]:{}", port);
-		let mut setup = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+		let mut setup = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table = unique_table_name("sub_list_unsub");
 		create_test_table(&setup, &table, &[("id", "int32")]).await.unwrap();
@@ -492,7 +492,7 @@ fn an_ephemeral_subscribe_with_one_bad_query_opens_none() {
 
 	runtime.block_on(async {
 		let url = format!("ws://[::1]:{}", port);
-		let mut setup = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+		let mut setup = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 		setup.authenticate("mysecrettoken").await.unwrap();
 		let table = unique_table_name("sub_bad_item");
 		create_test_table(&setup, &table, &[("id", "int32")]).await.unwrap();

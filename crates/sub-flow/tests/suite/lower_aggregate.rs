@@ -158,8 +158,8 @@ fn a_flow_output_keeps_its_type_and_value() {
 	db.command("INSERT app::t [{ g: 1, a: 5 }, { g: 1, a: none }, { g: 1, a: 20 }]");
 	db.await_all_flows_advancing(Duration::from_seconds_const(5));
 
-	let frames = db.query("FROM app::v");
-	let values: Vec<String> = column_values(&frames[0], "v").iter().map(|v| v.to_string()).collect();
+	let result_sets = db.query("FROM app::v");
+	let values: Vec<String> = column_values(&result_sets[0], "v").iter().map(|v| v.to_string()).collect();
 	assert_eq!(values, ["26"]);
 }
 

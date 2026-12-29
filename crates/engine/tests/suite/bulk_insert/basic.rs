@@ -22,10 +22,10 @@ fn test_table_insert_named_params() {
 	assert_eq!(result.tables[0].table, "users");
 	assert_eq!(result.tables[0].inserted, 2);
 
-	let frames = t.query("FROM test::users");
-	assert_eq!(TestEngine::row_count(&frames), 2);
+	let result_sets = t.query("FROM test::users");
+	assert_eq!(TestEngine::row_count(&result_sets), 2);
 
-	let mut values: Vec<_> = frames[0]
+	let mut values: Vec<_> = result_sets[0]
 		.rows()
 		.map(|r| (r.get::<i32>("id").unwrap().unwrap(), r.get::<String>("name").unwrap().unwrap()))
 		.collect();
@@ -47,10 +47,10 @@ fn test_table_insert_ordinal_params() {
 
 	assert_eq!(result.tables[0].inserted, 3);
 
-	let frames = t.query("FROM test::items");
-	assert_eq!(TestEngine::row_count(&frames), 3);
+	let result_sets = t.query("FROM test::items");
+	assert_eq!(TestEngine::row_count(&result_sets), 3);
 
-	let mut values: Vec<_> = frames[0]
+	let mut values: Vec<_> = result_sets[0]
 		.rows()
 		.map(|r| (r.get::<i32>("id").unwrap().unwrap(), r.get::<f64>("value").unwrap().unwrap()))
 		.collect();
@@ -120,10 +120,10 @@ fn test_ringbuffer_insert_basic() {
 	assert_eq!(result.ringbuffers[0].ringbuffer, "events");
 	assert_eq!(result.ringbuffers[0].inserted, 2);
 
-	let frames = t.query("FROM test::events");
-	assert_eq!(TestEngine::row_count(&frames), 2);
+	let result_sets = t.query("FROM test::events");
+	assert_eq!(TestEngine::row_count(&result_sets), 2);
 
-	let mut values: Vec<_> = frames[0]
+	let mut values: Vec<_> = result_sets[0]
 		.rows()
 		.map(|r| (r.get::<i32>("id").unwrap().unwrap(), r.get::<String>("msg").unwrap().unwrap()))
 		.collect();
@@ -154,13 +154,13 @@ fn test_mixed_table_and_ringbuffer() {
 	assert_eq!(result.ringbuffers.len(), 1);
 	assert_eq!(result.ringbuffers[0].inserted, 3);
 
-	let table_frames = t.query("FROM test::logs");
-	let mut table_ids: Vec<_> = table_frames[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
+	let table_result_sets = t.query("FROM test::logs");
+	let mut table_ids: Vec<_> = table_result_sets[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
 	table_ids.sort();
 	assert_eq!(table_ids, vec![1, 2]);
 
-	let rb_frames = t.query("FROM test::stream");
-	let mut rb_seqs: Vec<_> = rb_frames[0].rows().map(|r| r.get::<i32>("seq").unwrap().unwrap()).collect();
+	let rb_result_sets = t.query("FROM test::stream");
+	let mut rb_seqs: Vec<_> = rb_result_sets[0].rows().map(|r| r.get::<i32>("seq").unwrap().unwrap()).collect();
 	rb_seqs.sort();
 	assert_eq!(rb_seqs, vec![100, 101, 102]);
 }
@@ -185,12 +185,12 @@ fn test_multiple_tables() {
 	assert_eq!(result.tables[1].table, "table_b");
 	assert_eq!(result.tables[1].inserted, 2);
 
-	let frames_a = t.query("FROM test::table_a");
-	let values_a: Vec<_> = frames_a[0].rows().map(|r| r.get::<i32>("a").unwrap().unwrap()).collect();
+	let result_sets_a = t.query("FROM test::table_a");
+	let values_a: Vec<_> = result_sets_a[0].rows().map(|r| r.get::<i32>("a").unwrap().unwrap()).collect();
 	assert_eq!(values_a, vec![1]);
 
-	let frames_b = t.query("FROM test::table_b");
-	let mut values_b: Vec<_> = frames_b[0].rows().map(|r| r.get::<i32>("b").unwrap().unwrap()).collect();
+	let result_sets_b = t.query("FROM test::table_b");
+	let mut values_b: Vec<_> = result_sets_b[0].rows().map(|r| r.get::<i32>("b").unwrap().unwrap()).collect();
 	values_b.sort();
 	assert_eq!(values_b, vec![2, 3]);
 }
@@ -244,8 +244,8 @@ fn test_empty_insert() {
 	assert_eq!(result.tables.len(), 1);
 	assert_eq!(result.tables[0].inserted, 0);
 
-	let frames = t.query("FROM test::empty");
-	assert_eq!(TestEngine::row_count(&frames), 0);
+	let result_sets = t.query("FROM test::empty");
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
 }
 
 #[test]
@@ -262,8 +262,8 @@ fn test_single_row_insert() {
 
 	assert_eq!(result.tables[0].inserted, 1);
 
-	let frames = t.query("FROM test::single");
-	let rows: Vec<_> = frames[0].rows().collect();
+	let result_sets = t.query("FROM test::single");
+	let rows: Vec<_> = result_sets[0].rows().collect();
 	assert_eq!(rows[0].get::<i32>("id").unwrap(), Some(1));
 	assert_eq!(rows[0].get::<String>("data").unwrap(), Some("only one".to_string()));
 }
@@ -323,12 +323,12 @@ fn one_row_inserts_into_the_same_table_run_as_one_insert_per_table() {
 	assert_eq!((result.tables[0].table.as_str(), result.tables[0].inserted), ("table_a", 3));
 	assert_eq!((result.tables[1].table.as_str(), result.tables[1].inserted), ("table_b", 2));
 
-	let frames_a = t.query("FROM test::table_a");
-	let mut values_a: Vec<_> = frames_a[0].rows().map(|r| r.get::<i32>("a").unwrap().unwrap()).collect();
+	let result_sets_a = t.query("FROM test::table_a");
+	let mut values_a: Vec<_> = result_sets_a[0].rows().map(|r| r.get::<i32>("a").unwrap().unwrap()).collect();
 	values_a.sort();
 	assert_eq!(values_a, vec![1, 2, 3]);
-	let frames_b = t.query("FROM test::table_b");
-	let mut values_b: Vec<_> = frames_b[0].rows().map(|r| r.get::<i32>("b").unwrap().unwrap()).collect();
+	let result_sets_b = t.query("FROM test::table_b");
+	let mut values_b: Vec<_> = result_sets_b[0].rows().map(|r| r.get::<i32>("b").unwrap().unwrap()).collect();
 	values_b.sort();
 	assert_eq!(values_b, vec![10, 11]);
 }
@@ -349,8 +349,8 @@ fn merged_one_row_inserts_number_their_rows_in_the_order_they_were_added() {
 	}
 	builder.execute().unwrap();
 
-	let frames = t.query("FROM test::ordered");
-	let values: Vec<i32> = frames[0].rows().map(|r| r.get::<i32>("v").unwrap().unwrap()).collect();
+	let result_sets = t.query("FROM test::ordered");
+	let values: Vec<i32> = result_sets[0].rows().map(|r| r.get::<i32>("v").unwrap().unwrap()).collect();
 	assert_eq!(values, vec![20, 10, 30], "a table scan returns the newest row number first");
 }
 
@@ -370,6 +370,6 @@ fn test_large_batch() {
 
 	assert_eq!(result.tables[0].inserted, 1000);
 
-	let frames = t.query("FROM test::large");
-	assert_eq!(TestEngine::row_count(&frames), 1000);
+	let result_sets = t.query("FROM test::large");
+	assert_eq!(TestEngine::row_count(&result_sets), 1000);
 }

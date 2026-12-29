@@ -8,7 +8,7 @@ use std::{collections::HashMap, fmt::Write, thread};
 
 use js_sys::Reflect;
 use reifydb_auth::service::{AuthResponse, AuthService};
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_engine::engine::StandardEngine;
 use reifydb_model::commit::position::FlowCaughtUpPosition;
 use reifydb_runtime::{
@@ -31,8 +31,10 @@ mod utils;
 
 pub use error::JsError;
 use reifydb_codec::{
-	frame::{decode::decode_frames, encode::encode_frames, format::Encoding, options::EncodeOptions},
-	json::{fixture::frames_from_fixture_json, from::frames_from_json, to::frames_to_json},
+	json::{fixture::result_sets_from_fixture_json, from::result_sets_from_json, to::result_sets_to_json},
+	result_set::{
+		decode::decode_result_sets, encode::encode_result_sets, format::Encoding, options::EncodeOptions,
+	},
 };
 
 use crate::session::WasmSession;
@@ -43,22 +45,22 @@ const ADVANCE_CLOCK_MILLIS_ERROR: &str = "advance clock needs millis as a whole 
 const ADVANCE_CLOCK_REAL_ERROR: &str = "advance clock needs a testing database, this one runs on the real clock";
 
 #[wasm_bindgen(js_name = encode_rbcf)]
-pub fn encode_rbcf(frames_json: &str, forced_encoding: Option<String>) -> Result<Vec<u8>, JsValue> {
-	let frames = frames_from_json(frames_json).map_err(|e| JsError::from_error(&e))?;
-	encode_rbcf_frames(frames, forced_encoding)
+pub fn encode_rbcf(result_sets_json: &str, forced_encoding: Option<String>) -> Result<Vec<u8>, JsValue> {
+	let result_sets = result_sets_from_json(result_sets_json).map_err(|e| JsError::from_error(&e))?;
+	encode_rbcf_result_sets(result_sets, forced_encoding)
 }
 
-/// Encodes frames written in the notation the conformance corpus uses, where a column type carries
+/// Encodes result sets written in the notation the conformance corpus uses, where a column type carries
 /// `ValueType`'s serde rendering instead of the wire's type descriptor. The corpus pins RBCF, so it
 /// must not have to be rewritten whenever the JSON wire changes how it renders a type;
 /// `encode_rbcf` reads the wire's own rendering.
 #[wasm_bindgen(js_name = encode_rbcf_fixture)]
-pub fn encode_rbcf_fixture(frames_json: &str, forced_encoding: Option<String>) -> Result<Vec<u8>, JsValue> {
-	let frames = frames_from_fixture_json(frames_json).map_err(|e| JsError::from_error(&e))?;
-	encode_rbcf_frames(frames, forced_encoding)
+pub fn encode_rbcf_fixture(result_sets_json: &str, forced_encoding: Option<String>) -> Result<Vec<u8>, JsValue> {
+	let result_sets = result_sets_from_fixture_json(result_sets_json).map_err(|e| JsError::from_error(&e))?;
+	encode_rbcf_result_sets(result_sets, forced_encoding)
 }
 
-fn encode_rbcf_frames(frames: Vec<Frame>, forced_encoding: Option<String>) -> Result<Vec<u8>, JsValue> {
+fn encode_rbcf_result_sets(result_sets: Vec<ResultSet>, forced_encoding: Option<String>) -> Result<Vec<u8>, JsValue> {
 	let mut options = EncodeOptions::default();
 	if let Some(enc_str) = forced_encoding {
 		let enc = match enc_str.to_lowercase().as_str() {
@@ -71,14 +73,14 @@ fn encode_rbcf_frames(frames: Vec<Frame>, forced_encoding: Option<String>) -> Re
 		};
 		options.force_encoding = Some(enc);
 	}
-	let bytes = encode_frames(&frames, &options).map_err(|e| JsError::from_error(&e))?;
+	let bytes = encode_result_sets(&result_sets, &options).map_err(|e| JsError::from_error(&e))?;
 	Ok(bytes)
 }
 
 #[wasm_bindgen(js_name = decode_rbcf)]
 pub fn decode_rbcf(bytes: &[u8]) -> Result<String, JsValue> {
-	let frames = decode_frames(bytes).map_err(|e| JsError::from_error(&e))?;
-	let json = frames_to_json(&frames).map_err(|e| JsError::from_message(&e.to_string()))?;
+	let result_sets = decode_result_sets(bytes).map_err(|e| JsError::from_error(&e))?;
+	let json = result_sets_to_json(&result_sets).map_err(|e| JsError::from_message(&e.to_string()))?;
 	Ok(json)
 }
 
@@ -162,7 +164,7 @@ impl WasmDB {
 		let result =
 			self.inner.query_as(identity, rql, params).check().map_err(|e| JsError::from_diagnostic(&e))?;
 
-		utils::frames_to_js(&result)
+		utils::result_sets_to_js(&result)
 	}
 
 	#[wasm_bindgen]
@@ -173,7 +175,7 @@ impl WasmDB {
 		let result =
 			self.inner.admin_as(identity, rql, params).check().map_err(|e| JsError::from_diagnostic(&e))?;
 
-		utils::frames_to_js(&result)
+		utils::result_sets_to_js(&result)
 	}
 
 	#[wasm_bindgen]
@@ -187,7 +189,7 @@ impl WasmDB {
 			.check()
 			.map_err(|e| JsError::from_diagnostic(&e))?;
 
-		utils::frames_to_js(&result)
+		utils::result_sets_to_js(&result)
 	}
 
 	#[wasm_bindgen(js_name = queryWithParams)]
@@ -199,7 +201,7 @@ impl WasmDB {
 		let result =
 			self.inner.query_as(identity, rql, params).check().map_err(|e| JsError::from_diagnostic(&e))?;
 
-		utils::frames_to_js(&result)
+		utils::result_sets_to_js(&result)
 	}
 
 	#[wasm_bindgen(js_name = adminWithParams)]
@@ -211,7 +213,7 @@ impl WasmDB {
 		let result =
 			self.inner.admin_as(identity, rql, params).check().map_err(|e| JsError::from_diagnostic(&e))?;
 
-		utils::frames_to_js(&result)
+		utils::result_sets_to_js(&result)
 	}
 
 	#[wasm_bindgen(js_name = commandWithParams)]
@@ -226,7 +228,7 @@ impl WasmDB {
 			.check()
 			.map_err(|e| JsError::from_diagnostic(&e))?;
 
-		utils::frames_to_js(&result)
+		utils::result_sets_to_js(&result)
 	}
 
 	#[wasm_bindgen(js_name = commandText)]
@@ -237,8 +239,8 @@ impl WasmDB {
 			.check()
 			.map_err(|e| JsError::from_diagnostic(&e))?;
 		let mut output = String::new();
-		for frame in result.iter() {
-			writeln!(output, "{}", frame).map_err(|e| JsError::from_message(&e.to_string()))?;
+		for result_set in result.iter() {
+			writeln!(output, "{}", result_set).map_err(|e| JsError::from_message(&e.to_string()))?;
 		}
 		Ok(output)
 	}
@@ -251,8 +253,8 @@ impl WasmDB {
 			.check()
 			.map_err(|e| JsError::from_diagnostic(&e))?;
 		let mut output = String::new();
-		for frame in result.iter() {
-			writeln!(output, "{}", frame).map_err(|e| JsError::from_message(&e.to_string()))?;
+		for result_set in result.iter() {
+			writeln!(output, "{}", result_set).map_err(|e| JsError::from_message(&e.to_string()))?;
 		}
 		Ok(output)
 	}
@@ -280,8 +282,8 @@ impl WasmDB {
 			.check()
 			.map_err(|e| JsError::from_diagnostic(&e))?;
 		let mut output = String::new();
-		for frame in result.iter() {
-			writeln!(output, "{}", frame).map_err(|e| JsError::from_message(&e.to_string()))?;
+		for result_set in result.iter() {
+			writeln!(output, "{}", result_set).map_err(|e| JsError::from_message(&e.to_string()))?;
 		}
 		Ok(output)
 	}

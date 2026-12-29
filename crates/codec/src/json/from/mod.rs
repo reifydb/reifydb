@@ -36,55 +36,61 @@ use serde_json::{Error, Value as JsonValue, from_str, from_value};
 
 use crate::{
 	error::DecodeError,
-	frame::{
-		Frame,
-		decode::{Cells, decoded_column, frame_rows},
+	json::{NONE_MARKER, excerpt, from::base::base_column, types::ResponseResultSet},
+	result_set::{
+		ResultSet,
+		decode::{Cells, decoded_column, result_set_rows},
 	},
-	json::{NONE_MARKER, excerpt, from::base::base_column, types::ResponseFrame},
 	unscaled::decimal_unscaled,
 };
 
-pub fn frames_from_json(json: &str) -> Result<Vec<Frame>, Error> {
-	let response_frames: Vec<ResponseFrame> = from_str(json)?;
-	frames_from_response(response_frames)
+pub fn result_sets_from_json(json: &str) -> Result<Vec<ResultSet>, Error> {
+	let response_result_sets: Vec<ResponseResultSet> = from_str(json)?;
+	result_sets_from_response(response_result_sets)
 }
 
-pub fn frames_from_envelope(body: JsonValue) -> Result<Vec<Frame>, Error> {
+pub fn result_sets_from_envelope(body: JsonValue) -> Result<Vec<ResultSet>, Error> {
 	let mut envelope = match body {
 		JsonValue::Object(envelope) => envelope,
 		other => {
 			return Err(Error::custom(format!(
-				"frames envelope is not an object: {}",
+				"results envelope is not an object: {}",
 				excerpt(&other.to_string())
 			)));
 		}
 	};
-	let frames = envelope.remove("frames").ok_or_else(|| Error::custom("frames envelope has no `frames` key"))?;
-	frames_from_response(from_value(frames)?)
+	let result_sets =
+		envelope.remove("results").ok_or_else(|| Error::custom("results envelope has no `results` key"))?;
+	result_sets_from_response(from_value(result_sets)?)
 }
 
-fn frames_from_response(response_frames: Vec<ResponseFrame>) -> Result<Vec<Frame>, Error> {
-	response_frames.into_iter().map(response_frame_to_frame).collect::<Result<_, _>>().map_err(Error::custom)
+fn result_sets_from_response(response_result_sets: Vec<ResponseResultSet>) -> Result<Vec<ResultSet>, Error> {
+	response_result_sets
+		.into_iter()
+		.map(response_result_set_to_result_set)
+		.collect::<Result<_, _>>()
+		.map_err(Error::custom)
 }
 
-fn response_frame_to_frame(frame: ResponseFrame) -> Result<Frame, DecodeError> {
-	let columns = frame
+fn response_result_set_to_result_set(result_set: ResponseResultSet) -> Result<ResultSet, DecodeError> {
+	let columns = result_set
 		.columns
 		.into_iter()
 		.map(|col| convert_column_to_data(&col.name, col.r#type.type_spec, col.payload))
 		.collect::<Result<Vec<_>, DecodeError>>()?;
 	let row_count = columns.first().map_or(0, |(_, _, values)| values.len());
 
-	let op =
-		frame.op.map(|raw| {
+	let op = result_set
+		.op
+		.map(|raw| {
 			ChangeOp::from_u8(raw)
-				.ok_or_else(|| DecodeError::InvalidData(format!("unknown frame op {raw}")))
+				.ok_or_else(|| DecodeError::InvalidData(format!("unknown result set op {raw}")))
 		})
 		.transpose()?;
 
-	let mut frame = frame_rows(columns, row_count)?;
-	frame.op = op;
-	Ok(frame)
+	let mut result_set = result_set_rows(columns, row_count)?;
+	result_set.op = op;
+	Ok(result_set)
 }
 
 fn cell_error(column: &str, row: usize, ty: &ValueType, text: &str) -> DecodeError {

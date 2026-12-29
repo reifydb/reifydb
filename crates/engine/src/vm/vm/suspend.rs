@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
@@ -52,7 +52,7 @@ impl Vm {
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
 		mut work: Suspended,
-		result: &mut Vec<Frame>,
+		result: &mut Vec<ResultSet>,
 	) -> Result<Option<WaitId>, ValueError> {
 		let pending = match &mut work {
 			Suspended::Query {

@@ -296,13 +296,13 @@ pub fn seed(db: &Database) -> Result<(), String> {
 }
 
 fn mark_ready(db: &Database) -> Result<(), String> {
-	let frames = db
+	let result_sets = db
 		.query_as_root(
 			"from canvas::state filter { key == \"canvas\" } aggregate { n: math::count(key) }",
 			Params::None,
 		)
 		.map_err(|e| format!("read canvas state: {e:?}"))?;
-	let marked = match frames.first().and_then(|f| f.rows().next()) {
+	let marked = match result_sets.first().and_then(|f| f.rows().next()) {
 		None => 0,
 		Some(row) => row.get::<i64>("n").map_err(|e| format!("read canvas state count: {e:?}"))?.unwrap_or(0),
 	};
@@ -315,13 +315,13 @@ fn mark_ready(db: &Database) -> Result<(), String> {
 }
 
 fn tile_stored(db: &Database, tx: u8, ty: u8) -> Result<bool, String> {
-	let frames = db
+	let result_sets = db
 		.query_as_root(
 			"from canvas::tile filter { tile == $tile } map { tile, pixels }",
 			named(&[("tile", Value::Uint16(tile_key(tx, ty)))]),
 		)
 		.map_err(|e| format!("read tile ({tx},{ty}): {e:?}"))?;
-	let mut rows = frames.iter().flat_map(|frame| frame.rows());
+	let mut rows = result_sets.iter().flat_map(|result_set| result_set.rows());
 	let Some(row) = rows.next() else {
 		return Ok(false);
 	};

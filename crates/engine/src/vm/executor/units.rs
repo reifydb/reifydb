@@ -3,7 +3,7 @@
 
 use std::{iter, sync::Arc, time::Duration as StdDuration};
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::{
 	execution::{ErrorOrigin, ExecutionResult},
 	internal_error,
@@ -32,29 +32,29 @@ use crate::vm::{
 
 #[derive(Default)]
 pub(crate) struct Emitted {
-	frames: Vec<Frame>,
+	result_sets: Vec<ResultSet>,
 	named_system_columns: Vec<Vec<SystemColumn>>,
 	held: Vec<Held>,
 }
 
 impl Emitted {
 	#[cfg(not(reifydb_single_threaded))]
-	pub(crate) fn forwarded(frames: Vec<Frame>) -> Self {
+	pub(crate) fn forwarded(result_sets: Vec<ResultSet>) -> Self {
 		Self {
-			named_system_columns: vec![SystemColumn::ALL.to_vec(); frames.len()],
-			frames,
+			named_system_columns: vec![SystemColumn::ALL.to_vec(); result_sets.len()],
+			result_sets,
 			held: Vec::new(),
 		}
 	}
 
-	pub(crate) fn append(&mut self, frames: &mut Vec<Frame>, named: &[SystemColumn]) {
-		self.named_system_columns.extend(iter::repeat_n(named.to_vec(), frames.len()));
-		self.frames.append(frames);
+	pub(crate) fn append(&mut self, result_sets: &mut Vec<ResultSet>, named: &[SystemColumn]) {
+		self.named_system_columns.extend(iter::repeat_n(named.to_vec(), result_sets.len()));
+		self.result_sets.append(result_sets);
 	}
 
 	pub(crate) fn into_result(self, metrics: ExecutionMetrics) -> ExecutionResult {
 		ExecutionResult {
-			frames: self.frames,
+			result_sets: self.result_sets,
 			named_system_columns: self.named_system_columns,
 			error: None,
 			origin: None,
@@ -78,7 +78,7 @@ pub(crate) struct UnitCursor {
 	symbols: Option<SymbolTable>,
 	active: Option<ActiveUnit>,
 	last: Option<Unit>,
-	result: Vec<Frame>,
+	result: Vec<ResultSet>,
 	output: Emitted,
 	saw_output: bool,
 	failed_in_scan: bool,
@@ -192,7 +192,7 @@ impl UnitCursor {
 				Err(error) => Err(error),
 			};
 			if let Some(answer) = self.record(active, returned)? {
-				self.saw_output = !self.output.frames.is_empty();
+				self.saw_output = !self.output.result_sets.is_empty();
 				self.result = answer;
 				return Ok(Outcome::Done);
 			}
@@ -246,8 +246,8 @@ impl UnitCursor {
 	fn record(
 		&mut self,
 		mut active: ActiveUnit,
-		run_result: Result<Option<Vec<Frame>>, ValueError>,
-	) -> Result<Option<Vec<Frame>>, ValueError> {
+		run_result: Result<Option<Vec<ResultSet>>, ValueError>,
+	) -> Result<Option<Vec<ResultSet>>, ValueError> {
 		self.failed_in_scan = active.vm.failed_in_scan;
 		self.symbols = Some(active.vm.symbols);
 		let compiled = active.unit.compiled();
@@ -283,7 +283,7 @@ impl UnitCursor {
 		if let Some(unit) = &self.last {
 			last.append(&mut self.result, &unit.compiled().named_system_columns);
 		}
-		select_frames(self.saw_output, self.output, last).into_result(build_metrics(self.metrics))
+		select_result_sets(self.saw_output, self.output, last).into_result(build_metrics(self.metrics))
 	}
 
 	pub(crate) fn fail(self, error: ValueError, identity: IdentityId) -> ExecutionResult {
@@ -306,7 +306,7 @@ impl ActiveUnit {
 		&mut self,
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
-		result: &mut Vec<Frame>,
+		result: &mut Vec<ResultSet>,
 	) -> Result<Outcome, ValueError> {
 		let start = services.runtime_context.clock.instant();
 		let outcome = if self.started {
@@ -320,7 +320,7 @@ impl ActiveUnit {
 	}
 }
 
-pub(crate) fn select_frames(saw_output: bool, output: Emitted, last: Emitted) -> Emitted {
+pub(crate) fn select_result_sets(saw_output: bool, output: Emitted, last: Emitted) -> Emitted {
 	if saw_output {
 		output
 	} else {
@@ -331,7 +331,7 @@ pub(crate) fn select_frames(saw_output: bool, output: Emitted, last: Emitted) ->
 #[inline]
 pub(crate) fn error_result(error: ValueError, origin: ErrorOrigin, metrics: ExecutionMetrics) -> ExecutionResult {
 	ExecutionResult {
-		frames: vec![],
+		result_sets: vec![],
 		named_system_columns: vec![],
 		error: Some(error),
 		origin: Some(origin),
@@ -344,13 +344,13 @@ pub(crate) fn unexecuted_result(error: ValueError, origin: ErrorOrigin) -> Execu
 	error_result(error, origin, metrics)
 }
 
-pub(crate) fn extract_rows_affected(result: &[Frame]) -> Result<u64, ValueError> {
+pub(crate) fn extract_rows_affected(result: &[ResultSet]) -> Result<u64, ValueError> {
 	if result.len() == 1 {
-		let frame = &result[0];
-		for column in frame.layout.columns() {
+		let result_set = &result[0];
+		for column in result_set.layout.columns() {
 			match column.name.as_str() {
 				"inserted" | "updated" | "deleted" => {
-					if let [row] = frame.rows.as_slice()
+					if let [row] = result_set.rows.as_slice()
 						&& let Value::Uint64(n) = row.value(column.slot)
 					{
 						return Ok(n);

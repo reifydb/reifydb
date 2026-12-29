@@ -23,8 +23,9 @@ fn test_update_returning_post_image() {
 	let db = plain();
 	db.command(r#"insert test::s [{ ts: 1000, status: "old" }]"#);
 
-	let frames = db.command(r#"update test::s { status: "new" } filter { ts == 1000 } returning { ts, status }"#);
-	let f = &frames[0];
+	let result_sets =
+		db.command(r#"update test::s { status: "new" } filter { ts == 1000 } returning { ts, status }"#);
+	let f = &result_sets[0];
 
 	assert_eq!(f.row_count(), 1);
 	assert_eq!(f.get::<String>("status", 0).unwrap().unwrap(), "new");
@@ -37,9 +38,9 @@ fn test_update_returning_pre_image() {
 	let db = plain();
 	db.command(r#"insert test::s [{ ts: 1000, status: "old" }]"#);
 
-	let frames = db
+	let result_sets = db
 		.command(r#"update test::s { status: "new" } filter { ts == 1000 } returning { pre_status, status }"#);
-	let f = &frames[0];
+	let f = &result_sets[0];
 
 	assert_eq!(f.row_count(), 1);
 	assert_eq!(f.get::<String>("pre_status", 0).unwrap().unwrap(), "old");
@@ -53,10 +54,10 @@ fn test_update_returning_pre_prefixed_column_is_the_stored_column() {
 	let db = colliding();
 	db.command(r#"insert test::s [{ ts: 1000, status: "old", pre_status: "a" }]"#);
 
-	let frames = db.command(
+	let result_sets = db.command(
 		r#"update test::s { status: "new", pre_status: "b" } filter { ts == 1000 } returning { pre_status }"#,
 	);
-	let f = &frames[0];
+	let f = &result_sets[0];
 
 	assert_eq!(f.row_count(), 1);
 	assert_eq!(f.get::<String>("pre_status", 0).unwrap().unwrap(), "b");

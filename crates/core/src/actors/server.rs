@@ -6,7 +6,7 @@ use std::{
 	fmt::{self, Display, Formatter},
 };
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::{
 	interface::catalog::ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 	metrics::execution::ExecutionMetrics,
@@ -82,7 +82,7 @@ pub enum ServerMessage {
 
 pub enum ServerResponse {
 	Success {
-		frames: Vec<Frame>,
+		result_sets: Vec<ResultSet>,
 		duration: Duration,
 		metrics: ExecutionMetrics,
 	},

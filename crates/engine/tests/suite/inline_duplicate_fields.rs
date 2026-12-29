@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{error::Diagnostic, params::Params, value::Value};
 
@@ -20,27 +20,27 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn command(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn command(t: &TestEngine, rql: &str) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().command_as(TestEngine::identity(), rql, Params::None);
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_values(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
-		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].layout));
+		.unwrap_or_else(|| panic!("column {name} missing from {:?}", result_sets[0].layout));
 	values
 }
 
 fn assert_duplicate_field(t: &TestEngine, rql: &str, field: &str) {
 	let err = match command(t, rql) {
 		Err(err) => err,
-		Ok(frames) => panic!("expected a duplicate field error, got {frames:?}\nrql: {rql}"),
+		Ok(result_sets) => panic!("expected a duplicate field error, got {result_sets:?}\nrql: {rql}"),
 	};
 	let second = rql.rfind(&format!("{field}:")).expect("the statement repeats the field");
 	assert_eq!(err.code, "QUERY_009", "{rql}: {err:?}");
@@ -131,13 +131,13 @@ fn an_update_that_assigns_a_column_twice_is_an_error_and_changes_nothing() {
 
 #[test]
 fn a_map_that_gives_an_alias_twice_is_an_error() {
-	// Two columns named a make a later insert of the frame keep one value silently.
+	// Two columns named a make a later insert of the result set keep one value silently.
 	let t = engine();
 	let rql = "MAP { a: 1, a: 2 }";
 
 	let err = match command(&t, rql) {
 		Err(err) => err,
-		Ok(frames) => panic!("expected a duplicate alias error, got {frames:?}"),
+		Ok(result_sets) => panic!("expected a duplicate alias error, got {result_sets:?}"),
 	};
 
 	assert_eq!(err.fragment.text(), "a", "{err:?}");

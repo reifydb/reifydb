@@ -63,16 +63,16 @@ impl IntoDiagnostic for CoreError {
 				operator_chain: None,
 			},
 
-			CoreError::FrameError {
+			CoreError::ResultSetError {
 				message,
 			} => Diagnostic {
 				code: "ENG_001".to_string(),
 				rql: None,
-				message: format!("Frame processing error: {}", message),
+				message: format!("Result set processing error: {}", message),
 				column: None,
 				fragment: Fragment::None,
 				label: None,
-				help: Some("Check frame data and operations".to_string()),
+				help: Some("Check result set data and operations".to_string()),
 				notes: vec![],
 				cause: None,
 				operator_chain: None,

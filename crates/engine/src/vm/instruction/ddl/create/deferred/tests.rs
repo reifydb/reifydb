@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::create_test_admin_transaction_with_internal_shape, flow::rows::row_values};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::Value};
@@ -35,12 +35,12 @@ fn test_create_view() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
+	let result_set = &r[0];
 
-	assert_eq!(value_at(frame, 0), Value::Uint64(16387));
-	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
-	assert_eq!(value_at(frame, 2), Value::Utf8("test_view".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Bool(true));
+	assert_eq!(value_at(result_set, 0), Value::Uint64(16387));
+	assert_eq!(value_at(result_set, 1), Value::Utf8("test_namespace".to_string()));
+	assert_eq!(value_at(result_set, 2), Value::Utf8("test_view".to_string()));
+	assert_eq!(value_at(result_set, 3), Value::Bool(true));
 
 	let r = instance.rql(
 		&mut Transaction::Admin(&mut txn),
@@ -90,12 +90,12 @@ fn test_create_same_view_in_different_shape() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
+	let result_set = &r[0];
 
-	assert_eq!(value_at(frame, 0), Value::Uint64(16388));
-	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
-	assert_eq!(value_at(frame, 2), Value::Utf8("test_view".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Bool(true));
+	assert_eq!(value_at(result_set, 0), Value::Uint64(16388));
+	assert_eq!(value_at(result_set, 1), Value::Utf8("test_namespace".to_string()));
+	assert_eq!(value_at(result_set, 2), Value::Utf8("test_view".to_string()));
+	assert_eq!(value_at(result_set, 3), Value::Bool(true));
 
 	let r = instance.rql(
 		&mut Transaction::Admin(&mut txn),
@@ -105,13 +105,13 @@ fn test_create_same_view_in_different_shape() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint64(16389));
-	assert_eq!(value_at(frame, 1), Value::Utf8("another_shape".to_string()));
-	assert_eq!(value_at(frame, 2), Value::Utf8("test_view".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Bool(true));
+	let result_set = &r[0];
+	assert_eq!(value_at(result_set, 0), Value::Uint64(16389));
+	assert_eq!(value_at(result_set, 1), Value::Utf8("another_shape".to_string()));
+	assert_eq!(value_at(result_set, 2), Value::Utf8("test_view".to_string()));
+	assert_eq!(value_at(result_set, 3), Value::Bool(true));
 }
 
-fn value_at(frame: &Frame, column: usize) -> Value {
-	row_values(&frame.layout, &frame.rows, &frame.layout.columns()[column].name)[0].clone()
+fn value_at(result_set: &ResultSet, column: usize) -> Value {
+	row_values(&result_set.layout, &result_set.rows, &result_set.layout.columns()[column].name)[0].clone()
 }

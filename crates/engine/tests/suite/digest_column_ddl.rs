@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_catalog::cache::{CatalogCache, load::CatalogCacheLoader};
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{column::Column, id::object::NamespaceId},
@@ -37,11 +37,11 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn admin(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn admin(t: &TestEngine, rql: &str) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().admin_as(TestEngine::identity(), rql, Params::None);
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 

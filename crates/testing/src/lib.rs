@@ -29,6 +29,6 @@ pub mod scenario;
 pub mod sdk;
 
 pub use reifydb_testing_core::{
-	assert, crash, frame, goldenfile, keyspace, network, per_key, run, seed, tempdir, testscript, util,
+	assert, crash, goldenfile, keyspace, network, per_key, result_set, run, seed, tempdir, testscript, util,
 };
 pub use reifydb_testing_macro::{chaos_test, test};

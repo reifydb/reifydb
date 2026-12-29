@@ -10,7 +10,7 @@
 // and every bucket was discarded. A declaration check could not see that; only reading the value
 // back at the end of the chain can.
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{db::TestDb, flow::rows::row_values, prelude::*};
 use reifydb_value::{
 	error::ValueError,
@@ -25,17 +25,17 @@ fn setup() -> TestDb {
 	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
-fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
+fn query_internal(db: &TestDb, rql: &str) -> Vec<ResultSet> {
 	let result = db.engine().begin_query(IdentityId::root()).expect("begin query").rql(rql, Params::None);
 	if let Some(e) = result.error {
 		panic!("internal query failed: {e:?}\nrql: {rql}")
 	}
-	result.frames
+	result.result_sets
 }
 
 fn only_time(db: &TestDb, rql: &str) -> reifydb_value::value::datetime::DateTime {
-	let frames = query_internal(db, rql);
-	let stamps = time(&frames[0]).expect("#time");
+	let result_sets = query_internal(db, rql);
+	let stamps = time(&result_sets[0]).expect("#time");
 	assert_eq!(stamps.len(), 1, "expected exactly one row from `{rql}`");
 	stamps[0]
 }
@@ -87,12 +87,12 @@ fn a_processing_time_source_propagates_its_arrival_stamp_unchanged() {
 	assert_eq!(only_time(&db, "FROM cv::downstream"), arrival, "two views deep keeps the same stamp");
 }
 
-fn time(frame: &Frame) -> Result<Vec<DateTime>, ValueError> {
+fn time(result_set: &ResultSet) -> Result<Vec<DateTime>, ValueError> {
 	let name = SystemColumn::Time.name();
-	if frame.layout.position(name).is_none() {
+	if result_set.layout.position(name).is_none() {
 		return Ok(Vec::new());
 	}
-	let values = row_values(&frame.layout, &frame.rows, name);
+	let values = row_values(&result_set.layout, &result_set.rows, name);
 	if values.iter().all(|value| matches!(value, Value::None { .. })) {
 		return Ok(Vec::new());
 	}

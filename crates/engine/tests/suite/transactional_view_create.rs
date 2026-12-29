@@ -20,9 +20,9 @@ fn create_transactional_view_stores_the_view_and_its_flow() {
 	t.admin("CREATE NAMESPACE ns");
 	t.admin("CREATE TABLE ns::src { id: int32 }");
 
-	let frames = t.admin("CREATE TRANSACTIONAL VIEW ns::v { id: int32 } AS { FROM ns::src }");
+	let result_sets = t.admin("CREATE TRANSACTIONAL VIEW ns::v { id: int32 } AS { FROM ns::src }");
 
-	let created = typed_columns(&frames[0].layout, &frames[0].rows)
+	let created = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "created")
 		.unwrap()

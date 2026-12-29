@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Clock, Database, Frame, IdentityId, MockClock, ServerRuntimeConfig, Value, WithSubsystem,
+	Clock, Database, IdentityId, MockClock, ResultSet, ServerRuntimeConfig, Value, WithSubsystem,
 	auth::service::AuthResponse,
 	server,
 	value::{params::Params, value::blob::Blob},
@@ -31,12 +31,12 @@ fn root(db: &Database, rql: &str, params: Params) {
 	}
 }
 
-fn root_query(db: &Database, rql: &str) -> Vec<Frame> {
+fn root_query(db: &Database, rql: &str) -> Vec<ResultSet> {
 	let r = db.engine().query_as(IdentityId::root(), rql, Params::None);
 	if let Some(e) = r.error {
 		panic!("root query failed for [{rql}]: {e:?}");
 	}
-	r.frames
+	r.result_sets
 }
 
 fn canvas(db: &Database, tiles: &[(u8, u8)]) {
@@ -76,14 +76,14 @@ fn call(db: &Database, identity: IdentityId, rql: &str) -> Result<(), String> {
 }
 
 fn pixel(db: &Database, x: u16, y: u16) -> u8 {
-	let frames = root_query(
+	let result_sets = root_query(
 		db,
 		&format!(
 			"from canvas::tile filter {{ tile == {} }} map {{ pixels }}",
 			tile_key((x / 64) as u8, (y / 64) as u8)
 		),
 	);
-	let blob = frames[0].rows().next().expect("the tile is stored").get::<Blob>("pixels").unwrap().unwrap();
+	let blob = result_sets[0].rows().next().expect("the tile is stored").get::<Blob>("pixels").unwrap().unwrap();
 	decode_tile(blob.as_bytes()).expect("a stored tile decodes")[(y as usize % 64) * 64 + x as usize % 64]
 }
 

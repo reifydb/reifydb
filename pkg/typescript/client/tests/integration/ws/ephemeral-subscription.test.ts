@@ -136,7 +136,7 @@ describe('WebSocket Subscriptions', () => {
             expect(rows[0].id).toBe(1);
             expect(rows[0].name).toBe('test');
             expect(rows[0].value).toBe(100);
-            // the op rides the frame, so it must never surface as a row key
+            // the op rides the result set, so it must never surface as a row key
             //@ts-ignore
             expect(rows[0]._op).toBeUndefined();
             // #rownum is the server's identity for the row; `id` is a user column and cannot stand in for it

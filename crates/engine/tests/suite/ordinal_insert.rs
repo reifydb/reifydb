@@ -13,10 +13,10 @@ fn test_ordinal_insert_basic() {
 
 	t.command(r#"INSERT test::users [(1, "Alice"), (2, "Bob")]"#);
 
-	let frames = t.query("FROM test::users");
-	assert_eq!(TestEngine::row_count(&frames), 2);
+	let result_sets = t.query("FROM test::users");
+	assert_eq!(TestEngine::row_count(&result_sets), 2);
 
-	let mut values: Vec<_> = frames[0]
+	let mut values: Vec<_> = result_sets[0]
 		.rows()
 		.map(|r| (r.get::<i32>("id").unwrap().unwrap(), r.get::<String>("name").unwrap().unwrap()))
 		.collect();
@@ -33,10 +33,10 @@ fn test_ordinal_insert_single_row() {
 
 	t.command(r#"INSERT test::items [(1, 10.5)]"#);
 
-	let frames = t.query("FROM test::items");
-	assert_eq!(TestEngine::row_count(&frames), 1);
+	let result_sets = t.query("FROM test::items");
+	assert_eq!(TestEngine::row_count(&result_sets), 1);
 
-	let row = frames[0].rows().next().unwrap();
+	let row = result_sets[0].rows().next().unwrap();
 	assert_eq!(row.get::<i32>("id").unwrap(), Some(1));
 	assert_eq!(row.get::<f64>("value").unwrap(), Some(10.5));
 }
@@ -69,8 +69,8 @@ fn test_ordinal_insert_multiline() {
 			"#,
 	);
 
-	let frames = t.query("FROM test::records");
-	assert_eq!(TestEngine::row_count(&frames), 3);
+	let result_sets = t.query("FROM test::records");
+	assert_eq!(TestEngine::row_count(&result_sets), 3);
 }
 
 #[test]
@@ -82,6 +82,6 @@ fn test_keyed_insert_still_works() {
 
 	t.command(r#"INSERT test::users [{ id: 1, name: "Alice" }]"#);
 
-	let frames = t.query("FROM test::users");
-	assert_eq!(TestEngine::row_count(&frames), 1);
+	let result_sets = t.query("FROM test::users");
+	assert_eq!(TestEngine::row_count(&result_sets), 1);
 }

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { Shape } from '@reifydb/core'
-import type { FrameResults, ShapeNode } from '@reifydb/core'
+import type { TypedResults, ShapeNode } from '@reifydb/core'
 import type { Db } from '../src/db'
 import { storeClient } from '../src/store-client'
 
@@ -16,9 +16,9 @@ interface Call {
 
 function fakeDb(calls: Call[], overrides: Partial<Db> = {}): Db {
   const record = (method: string) =>
-    <const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<FrameResults<S>> => {
+    <const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<TypedResults<S>> => {
       calls.push({ method, rql, params, shapes })
-      return Promise.resolve([] as FrameResults<S>)
+      return Promise.resolve([] as TypedResults<S>)
     }
   const unused = () => Promise.reject(new Error('not routed here'))
   return {

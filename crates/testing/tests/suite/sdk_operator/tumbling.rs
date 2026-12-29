@@ -90,7 +90,13 @@ fn run_min(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
 		.with_scenario(scenario)
 		.with(window_with())
 		.with_oracle(move |ctx, batches| {
-			tumbling_accumulator_oracle(&MinTumbling, &common::settings(&window_with()), ctx, batches, &window_key())
+			tumbling_accumulator_oracle(
+				&MinTumbling,
+				&common::settings(&window_with()),
+				ctx,
+				batches,
+				&window_key(),
+			)
 		})
 		.seed(seed)
 		.build()
@@ -117,7 +123,13 @@ fn run_ohlcv(none_values: bool, scenario: Scenario, seed: u64) -> ChaosOutcome {
 		.with_scenario(scenario)
 		.with(window_with())
 		.with_oracle(move |ctx, batches| {
-			tumbling_accumulator_oracle(&OhlcvImmutableTumbling, &common::settings(&window_with()), ctx, batches, &window_key())
+			tumbling_accumulator_oracle(
+				&OhlcvImmutableTumbling,
+				&common::settings(&window_with()),
+				ctx,
+				batches,
+				&window_key(),
+			)
 		})
 		.seed(seed)
 		.build()

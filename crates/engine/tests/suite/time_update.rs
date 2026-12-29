@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::row_values};
 use reifydb_value::{
 	params::Params,
@@ -20,16 +20,16 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn query_internal(t: &TestEngine, rql: &str) -> Vec<Frame> {
+fn query_internal(t: &TestEngine, rql: &str) -> Vec<ResultSet> {
 	let result = t.begin_query(IdentityId::system()).unwrap().rql(rql, Params::None);
 	if let Some(e) = result.error {
 		panic!("internal query failed: {e:?}\nrql: {rql}")
 	}
-	result.frames
+	result.result_sets
 }
 
-fn datetimes(frame: &Frame, column: SystemColumn) -> Vec<DateTime> {
-	row_values(&frame.layout, &frame.rows, column.name())
+fn datetimes(result_set: &ResultSet, column: SystemColumn) -> Vec<DateTime> {
+	row_values(&result_set.layout, &result_set.rows, column.name())
 		.into_iter()
 		.map(|value| match value {
 			Value::DateTime(datetime) => datetime,
@@ -39,8 +39,8 @@ fn datetimes(frame: &Frame, column: SystemColumn) -> Vec<DateTime> {
 }
 
 fn only_time(t: &TestEngine, rql: &str) -> DateTime {
-	let frames = query_internal(t, rql);
-	let time = datetimes(&frames[0], SystemColumn::Time);
+	let result_sets = query_internal(t, rql);
+	let time = datetimes(&result_sets[0], SystemColumn::Time);
 	assert_eq!(time.len(), 1, "expected exactly one row from `{rql}`");
 	time[0]
 }

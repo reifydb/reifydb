@@ -77,11 +77,11 @@ fn named_n(n: i32) -> Params {
 }
 
 #[test]
-fn call_zero_param_binding_returns_procedure_frame() {
+fn call_zero_param_binding_returns_procedure_result_set() {
 	run(|client, fx| async move {
-		let frames = client.call(&fx.greet, None).await.unwrap();
-		assert_eq!(frames.len(), 1);
-		assert!(frames[0].to_string().contains("42"));
+		let result_sets = client.call(&fx.greet, None).await.unwrap();
+		assert_eq!(result_sets.len(), 1);
+		assert!(result_sets[0].to_string().contains("42"));
 	});
 }
 
@@ -90,8 +90,8 @@ fn call_passes_named_params_through() {
 	run(|client, fx| async move {
 		// 12345 appears only if the param reached the procedure body; a dropped
 		// param would surface an INVALID_PARAMS error instead of this value.
-		let frames = client.call(&fx.echo, Some(named_n(12345))).await.unwrap();
-		assert!(frames[0].to_string().contains("12345"));
+		let result_sets = client.call(&fx.echo, Some(named_n(12345))).await.unwrap();
+		assert!(result_sets[0].to_string().contains("12345"));
 	});
 }
 
@@ -101,7 +101,7 @@ fn call_with_meta_populates_meta() {
 		let result = client.call_with_meta(&fx.greet, None).await.unwrap();
 		let meta = result.meta.expect("meta should be populated");
 		assert!(!meta.duration.is_empty());
-		assert_eq!(result.frames.len(), 1);
+		assert_eq!(result.result_sets.len(), 1);
 	});
 }
 

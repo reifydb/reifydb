@@ -41,7 +41,7 @@ fn test_filtered_ephemeral_subscription() {
 		assert!(change.is_some(), "Should receive matching insert");
 
 		let change = change.unwrap();
-		let id_col = find_column(&change.changes[0].frame, "id").unwrap();
+		let id_col = find_column(&change.changes[0].result_set, "id").unwrap();
 		assert_eq!(id_col.1[0].clone(), Value::Int32(15));
 
 		drop(sub);
@@ -76,8 +76,8 @@ fn test_no_callback_for_non_matching() {
 
 		client.command(&format!("INSERT test::{} [{{ id: 5, value: 50 }}]", table), None).await.unwrap();
 
-		let frames = recv_with_timeout(&mut sub, 500).await;
-		assert!(frames.is_none(), "Should NOT receive notification for non-matching insert");
+		let result_sets = recv_with_timeout(&mut sub, 500).await;
+		assert!(result_sets.is_none(), "Should NOT receive notification for non-matching insert");
 
 		drop(sub);
 	});

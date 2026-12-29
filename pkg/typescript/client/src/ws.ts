@@ -2,14 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 import {
     columnsToRows,
-    framesFromWire,
-    transformFrames,
-    checkFrames,
+    resultsFromWire,
+    transformResults,
+    checkResults,
     readDiagnostic
 } from "@reifydb/core";
 import type {
     ShapeNode,
-    FrameResults,
+    TypedResults,
 } from "@reifydb/core";
 
 import type {
@@ -58,13 +58,13 @@ export interface WsClientOptions {
     reconnectDelayMs?: number;
     signal?: AbortSignal;
     /**
-     * Wire format for data frames. Defaults to `"frames"`.
+     * Wire format for data result sets. Defaults to `"results"`.
      *
      * - `"json"`   - rows-shape JSON: `[[{col: val, ...}, ...], ...]`
-     * - `"frames"` - frames-shape JSON: columnar frames (default)
-     * - `"rbcf"`   - frames-shape binary (RBCF)
+     * - `"results"` - results-shape JSON: columnar result sets (default)
+     * - `"rbcf"`   - results-shape binary (RBCF)
      */
-    format?: "json" | "frames" | "rbcf";
+    format?: "json" | "results" | "rbcf";
     /** Invoked when the connection drops, before any reconnection attempt. */
     onDisconnect?: () => void;
     /** Invoked after a successful reconnection, once all subscriptions are re-established. */
@@ -224,16 +224,16 @@ export class WsClient {
         rql: string,
         params: any,
         shapes: S
-    ): Promise<FrameResults<S>> {
-        const { frames } = await this.adminWithMeta(rql, params, shapes);
-        return frames;
+    ): Promise<TypedResults<S>> {
+        const { results } = await this.adminWithMeta(rql, params, shapes);
+        return results;
     }
 
     async adminWithMeta<const S extends readonly ShapeNode[]>(
         rql: string,
         params: any,
         shapes: S
-    ): Promise<{ frames: FrameResults<S>, meta?: ResponseMeta }> {
+    ): Promise<{ results: TypedResults<S>, meta?: ResponseMeta }> {
         return this.execute("Admin", rql, params, shapes);
     }
 
@@ -244,16 +244,16 @@ export class WsClient {
         rql: string,
         params: any,
         shapes: S
-    ): Promise<FrameResults<S>> {
-        const { frames } = await this.commandWithMeta(rql, params, shapes);
-        return frames;
+    ): Promise<TypedResults<S>> {
+        const { results } = await this.commandWithMeta(rql, params, shapes);
+        return results;
     }
 
     async commandWithMeta<const S extends readonly ShapeNode[]>(
         rql: string,
         params: any,
         shapes: S
-    ): Promise<{ frames: FrameResults<S>, meta?: ResponseMeta }> {
+    ): Promise<{ results: TypedResults<S>, meta?: ResponseMeta }> {
         return this.execute("Command", rql, params, shapes);
     }
 
@@ -265,16 +265,16 @@ export class WsClient {
         rql: string,
         params: any,
         shapes: S
-    ): Promise<FrameResults<S>> {
-        const { frames } = await this.queryWithMeta(rql, params, shapes);
-        return frames;
+    ): Promise<TypedResults<S>> {
+        const { results } = await this.queryWithMeta(rql, params, shapes);
+        return results;
     }
 
     async queryWithMeta<const S extends readonly ShapeNode[]>(
         rql: string,
         params: any,
         shapes: S
-    ): Promise<{ frames: FrameResults<S>, meta?: ResponseMeta }> {
+    ): Promise<{ results: TypedResults<S>, meta?: ResponseMeta }> {
         return this.execute("Query", rql, params, shapes);
     }
 
@@ -285,16 +285,16 @@ export class WsClient {
         name: string,
         params: any,
         shapes: S
-    ): Promise<FrameResults<S>> {
-        const { frames } = await this.callWithMeta(name, params, shapes);
-        return frames;
+    ): Promise<TypedResults<S>> {
+        const { results } = await this.callWithMeta(name, params, shapes);
+        return results;
     }
 
     async callWithMeta<const S extends readonly ShapeNode[]>(
         name: string,
         params: any,
         shapes: S
-    ): Promise<{ frames: FrameResults<S>, meta?: ResponseMeta }> {
+    ): Promise<{ results: TypedResults<S>, meta?: ResponseMeta }> {
         const id = `req-${this.nextId++}`;
 
         const encodedParams = params !== undefined && params !== null
@@ -310,7 +310,7 @@ export class WsClient {
             },
         } as CallRequest, shapes);
 
-        return { frames: transformFrames(result, shapes), meta };
+        return { results: transformResults(result, shapes), meta };
     }
 
     private async execute<const S extends readonly ShapeNode[]>(
@@ -318,7 +318,7 @@ export class WsClient {
         rql: string,
         params: any,
         shapes: S
-    ): Promise<{ frames: FrameResults<S>, meta?: ResponseMeta }> {
+    ): Promise<{ results: TypedResults<S>, meta?: ResponseMeta }> {
         const id = `req-${this.nextId++}`;
 
         const encodedParams = params !== undefined && params !== null
@@ -334,7 +334,7 @@ export class WsClient {
             },
         } as AdminRequest | CommandRequest | QueryRequest, shapes);
 
-        return { frames: transformFrames(result, shapes), meta };
+        return { results: transformResults(result, shapes), meta };
     }
 
     async ephemeralSubscribe(subscriptions: EphemeralSubscribeItem[]): Promise<string[]> {
@@ -382,7 +382,7 @@ export class WsClient {
     }
 
     private ephemeralSubscriptionSubscribeRequest(intent: EphemeralSubscribeIntent): EphemeralSubscriptionSubscribeRequest {
-        const format = this.options.format === "rbcf" ? "rbcf" : "frames";
+        const format = this.options.format === "rbcf" ? "rbcf" : "results";
         return {
             id: `sub-${this.nextId++}`,
             type: "EphemeralSubscriptionSubscribe",
@@ -590,23 +590,23 @@ export class WsClient {
         if (this.wireFormat() === "json") {
             return { result: jsonResponseToRows(response.payload.body ?? [], shapes), meta };
         }
-        // An rbcf response was decoded from bytes and already carries the client's own types; a frames
+        // An rbcf response was decoded from bytes and already carries the client's own types; a results
         // response carries the wire's rendering and has to be read into them first.
-        const raw = response.payload.body?.frames;
+        const raw = response.payload.body?.results;
         if (!Array.isArray(raw)) {
-            throw new Error(`A frames response must carry a list of frames, got ${JSON.stringify(response.payload.body)}`);
+            throw new Error(`A results response must carry a list of result sets, got ${JSON.stringify(response.payload.body)}`);
         }
         const contentType = (response.payload as any).contentType;
-        const frames = contentType === CONTENT_TYPE_RBCF ? raw : framesFromWire(raw);
-        if (shapes) checkFrames(frames, shapes);
+        const results = contentType === CONTENT_TYPE_RBCF ? raw : resultsFromWire(raw);
+        if (shapes) checkResults(results, shapes);
         return {
-            result: frames.map((frame: any) => columnsToRows(frame.columns)),
+            result: results.map((result: any) => columnsToRows(result.columns)),
             meta,
         };
     }
 
-    private wireFormat(): "json" | "frames" | "rbcf" {
-        return this.options.format ?? "frames";
+    private wireFormat(): "json" | "results" | "rbcf" {
+        return this.options.format ?? "results";
     }
 
 
@@ -1100,9 +1100,9 @@ export class WsClient {
         if (!entry) return;
         this.pending.delete(id);
 
-        let frames: any[];
+        let results: any[];
         try {
-            frames = rbcf.decode(rbcfBytes);
+            results = rbcf.decode(rbcfBytes);
         } catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
             entry.handler({
@@ -1120,7 +1120,7 @@ export class WsClient {
             type: entry.type,
             payload: {
                 contentType: CONTENT_TYPE_RBCF,
-                body: { frames },
+                body: { results },
                 meta: envelope.meta,
             },
         } as ResponsePayload);
@@ -1140,14 +1140,14 @@ export class WsClient {
                 console.error('No state for ephemeralSubscriptionId:', entry.ephemeralSubscriptionId);
                 continue;
             }
-            let frames: any[];
+            let results: any[];
             try {
-                frames = rbcf.decode(entry.rbcf);
+                results = rbcf.decode(entry.rbcf);
             } catch (e) {
                 reportEphemeralSubscriptionError(state, e);
                 continue;
             }
-            dispatchChange(state, CONTENT_TYPE_RBCF, {frames});
+            dispatchChange(state, CONTENT_TYPE_RBCF, {results});
         }
     }
 }

@@ -214,7 +214,7 @@ fn render(cells: Vec<(String, Value)>, cols: Cols) -> String {
 
 fn rows(db: &TestDb, rql: &str, cols: Cols) -> Vec<String> {
 	let mut rows: Vec<String> =
-		db.query(rql).iter().flat_map(|frame| frame.to_rows()).map(|row| render(row, cols)).collect();
+		db.query(rql).iter().flat_map(|result_set| result_set.to_rows()).map(|row| render(row, cols)).collect();
 	rows.sort();
 	rows
 }
@@ -296,7 +296,7 @@ fn count(engine: &StandardEngine, rql: &str) -> Result<usize, String> {
 	let result = engine.query_as(IdentityId::root(), rql, Params::None);
 	match result.error {
 		Some(error) => Err(format!("{error:?}")),
-		None => Ok(result.frames.iter().map(|frame| frame.row_count()).sum()),
+		None => Ok(result.result_sets.iter().map(|result_set| result_set.row_count()).sum()),
 	}
 }
 
@@ -304,7 +304,7 @@ fn only_flow(db: &TestDb) -> FlowId {
 	let ids: Vec<u64> = db
 		.query("FROM system::flows")
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| row.get::<u64>("id").expect("the flow id column reads").expect("a flow id"))
 		.collect();
 	assert_eq!(ids.len(), 1, "the database must hold exactly the one view's flow: {ids:?}");
@@ -323,7 +323,7 @@ fn catalog_id(db: &TestDb, system: &str, name: &str) -> u64 {
 	let ids: Vec<u64> = db
 		.query(&format!("FROM system::{system} FILTER {{ name == '{name}' }}"))
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| row.get::<u64>("id").expect("the id column reads").expect("an id"))
 		.collect();
 	assert_eq!(ids.len(), 1, "'{name}' must name exactly one entry in system::{system}: {ids:?}");
@@ -354,7 +354,7 @@ fn operators(db: &TestDb, flow: FlowId) -> Vec<OperatorId> {
 	let operators: Vec<OperatorId> = db
 		.query(&format!("FROM system::flow::operators FILTER {{ flow_id == {} }}", flow.0))
 		.iter()
-		.flat_map(|frame| frame.rows())
+		.flat_map(|result_set| result_set.rows())
 		.map(|row| {
 			OperatorId(row.get::<u64>("id").expect("the operator id column reads").expect("an operator id"))
 		})

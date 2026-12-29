@@ -56,16 +56,17 @@ pub use grpc::{
 pub use http::HttpClient;
 #[cfg(any(feature = "ws", feature = "grpc"))]
 use reconnect_attempts::ReconnectAttempts;
-pub use reifydb_client_derive::FromFrame;
+pub use reifydb_client_derive::FromRows;
 pub use reifydb_codec as codec;
-pub use reifydb_codec::frame::{
-	Frame,
-	extract::FrameError,
-	from_frame::FromFrameError,
-	row::{FrameRow, FrameRows},
-};
 #[cfg(any(feature = "http", feature = "ws"))]
 use reifydb_codec::json::{to::value_to_json, wire_type::WireValueType};
+pub use reifydb_codec::result_set::{
+	ResultSet,
+	extract::ResultSetError,
+	from_rows::FromRowsError,
+	row::{ResultSetRow, ResultSetRows},
+	rows::Rows,
+};
 pub use reifydb_value as value;
 #[cfg(any(feature = "http", feature = "ws"))]
 use reifydb_value::value::ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax};
@@ -107,19 +108,19 @@ pub struct ResponseMeta {
 
 #[derive(Debug)]
 pub struct AdminResult {
-	pub frames: Vec<Frame>,
+	pub result_sets: Vec<ResultSet>,
 	pub meta: Option<ResponseMeta>,
 }
 
 #[derive(Debug)]
 pub struct CommandResult {
-	pub frames: Vec<Frame>,
+	pub result_sets: Vec<ResultSet>,
 	pub meta: Option<ResponseMeta>,
 }
 
 #[derive(Debug)]
 pub struct QueryResult {
-	pub frames: Vec<Frame>,
+	pub result_sets: Vec<ResultSet>,
 	pub meta: Option<ResponseMeta>,
 }
 
@@ -465,9 +466,9 @@ pub enum ChangeKind {
 }
 
 #[derive(Debug, Clone)]
-pub struct FrameChange {
+pub struct ResultSetChange {
 	pub kind: ChangeKind,
-	pub frame: Frame,
+	pub result_set: ResultSet,
 }
 
 #[cfg_attr(any(feature = "http", feature = "ws"), derive(Serialize, Deserialize))]
@@ -477,7 +478,7 @@ pub struct ChangePayload {
 	pub content_type: String,
 	pub body: JsonValue,
 	#[cfg_attr(any(feature = "http", feature = "ws"), serde(skip, default))]
-	pub changes: Vec<FrameChange>,
+	pub changes: Vec<ResultSetChange>,
 	#[cfg_attr(any(feature = "http", feature = "ws"), serde(skip, default))]
 	pub decode_error: Option<String>,
 }

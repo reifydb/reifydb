@@ -32,10 +32,10 @@ fn a_list_of_records_param_inserts_one_row_per_element() {
 
 	t.command_with_params("INSERT test::monitor_regions $regions", named("regions", regions()));
 
-	let frames = t.query("FROM test::monitor_regions");
-	assert_eq!(TestEngine::row_count(&frames), 2);
+	let result_sets = t.query("FROM test::monitor_regions");
+	assert_eq!(TestEngine::row_count(&result_sets), 2);
 
-	let mut values: Vec<_> = frames[0]
+	let mut values: Vec<_> = result_sets[0]
 		.rows()
 		.map(|r| (r.get::<String>("id").unwrap().unwrap(), r.get::<String>("label").unwrap().unwrap()))
 		.collect();
@@ -52,8 +52,8 @@ fn an_empty_list_of_records_param_inserts_no_rows() {
 
 	t.command_with_params("INSERT test::monitor_regions $regions", named("regions", Value::list_literal(vec![])));
 
-	let frames = t.query("FROM test::monitor_regions");
-	assert_eq!(TestEngine::row_count(&frames), 0);
+	let result_sets = t.query("FROM test::monitor_regions");
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
 }
 
 #[test]

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{Database, Frame, IdentityId, WithSubsystem, auth::service::AuthResponse, server, value::params::Params};
+use reifydb::{
+	Database, IdentityId, ResultSet, WithSubsystem, auth::service::AuthResponse, server, value::params::Params,
+};
 use reifydb_canvas::{migration_path, routines};
 
 fn build() -> Database {
@@ -33,12 +35,12 @@ fn call(db: &Database, identity: IdentityId, rql: &str) -> Result<(), String> {
 	}
 }
 
-fn query(db: &Database, identity: IdentityId, rql: &str) -> Vec<Frame> {
+fn query(db: &Database, identity: IdentityId, rql: &str) -> Vec<ResultSet> {
 	let r = db.engine().query_as(identity, rql, Params::None);
 	if let Some(e) = r.error {
 		panic!("query failed for [{rql}]: {e:?}");
 	}
-	r.frames
+	r.result_sets
 }
 
 fn signs(db: &Database, identity: IdentityId) -> Vec<(String, String, String)> {

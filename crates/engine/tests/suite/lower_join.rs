@@ -14,8 +14,8 @@ fn engine() -> TestEngine {
 }
 
 fn joined_ids(t: &TestEngine, rql: &str) -> Vec<i32> {
-	let frames = t.query(rql);
-	let mut ids: Vec<i32> = frames[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
+	let result_sets = t.query(rql);
+	let mut ids: Vec<i32> = result_sets[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
 	ids.sort();
 	ids
 }
@@ -24,8 +24,8 @@ fn joined_ids(t: &TestEngine, rql: &str) -> Vec<i32> {
 fn a_join_condition_sees_the_column_type_on_a_value_row() {
 	// Without the column's field, a value row of an Option column reads as its inner type.
 	let t = engine();
-	let frames = t.query("FROM test::t1 filter id == 1 map { t: meta::type(a) }");
-	let map_type = frames[0].rows().next().unwrap().get::<String>("t").unwrap().unwrap();
+	let result_sets = t.query("FROM test::t1 filter id == 1 map { t: meta::type(a) }");
+	let map_type = result_sets[0].rows().next().unwrap().get::<String>("t").unwrap().unwrap();
 
 	let ids = joined_ids(
 		&t,

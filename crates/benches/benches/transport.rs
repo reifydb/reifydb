@@ -5,7 +5,7 @@ use std::fmt::{self, Display, Formatter};
 
 use reifydb::engine::{engine::StandardEngine, session::Session};
 use reifydb_client::{GrpcClient, HttpClient, QueueClaimRequest, WireFormat, WsClient};
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::scenario::query::OperationKind;
 use reifydb_value::{
 	params::Params,
@@ -188,7 +188,7 @@ impl Driver {
 	}
 
 	#[allow(dead_code)]
-	pub fn command_frames(&self, rql: &str) -> Vec<Frame> {
+	pub fn command_result_sets(&self, rql: &str) -> Vec<ResultSet> {
 		match self {
 			Driver::Embedded {
 				engine,
@@ -199,7 +199,7 @@ impl Driver {
 				if let Some(error) = result.error {
 					panic!("command `{}` failed: {}", rql, error);
 				}
-				result.frames
+				result.result_sets
 			}
 			Driver::Wire {
 				runtime,
@@ -212,7 +212,7 @@ impl Driver {
 				};
 
 				match outcome {
-					Ok(frames) => frames,
+					Ok(result_sets) => result_sets,
 					Err(error) => panic!("command `{}` failed: {}", rql, error),
 				}
 			}),
@@ -220,14 +220,14 @@ impl Driver {
 	}
 
 	#[allow(dead_code)]
-	pub fn claim_frames(
+	pub fn claim_result_sets(
 		&self,
 		queue: &str,
 		worker: &str,
 		count_max: u32,
 		lease_ttl: ValueDuration,
 		wait_for: ValueDuration,
-	) -> Vec<Frame> {
+	) -> Vec<ResultSet> {
 		match self {
 			Driver::Embedded {
 				session,
@@ -243,7 +243,7 @@ impl Driver {
 				if let Some(error) = result.error {
 					panic!("claim on `{}` failed: {}", queue, error);
 				}
-				result.frames
+				result.result_sets
 			}
 			Driver::Wire {
 				runtime,
@@ -264,7 +264,7 @@ impl Driver {
 				};
 
 				match outcome {
-					Ok(frames) => frames,
+					Ok(result_sets) => result_sets,
 					Err(error) => panic!("claim on `{}` failed: {}", queue, error),
 				}
 			}),

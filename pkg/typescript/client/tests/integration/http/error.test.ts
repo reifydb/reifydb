@@ -6,7 +6,7 @@ import {Shape} from "@reifydb/core";
 
 
 describe.each([
-    {format: "frames"},
+    {format: "results"},
     {format: "rbcf"},
 ] as const)('Error [$format]', ({format}) => {
     let httpClient: HttpClient;

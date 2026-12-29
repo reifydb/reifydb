@@ -5,7 +5,7 @@ use std::{collections::HashMap, error::Error, fmt::Write, sync::Arc};
 
 #[cfg(not(reifydb_single_threaded))]
 use reifydb::{Database, ServerRuntimeConfig, WithSubsystem, server};
-use reifydb_client::{Frame, Params, Value};
+use reifydb_client::{Params, ResultSet, Value};
 use reifydb_codec::json::from::parse_json_value;
 use reifydb_sub_server::wire::resolve_type;
 use reifydb_testing_core::testscript::command::Command;
@@ -260,10 +260,10 @@ fn json_scalar_to_value(json: serde_json::Value) -> Value {
 }
 
 #[allow(dead_code)]
-pub fn write_frames(frames: Vec<Frame>) -> Result<String, Box<dyn Error>> {
+pub fn write_result_sets(result_sets: Vec<ResultSet>) -> Result<String, Box<dyn Error>> {
 	let mut output = String::new();
-	for frame in frames {
-		writeln!(output, "{}", frame).unwrap();
+	for result_set in result_sets {
+		writeln!(output, "{}", result_set).unwrap();
 	}
 	Ok(output)
 }

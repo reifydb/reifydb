@@ -4,11 +4,11 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::Frame,
 	json::{
-		from::{frames_from_json, parse_json_value},
-		to::convert_frames,
+		from::{parse_json_value, result_sets_from_json},
+		to::convert_result_sets,
 	},
+	result_set::{ResultSet, rows::Rows},
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_testing_core::rows::normalized_columns;
@@ -41,16 +41,16 @@ fn declared(value_type: ValueType) -> FieldType {
 	}
 }
 
-fn frame(name: &str, field_type: FieldType, value: Value) -> Frame {
-	Frame {
+fn result_set(name: &str, field_type: FieldType, value: Value) -> ResultSet {
+	ResultSet {
 		layout: Arc::new(RowLayout::overlay([(name.to_string(), field_type)]).unwrap()),
-		rows: vec![Row::new(SmallVec::new(), smallvec![value])],
+		rows: Rows::new(vec![Row::new(SmallVec::new(), smallvec![value])]),
 		op: None,
 	}
 }
 
-fn first_value(frame: &Frame) -> Value {
-	normalized_columns(&frame.layout, &frame.rows).remove(0).1.remove(0)
+fn first_value(result_set: &ResultSet) -> Value {
+	normalized_columns(&result_set.layout, &result_set.rows).remove(0).1.remove(0)
 }
 
 #[test]
@@ -96,22 +96,25 @@ fn a_list_of_records_round_trips_as_real_json_structure_not_an_escaped_string() 
 			("interval".to_string(), Value::Int32(60)),
 		]),
 	];
-	let frame =
-		frame("regions", declared(ValueType::list_of(record_region())), Value::list_literal(regions.clone()));
+	let result_set = result_set(
+		"regions",
+		declared(ValueType::list_of(record_region())),
+		Value::list_literal(regions.clone()),
+	);
 
-	let response = convert_frames(&[frame]).unwrap();
+	let response = convert_result_sets(&[result_set]).unwrap();
 	let payload = &response[0].columns[0].payload[0];
 	// a list-of-records cell must be a real JSON array of objects, never an escaped JSON string
 	assert_eq!(payload, &json!([{"name": "eu", "interval": "30"}, {"name": "us", "interval": "60"}]));
 
 	let json = serde_json::to_string(&response).unwrap();
-	let decoded = frames_from_json(&json).unwrap();
+	let decoded = result_sets_from_json(&json).unwrap();
 	assert_eq!(first_value(&decoded[0]), Value::list_literal(regions));
 }
 
 #[test]
 fn a_none_list_column_still_renders_as_the_none_marker() {
-	let frame = frame(
+	let result_set = result_set(
 		"maybe_regions",
 		FieldType {
 			optional: true,
@@ -120,10 +123,10 @@ fn a_none_list_column_still_renders_as_the_none_marker() {
 		Value::none_of(list_int32()),
 	);
 
-	let response = convert_frames(&[frame]).unwrap();
+	let response = convert_result_sets(&[result_set]).unwrap();
 	assert_eq!(response[0].columns[0].payload[0], json!("⟪none⟫"));
 
 	let json = serde_json::to_string(&response).unwrap();
-	let decoded = frames_from_json(&json).unwrap();
+	let decoded = result_sets_from_json(&json).unwrap();
 	assert_eq!(first_value(&decoded[0]), Value::none_of(list_int32()));
 }

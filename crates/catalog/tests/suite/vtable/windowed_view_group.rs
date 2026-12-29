@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::windowed_view_group::WindowedViewGroupToCreate;
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::interface::catalog::{flow::FlowId, id::object::ViewId};
 use reifydb_testing::{engine::TestEngine, flow::rows::normalized_columns};
 use reifydb_transaction::transaction::Transaction;
@@ -40,18 +40,18 @@ fn vtables_list_one_group_row_and_one_row_per_member_in_declaration_order() {
 		group
 	};
 
-	let frames = t.query("from system::windowed_view_groups");
-	let frame = frames.first().expect("expected at least one frame");
-	assert_eq!(column(frame, "id").len(), 1, "expected exactly one group row");
-	assert_eq!(column(frame, "id")[0].to_string(), group.id.0.to_string());
-	assert_eq!(column(frame, "namespace_id")[0].to_string(), group.namespace.0.to_string());
-	assert_eq!(column(frame, "name")[0].to_string(), "ohlcv");
-	assert_eq!(column(frame, "flow_id")[0].to_string(), "42");
+	let result_sets = t.query("from system::windowed_view_groups");
+	let result_set = result_sets.first().expect("expected at least one result set");
+	assert_eq!(column(result_set, "id").len(), 1, "expected exactly one group row");
+	assert_eq!(column(result_set, "id")[0].to_string(), group.id.0.to_string());
+	assert_eq!(column(result_set, "namespace_id")[0].to_string(), group.namespace.0.to_string());
+	assert_eq!(column(result_set, "name")[0].to_string(), "ohlcv");
+	assert_eq!(column(result_set, "flow_id")[0].to_string(), "42");
 
-	let frames = t.query("from system::windowed_view_group::members");
-	let frame = frames.first().expect("expected at least one frame");
-	let group_ids = column(frame, "group_id");
-	let view_ids = column(frame, "view_id");
+	let result_sets = t.query("from system::windowed_view_group::members");
+	let result_set = result_sets.first().expect("expected at least one result set");
+	let group_ids = column(result_set, "group_id");
+	let view_ids = column(result_set, "view_id");
 	assert_eq!(view_ids.len(), 3, "expected one row per member");
 	for i in 0..3 {
 		assert_eq!(group_ids[i].to_string(), group.id.0.to_string());
@@ -60,12 +60,12 @@ fn vtables_list_one_group_row_and_one_row_per_member_in_declaration_order() {
 	assert_eq!(members, vec!["30", "10", "20"]);
 }
 
-fn column(frame: &Frame, name: &str) -> Vec<Value> {
-	frame_try_column(frame, name).unwrap_or_else(|e| panic!("missing column {name}: {e:?}"))
+fn column(result_set: &ResultSet, name: &str) -> Vec<Value> {
+	result_set_try_column(result_set, name).unwrap_or_else(|e| panic!("missing column {name}: {e:?}"))
 }
 
-fn frame_try_column(frame: &Frame, name: &str) -> Result<Vec<Value>, String> {
-	normalized_columns(&frame.layout, &frame.rows)
+fn result_set_try_column(result_set: &ResultSet, name: &str) -> Result<Vec<Value>, String> {
+	normalized_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _)| column == name)
 		.map(|(_, values)| values)

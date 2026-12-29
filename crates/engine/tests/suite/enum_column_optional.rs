@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::value::Value;
 
@@ -14,13 +14,13 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn status_rows(frames: &[Frame]) -> Vec<Vec<(String, Value)>> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let columns: Vec<_> = typed_columns(&frames[0].layout, &frames[0].rows)
+fn status_rows(result_sets: &[ResultSet]) -> Vec<Vec<(String, Value)>> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let columns: Vec<_> = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.filter(|(name, _, _)| name.starts_with("status"))
 		.collect();
-	assert!(!columns.is_empty(), "the status column is missing from {:?}", frames[0].layout);
+	assert!(!columns.is_empty(), "the status column is missing from {:?}", result_sets[0].layout);
 	(0..columns[0].2.len())
 		.map(|row| columns.iter().map(|(name, _, values)| (name.clone(), values[row].clone())).collect())
 		.collect()

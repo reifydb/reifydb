@@ -6,8 +6,8 @@ use reifydb_client::{ChangeKind, EphemeralSubscribeItem, EphemeralSubscriptionCo
 use super::{EphemeralSubscriptionTestHarness, TestContext, find_column};
 
 #[test]
-fn an_ephemeral_subscription_entry_reports_per_frame_changes() {
-	// The op must be derived from the frame itself, never surfaced as a column a user `_op` could shadow.
+fn an_ephemeral_subscription_entry_reports_per_result_set_changes() {
+	// The op must be derived from the result set itself, never surfaced as a column a user `_op` could shadow.
 	EphemeralSubscriptionTestHarness::run(|ctx| async move {
 		let table = ctx.create_table("batch", "id: int32, name: utf8").await?;
 
@@ -25,18 +25,18 @@ fn an_ephemeral_subscription_entry_reports_per_frame_changes() {
 
 		let entry = TestContext::recv(&mut sub).await.expect("should receive a change before timeout");
 
-		assert!(!entry.changes.is_empty(), "subscription entry should carry at least one frame change");
+		assert!(!entry.changes.is_empty(), "subscription entry should carry at least one result set change");
 		let insert = entry
 			.changes
 			.iter()
 			.find(|c| c.kind == ChangeKind::Insert)
 			.expect("the insert should be reported with an Insert kind");
 
-		let id = find_column(&insert.frame, "id").expect("id column should exist");
+		let id = find_column(&insert.result_set, "id").expect("id column should exist");
 		assert_eq!(id.1[0].clone(), reifydb_client::Value::Int32(1));
 		assert!(
-			find_column(&insert.frame, "_op").is_none(),
-			"the op must ride the frame, so it must never appear as a column"
+			find_column(&insert.result_set, "_op").is_none(),
+			"the op must ride the result set, so it must never appear as a column"
 		);
 
 		Ok(())

@@ -72,7 +72,7 @@ impl BodyTyper for Catalog {
 	}
 }
 
-fn frame(columns: &[(&str, ValueType)]) -> RowLayout {
+fn result_set(columns: &[(&str, ValueType)]) -> RowLayout {
 	RowLayout::overlay(
 		columns.iter().map(|(name, value_type)| (name.to_string(), FieldType::from(value_type.clone()))),
 	)
@@ -268,7 +268,7 @@ fn a_procedure_call_takes_the_first_column_of_its_declared_output() {
 	let body = vec![load("$x"), call("ns::lookup", 1), Instruction::ReturnValue];
 	let mut typer = Catalog {
 		query: Err("no query expected".to_string()),
-		procedure: Ok(Some(frame(&[("name", ValueType::Utf8), ("age", ValueType::Int32)]))),
+		procedure: Ok(Some(result_set(&[("name", ValueType::Utf8), ("age", ValueType::Int32)]))),
 		seen: Vec::new(),
 	};
 
@@ -305,7 +305,7 @@ fn a_query_body_is_typed_from_its_plan_with_the_parameters_in_scope() {
 	// A query typed without the parameters in scope would fail to bind a filter on them, or be typed from its rows.
 	let body = vec![Instruction::Query(QueryPlan::Environment(EnvironmentNode {})), Instruction::ReturnValue];
 	let mut typer = Catalog {
-		query: Ok(frame(&[("total", ValueType::Float64), ("label", ValueType::Utf8)])),
+		query: Ok(result_set(&[("total", ValueType::Float64), ("label", ValueType::Utf8)])),
 		procedure: Ok(None),
 		seen: Vec::new(),
 	};

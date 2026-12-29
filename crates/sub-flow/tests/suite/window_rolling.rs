@@ -534,11 +534,11 @@ fn a_row_behind_the_flow_watermark_reaches_no_subscriber_of_a_rolling_view() {
 	db.await_all_flows_advancing(TIMEOUT);
 	db.caught_up().expect("the late row must be staged");
 
-	let frames = sub.drain(usize::MAX);
+	let result_sets = sub.drain(usize::MAX);
 	assert!(
-		frames.is_empty(),
+		result_sets.is_empty(),
 		"a row two hours behind the flow watermark must reach no subscriber, got {:?}",
-		frames.iter().map(|f| f.op).collect::<Vec<_>>()
+		result_sets.iter().map(|f| f.op).collect::<Vec<_>>()
 	);
 }
 

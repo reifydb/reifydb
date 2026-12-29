@@ -107,13 +107,13 @@ fn assert_curve_rows(db: &TestDb, want: usize) {
 
 fn cost_rows(db: &TestDb) -> Vec<(String, Option<i64>)> {
 	let mut rows = Vec::new();
-	for frame in db.query("FROM app::cost") {
-		let pools = typed_columns(&frame.layout, &frame.rows)
+	for result_set in db.query("FROM app::cost") {
+		let pools = typed_columns(&result_set.layout, &result_set.rows)
 			.into_iter()
 			.find(|(column, _, _)| column == "pool")
 			.map(|(_, _, values)| values)
 			.expect("cost must expose a pool column");
-		let usds = typed_columns(&frame.layout, &frame.rows)
+		let usds = typed_columns(&result_set.layout, &result_set.rows)
 			.into_iter()
 			.find(|(column, _, _)| column == "usd")
 			.map(|(_, _, values)| values)
@@ -142,9 +142,9 @@ fn paired(pool: &str, usd: i64) -> (String, Option<i64>) {
 }
 
 fn catalog_id(db: &TestDb, system: &str, name: &str) -> u64 {
-	let frames = db.query(&format!("FROM system::{system} FILTER {{ name == '{name}' }}"));
-	let frame = frames.first().expect("system catalog frame");
-	let ids = typed_columns(&frame.layout, &frame.rows)
+	let result_sets = db.query(&format!("FROM system::{system} FILTER {{ name == '{name}' }}"));
+	let result_set = result_sets.first().expect("system catalog result set");
+	let ids = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "id")
 		.map(|(_, _, values)| values)

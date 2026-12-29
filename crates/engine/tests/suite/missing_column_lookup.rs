@@ -92,10 +92,10 @@ fn an_insert_returning_a_pre_image_column_gives_none_typed_like_the_stored_colum
 	// An insert has no pre-image, so pre_ columns must resolve to none of the column type rather than not found.
 	let t = engine();
 
-	let frames = t.command("INSERT test::t [{ g: 9, a: 1, b: 2 }] RETURNING { g, pre_a }");
+	let result_sets = t.command("INSERT test::t [{ g: 9, a: 1, b: 2 }] RETURNING { g, pre_a }");
 
-	assert_eq!(TestEngine::row_count(&frames), 1);
-	let (_, pre_a_type, pre_a) = typed_columns(&frames[0].layout, &frames[0].rows)
+	assert_eq!(TestEngine::row_count(&result_sets), 1);
+	let (_, pre_a_type, pre_a) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "pre_a")
 		.expect("pre_a column");
@@ -109,10 +109,10 @@ fn a_dictionary_insert_that_stores_nothing_still_returns_typed_columns() {
 	let t = engine();
 	t.admin("CREATE DICTIONARY test::codes FOR utf8 AS uint32");
 
-	let frames = t.command("INSERT test::codes [{ value: none }] RETURNING { id, value }");
+	let result_sets = t.command("INSERT test::codes [{ value: none }] RETURNING { id, value }");
 
-	assert_eq!(TestEngine::row_count(&frames), 0);
-	let types: Vec<(String, TypeSpec)> = typed_columns(&frames[0].layout, &frames[0].rows)
+	assert_eq!(TestEngine::row_count(&result_sets), 0);
+	let types: Vec<(String, TypeSpec)> = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.map(|(name, field_type, _)| {
 			(

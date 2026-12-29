@@ -15,8 +15,8 @@ fn records(columns: Vec<(&str, Vec<&str>)>) -> DurableRecords {
 	let rows = (0..count)
 		.map(|row| columns.iter().map(|(name, values)| (*name, Value::Utf8(values[row].to_string()))).collect())
 		.collect();
-	let frame = Frame::new(&layout, rows_of(&layout, rows)).expect("utf8 columns form a frame");
-	DurableRecords::decoded("d-1".to_string(), "test".to_string(), JsonValue::Null, Ok(vec![frame]))
+	let result_set = ResultSet::new(&layout, rows_of(&layout, rows)).expect("utf8 columns form a result set");
+	DurableRecords::decoded("d-1".to_string(), "test".to_string(), JsonValue::Null, Ok(vec![result_set]))
 }
 
 #[test]

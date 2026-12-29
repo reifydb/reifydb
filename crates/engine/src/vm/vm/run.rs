@@ -3,7 +3,7 @@
 
 use std::{mem, sync::Arc};
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::internal_error;
 use reifydb_rql_plan::instruction::Instruction;
 use reifydb_transaction::transaction::Transaction;
@@ -31,7 +31,7 @@ impl Vm {
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
 		instructions: &Arc<[Instruction]>,
-		result: &mut Vec<Frame>,
+		result: &mut Vec<ResultSet>,
 	) -> Result<Outcome, ValueError> {
 		let base = self.frames.len();
 		self.push_base_frame(Arc::clone(instructions));
@@ -42,7 +42,7 @@ impl Vm {
 		&mut self,
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
-		result: &mut Vec<Frame>,
+		result: &mut Vec<ResultSet>,
 	) -> Result<Outcome, ValueError> {
 		if self.suspended.is_none() {
 			return Err(internal_error!("VM has no paused work to resume"));
@@ -60,7 +60,7 @@ impl Vm {
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
 		base: usize,
-		result: &mut Vec<Frame>,
+		result: &mut Vec<ResultSet>,
 	) -> Result<Outcome, ValueError> {
 		let outcome = self.run_frames(services, tx, base, result);
 		match &outcome {
@@ -78,7 +78,7 @@ impl Vm {
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
 		base: usize,
-		result: &mut Vec<Frame>,
+		result: &mut Vec<ResultSet>,
 	) -> Result<Outcome, ValueError> {
 		let mut resume = Resume::Running;
 		loop {
@@ -94,7 +94,7 @@ impl Vm {
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
 		base: usize,
-		result: &mut Vec<Frame>,
+		result: &mut Vec<ResultSet>,
 		mut resume: Resume,
 	) -> Result<Outcome, ValueError> {
 		loop {
@@ -117,7 +117,7 @@ impl Vm {
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
 		base: usize,
-		result: &mut Vec<Frame>,
+		result: &mut Vec<ResultSet>,
 	) -> Result<Step, ValueError> {
 		let top = self.frames.len() - 1;
 		let body = Arc::clone(&self.frames[top].body);
@@ -166,7 +166,7 @@ impl Vm {
 		services: &Arc<Services>,
 		tx: &mut Transaction<'_>,
 		instructions: &[Instruction],
-		result: &mut Vec<Frame>,
+		result: &mut Vec<ResultSet>,
 	) -> Result<Step, ValueError> {
 		let params = Arc::clone(self.params());
 		let params = params.as_ref();

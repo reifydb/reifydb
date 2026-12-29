@@ -8,7 +8,7 @@ use reifydb_value::value::{
 	value_type::{ValueType, type_spec::TypeSpec},
 };
 
-use crate::lower::common::{Env, Recorded, access, batch, col, column, frag, frame, rows, strings};
+use crate::lower::common::{Env, Recorded, access, batch, col, column, frag, result_set, rows, strings};
 
 #[test]
 fn a_duplicate_column_name_reads_the_first_match() {
@@ -50,13 +50,13 @@ fn a_system_column_is_read_with_its_hash_and_named_without_it() {
 }
 
 #[test]
-fn a_column_name_that_names_a_one_row_frame_variable_is_not_found() {
-	// Rows are not a value, so a one-row frame must not stand in for a missing column.
+fn a_column_name_that_names_a_one_row_result_set_variable_is_not_found() {
+	// Rows are not a value, so a one-row result set must not stand in for a missing column.
 	let mut recorded = Recorded::inline(&["QUERY_001 \"x\" column not found []"]);
 	let mut symbols = SymbolTable::new();
 	symbols.set(
 		"x".to_string(),
-		frame(&[("x", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(7)]]),
+		result_set(&[("x", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(7)]]),
 		false,
 	)
 	.unwrap();
@@ -71,13 +71,16 @@ fn a_column_name_that_names_a_one_row_frame_variable_is_not_found() {
 }
 
 #[test]
-fn a_column_name_that_names_a_frame_of_two_rows_is_not_found() {
-	// A frame with more than one row is no value, so it must not stand in for a missing column.
+fn a_column_name_that_names_a_result_set_of_two_rows_is_not_found() {
+	// A result set with more than one row is no value, so it must not stand in for a missing column.
 	let mut recorded = Recorded::inline(&["QUERY_001 \"x\" column not found []"]);
 	let mut symbols = SymbolTable::new();
 	symbols.set(
 		"x".to_string(),
-		frame(&[("x", TypeSpec::bare(ValueType::Int32))], vec![vec![Value::int32(7)], vec![Value::int32(8)]]),
+		result_set(
+			&[("x", TypeSpec::bare(ValueType::Int32))],
+			vec![vec![Value::int32(7)], vec![Value::int32(8)]],
+		),
 		false,
 	)
 	.unwrap();

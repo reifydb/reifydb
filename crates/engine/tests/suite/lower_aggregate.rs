@@ -17,8 +17,8 @@ fn a_computed_slot_input_takes_the_lowered_path() {
 	// The none row stays none, so count sees only the two defined rows.
 	let t = engine();
 
-	let frames = t.query("FROM test::t aggregate { n: math::count(a between 2 and 10) }");
-	let n = frames[0].rows().next().unwrap().get::<i64>("n").unwrap().unwrap();
+	let result_sets = t.query("FROM test::t aggregate { n: math::count(a between 2 and 10) }");
+	let n = result_sets[0].rows().next().unwrap().get::<i64>("n").unwrap().unwrap();
 
 	assert_eq!(n, 2);
 }
@@ -28,8 +28,8 @@ fn a_post_aggregate_projection_keeps_its_type_value_and_error() {
 	// Every node a map entry allows answers alike on both paths, so this pins the result, not the path.
 	let t = engine();
 
-	let frames = t.query("FROM test::t aggregate { v: math::sum(a) + 1 }");
-	let (_, value_type, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+	let result_sets = t.query("FROM test::t aggregate { v: math::sum(a) + 1 }");
+	let (_, value_type, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "v")
 		.expect("column v");

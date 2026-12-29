@@ -196,12 +196,12 @@ async fn a_leave_carries_the_whole_row(f: Fixture) {
 	f.write("UPDATE app::t { n: 7 } FILTER { id == 1 }");
 	assert_eq!(sub.message().await, vec![(ChangeKind::Update, vec![1])]);
 	f.insert([2]);
-	let frames = sub.frames().await.expect("no message arrived in time");
-	assert_eq!(frames[0].kind, ChangeKind::Leave);
-	let row = &frames[0].frame.to_rows()[0];
+	let result_sets = sub.result_sets().await.expect("no message arrived in time");
+	assert_eq!(result_sets[0].kind, ChangeKind::Leave);
+	let row = &result_sets[0].result_set.to_rows()[0];
 	assert!(row.contains(&("id".to_string(), Value::Int32(1))), "{row:?}");
 	assert!(row.contains(&("n".to_string(), Value::Int32(7))), "the last sent values must arrive: {row:?}");
-	assert_eq!(row.len(), frames[1].frame.to_rows()[0].len(), "all ops must have the same columns");
+	assert_eq!(row.len(), result_sets[1].result_set.to_rows()[0].len(), "all ops must have the same columns");
 }
 
 async fn no_older_row_moves_up_after_a_delete(f: Fixture) {

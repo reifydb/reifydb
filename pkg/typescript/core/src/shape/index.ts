@@ -54,12 +54,12 @@ export {
 } from './validator';
 
 export {
-    transformFrames,
+    transformResults,
     transformResult
 } from './transform';
 
 export {
     ShapeMismatch,
-    checkFrames,
-    checkFrame
+    checkResults,
+    checkResult
 } from './check';

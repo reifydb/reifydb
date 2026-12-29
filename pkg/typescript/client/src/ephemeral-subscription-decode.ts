@@ -7,9 +7,9 @@
 
 import {
     columnsToRows,
-    framesFromWire,
+    resultsFromWire,
     transformResult,
-    checkFrame
+    checkResult
 } from "@reifydb/core";
 import type {
     ShapeNode,
@@ -19,7 +19,7 @@ import type {
     ResponseMeta,
     EphemeralSubscriptionCallbacks
 } from "./types";
-import {CONTENT_TYPE_FRAMES} from "./content-types";
+import {CONTENT_TYPE_RESULTS} from "./content-types";
 
 export enum BinaryKind {
     Response = 0x00,
@@ -132,21 +132,21 @@ export function decodeChangeListEnvelope(bytes: Uint8Array): ChangeListEnvelope 
 }
 
 export function dispatchChange(target: EphemeralSubscriptionTarget, contentType: string, body: any): void {
-    // The frames content type carries each column's type in the wire's rendering; rbcf changes were
+    // The results content type carries each column's type in the wire's rendering; rbcf changes were
     // already decoded into the client's own types on the way in.
-    const raw = body?.frames;
+    const raw = body?.results;
     if (!Array.isArray(raw)) {
-        reportEphemeralSubscriptionError(target, new Error(`A change body must carry a list of frames, got ${JSON.stringify(body)}`));
+        reportEphemeralSubscriptionError(target, new Error(`A change body must carry a list of result sets, got ${JSON.stringify(body)}`));
         return;
     }
-    const fromWire = contentType === CONTENT_TYPE_FRAMES;
-    for (const rawFrame of raw) {
-        // One undecodable frame must not abandon the frames after it, nor escape into the
+    const fromWire = contentType === CONTENT_TYPE_RESULTS;
+    for (const rawResult of raw) {
+        // One undecodable result set must not abandon the result sets after it, nor escape into the
         // socket handler, where it would stall every later message on this connection. The
-        // wire types are read per frame for that reason: a malformed descriptor is the one
-        // frame's problem, not the whole message's.
+        // wire types are read per result set for that reason: a malformed descriptor is the one
+        // result set's problem, not the whole message's.
         try {
-            dispatchChangeFrame(target, fromWire ? framesFromWire([rawFrame])[0] : rawFrame);
+            dispatchChangeResult(target, fromWire ? resultsFromWire([rawResult])[0] : rawResult);
         } catch (error) {
             reportEphemeralSubscriptionError(target, error);
         }
@@ -162,15 +162,15 @@ export function reportEphemeralSubscriptionError(target: EphemeralSubscriptionTa
     console.error('Subscription change could not be delivered:', reported);
 }
 
-export function dispatchChangeFrame(target: EphemeralSubscriptionTarget, frame: any): void {
-    if (frame?.op !== undefined && ![1, 2, 3, 4, 5].includes(frame.op)) {
-        throw new Error(`Unknown change op ${frame.op}`);
+export function dispatchChangeResult(target: EphemeralSubscriptionTarget, result: any): void {
+    if (result?.op !== undefined && ![1, 2, 3, 4, 5].includes(result.op)) {
+        throw new Error(`Unknown change op ${result.op}`);
     }
 
-    const rows = frameToRows(frame, target.shape);
+    const rows = resultToRows(result, target.shape);
     if (rows.length === 0) return;
 
-    switch (frame.op) {
+    switch (result.op) {
         case 2:
             target.callbacks.onUpdate?.(rows);
             break;
@@ -189,13 +189,13 @@ export function dispatchChangeFrame(target: EphemeralSubscriptionTarget, frame: 
     }
 }
 
-export function frameToRows(frame: any, shape?: ShapeNode): any[] {
-    if (!Array.isArray(frame?.columns)) {
-        throw new Error(`A change frame must carry a list of columns, got ${JSON.stringify(frame)}`);
+export function resultToRows(result: any, shape?: ShapeNode): any[] {
+    if (!Array.isArray(result?.columns)) {
+        throw new Error(`A change result set must carry a list of columns, got ${JSON.stringify(result)}`);
     }
-    if (frame.columns.length === 0) return [];
-    if (shape) checkFrame(frame.columns, shape);
+    if (result.columns.length === 0) return [];
+    if (shape) checkResult(result.columns, shape);
 
-    const rows = columnsToRows(frame.columns);
+    const rows = columnsToRows(result.columns);
     return shape ? rows.map(row => transformResult(row, shape)) : rows;
 }

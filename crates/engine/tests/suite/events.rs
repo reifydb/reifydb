@@ -7,23 +7,24 @@ use reifydb_testing::engine::TestEngine;
 fn test_create_event_basic() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	let frames = t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 } }");
+	let result_sets = t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 } }");
 
-	let frame = &frames[0];
-	assert_eq!(frame.get::<String>("namespace", 0).unwrap().unwrap(), "ns");
-	assert_eq!(frame.get::<String>("event", 0).unwrap().unwrap(), "order_event");
-	assert!(frame.get::<bool>("created", 0).unwrap().unwrap());
+	let result_set = &result_sets[0];
+	assert_eq!(result_set.get::<String>("namespace", 0).unwrap().unwrap(), "ns");
+	assert_eq!(result_set.get::<String>("event", 0).unwrap().unwrap(), "order_event");
+	assert!(result_set.get::<bool>("created", 0).unwrap().unwrap());
 }
 
 #[test]
 fn test_create_event_multiple_variants() {
 	let t = TestEngine::new();
 	t.admin("CREATE NAMESPACE ns");
-	let frames = t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 }, OrderShipped { id: int32 } }");
+	let result_sets =
+		t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 }, OrderShipped { id: int32 } }");
 
-	let frame = &frames[0];
-	assert_eq!(frame.get::<String>("event", 0).unwrap().unwrap(), "order_event");
-	assert!(frame.get::<bool>("created", 0).unwrap().unwrap());
+	let result_set = &result_sets[0];
+	assert_eq!(result_set.get::<String>("event", 0).unwrap().unwrap(), "order_event");
+	assert!(result_set.get::<bool>("created", 0).unwrap().unwrap());
 }
 
 #[test]
@@ -48,13 +49,13 @@ fn test_create_handler_basic() {
 	t.admin("CREATE TABLE ns::audit { kind: utf8 }");
 	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 } }");
 
-	let frames = t.admin("CREATE HANDLER ns::on_placed ON ns::order_event::OrderPlaced \
+	let result_sets = t.admin("CREATE HANDLER ns::on_placed ON ns::order_event::OrderPlaced \
 		 { INSERT ns::audit [{ kind: \"placed\" }] }");
 
-	let frame = &frames[0];
-	assert_eq!(frame.get::<String>("namespace", 0).unwrap().unwrap(), "ns");
-	assert_eq!(frame.get::<String>("handler", 0).unwrap().unwrap(), "on_placed");
-	assert!(frame.get::<bool>("created", 0).unwrap().unwrap());
+	let result_set = &result_sets[0];
+	assert_eq!(result_set.get::<String>("namespace", 0).unwrap().unwrap(), "ns");
+	assert_eq!(result_set.get::<String>("handler", 0).unwrap().unwrap(), "on_placed");
+	assert!(result_set.get::<bool>("created", 0).unwrap().unwrap());
 }
 
 #[test]
@@ -79,8 +80,8 @@ fn test_dispatch_no_handlers() {
 	t.admin("CREATE NAMESPACE ns");
 	t.admin("CREATE EVENT ns::order_event { OrderPlaced { id: int32 } }");
 
-	let frames = t.command("DISPATCH ns::order_event::OrderPlaced { id: 1 }");
-	let fired: u8 = frames[0].get::<u8>("handlers_fired", 0).unwrap().unwrap();
+	let result_sets = t.command("DISPATCH ns::order_event::OrderPlaced { id: 1 }");
+	let fired: u8 = result_sets[0].get::<u8>("handlers_fired", 0).unwrap().unwrap();
 	assert_eq!(fired, 0);
 }
 
@@ -94,8 +95,8 @@ fn test_dispatch_single_handler() {
 	t.admin("CREATE HANDLER ns::on_placed ON ns::order_event::OrderPlaced \
 		 { INSERT ns::audit [{ kind: \"placed\" }] }");
 
-	let frames = t.command("DISPATCH ns::order_event::OrderPlaced { id: 42 }");
-	let fired: u8 = frames[0].get::<u8>("handlers_fired", 0).unwrap().unwrap();
+	let result_sets = t.command("DISPATCH ns::order_event::OrderPlaced { id: 42 }");
+	let fired: u8 = result_sets[0].get::<u8>("handlers_fired", 0).unwrap().unwrap();
 	assert_eq!(fired, 1);
 
 	let audit = t.query("FROM ns::audit");
@@ -116,8 +117,8 @@ fn test_dispatch_fanout_two_handlers() {
 	t.admin("CREATE HANDLER ns::handler_b ON ns::order_event::OrderPlaced \
 		 { INSERT ns::audit [{ kind: \"b\" }] }");
 
-	let frames = t.command("DISPATCH ns::order_event::OrderPlaced { id: 1 }");
-	let fired: u8 = frames[0].get::<u8>("handlers_fired", 0).unwrap().unwrap();
+	let result_sets = t.command("DISPATCH ns::order_event::OrderPlaced { id: 1 }");
+	let fired: u8 = result_sets[0].get::<u8>("handlers_fired", 0).unwrap().unwrap();
 	assert_eq!(fired, 2);
 
 	let audit = t.query("FROM ns::audit");
@@ -134,8 +135,8 @@ fn test_dispatch_only_matching_variant() {
 	t.admin("CREATE HANDLER ns::on_shipped ON ns::order_event::OrderShipped \
 		 { INSERT ns::audit [{ kind: \"shipped\" }] }");
 
-	let frames = t.command("DISPATCH ns::order_event::OrderPlaced { id: 1 }");
-	let fired: u8 = frames[0].get::<u8>("handlers_fired", 0).unwrap().unwrap();
+	let result_sets = t.command("DISPATCH ns::order_event::OrderPlaced { id: 1 }");
+	let fired: u8 = result_sets[0].get::<u8>("handlers_fired", 0).unwrap().unwrap();
 	assert_eq!(fired, 0);
 
 	let audit = t.query("FROM ns::audit");
@@ -178,10 +179,10 @@ fn test_dispatch_handler_accesses_event_fields() {
 
 	t.command("DISPATCH ns::order_event::OrderPlaced { id: 42, note: \"express\" }");
 
-	let frames = t.query("FROM ns::audit");
-	let frame = &frames[0];
-	assert_eq!(frame.get::<i32>("order_id", 0).unwrap().unwrap(), 42);
-	assert_eq!(frame.get::<String>("note", 0).unwrap().unwrap(), "express");
+	let result_sets = t.query("FROM ns::audit");
+	let result_set = &result_sets[0];
+	assert_eq!(result_set.get::<i32>("order_id", 0).unwrap().unwrap(), 42);
+	assert_eq!(result_set.get::<String>("note", 0).unwrap().unwrap(), "express");
 }
 
 #[test]

@@ -51,8 +51,8 @@ function message(spec: ColumnSpec): Uint8Array {
         0x76, 0, 0, 0,
         ...nones, ...spec.data, ...spec.extra,
     ];
-    const frame = [...u32(spec.rowCount), 1, 0, 0, 0, ...u32(12 + column.length), ...column];
-    const bytes = [0x52, 0x42, 0x43, 0x46, 1, 0, 0, 0, ...u32(1), ...u32(16 + frame.length), ...frame];
+    const result = [...u32(spec.rowCount), 1, 0, 0, 0, ...u32(12 + column.length), ...column];
+    const bytes = [0x52, 0x42, 0x43, 0x46, 1, 0, 0, 0, ...u32(1), ...u32(16 + result.length), ...result];
     return new Uint8Array(bytes);
 }
 

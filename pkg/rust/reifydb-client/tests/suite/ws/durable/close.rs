@@ -70,8 +70,8 @@ fn dropping_the_subscription_closes_a_consumer_that_holds_a_batch() {
 fn a_second_consume_takes_over_and_closes_the_first_with_dsubs_006() {
 	// One live consumer per subscription: the first handle must end with the take over as its reason.
 	run(|ctx| async move {
-		let first_client = connect(ctx.port, WireFormat::Frames).await;
-		let second_client = connect(ctx.port, WireFormat::Frames).await;
+		let first_client = connect(ctx.port, WireFormat::Results).await;
+		let second_client = connect(ctx.port, WireFormat::Results).await;
 		let mut first = first_client.durable_consume(FEED, "w1", options(1, LONG_LEASE)).await.unwrap();
 
 		let mut second = second_client.durable_consume(FEED, "w2", options(1, LONG_LEASE)).await.unwrap();
@@ -100,7 +100,7 @@ fn a_lost_connection_ends_the_consumer_and_nothing_consumes_again_on_its_own() {
 		let mut client = WsClient::connect_with_options(
 			&proxy.ws_url(),
 			WsClientOptions {
-				format: WireFormat::Frames,
+				format: WireFormat::Results,
 				reconnect,
 			},
 		)

@@ -5,20 +5,20 @@ import {ShapeMismatch} from './check';
 import {shapeType} from './type';
 import {widen} from './widen';
 import {DurationValue, NoneValue, Option, TimeValue} from '../value';
-import {FrameResults} from '../types';
+import {TypedResults} from '../types';
 
-export function transformFrames<const S extends readonly ShapeNode[]>(
-    frames: any[][],
+export function transformResults<const S extends readonly ShapeNode[]>(
+    results: any[][],
     shapes: S
-): FrameResults<S> {
-    const transformed: any[][] = frames.map((frame: any[], frameIndex: number) => {
-        const frameShape = shapes[frameIndex];
-        if (!frameShape) {
-            return frame;
+): TypedResults<S> {
+    const transformed: any[][] = results.map((result: any[], resultIndex: number) => {
+        const resultShape = shapes[resultIndex];
+        if (!resultShape) {
+            return result;
         }
-        return frame.map((row: any) => transformResult(row, frameShape));
+        return result.map((row: any) => transformResult(row, resultShape));
     });
-    return transformed as FrameResults<S>;
+    return transformed as TypedResults<S>;
 }
 
 export function transformResult(row: any, resultShape: any): any {

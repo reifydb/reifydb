@@ -47,7 +47,10 @@ fn assert_arity_error(t: &TestEngine, parameters: &str, arguments: &str, expecte
 		let result = t.inner().query_as(TestEngine::identity(), &rql, Params::None);
 
 		let Some(err) = result.error else {
-			panic!("{path}: a call with the wrong number of arguments must fail, got {:?}", result.frames);
+			panic!(
+				"{path}: a call with the wrong number of arguments must fail, got {:?}",
+				result.result_sets
+			);
 		};
 		let diagnostic = err.diagnostic();
 		assert_eq!(

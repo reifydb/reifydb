@@ -162,7 +162,7 @@ pub fn walk_expressions_mut(
 		PhysicalPlan::Declare(n) => match &mut n.value {
 			LetValue::Expression(e) => internal(e),
 			LetValue::Statement(plan) => walk_expressions_mut(plan, internal, projection),
-			LetValue::EmptyFrame => {}
+			LetValue::EmptyResultSet => {}
 		},
 		PhysicalPlan::Assign(n) => match &mut n.value {
 			AssignValue::Expression(e) => internal(e),

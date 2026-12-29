@@ -2,14 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_client::{ChangeKind, EphemeralSubscribeItem, EphemeralSubscriptionConfig, Value};
-use reifydb_codec::{frame::Frame, row::layout::rows_layout};
+use reifydb_codec::{result_set::ResultSet, row::layout::rows_layout};
 use reifydb_value::error::ValueError;
 
 use super::{EphemeralSubscriptionTestHarness, recv_with_timeout};
 
 #[test]
-fn an_ephemeral_subscription_entry_reports_per_frame_changes() {
-	// Without the op riding the frame, a user column named `_op` would be read as the op.
+fn an_ephemeral_subscription_entry_reports_per_result_set_changes() {
+	// Without the op riding the result set, a user column named `_op` would be read as the op.
 	EphemeralSubscriptionTestHarness::run(|ctx| async move {
 		let table = ctx.create_table("batch", "id: int32, name: utf8").await?;
 
@@ -32,30 +32,30 @@ fn an_ephemeral_subscription_entry_reports_per_frame_changes() {
 			"subscription entry should be present"
 		);
 
-		assert!(!entry.changes.is_empty(), "subscription entry should carry at least one frame change");
+		assert!(!entry.changes.is_empty(), "subscription entry should carry at least one result set change");
 		let insert = entry
 			.changes
 			.iter()
 			.find(|c| c.kind == ChangeKind::Insert)
 			.expect("the insert should be reported with an Insert kind");
 
-		let id = frame_column(&insert.frame, "id")
+		let id = result_set_column(&insert.result_set, "id")
 			.expect("the id column reads")
 			.expect("id column should exist");
 		assert_eq!(id[0].clone(), Value::Int32(1));
 		assert!(
-			frame_column(&insert.frame, "_op").expect("the _op lookup reads").is_none(),
-			"the op must ride the frame, so it must never appear as a column"
+			result_set_column(&insert.result_set, "_op").expect("the _op lookup reads").is_none(),
+			"the op must ride the result set, so it must never appear as a column"
 		);
 
 		Ok(())
 	});
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
-	let layout = rows_layout(&frame.layout, &frame.rows)?;
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&result_set.layout, &result_set.rows)?;
 	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
 		return Ok(None);
 	};
-	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
+	Ok(Some(result_set.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

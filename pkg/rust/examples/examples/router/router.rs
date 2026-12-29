@@ -25,9 +25,9 @@ fn main() {
 	// Query 1: FROM store::products - transparently forwarded to data server
 	info!("--- Query: FROM store::products ---");
 	match db.query_as_root("FROM store::products", Params::None) {
-		Ok(frames) => {
-			for frame in &frames {
-				info!("{}", frame);
+		Ok(result_sets) => {
+			for result_set in &result_sets {
+				info!("{}", result_set);
 			}
 		}
 		Err(e) => info!("Error: {}", e),
@@ -36,9 +36,9 @@ fn main() {
 	// Query 2: FROM store::products with filter - forwarded filter
 	info!("--- Query: FROM store::products FILTER price > 50 ---");
 	match db.query_as_root("FROM store::products FILTER price > 50", Params::None) {
-		Ok(frames) => {
-			for frame in &frames {
-				info!("{}", frame);
+		Ok(result_sets) => {
+			for result_set in &result_sets {
+				info!("{}", result_set);
 			}
 		}
 		Err(e) => info!("Error: {}", e),
@@ -47,9 +47,9 @@ fn main() {
 	// Query 3: Try INSERT into remote namespace - should get REMOTE_002 error
 	info!("--- Command: INSERT into remote namespace (expect REMOTE_002 error) ---");
 	match db.command_as_root(r#"INSERT store::products [{ id: 6, name: "Cable", price: 9.99 }];"#, Params::None) {
-		Ok(frames) => {
-			for frame in &frames {
-				info!("Unexpected success: {}", frame);
+		Ok(result_sets) => {
+			for result_set in &result_sets {
+				info!("Unexpected success: {}", result_set);
 			}
 		}
 		Err(e) => info!("Expected error: {}", e),

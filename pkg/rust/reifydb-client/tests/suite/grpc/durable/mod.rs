@@ -261,8 +261,9 @@ pub async fn counters(root: &GrpcClient, subscription: &str) -> Counters {
 		Value::Uint64(id) => id,
 		other => panic!("id must be uint64, got {other:?}"),
 	};
-	let frames = root.query(&format!("from system::queues filter {{ name == 'ds_{id}' }}"), None).await.unwrap();
-	let value = |name: &str| match frames[0].column(name).unwrap().next().unwrap() {
+	let result_sets =
+		root.query(&format!("from system::queues filter {{ name == 'ds_{id}' }}"), None).await.unwrap();
+	let value = |name: &str| match result_sets[0].column(name).unwrap().next().unwrap() {
 		Value::Uint64(count) => count,
 		other => panic!("{name} must be uint64, got {other:?}"),
 	};

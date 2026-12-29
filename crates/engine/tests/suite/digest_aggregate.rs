@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	error::Diagnostic,
@@ -170,30 +170,30 @@ fn oracle(inner: ScalarType, accuracy: u32, values: &[Value]) -> Option<Digest> 
 	Some(digest)
 }
 
-fn query(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn query(t: &TestEngine, rql: &str) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	query_with(t, rql, Params::None)
 }
 
-fn query_with(t: &TestEngine, rql: &str, params: Params) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn query_with(t: &TestEngine, rql: &str, params: Params) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().query_as(TestEngine::identity(), rql, params);
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_values(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("no column {name}"));
 	values
 }
 
-fn column_type(frames: &[Frame], name: &str) -> TypeSpec {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, value_type, _) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_type(result_sets: &[ResultSet], name: &str) -> TypeSpec {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, value_type, _) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("no column {name}"));
@@ -203,9 +203,9 @@ fn column_type(frames: &[Frame], name: &str) -> TypeSpec {
 	}
 }
 
-fn by_group(frames: &[Frame], name: &str) -> BTreeMap<i32, Value> {
-	let groups = column_values(frames, "g");
-	let values = column_values(frames, name);
+fn by_group(result_sets: &[ResultSet], name: &str) -> BTreeMap<i32, Value> {
+	let groups = column_values(result_sets, "g");
+	let values = column_values(result_sets, name);
 	groups.into_iter()
 		.zip(values)
 		.map(|(group, value)| match group {
@@ -217,10 +217,10 @@ fn by_group(frames: &[Frame], name: &str) -> BTreeMap<i32, Value> {
 
 fn assert_groups_match_oracle(rql: &str, inner: ScalarType, values: fn(Option<i32>) -> Vec<Value>) {
 	let t = engine();
-	let frames = query(&t, rql).unwrap();
+	let result_sets = query(&t, rql).unwrap();
 
-	let digests = by_group(&frames, "d");
-	let reads = by_group(&frames, "p");
+	let digests = by_group(&result_sets, "d");
+	let reads = by_group(&result_sets, "p");
 	assert_eq!(digests.keys().copied().collect::<Vec<_>>(), vec![1, 2, 3], "every group must come back");
 	for (group, digest) in &digests {
 		match oracle(inner, 10_000, &values(Some(*group))) {
@@ -247,11 +247,11 @@ fn a_digest_without_by_equals_the_oracle_and_renders_its_count() {
 	// One group over all rows must count every present value once and skip the two none rows.
 	let t = engine();
 
-	let frames = query(&t, "FROM test::t | aggregate { d: stats::digest(f, 0.01) }").unwrap();
+	let result_sets = query(&t, "FROM test::t | aggregate { d: stats::digest(f, 0.01) }").unwrap();
 
 	let expected = oracle(ScalarType::Float64, 10_000, &float_values(None)).unwrap();
-	assert_eq!(column_values(&frames, "d"), vec![Value::Digest(Box::new(expected))]);
-	assert!(frames[0].to_string().contains("digest(n: 6)"), "rendered:\n{}", frames[0]);
+	assert_eq!(column_values(&result_sets, "d"), vec![Value::Digest(Box::new(expected))]);
+	assert!(result_sets[0].to_string().contains("digest(n: 6)"), "rendered:\n{}", result_sets[0]);
 }
 
 #[test]
@@ -283,12 +283,12 @@ fn duration_digests_by_group_read_back_as_duration_including_a_value_over_a_day(
 		duration_values,
 	);
 	let t = engine();
-	let frames = query(
+	let result_sets = query(
 		&t,
 		"FROM test::t | filter { g == 1 } | aggregate { d: stats::digest(d, 0.01) } | map { p: stats::approx_percentile(d, 1.0) }",
 	)
 	.unwrap();
-	let p = column_values(&frames, "p");
+	let p = column_values(&result_sets, "p");
 	assert!(matches!(p[0], Value::Duration(_)), "a duration digest must read back as a duration, got {p:?}");
 	let hours = Duration::from_hours(25).unwrap().as_nanos().unwrap() as f64;
 	let read = match &p[0] {
@@ -303,14 +303,14 @@ fn merging_group_digests_equals_one_digest_built_from_every_raw_value() {
 	// Merge must add every bucket of every group, including the none group, without double counting.
 	let t = engine();
 
-	let frames = query(
+	let result_sets = query(
 		&t,
 		"FROM test::t | aggregate { d: stats::digest(f, 0.01) } by { g } | aggregate { m: stats::digest(d) }",
 	)
 	.unwrap();
 
 	let expected = oracle(ScalarType::Float64, 10_000, &float_values(None)).unwrap();
-	assert_eq!(column_values(&frames, "m"), vec![Value::Digest(Box::new(expected))]);
+	assert_eq!(column_values(&result_sets, "m"), vec![Value::Digest(Box::new(expected))]);
 }
 
 #[test]
@@ -318,14 +318,14 @@ fn a_digest_over_an_expression_equals_a_digest_over_a_column_holding_it() {
 	// c must equal a - b as int64, otherwise the digests differ by input type instead of by the rows read.
 	let t = engine();
 
-	let frames = query(
+	let result_sets = query(
 		&t,
 		"FROM test::t | aggregate { x: stats::digest(a - b, 0.01), y: stats::digest(c, 0.01) } by { g }",
 	)
 	.unwrap();
 
-	let x = by_group(&frames, "x");
-	let y = by_group(&frames, "y");
+	let x = by_group(&result_sets, "x");
+	let y = by_group(&result_sets, "y");
 	assert_eq!(x, y, "the digest over a - b must equal the digest over c in every group");
 	assert!(matches!(&x[&1], Value::Digest(d) if d.count() == 3), "group 1 must count 3 values, got {:?}", x[&1]);
 	assert!(matches!(x[&3], Value::None { .. }), "group 3 has b none in every row, so it must be none");
@@ -336,7 +336,7 @@ fn two_accuracies_give_different_answers_that_each_match_their_own_oracle() {
 	// Both columns must differ, otherwise the accuracy argument was dropped or defaulted.
 	let t = engine();
 
-	let frames = query(
+	let result_sets = query(
 		&t,
 		"FROM test::t | aggregate { fine: stats::digest(f, 0.001), coarse: stats::digest(f, 0.1) } | map { fine: stats::approx_percentile(fine, 0.5), coarse: stats::approx_percentile(coarse, 0.5) }",
 	)
@@ -345,8 +345,8 @@ fn two_accuracies_give_different_answers_that_each_match_their_own_oracle() {
 	let fine = oracle(ScalarType::Float64, 1_000, &float_values(None)).unwrap().percentile_value(0.5).unwrap();
 	let coarse = oracle(ScalarType::Float64, 100_000, &float_values(None)).unwrap().percentile_value(0.5).unwrap();
 	assert_ne!(fine, coarse, "the chosen values must separate the two accuracies");
-	assert_eq!(column_values(&frames, "fine"), vec![fine]);
-	assert_eq!(column_values(&frames, "coarse"), vec![coarse]);
+	assert_eq!(column_values(&result_sets, "fine"), vec![fine]);
+	assert_eq!(column_values(&result_sets, "coarse"), vec![coarse]);
 }
 
 #[test]
@@ -354,11 +354,12 @@ fn an_accuracy_with_a_trailing_zero_builds_the_same_digest_type() {
 	// Accuracy is parsed from text, so 0.010 must give 10,000 ppm exactly like 0.01.
 	let t = engine();
 
-	let frames = query(&t, "FROM test::t | aggregate { x: stats::digest(f, 0.01), y: stats::digest(f, 0.010) }")
-		.unwrap();
+	let result_sets =
+		query(&t, "FROM test::t | aggregate { x: stats::digest(f, 0.01), y: stats::digest(f, 0.010) }")
+			.unwrap();
 
-	assert_eq!(column_values(&frames, "x"), column_values(&frames, "y"));
-	assert_eq!(column_type(&frames, "y"), TypeSpec::optional(ValueType::digest(ScalarType::Float64, 10_000)));
+	assert_eq!(column_values(&result_sets, "x"), column_values(&result_sets, "y"));
+	assert_eq!(column_type(&result_sets, "y"), TypeSpec::optional(ValueType::digest(ScalarType::Float64, 10_000)));
 }
 
 #[test]
@@ -486,13 +487,16 @@ fn an_empty_raw_input_gives_a_digest_of_the_declared_input_type() {
 	let t = engine();
 	let empty = empty_engine();
 
-	let frames = query(&t, "FROM test::t | filter { g == 3 } | aggregate { d: stats::digest(d, 0.05) }").unwrap();
+	let result_sets =
+		query(&t, "FROM test::t | filter { g == 3 } | aggregate { d: stats::digest(d, 0.05) }").unwrap();
 	let no_rows = query(&empty, "FROM test::t | aggregate { d: stats::digest(d, 0.05) }").unwrap();
 
-	assert_eq!(column_values(&frames, "d").len(), 1, "one group of none values must give one row");
-	assert!(matches!(column_values(&frames, "d")[0], Value::None { .. }), "an all-none group must give none");
+	assert_eq!(column_values(&result_sets, "d").len(), 1, "one group of none values must give one row");
+	assert!(matches!(column_values(&result_sets, "d")[0], Value::None { .. }), "an all-none group must give none");
 	let expected = ValueType::digest(ScalarType::Duration, 50_000);
-	for (ty, input) in [(column_type(&frames, "d"), "an all-none group"), (column_type(&no_rows, "d"), "no rows")] {
+	for (ty, input) in
+		[(column_type(&result_sets, "d"), "an all-none group"), (column_type(&no_rows, "d"), "no rows")]
+	{
 		assert!(
 			ty.value_type == expected,
 			"{input} must give a digest of the declared duration input at the written accuracy, got {ty:?}"
@@ -505,15 +509,15 @@ fn a_digest_input_with_no_values_gives_none_that_reads_as_none() {
 	// An all-none merge must read as none, never fail.
 	let t = engine();
 
-	let frames = query(
+	let result_sets = query(
 		&t,
 		"FROM test::t | aggregate { d: stats::digest(f, 0.01) } by { g } | filter { g == 3 } | aggregate { m: stats::digest(d) } | map { m, p: stats::approx_percentile(m, 0.5) }",
 	)
 	.unwrap();
 
-	assert_eq!(column_values(&frames, "m").len(), 1, "one group must come back");
-	assert!(matches!(column_values(&frames, "m")[0], Value::None { .. }), "an all-none merge must give none");
-	assert!(matches!(column_values(&frames, "p")[0], Value::None { .. }), "reading none must give none");
+	assert_eq!(column_values(&result_sets, "m").len(), 1, "one group must come back");
+	assert!(matches!(column_values(&result_sets, "m")[0], Value::None { .. }), "an all-none merge must give none");
+	assert!(matches!(column_values(&result_sets, "p")[0], Value::None { .. }), "reading none must give none");
 }
 
 #[test]
@@ -522,14 +526,14 @@ fn a_merge_over_an_all_none_group_keeps_the_input_digest_type_and_reads_as_none(
 	let t = engine();
 	let merge = "FROM test::t | aggregate { x: stats::digest(i, 0.02) } by { g } | filter { g == 3 } | aggregate { m: stats::digest(x) }";
 
-	let frames = query(&t, merge).unwrap();
+	let result_sets = query(&t, merge).unwrap();
 	let read = query(&t, &format!("{merge} | map {{ p: stats::approx_percentile(m, 0.5) }}")).unwrap();
 
 	let expected = ValueType::digest(ScalarType::Int32, 20_000);
-	let ty = column_type(&frames, "m");
+	let ty = column_type(&result_sets, "m");
 	assert!(ty.value_type == expected, "an all-none merge must keep the input digest type, got {ty:?}");
-	assert_eq!(column_values(&frames, "m").len(), 1, "the one group must come back");
-	assert!(matches!(column_values(&frames, "m")[0], Value::None { .. }), "an all-none merge must give none");
+	assert_eq!(column_values(&result_sets, "m").len(), 1, "the one group must come back");
+	assert!(matches!(column_values(&result_sets, "m")[0], Value::None { .. }), "an all-none merge must give none");
 	assert_eq!(column_values(&read, "p").len(), 1, "the one group must be read");
 	assert!(matches!(column_values(&read, "p")[0], Value::None { .. }), "reading an empty digest must give none");
 }
@@ -540,12 +544,12 @@ fn a_merge_after_a_filter_that_removes_every_row_keeps_the_input_digest_type() {
 	let t = engine();
 	let merge = "FROM test::t | aggregate { x: stats::digest(d, 0.03) } by { g } | filter { g == 99 } | aggregate { m: stats::digest(x) }";
 
-	let frames = query(&t, merge).unwrap();
+	let result_sets = query(&t, merge).unwrap();
 	let read = query(&t, &format!("{merge} | map {{ p: stats::approx_percentile(m, 0.5) }}")).unwrap();
 
 	let expected = ValueType::digest(ScalarType::Duration, 30_000);
-	let ty = column_type(&frames, "m");
+	let ty = column_type(&result_sets, "m");
 	assert!(ty.value_type == expected, "a merge over no rows must keep the input digest type, got {ty:?}");
-	assert!(column_values(&frames, "m").is_empty(), "a merge without by over no rows must give no row");
+	assert!(column_values(&result_sets, "m").is_empty(), "a merge without by over no rows must give no row");
 	assert!(column_values(&read, "p").is_empty(), "a read over no digest rows must give no row, not fail");
 }

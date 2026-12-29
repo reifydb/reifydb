@@ -9,10 +9,10 @@ use crate::WireFormat;
 
 #[test]
 fn an_unparsable_response_body_is_a_decode_error_not_a_panic() {
-	// A frames body that fails to decode lands here, so it must fail the request, never the process.
+	// A results body that fails to decode lands here, so it must fail the request, never the process.
 	let _ = default_provider().install_default();
-	let client = HttpClient::with_client(ReqwestClient::new(), "http://localhost", WireFormat::Frames).unwrap();
-	let body = format!(r#"{{"frames":[{{"columns":"{}"}}]}}"#, "x".repeat(10_000));
+	let client = HttpClient::with_client(ReqwestClient::new(), "http://localhost", WireFormat::Results).unwrap();
+	let body = format!(r#"{{"results":[{{"columns":"{}"}}]}}"#, "x".repeat(10_000));
 
 	let error = client.parse_error_response(&body);
 

@@ -18,10 +18,10 @@ fn test_ringbuffer_below_capacity() {
 
 	assert_eq!(result.ringbuffers[0].inserted, 3);
 
-	let frames = t.query("FROM test::events");
-	assert_eq!(TestEngine::row_count(&frames), 3);
+	let result_sets = t.query("FROM test::events");
+	assert_eq!(TestEngine::row_count(&result_sets), 3);
 
-	let mut values: Vec<_> = frames[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
+	let mut values: Vec<_> = result_sets[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
 	values.sort();
 	assert_eq!(values, vec![1, 2, 3]);
 }
@@ -42,10 +42,10 @@ fn test_ringbuffer_at_capacity() {
 
 	assert_eq!(result.ringbuffers[0].inserted, 5);
 
-	let frames = t.query("FROM test::events");
-	assert_eq!(TestEngine::row_count(&frames), 5);
+	let result_sets = t.query("FROM test::events");
+	assert_eq!(TestEngine::row_count(&result_sets), 5);
 
-	let mut values: Vec<_> = frames[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
+	let mut values: Vec<_> = result_sets[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
 	values.sort();
 	assert_eq!(values, vec![1, 2, 3, 4, 5]);
 }
@@ -70,10 +70,10 @@ fn test_ringbuffer_overflow_single() {
 
 	assert_eq!(result.ringbuffers[0].inserted, 1);
 
-	let frames = t.query("FROM test::events");
-	assert_eq!(TestEngine::row_count(&frames), 3);
+	let result_sets = t.query("FROM test::events");
+	assert_eq!(TestEngine::row_count(&result_sets), 3);
 
-	let mut values: Vec<_> = frames[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
+	let mut values: Vec<_> = result_sets[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
 	values.sort();
 	assert_eq!(values, vec![2, 3, 4]);
 }
@@ -94,10 +94,10 @@ fn test_ringbuffer_overflow_batch() {
 
 	assert_eq!(result.ringbuffers[0].inserted, 8);
 
-	let frames = t.query("FROM test::events");
-	assert_eq!(TestEngine::row_count(&frames), 5);
+	let result_sets = t.query("FROM test::events");
+	assert_eq!(TestEngine::row_count(&result_sets), 5);
 
-	let mut values: Vec<_> = frames[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
+	let mut values: Vec<_> = result_sets[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
 	values.sort();
 	assert_eq!(values, vec![4, 5, 6, 7, 8]);
 }
@@ -119,10 +119,10 @@ fn test_ringbuffer_circular_overwrite() {
 		builder.execute().unwrap();
 	}
 
-	let frames = t.query("FROM test::circular");
-	assert_eq!(TestEngine::row_count(&frames), 3);
+	let result_sets = t.query("FROM test::circular");
+	assert_eq!(TestEngine::row_count(&result_sets), 3);
 
-	let mut values: Vec<_> = frames[0].rows().map(|r| r.get::<i32>("val").unwrap().unwrap()).collect();
+	let mut values: Vec<_> = result_sets[0].rows().map(|r| r.get::<i32>("val").unwrap().unwrap()).collect();
 	values.sort();
 	assert_eq!(values, vec![7, 8, 9]);
 }
@@ -142,10 +142,10 @@ fn test_ringbuffer_incremental_fill_and_overflow() {
 		builder.execute().unwrap();
 	}
 
-	let frames = t.query("FROM test::incr");
-	assert_eq!(TestEngine::row_count(&frames), 4);
+	let result_sets = t.query("FROM test::incr");
+	assert_eq!(TestEngine::row_count(&result_sets), 4);
 
-	let mut values: Vec<_> = frames[0].rows().map(|r| r.get::<i32>("n").unwrap().unwrap()).collect();
+	let mut values: Vec<_> = result_sets[0].rows().map(|r| r.get::<i32>("n").unwrap().unwrap()).collect();
 	values.sort();
 	assert_eq!(values, vec![3, 4, 5, 6]);
 }

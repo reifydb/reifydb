@@ -20,7 +20,7 @@ use reifydb_catalog::{
 		table::{TableColumnToCreate, TableToCreate},
 	},
 };
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_core::{
 	commit::queue::{CommitPull, CommitQueue},
 	event::EventBus,
@@ -106,36 +106,36 @@ impl TestEngine {
 		TestEngineBuilder::default()
 	}
 
-	pub fn admin(&self, rql: &str) -> Vec<Frame> {
+	pub fn admin(&self, rql: &str) -> Vec<ResultSet> {
 		let r = self.engine.admin_as(IdentityId::system(), rql, Params::None);
 		if let Some(e) = r.error {
 			panic!("admin failed: {e:?}\nrql: {rql}")
 		}
-		r.frames
+		r.result_sets
 	}
 
-	pub fn command(&self, rql: &str) -> Vec<Frame> {
+	pub fn command(&self, rql: &str) -> Vec<ResultSet> {
 		let r = self.engine.command_as(IdentityId::system(), rql, Params::None);
 		if let Some(e) = r.error {
 			panic!("command failed: {e:?}\nrql: {rql}")
 		}
-		r.frames
+		r.result_sets
 	}
 
-	pub fn query(&self, rql: &str) -> Vec<Frame> {
+	pub fn query(&self, rql: &str) -> Vec<ResultSet> {
 		let r = self.engine.query_as(IdentityId::system(), rql, Params::None);
 		if let Some(e) = r.error {
 			panic!("query failed: {e:?}\nrql: {rql}")
 		}
-		r.frames
+		r.result_sets
 	}
 
-	pub fn command_with_params(&self, rql: &str, params: Params) -> Vec<Frame> {
+	pub fn command_with_params(&self, rql: &str, params: Params) -> Vec<ResultSet> {
 		let r = self.engine.command_as(IdentityId::system(), rql, params);
 		if let Some(e) = r.error {
 			panic!("command failed: {e:?}\nrql: {rql}")
 		}
-		r.frames
+		r.result_sets
 	}
 
 	pub fn command_with_params_err(&self, rql: &str, params: Params) -> String {
@@ -177,8 +177,8 @@ impl TestEngine {
 		}
 	}
 
-	pub fn row_count(frames: &[Frame]) -> usize {
-		frames.first().map(|f| f.row_count()).unwrap_or(0)
+	pub fn row_count(result_sets: &[ResultSet]) -> usize {
+		result_sets.first().map(|f| f.row_count()).unwrap_or(0)
 	}
 
 	pub fn identity() -> IdentityId {

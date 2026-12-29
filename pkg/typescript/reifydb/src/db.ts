@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import type { FrameResults, ShapeNode } from '@reifydb/core'
+import type { TypedResults, ShapeNode } from '@reifydb/core'
 import type { EphemeralSubscriptionConfig } from '@reifydb/client'
 import type { EphemeralSubscriptionTick } from '../native'
 
@@ -12,12 +12,12 @@ export interface EphemeralSubscriptionInput {
 }
 
 export interface Db {
-  adminRoot<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<FrameResults<S>>
-  commandRoot<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<FrameResults<S>>
-  queryRoot<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<FrameResults<S>>
-  adminAs<const S extends readonly ShapeNode[]>(identity: string, rql: string, params: any, shapes: S): Promise<FrameResults<S>>
-  commandAs<const S extends readonly ShapeNode[]>(identity: string, rql: string, params: any, shapes: S): Promise<FrameResults<S>>
-  queryAs<const S extends readonly ShapeNode[]>(identity: string, rql: string, params: any, shapes: S): Promise<FrameResults<S>>
+  adminRoot<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<TypedResults<S>>
+  commandRoot<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<TypedResults<S>>
+  queryRoot<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<TypedResults<S>>
+  adminAs<const S extends readonly ShapeNode[]>(identity: string, rql: string, params: any, shapes: S): Promise<TypedResults<S>>
+  commandAs<const S extends readonly ShapeNode[]>(identity: string, rql: string, params: any, shapes: S): Promise<TypedResults<S>>
+  queryAs<const S extends readonly ShapeNode[]>(identity: string, rql: string, params: any, shapes: S): Promise<TypedResults<S>>
   authenticate(method: string, credentials: Record<string, string>): Promise<string>
 
   /**

@@ -64,7 +64,7 @@ fn a_closing_connection_that_cannot_unregister_its_ephemeral_subscriptions_fails
 		EphemeralSubscriptionId(11),
 		connection_id,
 		WsWireSink::new(push_tx),
-		WireFormat::Frames,
+		WireFormat::Results,
 		false,
 		Duration::zero(),
 		Duration::zero(),
@@ -249,7 +249,7 @@ fn the_durable_subscription_requests_need_command_access() {
 			worker: "w1".to_string(),
 			batch: None,
 			lease_ttl: None,
-			format: WireFormat::Frames,
+			format: WireFormat::Results,
 		}),
 		RequestPayload::DurableSubscriptionAcknowledge(DurableSubscriptionAcknowledgeRequest {
 			consumer_id: "d-1".to_string(),

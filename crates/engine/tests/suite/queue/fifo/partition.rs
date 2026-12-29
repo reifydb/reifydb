@@ -6,7 +6,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_codec::{frame::Frame, row::pod::EncodedPodRow};
+use reifydb_codec::{result_set::ResultSet, row::pod::EncodedPodRow};
 use reifydb_core::interface::store::SingleVersionRange;
 use reifydb_engine::queue::hydrate::hydrate_queues;
 use reifydb_model::{
@@ -57,19 +57,21 @@ fn states(t: &TestEngine, queue: QueueId) -> BTreeMap<RowNumber, (Partition, Que
 		.collect()
 }
 
-fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<Frame> {
+fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<ResultSet> {
 	t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", {count_max}, duration::seconds(30))"#))
 }
 
-fn column(frames: &[Frame], name: &str) -> Vec<Value> {
-	let frame = frames.first().expect("claim must always return a frame");
-	let (_, _, values) =
-		typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == name).unwrap();
-	(0..frame.row_count()).map(|i| values[i].clone()).collect()
+fn column(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	let result_set = result_sets.first().expect("claim must always return a result set");
+	let (_, _, values) = typed_columns(&result_set.layout, &result_set.rows)
+		.into_iter()
+		.find(|(column, _, _)| column == name)
+		.unwrap();
+	(0..result_set.row_count()).map(|i| values[i].clone()).collect()
 }
 
-fn items(frames: &[Frame]) -> Vec<u64> {
-	column(frames, "item")
+fn items(result_sets: &[ResultSet]) -> Vec<u64> {
+	column(result_sets, "item")
 		.into_iter()
 		.map(|v| match v {
 			Value::Uint64(n) => n,
@@ -78,8 +80,8 @@ fn items(frames: &[Frame]) -> Vec<u64> {
 		.collect()
 }
 
-fn ids(frames: &[Frame]) -> BTreeSet<i32> {
-	column(frames, "id")
+fn ids(result_sets: &[ResultSet]) -> BTreeSet<i32> {
+	column(result_sets, "id")
 		.into_iter()
 		.map(|v| match v {
 			Value::Int32(n) => n,
@@ -88,8 +90,8 @@ fn ids(frames: &[Frame]) -> BTreeSet<i32> {
 		.collect()
 }
 
-fn ack_all(t: &TestEngine, frames: &[Frame]) {
-	for token in column(frames, "token") {
+fn ack_all(t: &TestEngine, result_sets: &[ResultSet]) {
+	for token in column(result_sets, "token") {
 		match token {
 			Value::Utf8(token) => t.command(&format!(r#"CALL queue::ack("{token}")"#)),
 			other => panic!("token must be Utf8, got {other:?}"),
@@ -143,8 +145,8 @@ fn test_an_unpartitioned_queue_stays_one_fifo_across_every_transition() {
 	assert_eq!(counters[0].0, Queue::UNPARTITIONED);
 	assert_eq!(counters[0].1.depth, 5);
 
-	let frames = claim(&t, "w", 2);
-	assert_eq!(items(&frames), vec![1, 2], "one FIFO hands out items in enqueue order");
+	let result_sets = claim(&t, "w", 2);
+	assert_eq!(items(&result_sets), vec![1, 2], "one FIFO hands out items in enqueue order");
 	for (partition, _) in states(&t, queue).values() {
 		assert_eq!(*partition, Queue::UNPARTITIONED);
 	}
@@ -165,9 +167,13 @@ fn test_a_claim_reaches_every_partition_with_depth_from_every_start_point() {
 		let region = &regions[worker as usize % regions.len()];
 		t.command(&format!(r#"INSERT test::jobs [{{ id: {id}, region: "{region}" }}]"#));
 
-		let frames = claim(&t, &format!("worker-{worker}"), 4);
-		assert_eq!(ids(&frames), BTreeSet::from([id]), "worker {worker} missed the only partition with depth");
-		ack_all(&t, &frames);
+		let result_sets = claim(&t, &format!("worker-{worker}"), 4);
+		assert_eq!(
+			ids(&result_sets),
+			BTreeSet::from([id]),
+			"worker {worker} missed the only partition with depth"
+		);
+		ack_all(&t, &result_sets);
 	}
 }
 
@@ -216,12 +222,12 @@ fn test_ordered_by_blocks_within_a_partition_but_not_across_partitions() {
 	assert_eq!(placed[&RowNumber(3)].1.status, QueueItemStatus::Ready, "another partition must not be blocked");
 	assert_eq!(placed[&RowNumber(1)].1.key_hash, placed[&RowNumber(3)].1.key_hash);
 
-	let frames = claim(&t, "w", 10);
-	assert_eq!(ids(&frames), BTreeSet::from([1, 3]), "the parked sibling must not be delivered");
+	let result_sets = claim(&t, "w", 10);
+	assert_eq!(ids(&result_sets), BTreeSet::from([1, 3]), "the parked sibling must not be delivered");
 
 	assert_eq!(ids(&claim(&t, "w", 10)), BTreeSet::new(), "the head is still leased, so its key stays blocked");
 
-	ack_all(&t, &frames);
+	ack_all(&t, &result_sets);
 	assert_eq!(ids(&claim(&t, "w", 10)), BTreeSet::from([2]), "acking the head must promote its own successor");
 }
 

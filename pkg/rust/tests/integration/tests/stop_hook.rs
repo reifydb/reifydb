@@ -31,7 +31,11 @@ fn memory() -> Database {
 }
 
 fn rows(db: &Database) -> usize {
-	db.query_as_root("from demo::log", Params::None).unwrap().iter().map(|frame| frame.to_rows().len()).sum()
+	db.query_as_root("from demo::log", Params::None)
+		.unwrap()
+		.iter()
+		.map(|result_set| result_set.to_rows().len())
+		.sum()
 }
 
 #[test]

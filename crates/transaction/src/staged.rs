@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::Frame,
+	result_set::ResultSet,
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_value::{
@@ -24,18 +24,18 @@ pub struct StagedBatch {
 }
 
 impl StagedBatch {
-	pub fn from_frame(frame: Frame) -> Option<Self> {
+	pub fn from_result_set(result_set: ResultSet) -> Option<Self> {
 		Some(Self {
-			op: frame.op?,
-			layout: frame.layout,
-			rows: frame.rows,
+			op: result_set.op?,
+			layout: result_set.layout,
+			rows: result_set.rows.into_vec(),
 			numbers: None,
 			lease: None,
 		})
 	}
 
-	pub fn into_frame(self) -> Result<Frame, ValueError> {
-		Ok(Frame::new(&self.layout, self.rows)?.with_op(self.op))
+	pub fn into_result_set(self) -> Result<ResultSet, ValueError> {
+		Ok(ResultSet::new(&self.layout, self.rows)?.with_op(self.op))
 	}
 }
 

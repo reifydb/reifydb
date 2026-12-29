@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_core::actors::server::Operation;
 use reifydb_model::metrics::execution::ExecutionMetrics;
 use reifydb_sub_core::envelope::{BinaryKind, encode_rbcf_envelope};
@@ -11,7 +11,7 @@ use reifydb_sub_server::{
 	execute::ExecuteError,
 	format::WireFormat,
 	interceptor::{Protocol, RequestContext, RequestMetadata},
-	response::encode_frames_rbcf,
+	response::encode_result_sets_rbcf,
 	wire::WireParams,
 };
 use reifydb_value::{params::Params, value::identity::IdentityId};
@@ -155,18 +155,18 @@ fn encode_dispatch_result(
 	request_id: &str,
 	format: WireFormat,
 	unwrap: bool,
-	result: Result<(Vec<Frame>, ExecutionMetrics), ExecuteError>,
+	result: Result<(Vec<ResultSet>, ExecutionMetrics), ExecuteError>,
 	build_response: impl FnOnce(&str, String, JsonValue, ResponseMeta) -> String,
 ) -> Option<WsResponse> {
 	match result {
-		Ok((frames, metrics)) => {
+		Ok((result_sets, metrics)) => {
 			let meta = ResponseMeta {
 				fingerprint: metrics.fingerprint.to_hex(),
 				duration: metrics.total.to_string(),
 			};
 
 			match format {
-				WireFormat::Rbcf => match encode_frames_rbcf(&frames) {
+				WireFormat::Rbcf => match encode_result_sets_rbcf(&result_sets) {
 					Ok(rbcf_bytes) => Some(WsResponse::Binary(encode_rbcf_envelope(
 						BinaryKind::Response,
 						request_id,
@@ -179,8 +179,8 @@ fn encode_dispatch_result(
 						&format!("RBCF encode error: {}", e),
 					))),
 				},
-				WireFormat::Json | WireFormat::Frames => {
-					match build_response_body(frames, format, unwrap) {
+				WireFormat::Json | WireFormat::Results => {
+					match build_response_body(result_sets, format, unwrap) {
 						Ok((content_type, body)) => Some(WsResponse::Text(build_response(
 							request_id,
 							content_type,

@@ -27,7 +27,7 @@ function line(sku: string, qty: number): RecordValue {
 }
 
 describe('insert returning over the native bridge', () => {
-  it('returns the inserted rows instead of the count frame', async () => {
+  it('returns the inserted rows instead of the count result set', async () => {
     // Without returned rows an output insert cannot hand the created row back to the caller.
     const client = storeClient(build())
     const [orders] = await client.command(

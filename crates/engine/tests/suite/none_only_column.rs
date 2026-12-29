@@ -14,9 +14,11 @@ fn run(rql: &str) -> Result<Vec<Vec<Value>>, String> {
 	match result.error {
 		Some(error) => Err(error.0.code.clone()),
 		None => Ok(result
-			.frames
+			.result_sets
 			.last()
-			.map(|frame| frame.rows.iter().map(|row| frame.layout.values(row).to_vec()).collect())
+			.map(|result_set| {
+				result_set.rows.iter().map(|row| result_set.layout.values(row).to_vec()).collect()
+			})
 			.unwrap_or_default()),
 	}
 }

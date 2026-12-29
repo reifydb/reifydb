@@ -16,7 +16,7 @@ fn an_insert_value_written_as_undefined_reports_column_not_found_and_stores_noth
 	let result = t.inner().command_as(TestEngine::identity(), rql, Params::None);
 
 	let Some(err) = result.error else {
-		panic!("undefined must be an error, not a stored none: {:?}", result.frames);
+		panic!("undefined must be an error, not a stored none: {:?}", result.result_sets);
 	};
 	assert_eq!(err.code, "QUERY_001", "got: {err:?}");
 	assert_eq!(err.fragment.text(), "undefined", "the error must name undefined");

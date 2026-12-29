@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{
 	engine::TestEngine,
 	flow::rows::{normalized_columns, row_values},
@@ -15,15 +15,15 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn claim(t: &TestEngine, count_max: usize) -> Frame {
-	let frames =
+fn claim(t: &TestEngine, count_max: usize) -> ResultSet {
+	let result_sets =
 		t.command(&format!(r#"CALL queue::claim("w1", "test::jobs", {count_max}, duration::seconds(60))"#));
-	frames.into_iter().next().expect("claim must always return a frame")
+	result_sets.into_iter().next().expect("claim must always return a result set")
 }
 
-fn items(frame: &Frame) -> Vec<u64> {
-	let column = frame_column(&frame, "item").expect("claim must return an item column");
-	(0..frame.row_count())
+fn items(result_set: &ResultSet) -> Vec<u64> {
+	let column = result_set_column(&result_set, "item").expect("claim must return an item column");
+	(0..result_set.row_count())
 		.map(|i| match column[i].clone() {
 			Value::Uint64(n) => n,
 			other => panic!("item must be Uint64, got {other:?}"),
@@ -36,13 +36,13 @@ fn an_empty_claim_still_carries_the_row_number_column() {
 	// Without the claim's own row-number column an empty claim would lose its schema slot and differ from a full
 	// one.
 	let t = engine();
-	let frame = claim(&t, 5);
-	assert_eq!(frame.row_count(), 0, "nothing is enqueued, so nothing is claimed");
+	let result_set = claim(&t, 5);
+	assert_eq!(result_set.row_count(), 0, "nothing is enqueued, so nothing is claimed");
 	assert!(
-		frame.layout.position(SystemColumn::RowNumbers.name()).is_some(),
+		result_set.layout.position(SystemColumn::RowNumbers.name()).is_some(),
 		"an empty claim must still carry the row-number system column"
 	);
-	assert!(row_numbers(&frame).is_empty(), "an empty claim holds no row numbers");
+	assert!(row_numbers(&result_set).is_empty(), "an empty claim holds no row numbers");
 }
 
 #[test]
@@ -67,8 +67,8 @@ fn claimed_rows_are_numbered_by_their_item_ids_not_by_position() {
 	assert_ne!(numbers, vec![1, 2], "the row numbers must not be the positional fallback");
 }
 
-fn row_numbers(frame: &Frame) -> Vec<u64> {
-	row_values(&frame.layout, &frame.rows, SystemColumn::RowNumbers.name())
+fn row_numbers(result_set: &ResultSet) -> Vec<u64> {
+	row_values(&result_set.layout, &result_set.rows, SystemColumn::RowNumbers.name())
 		.into_iter()
 		.map(|value| match value {
 			Value::Uint64(n) => n,
@@ -77,8 +77,8 @@ fn row_numbers(frame: &Frame) -> Vec<u64> {
 		.collect()
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Option<Vec<Value>> {
-	normalized_columns(&frame.layout, &frame.rows)
+fn result_set_column(result_set: &ResultSet, name: &str) -> Option<Vec<Value>> {
+	normalized_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _)| column == name)
 		.map(|(_, values)| values)

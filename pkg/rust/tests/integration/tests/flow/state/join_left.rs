@@ -91,8 +91,8 @@ fn advance_aggregate_past_the_seal(db: &TestDb) {
 
 fn join_operator(db: &TestDb) -> u64 {
 	let rql = "FROM system::flow::operators FILTER { kind == 'Join' } MAP { id }";
-	let frames = db.query(rql);
-	let values = column_values(frames.first().expect("system::flow::operators returned no frame"), "id");
+	let result_sets = db.query(rql);
+	let values = column_values(result_sets.first().expect("system::flow::operators returned no result set"), "id");
 	match values.as_slice() {
 		[Value::Uint64(id)] => *id,
 		other => panic!("expected exactly one join operator, found {other:?}"),
@@ -109,9 +109,9 @@ fn assert_only_bounded_bookkeeping_survives(db: &TestDb, operator: u64, schemas:
 }
 
 fn view_rv(db: &TestDb, filter: &str) -> Vec<Value> {
-	let frames = db.query(&format!("FROM app::j FILTER {{ {filter} }} MAP {{ rv }}"));
-	match frames.first() {
-		Some(frame) => column_values(frame, "rv"),
+	let result_sets = db.query(&format!("FROM app::j FILTER {{ {filter} }} MAP {{ rv }}"));
+	match result_sets.first() {
+		Some(result_set) => column_values(result_set, "rv"),
 		None => Vec::new(),
 	}
 }

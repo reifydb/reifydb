@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::engine::TestEngine;
 
 fn seeded() -> TestEngine {
@@ -12,8 +12,8 @@ fn seeded() -> TestEngine {
 	t
 }
 
-fn ids(frames: &[Frame]) -> Vec<i32> {
-	frames[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect()
+fn ids(result_sets: &[ResultSet]) -> Vec<i32> {
+	result_sets[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect()
 }
 
 #[test]
@@ -32,9 +32,9 @@ fn top_k_orders_by_time_when_it_is_the_sort_key() {
 	// Without system-column resolution the top-k node reports the key as an unknown column and the query fails.
 	let t = seeded();
 
-	let frames = t.query("FROM test::rows | sort {#time:DESC, #rownum:DESC} | take 2");
+	let result_sets = t.query("FROM test::rows | sort {#time:DESC, #rownum:DESC} | take 2");
 
-	assert_eq!(ids(&frames), vec![5, 4], "tied #time must fall back to the highest row numbers");
+	assert_eq!(ids(&result_sets), vec![5, 4], "tied #time must fall back to the highest row numbers");
 }
 
 #[test]
@@ -43,7 +43,11 @@ fn top_k_below_its_limit_takes_the_same_path_for_system_columns() {
 	// way.
 	let t = seeded();
 
-	let frames = t.query("FROM test::rows | sort {#rownum:DESC} | take 100");
+	let result_sets = t.query("FROM test::rows | sort {#rownum:DESC} | take 100");
 
-	assert_eq!(ids(&frames), vec![5, 4, 3, 2, 1], "the under-limit path must honour the same system-column key");
+	assert_eq!(
+		ids(&result_sets),
+		vec![5, 4, 3, 2, 1],
+		"the under-limit path must honour the same system-column key"
+	);
 }

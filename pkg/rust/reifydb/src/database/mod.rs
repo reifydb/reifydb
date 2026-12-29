@@ -14,7 +14,7 @@ use std::{
 use libc::{SIGHUP, SIGINT, SIGQUIT, SIGTERM, c_int, sighandler_t, signal};
 use reifydb_auth::service::AuthService;
 use reifydb_catalog::catalog::Catalog;
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_engine::engine::StandardEngine;
 use reifydb_runtime::{
 	Runtime, RuntimeHandle,
@@ -222,29 +222,29 @@ impl Database {
 	}
 
 	/// Admits DDL, DML and queries.
-	pub fn admin_as_root(&self, rql: &str, params: impl Into<Params>) -> Result<Vec<Frame>, ValueError> {
+	pub fn admin_as_root(&self, rql: &str, params: impl Into<Params>) -> Result<Vec<ResultSet>, ValueError> {
 		let r = self.engine.admin_as(IdentityId::root(), rql, params.into());
 		match r.error {
 			Some(e) => Err(e),
-			None => Ok(r.frames),
+			None => Ok(r.result_sets),
 		}
 	}
 
 	/// Admits DML and queries, not DDL.
-	pub fn command_as_root(&self, rql: &str, params: impl Into<Params>) -> Result<Vec<Frame>, ValueError> {
+	pub fn command_as_root(&self, rql: &str, params: impl Into<Params>) -> Result<Vec<ResultSet>, ValueError> {
 		let r = self.engine.command_as(IdentityId::root(), rql, params.into());
 		match r.error {
 			Some(e) => Err(e),
-			None => Ok(r.frames),
+			None => Ok(r.result_sets),
 		}
 	}
 
 	/// Read-only; rejects DDL and DML.
-	pub fn query_as_root(&self, rql: &str, params: impl Into<Params>) -> Result<Vec<Frame>, ValueError> {
+	pub fn query_as_root(&self, rql: &str, params: impl Into<Params>) -> Result<Vec<ResultSet>, ValueError> {
 		let r = self.engine.query_as(IdentityId::root(), rql, params.into());
 		match r.error {
 			Some(e) => Err(e),
-			None => Ok(r.frames),
+			None => Ok(r.result_sets),
 		}
 	}
 
@@ -254,11 +254,11 @@ impl Database {
 		identity: IdentityId,
 		rql: &str,
 		params: impl Into<Params>,
-	) -> Result<Vec<Frame>, ValueError> {
+	) -> Result<Vec<ResultSet>, ValueError> {
 		let r = self.engine.admin_as(identity, rql, params.into());
 		match r.error {
 			Some(e) => Err(e),
-			None => Ok(r.frames),
+			None => Ok(r.result_sets),
 		}
 	}
 
@@ -268,11 +268,11 @@ impl Database {
 		identity: IdentityId,
 		rql: &str,
 		params: impl Into<Params>,
-	) -> Result<Vec<Frame>, ValueError> {
+	) -> Result<Vec<ResultSet>, ValueError> {
 		let r = self.engine.command_as(identity, rql, params.into());
 		match r.error {
 			Some(e) => Err(e),
-			None => Ok(r.frames),
+			None => Ok(r.result_sets),
 		}
 	}
 
@@ -282,11 +282,11 @@ impl Database {
 		identity: IdentityId,
 		rql: &str,
 		params: impl Into<Params>,
-	) -> Result<Vec<Frame>, ValueError> {
+	) -> Result<Vec<ResultSet>, ValueError> {
 		let r = self.engine.query_as(identity, rql, params.into());
 		match r.error {
 			Some(e) => Err(e),
-			None => Ok(r.frames),
+			None => Ok(r.result_sets),
 		}
 	}
 

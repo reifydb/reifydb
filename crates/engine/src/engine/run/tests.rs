@@ -4,7 +4,7 @@
 use std::{sync::Arc, thread, time::Duration as StdDuration};
 
 use reifydb_catalog::interceptor::CatalogCacheInterceptor;
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_core::event::EventBus;
 use reifydb_model::{common::CommitVersion, execution::ExecutionResult};
 use reifydb_runtime::context::transaction::TransactionContext;
@@ -110,10 +110,10 @@ impl Db {
 		QueryRun::new(self.executor.clone(), transaction, rql, Params::None)
 	}
 
-	fn rows(&self, rql: &str) -> Vec<Frame> {
+	fn rows(&self, rql: &str) -> Vec<ResultSet> {
 		let result = self.run(RunTransaction::Query(self.query()), rql).run_to_end();
 		assert!(result.is_ok(), "{rql}: {:?}", result.error);
-		result.frames
+		result.result_sets
 	}
 }
 
@@ -143,8 +143,8 @@ fn a_query_run_is_send() {
 
 #[test]
 fn a_command_script_stepped_through_pauses_returns_the_unpaused_result_and_commits_once() {
-	// A resume that lost or repeated work would change the frames or counts, and a commit per step would bump the
-	// version twice.
+	// A resume that lost or repeated work would change the result sets or counts, and a commit per step would bump
+	// the version twice.
 	let plain = Db::new();
 	let (unpaused, unpaused_waits) = drive(&mut plain.run(RunTransaction::Command(plain.command()), SCRIPT), || {});
 	assert_eq!(unpaused_waits, 0);
@@ -156,7 +156,7 @@ fn a_command_script_stepped_through_pauses_returns_the_unpaused_result_and_commi
 	let (paused, waits) = drive(&mut db.run(RunTransaction::Command(db.command()), SCRIPT), || {});
 	drop(pause);
 	assert!(paused.error.is_none(), "{:?}", paused.error);
-	assert_eq!(paused.frames, unpaused.frames);
+	assert_eq!(paused.result_sets, unpaused.result_sets);
 	assert_eq!(paused.named_system_columns, unpaused.named_system_columns);
 	assert_eq!(rows_affected(&paused), rows_affected(&unpaused));
 	assert_eq!(rows_affected(&paused)[0], 5);
@@ -184,7 +184,7 @@ fn dropping_a_paused_command_run_mid_insert_rolls_back_every_row() {
 	drop(run);
 	drop(pause);
 	assert_eq!(db.version(), before, "a dropped run must never commit");
-	assert!(db.rows("FROM ns::dst").iter().all(|frame| frame.rows.is_empty()));
+	assert!(db.rows("FROM ns::dst").iter().all(|result_set| result_set.rows.is_empty()));
 	let next = db.run(RunTransaction::Command(db.command()), "INSERT ns::dst [{ n: 9 }]").run_to_end();
 	assert!(next.is_ok(), "the next request must not trip over the dropped run: {:?}", next.error);
 	assert_eq!(db.rows("FROM ns::dst")[0].rows.len(), 1);
@@ -209,7 +209,7 @@ fn an_error_after_a_pause_is_returned_in_done_with_the_rql_attached_like_the_syn
 	assert_eq!(error.rql.as_deref(), Some(script));
 	assert_eq!(error.code, sync_error.code);
 	assert_eq!(error.message, sync_error.message);
-	assert!(paused.frames.is_empty());
+	assert!(paused.result_sets.is_empty());
 	assert_eq!(rows_affected(&paused), rows_affected(&sync));
 	assert_eq!(db.version(), before, "a failed run must not commit");
 }

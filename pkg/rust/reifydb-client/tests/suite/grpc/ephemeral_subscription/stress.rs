@@ -67,8 +67,8 @@ fn test_many_ephemeral_subscriptions_single_client() {
 		// Each gRPC subscription is its own stream, so each is drained separately.
 		let mut received = 0;
 		for sub in &mut subs {
-			let frames = recv_with_timeout(sub, 30000).await;
-			if frames.is_some() {
+			let result_sets = recv_with_timeout(sub, 30000).await;
+			if result_sets.is_some() {
 				received += 1;
 			}
 		}
@@ -117,8 +117,8 @@ fn test_many_concurrent_clients() {
 					.await?
 					.remove(0);
 
-				let frames = recv_with_timeout(&mut sub, 10000).await;
-				if frames.is_some() {
+				let result_sets = recv_with_timeout(&mut sub, 10000).await;
+				if result_sets.is_some() {
 					counter.fetch_add(1, Ordering::SeqCst);
 				}
 
@@ -201,8 +201,8 @@ fn test_rapid_ephemeral_subscribe_unsubscribe() {
 
 		client.command(&format!("INSERT test::{} [{{ id: 999 }}]", table), None).await.unwrap();
 
-		let frames = recv_with_timeout(&mut sub, 5000).await;
-		assert!(frames.is_some(), "Should still receive changes after {} rapid cycles", NUM_CYCLES_RAPID);
+		let result_sets = recv_with_timeout(&mut sub, 5000).await;
+		assert!(result_sets.is_some(), "Should still receive changes after {} rapid cycles", NUM_CYCLES_RAPID);
 
 		drop(sub);
 	});
@@ -270,8 +270,8 @@ fn test_client_disconnect_without_ephemeral_unsubscribe() {
 
 		new_client.command(&format!("INSERT test::{} [{{ id: 1 }}]", shared_table), None).await.unwrap();
 
-		let frames = recv_with_timeout(&mut sub, 5000).await;
-		assert!(frames.is_some(), "New client should receive notification");
+		let result_sets = recv_with_timeout(&mut sub, 5000).await;
+		assert!(result_sets.is_some(), "New client should receive notification");
 
 		drop(sub);
 	});
@@ -394,8 +394,8 @@ fn test_concurrent_connect_disconnect() {
 
 		final_client.command(&format!("INSERT test::{} [{{ id: 1 }}]", tables[0]), None).await.unwrap();
 
-		let frames = recv_with_timeout(&mut sub, 5000).await;
-		assert!(frames.is_some(), "Server should still deliver notifications after stress test");
+		let result_sets = recv_with_timeout(&mut sub, 5000).await;
+		assert!(result_sets.is_some(), "Server should still deliver notifications after stress test");
 
 		drop(sub);
 	});
@@ -429,8 +429,8 @@ fn test_ephemeral_subscribe_receive_unsubscribe_cycles() {
 				.remove(0);
 			client.command(&format!("INSERT test::{} [{{ id: {} }}]", table, i), None).await.unwrap();
 
-			let frames = recv_with_timeout(&mut sub, 500).await;
-			assert!(frames.is_some(), "Cycle {}: should receive notification", i);
+			let result_sets = recv_with_timeout(&mut sub, 500).await;
+			assert!(result_sets.is_some(), "Cycle {}: should receive notification", i);
 
 			drop(sub);
 		}

@@ -347,7 +347,7 @@ async fn resolve_ephemeral_subscriptions<S: WireSink, H: EphemeralSubscribeHost>
 			resolved_len == query_len,
 			"every query must resolve to exactly one subscription (resolved={resolved_len}, \
 			 queries={query_len}); a count mismatch desyncs subscription indices from the \
-			 Subscribed ack and misroutes change frames to the wrong subscription"
+			 Subscribed ack and misroutes change result sets to the wrong subscription"
 		);
 	}
 

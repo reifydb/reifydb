@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::system_columns::SystemColumn;
 
 const INSERT_T: &str = "INSERT test::t [{id: 1, kind: 'a'}, {id: 2, kind: 'b'}]";
 
-fn has_rownum(frames: &[Frame]) -> bool {
-	assert_eq!(frames.len(), 1, "a query answers with exactly one frame");
-	frames[0].layout.position(SystemColumn::RowNumbers.name()).is_some()
+fn has_rownum(result_sets: &[ResultSet]) -> bool {
+	assert_eq!(result_sets.len(), 1, "a query answers with exactly one result set");
+	result_sets[0].layout.position(SystemColumn::RowNumbers.name()).is_some()
 }
 
 fn assert_rownum_both_ways(t: &TestEngine, rql: &str, insert: &str, expected: bool) {

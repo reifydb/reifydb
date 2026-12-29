@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_value::{error::ValueError, params::Params};
 use serde_json::Value as JsonValue;
 
@@ -57,7 +57,7 @@ impl ReifyClient for GrpcClient {
 		GrpcClient::logout(self).await
 	}
 
-	async fn admin(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
+	async fn admin(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
 		GrpcClient::admin(self, rql, params).await
 	}
 
@@ -65,7 +65,7 @@ impl ReifyClient for GrpcClient {
 		GrpcClient::admin_with_meta(self, rql, params).await
 	}
 
-	async fn command(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
+	async fn command(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
 		GrpcClient::command(self, rql, params).await
 	}
 
@@ -73,7 +73,7 @@ impl ReifyClient for GrpcClient {
 		GrpcClient::command_with_meta(self, rql, params).await
 	}
 
-	async fn query(&self, rql: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
+	async fn query(&self, rql: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
 		GrpcClient::query(self, rql, params).await
 	}
 
@@ -81,7 +81,7 @@ impl ReifyClient for GrpcClient {
 		GrpcClient::query_with_meta(self, rql, params).await
 	}
 
-	async fn call(&self, name: &str, params: Option<Params>) -> Result<Vec<Frame>, ValueError> {
+	async fn call(&self, name: &str, params: Option<Params>) -> Result<Vec<ResultSet>, ValueError> {
 		GrpcClient::call(self, name, params).await
 	}
 

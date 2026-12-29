@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::{
-	frame::Frame,
+	result_set::ResultSet,
 	row::{layout::LayoutColumn, view::Row},
 };
 use reifydb_model::{
@@ -115,8 +115,8 @@ impl TestRun<'_> {
 	}
 
 	fn run_cases(&mut self, test: &Test, namespace: &str, source: &str) -> Result<(), ValueError> {
-		let frame = self.load_cases(source)?;
-		let columns = case_columns(&frame);
+		let result_set = self.load_cases(source)?;
+		let columns = case_columns(&result_set);
 		if columns.is_empty() {
 			return Ok(());
 		}
@@ -125,13 +125,13 @@ impl TestRun<'_> {
 			namespace,
 			columns,
 		};
-		for row in &frame.rows {
+		for row in &result_set.rows {
 			self.run_case(&cases, row)?;
 		}
 		Ok(())
 	}
 
-	fn load_cases(&mut self, source: &str) -> Result<Frame, ValueError> {
+	fn load_cases(&mut self, source: &str) -> Result<ResultSet, ValueError> {
 		let mut transaction = Transaction::Admin(&mut *self.admin);
 		resolve_params(self.vm, self.services, &mut transaction, source)
 	}
@@ -173,8 +173,8 @@ impl TestRun<'_> {
 	}
 }
 
-fn case_columns(frame: &Frame) -> Vec<&LayoutColumn> {
-	frame.layout.user_columns().collect()
+fn case_columns(result_set: &ResultSet) -> Vec<&LayoutColumn> {
+	result_set.layout.user_columns().collect()
 }
 
 fn isolate<'a>(admin: &'a mut AdminTransaction, captured: &'a mut Captured) -> TestTransaction<'a> {
@@ -266,23 +266,23 @@ fn resolve_params(
 	services: &Arc<Services>,
 	txn: &mut Transaction<'_>,
 	source: &str,
-) -> Result<Frame, ValueError> {
+) -> Result<ResultSet, ValueError> {
 	let query = format!("FROM {}", source);
 	let compiled = services.compiler.compile_exact(txn, &query, inject_from_policies)?;
 	match compiled {
 		CompilationResult::Ready(compiled_list) => {
 			let saved_ip = vm.ip;
-			let mut frames = Vec::new();
+			let mut result_sets = Vec::new();
 
 			for compiled_unit in compiled_list.iter() {
 				vm.ip = 0;
-				vm.run(services, txn, &compiled_unit.instructions, &mut frames)?.expect_done();
+				vm.run(services, txn, &compiled_unit.instructions, &mut result_sets)?.expect_done();
 			}
 
 			vm.ip = saved_ip;
 
-			match frames.into_iter().last() {
-				Some(frame) => Ok(frame),
+			match result_sets.into_iter().last() {
+				Some(result_set) => Ok(result_set),
 				None => Err(internal_error!("params source produced no output")),
 			}
 		}

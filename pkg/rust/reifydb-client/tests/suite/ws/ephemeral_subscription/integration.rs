@@ -212,7 +212,7 @@ fn test_concurrent_multiple_ephemeral_subscriptions() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table1 = unique_table_name("sub_conc_1");
@@ -268,7 +268,7 @@ fn test_concurrent_5_plus_ephemeral_subscriptions() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let mut tables = Vec::new();
@@ -331,7 +331,7 @@ fn test_reconnection_ephemeral_resubscribe_after_disconnect() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_reconn");
@@ -350,7 +350,8 @@ fn test_reconnection_ephemeral_resubscribe_after_disconnect() {
 
 		client.close().await.unwrap();
 
-		let mut client2 = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client2 =
+			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client2.authenticate("mysecrettoken").await.unwrap();
 
 		let rql = format!("from test::{}", table);
@@ -389,7 +390,7 @@ fn test_reconnection_multiple_ephemeral_subscriptions() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let tables: Vec<String> = (0..3).map(|i| unique_table_name(&format!("sub_reconn_m{}", i))).collect();
@@ -414,7 +415,8 @@ fn test_reconnection_multiple_ephemeral_subscriptions() {
 
 		client.close().await.unwrap();
 
-		let mut client2 = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client2 =
+			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client2.authenticate("mysecrettoken").await.unwrap();
 
 		let mut subs2 = Vec::new();
@@ -466,7 +468,7 @@ fn test_error_invalid_query() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let rql = "INVALID RQL SYNTAX HERE";
@@ -492,7 +494,7 @@ fn test_error_nonexistent_table() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let non_existent_table = format!("table_that_does_not_exist_{}", Clock::Real.now().to_epoch_millis());
@@ -520,7 +522,7 @@ fn test_error_invalid_ephemeral_subscription_id() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let fake_id = format!("fake-subscription-id-{}", Clock::Real.now().to_epoch_millis());
@@ -542,7 +544,7 @@ fn test_cleanup_on_disconnect() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("sub_cleanup");
@@ -661,7 +663,7 @@ fn test_stress_many_concurrent_clients() {
 
 	runtime.block_on(async {
 		let mut setup_client =
-			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		setup_client.authenticate("mysecrettoken").await.unwrap();
 
 		let shared_table = unique_table_name("stress_concurrent");
@@ -677,7 +679,7 @@ fn test_stress_many_concurrent_clients() {
 
 			let handle = tokio::spawn(async move {
 				let mut client =
-					WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await?;
+					WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await?;
 				client.authenticate("mysecrettoken").await?;
 
 				let rql = format!("from test::{}", table);
@@ -703,7 +705,7 @@ fn test_stress_many_concurrent_clients() {
 		sleep(Duration::from_milliseconds(500).unwrap().to_std()).await;
 
 		let mut trigger_client =
-			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		trigger_client.authenticate("mysecrettoken").await.unwrap();
 		trigger_client.command(&format!("INSERT test::{} [{{ id: 999 }}]", shared_table), None).await.unwrap();
 		trigger_client.close().await.unwrap();
@@ -735,7 +737,7 @@ fn test_stress_rapid_ephemeral_subscribe_unsubscribe() {
 	let port = start_server_and_get_ws_port(&runtime, &mut server).unwrap();
 
 	runtime.block_on(async {
-		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		client.authenticate("mysecrettoken").await.unwrap();
 
 		let table = unique_table_name("stress_rapid");
@@ -793,7 +795,7 @@ fn test_stress_client_disconnect_without_ephemeral_unsubscribe() {
 
 	runtime.block_on(async {
 		let mut setup_client =
-			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		setup_client.authenticate("mysecrettoken").await.unwrap();
 
 		let shared_table = unique_table_name("stress_disconnect");
@@ -802,7 +804,7 @@ fn test_stress_client_disconnect_without_ephemeral_unsubscribe() {
 
 		for i in 0..NUM_CLIENTS_DISCONNECT {
 			let mut client =
-				WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+				WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 			client.authenticate("mysecrettoken").await.unwrap();
 			let rql = format!("from test::{}", shared_table);
 			let _sub = client
@@ -826,7 +828,7 @@ fn test_stress_client_disconnect_without_ephemeral_unsubscribe() {
 		sleep(Duration::from_milliseconds(500).unwrap().to_std()).await;
 
 		let mut new_client =
-			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		new_client.authenticate("mysecrettoken").await.unwrap();
 
 		let rql = format!("from test::{}", shared_table);
@@ -864,7 +866,7 @@ fn test_stress_concurrent_connect_disconnect() {
 
 	runtime.block_on(async {
 		let mut setup_client =
-			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		setup_client.authenticate("mysecrettoken").await.unwrap();
 
 		let mut tables = Vec::new();
@@ -889,7 +891,7 @@ fn test_stress_concurrent_connect_disconnect() {
 					loop {
 						let mut client = WsClient::connect(
 							&format!("ws://[::1]:{}", port),
-							WireFormat::Frames,
+							WireFormat::Results,
 						)
 						.await?;
 						client.authenticate("mysecrettoken").await?;
@@ -958,7 +960,7 @@ fn test_stress_concurrent_connect_disconnect() {
 		assert_eq!(count, expected, "All {} connect/disconnect cycles should succeed, got {}", expected, count);
 
 		let mut final_client =
-			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		final_client.authenticate("mysecrettoken").await.unwrap();
 
 		let rql = format!("from test::{}", tables[0]);
@@ -994,7 +996,7 @@ fn test_stress_connection_churn() {
 	runtime.block_on(async {
 		for i in 0..NUM_CONNECTIONS {
 			let mut client =
-				WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+				WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 			client.authenticate("mysecrettoken").await.unwrap();
 			client.close().await.unwrap();
 
@@ -1004,7 +1006,7 @@ fn test_stress_connection_churn() {
 		}
 
 		let mut final_client =
-			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+			WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 		final_client.authenticate("mysecrettoken").await.unwrap();
 
 		let _ = final_client.command("create namespace stress_test_ns", None).await;
@@ -1025,7 +1027,7 @@ fn test_stress_connect_query_disconnect_cycles() {
 	runtime.block_on(async {
 		for i in 0..NUM_CYCLES_CONNECT {
 			let mut client =
-				WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Frames).await.unwrap();
+				WsClient::connect(&format!("ws://[::1]:{}", port), WireFormat::Results).await.unwrap();
 			client.authenticate("mysecrettoken").await.unwrap();
 
 			let _ = client.command("create namespace stress_test_ns", None).await;

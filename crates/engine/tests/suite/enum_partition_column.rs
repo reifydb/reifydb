@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{error::Diagnostic, params::Params};
 
@@ -13,11 +13,11 @@ fn engine() -> TestEngine {
 	t
 }
 
-fn admin(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn admin(t: &TestEngine, rql: &str) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let result = t.inner().admin_as(TestEngine::identity(), rql, Params::None);
 	match result.error {
 		Some(e) => Err(e.0),
-		None => Ok(result.frames),
+		None => Ok(result.result_sets),
 	}
 }
 

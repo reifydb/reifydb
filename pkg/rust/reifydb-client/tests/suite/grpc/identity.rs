@@ -4,17 +4,18 @@
 use std::sync::Arc;
 
 use reifydb::runtime::context::clock::Clock;
-use reifydb_client::{Frame, GrpcClient, Value, WireFormat};
+use reifydb_client::{GrpcClient, ResultSet, Value, WireFormat};
 use reifydb_codec::row::layout::rows_layout;
 use reifydb_value::{error::ValueError, params::Params};
 use tokio::runtime::Runtime;
 
 use crate::common::{cleanup_server, create_server_instance, start_server_and_get_grpc_port};
 
-fn column_value(frames: &[Frame], column: &str) -> Value {
-	let frame = frames.first().expect("one frame");
-	let col =
-		frame_column(&frame, column).expect("the column reads").unwrap_or_else(|| panic!("column `{column}`"));
+fn column_value(result_sets: &[ResultSet], column: &str) -> Value {
+	let result_set = result_sets.first().expect("one result set");
+	let col = result_set_column(&result_set, column)
+		.expect("the column reads")
+		.unwrap_or_else(|| panic!("column `{column}`"));
 	col[0].clone()
 }
 
@@ -101,10 +102,10 @@ fn call_observes_the_authenticated_caller_identity() {
 	cleanup_server(Some(server));
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
-	let layout = rows_layout(&frame.layout, &frame.rows)?;
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&result_set.layout, &result_set.rows)?;
 	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
 		return Ok(None);
 	};
-	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
+	Ok(Some(result_set.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

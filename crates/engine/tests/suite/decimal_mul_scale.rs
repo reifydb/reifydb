@@ -21,7 +21,7 @@ fn multiplying_two_wide_scale_decimal_columns_keeps_six_fraction_digits() {
 	if let Some(e) = r.error {
 		panic!("query failed: {e:?}")
 	}
-	let (_, value_type, values) = typed_columns(&r.frames[0].layout, &r.frames[0].rows)
+	let (_, value_type, values) = typed_columns(&r.result_sets[0].layout, &r.result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "v")
 		.expect("column v");

@@ -8,7 +8,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb::Params;
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::interface::catalog::ephemeral_subscription::EphemeralSubscribeOptions;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_transaction::staged::StagedBatch;
@@ -22,9 +22,9 @@ use crate::parity::common::{
 };
 
 fn lookup_identity(db: &TestDb, name: &str) -> IdentityId {
-	let frames = db.query(&format!("from system::identities filter {{ name == '{name}' }}"));
-	let frame = frames.first().expect("identity frame");
-	let col = frame_column(&frame, "id").unwrap().expect("id column");
+	let result_sets = db.query(&format!("from system::identities filter {{ name == '{name}' }}"));
+	let result_set = result_sets.first().expect("identity result set");
+	let col = result_set_column(&result_set, "id").unwrap().expect("id column");
 	match col.get_value(0) {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value: {other:?}"),
@@ -167,6 +167,6 @@ fn ephemeral_subscription_params_resolve_in_flow_filters() {
 	);
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<ColumnValues>, ValueError> {
-	column_values(&collect_rows(&frame.layout, &frame.rows)?, name)
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<ColumnValues>, ValueError> {
+	column_values(&collect_rows(&result_set.layout, &result_set.rows)?, name)
 }

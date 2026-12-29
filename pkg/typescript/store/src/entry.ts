@@ -62,8 +62,8 @@ export function removeRows<T>(entry: Entry<unknown[]>, rows: EphemeralSubscripti
     return changed ? withRows(entry, next) : entry;
 }
 
-export function upsertFrames(frames: EphemeralSubscriptionRow<unknown>[][]): Entry<unknown[][]> {
-    const entries = frames.map(rows => upsertRows(LOADING, rows));
+export function upsertResults(results: EphemeralSubscriptionRow<unknown>[][]): Entry<unknown[][]> {
+    const entries = results.map(rows => upsertRows(LOADING, rows));
     return {
         status: 'ready',
         rows: entries.map(entry => entry.rows),

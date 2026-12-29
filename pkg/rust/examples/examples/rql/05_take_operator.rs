@@ -21,7 +21,7 @@ fn main() {
 ]
 take 3"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from [
@@ -37,7 +37,7 @@ take 3"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Set up table data for more examples
@@ -78,7 +78,7 @@ take 3"#,
 	// Example 2: Take from a table
 	info!("\nExample 2: Take first 5 events from table");
 	log_query(r#"from demo::events take 5"#);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from demo::events
@@ -88,7 +88,7 @@ take 3"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 3: Take with filter
@@ -98,7 +98,7 @@ take 3"#,
 filter event_type == "ERROR"
 take 2"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from demo::events
@@ -109,7 +109,7 @@ take 2"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 4: Sort then take (top-N pattern)
@@ -119,7 +119,7 @@ take 2"#,
 sort {timestamp:desc}
 take 3"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from demo::events
@@ -130,7 +130,7 @@ take 3"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 5: Take with projection
@@ -140,7 +140,7 @@ take 3"#,
 map { event_type, severity, message }
 take 4"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from demo::events
@@ -151,7 +151,7 @@ take 4"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 6: Complex pipeline with take
@@ -163,7 +163,7 @@ sort {timestamp:desc}
 map { id, event_type, severity, message }
 take 3"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from demo::events
@@ -176,7 +176,7 @@ take 3"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 7: Take 1 (getting a single row)
@@ -186,7 +186,7 @@ take 3"#,
 filter severity == "CRITICAL"
 take 1"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from demo::events
@@ -197,7 +197,7 @@ take 1"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 8: Take with no matching results
@@ -207,7 +207,7 @@ take 1"#,
 filter severity == "UNKNOWN"
 take 5"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from demo::events
@@ -218,6 +218,6 @@ take 5"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 }

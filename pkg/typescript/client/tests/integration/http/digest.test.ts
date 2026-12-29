@@ -12,7 +12,7 @@ const PERCENTILES = `from ${ns}::samples aggregate { amounts: stats::digest(amou
 
 const FLOAT64_DIGEST = digestType("Float64", 10_000);
 
-function connect(format: "frames" | "rbcf"): HttpClient {
+function connect(format: "results" | "rbcf"): HttpClient {
     return Client.connectHttp(process.env.REIFYDB_HTTP_URL, {
         timeoutMs: 10000,
         token: process.env.REIFYDB_TOKEN,
@@ -21,7 +21,7 @@ function connect(format: "frames" | "rbcf"): HttpClient {
 }
 
 beforeAll(async () => {
-    const client = connect("frames");
+    const client = connect("results");
     await client.admin(`create namespace ${ns}`, null, []);
     await client.admin(`create table ${ns}::samples { grp: utf8, amount: float64, hit: int32, latency: duration, maybe: Option(float64) }`, null, []);
     await client.command(`insert ${ns}::samples [
@@ -36,7 +36,7 @@ beforeAll(async () => {
 }, 30000);
 
 describe.each([
-    {format: "frames"},
+    {format: "results"},
     {format: "rbcf"},
 ] as const)('Digest [$format]', ({format}) => {
     const client = connect(format);
@@ -205,11 +205,11 @@ describe.each([
 });
 
 describe('Digest across encodings [http]', () => {
-    it('gives byte-equal digests over the frames and rbcf encodings', async () => {
-        // The frames hex cell and the rbcf binary column must carry the same canonical bytes for every digest.
-        const frames = connect("frames");
+    it('gives byte-equal digests over the results and rbcf encodings', async () => {
+        // The results hex cell and the rbcf binary column must carry the same canonical bytes for every digest.
+        const results = connect("results");
         const rbcf = connect("rbcf");
-        const [jsonRows] = await frames.query(DIGESTS, null, []);
+        const [jsonRows] = await results.query(DIGESTS, null, []);
         const [binaryRows] = await rbcf.query(DIGESTS, null, []);
         expect(binaryRows).toHaveLength(jsonRows.length);
         for (const [i, row] of (jsonRows as any[]).entries()) {

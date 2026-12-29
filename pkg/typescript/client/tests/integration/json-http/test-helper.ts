@@ -4,60 +4,60 @@ import { expect } from 'vitest';
 import type {Value} from "@reifydb/core";
 
 /**
- * Validates a single-frame, single-row JSON result with expected value and type
+ * Validates a single-result-set, single-row JSON result with expected value and type
  */
 export function expectSingleResult<T>(
-    frames: any,
+    results: any,
     expectedValue: T,
     expectedType: string,
     fieldName: string = 'result'
 ): void {
-    expect(frames).toHaveLength(1);
-    expect(frames[0]).toHaveLength(1);
-    expect(frames[0][0][fieldName]).toBe(expectedValue);
-    expect(typeof frames[0][0][fieldName]).toBe(expectedType);
+    expect(results).toHaveLength(1);
+    expect(results[0]).toHaveLength(1);
+    expect(results[0][0][fieldName]).toBe(expectedValue);
+    expect(typeof results[0][0][fieldName]).toBe(expectedType);
 }
 
 /**
- * Validates a single-frame, single-row JSON result for string date values
+ * Validates a single-result-set, single-row JSON result for string date values
  * (JSON format returns dates as ISO strings, not Date objects)
  */
 export function expectSingleDateResult(
-    frames: any,
+    results: any,
     expectedValue: string,
     fieldName: string = 'result'
 ): void {
-    expect(frames).toHaveLength(1);
-    expect(frames[0]).toHaveLength(1);
+    expect(results).toHaveLength(1);
+    expect(results[0]).toHaveLength(1);
 
-    const result = frames[0][0][fieldName];
+    const result = results[0][0][fieldName];
     expect(typeof result).toBe('string');
     expect(result).toBe(expectedValue);
 }
 
 /**
- * Validates a single-frame, single-row JSON result for null values
+ * Validates a single-result-set, single-row JSON result for null values
  */
 export function expectSingleNullResult(
-    frames: any,
+    results: any,
     fieldName: string = 'result'
 ): void {
-    expect(frames).toHaveLength(1);
-    expect(frames[0]).toHaveLength(1);
-    expect(frames[0][0][fieldName]).toBeNull();
+    expect(results).toHaveLength(1);
+    expect(results[0]).toHaveLength(1);
+    expect(results[0][0][fieldName]).toBeNull();
 }
 
 /**
- * Validates a single-frame, single-row JSON result for Value object results
+ * Validates a single-result-set, single-row JSON result for Value object results
  */
 export function expectSingleValueResult(
-    frames: any,
+    results: any,
     expectedValue: Value
 ): void {
-    expect(frames).toHaveLength(1);
-    expect(frames[0]).toHaveLength(1);
+    expect(results).toHaveLength(1);
+    expect(results[0]).toHaveLength(1);
 
-    const actualValue = frames[0][0].result;
+    const actualValue = results[0][0].result;
 
     expect(expectedValue.equals(actualValue)).toBe(true);
 }

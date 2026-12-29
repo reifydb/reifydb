@@ -7,7 +7,7 @@ use reifydb_client::{WireFormat, WsClient};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-	let mut client = WsClient::connect("ws://localhost:8090", WireFormat::Frames).await?;
+	let mut client = WsClient::connect("ws://localhost:8090", WireFormat::Results).await?;
 
 	let token = env::var("REIFYDB_TOKEN").unwrap_or_else(|_| "root".to_string());
 	client.authenticate(&token).await?;
@@ -16,10 +16,10 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
 	let result = client.query("from system.tables", None).await?;
 
-	println!("Query executed: {} frames returned", result.len());
+	println!("Query executed: {} result sets returned", result.len());
 
-	for frame in result {
-		println!("{}", frame);
+	for result_set in result {
+		println!("{}", result_set);
 	}
 
 	client.close().await?;

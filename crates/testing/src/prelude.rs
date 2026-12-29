@@ -5,4 +5,4 @@
 pub use crate::db::DbExt;
 #[cfg(feature = "engine")]
 pub use crate::engine::ext::EngineExt;
-pub use crate::{clock::ClockExt, frame::FrameExt, run::ActorSystemExt};
+pub use crate::{clock::ClockExt, result_set::ResultSetExt, run::ActorSystemExt};

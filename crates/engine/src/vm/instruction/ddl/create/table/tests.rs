@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::create_test_admin_transaction, flow::rows::row_values};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{params::Params, value::Value};
@@ -26,11 +26,11 @@ fn test_create_table() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
-	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
-	assert_eq!(value_at(frame, 2), Value::Utf8("test_table".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Bool(true));
+	let result_set = &r[0];
+	assert_eq!(value_at(result_set, 0), Value::Uint64(16385));
+	assert_eq!(value_at(result_set, 1), Value::Utf8("test_namespace".to_string()));
+	assert_eq!(value_at(result_set, 2), Value::Utf8("test_table".to_string()));
+	assert_eq!(value_at(result_set, 3), Value::Bool(true));
 
 	let r = instance.rql(
 		&mut Transaction::Admin(&mut txn),
@@ -63,11 +63,11 @@ fn test_create_same_table_in_different_shape() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint64(16385));
-	assert_eq!(value_at(frame, 1), Value::Utf8("test_namespace".to_string()));
-	assert_eq!(value_at(frame, 2), Value::Utf8("test_table".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Bool(true));
+	let result_set = &r[0];
+	assert_eq!(value_at(result_set, 0), Value::Uint64(16385));
+	assert_eq!(value_at(result_set, 1), Value::Utf8("test_namespace".to_string()));
+	assert_eq!(value_at(result_set, 2), Value::Utf8("test_table".to_string()));
+	assert_eq!(value_at(result_set, 3), Value::Bool(true));
 
 	let r = instance.rql(
 		&mut Transaction::Admin(&mut txn),
@@ -77,11 +77,11 @@ fn test_create_same_table_in_different_shape() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint64(16386));
-	assert_eq!(value_at(frame, 1), Value::Utf8("another_shape".to_string()));
-	assert_eq!(value_at(frame, 2), Value::Utf8("test_table".to_string()));
-	assert_eq!(value_at(frame, 3), Value::Bool(true));
+	let result_set = &r[0];
+	assert_eq!(value_at(result_set, 0), Value::Uint64(16386));
+	assert_eq!(value_at(result_set, 1), Value::Utf8("another_shape".to_string()));
+	assert_eq!(value_at(result_set, 2), Value::Utf8("test_table".to_string()));
+	assert_eq!(value_at(result_set, 3), Value::Bool(true));
 }
 
 #[test]
@@ -111,9 +111,9 @@ fn test_create_table_with_sumtype_column() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint64(16386));
-	assert_eq!(value_at(frame, 3), Value::Bool(true));
+	let result_set = &r[0];
+	assert_eq!(value_at(result_set, 0), Value::Uint64(16386));
+	assert_eq!(value_at(result_set, 3), Value::Bool(true));
 }
 
 #[test]
@@ -143,9 +143,9 @@ fn test_create_table_with_unit_sumtype_column() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
-	assert_eq!(value_at(frame, 0), Value::Uint64(16386));
-	assert_eq!(value_at(frame, 3), Value::Bool(true));
+	let result_set = &r[0];
+	assert_eq!(value_at(result_set, 0), Value::Uint64(16386));
+	assert_eq!(value_at(result_set, 3), Value::Bool(true));
 }
 
 #[test]
@@ -184,8 +184,8 @@ fn test_insert_with_sumtype_name_and_fields() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
-	assert_eq!(value_at(frame, 2), Value::Uint64(1));
+	let result_set = &r[0];
+	assert_eq!(value_at(result_set, 2), Value::Uint64(1));
 }
 
 #[test]
@@ -224,8 +224,8 @@ fn test_insert_with_unit_sumtype_name() {
 	if let Some(e) = r.error {
 		panic!("{e:?}");
 	}
-	let frame = &r[0];
-	assert_eq!(value_at(frame, 2), Value::Uint64(1));
+	let result_set = &r[0];
+	assert_eq!(value_at(result_set, 2), Value::Uint64(1));
 }
 
 #[test]
@@ -293,8 +293,8 @@ fn test_filter_by_variant_name() {
 	}
 
 	assert!(!r.is_empty());
-	let frame = &r[0];
-	let id_col = row_values(&frame.layout, &frame.rows, "id");
+	let result_set = &r[0];
+	let id_col = row_values(&result_set.layout, &result_set.rows, "id");
 	assert_eq!(id_col.len(), 2);
 	let mut ids: Vec<Value> = (0..2).map(|i| id_col[i].clone()).collect();
 	ids.sort_by_key(|v| match v {
@@ -304,6 +304,6 @@ fn test_filter_by_variant_name() {
 	assert_eq!(ids, vec![Value::Int32(1), Value::Int32(3)]);
 }
 
-fn value_at(frame: &Frame, column: usize) -> Value {
-	row_values(&frame.layout, &frame.rows, &frame.layout.columns()[column].name)[0].clone()
+fn value_at(result_set: &ResultSet, column: usize) -> Value {
+	row_values(&result_set.layout, &result_set.rows, &result_set.layout.columns()[column].name)[0].clone()
 }

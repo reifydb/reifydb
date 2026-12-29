@@ -19,7 +19,7 @@ use reifydb::{Database, embedded, engine::engine::StandardEngine, server};
 use reifydb_allocator::set_global_allocator;
 use reifydb_benches::{BenchReport, env_list_usize, env_opt, env_u64, latency_histogram, median_by_throughput, merge};
 use reifydb_client::WireFormat;
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_runtime::context::clock::{Clock, Instant};
 use reifydb_testing::scenario::query::OperationKind;
 use reifydb_value::value::{Value, duration::Duration as ValueDuration};
@@ -201,7 +201,7 @@ fn claims() -> Vec<Claim> {
 
 fn wire_format() -> WireFormat {
 	match env_opt("WIRE_FORMAT").as_deref() {
-		Some("frames") => WireFormat::Frames,
+		Some("results") => WireFormat::Results,
 		_ => WireFormat::Rbcf,
 	}
 }
@@ -267,11 +267,11 @@ fn insert_rql(queue: &str, from: u64, count: u64, keys: u64, partitions: usize) 
 	format!("INSERT {queue} [{}]", rows.join(", "))
 }
 
-fn parse_claim(frames: &[Frame], keyed: bool) -> Vec<ClaimedRow> {
+fn parse_claim(result_sets: &[ResultSet], keyed: bool) -> Vec<ClaimedRow> {
 	let mut rows = Vec::new();
 
-	for frame in frames {
-		for row in frame.to_rows() {
+	for result_set in result_sets {
+		for row in result_set.to_rows() {
 			let mut token = None;
 			let mut seq = None;
 			let mut key = None;
@@ -339,11 +339,12 @@ fn work(driver: &Driver, name: &str, shared: &Shared<'_>, budget: ValueDuration)
 		};
 
 		let call = Clock::Real.instant();
-		let frames = driver.claim_frames(shared.queue, name, shared.knobs.batch as u32, lease_ttl, wait_for);
+		let result_sets =
+			driver.claim_result_sets(shared.queue, name, shared.knobs.batch as u32, lease_ttl, wait_for);
 		let latency = call.elapsed();
 		outcome.claim_calls += 1;
 
-		let rows = parse_claim(&frames, keyed);
+		let rows = parse_claim(&result_sets, keyed);
 		if rows.is_empty() {
 			outcome.empty_claims += 1;
 			thread::yield_now();
@@ -367,7 +368,7 @@ fn work(driver: &Driver, name: &str, shared: &Shared<'_>, budget: ValueDuration)
 		}
 
 		for row in &rows {
-			driver.command_frames(&format!(r#"CALL queue::ack("{}")"#, row.token));
+			driver.command_result_sets(&format!(r#"CALL queue::ack("{}")"#, row.token));
 			outcome.acked += 1;
 			outcome.last_ack = Some(Clock::Real.instant());
 			shared.acked.fetch_add(1, Ordering::Release);
@@ -409,7 +410,7 @@ fn produce(driver: &Driver, shared: &Shared<'_>) {
 			shared.enqueued_at[(seq + offset) as usize].store(stamp, Ordering::Release);
 		}
 
-		driver.command_frames(&insert_rql(shared.queue, seq, count, shared.knobs.keys, shared.partitions));
+		driver.command_result_sets(&insert_rql(shared.queue, seq, count, shared.knobs.keys, shared.partitions));
 		seq += count;
 	}
 

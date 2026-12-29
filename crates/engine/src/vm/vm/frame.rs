@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::internal_error;
 use reifydb_rql_compiler::compiler::Compiled;
 use reifydb_rql_evaluate::{
@@ -32,7 +32,7 @@ pub(crate) struct CallFrame {
 	pub(crate) body: Arc<[Instruction]>,
 	pub(crate) return_ip: usize,
 	pub(crate) kind: CallKind,
-	pub(crate) result: Vec<Frame>,
+	pub(crate) result: Vec<ResultSet>,
 	pub(crate) emitted: Vec<Held>,
 	pub(crate) scope_depth: usize,
 	pub(crate) stack_depth: usize,

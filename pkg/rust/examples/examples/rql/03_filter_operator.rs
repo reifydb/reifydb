@@ -47,7 +47,7 @@ fn main() {
 	// Example 1: Simple equality filter
 	info!("\nExample 1: Filter by exact match (equality)");
 	log_query(r#"from hr::employees filter department == "Engineering""#);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from hr::employees
@@ -57,14 +57,14 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Shows only Engineering department employees
 	}
 
 	// Example 2: Not equal filter
 	info!("\nExample 2: Filter by not equal");
 	log_query(r#"from hr::employees filter department != "Engineering""#);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from hr::employees
@@ -74,14 +74,14 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Shows all non-Engineering employees
 	}
 
 	// Example 3: Greater than filter
 	info!("\nExample 3: Filter by greater than");
 	log_query(r#"from hr::employees filter salary > 100000"#);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from hr::employees
@@ -91,14 +91,14 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Shows employees with salary > 100000
 	}
 
 	// Example 4: Less than or equal filter
 	info!("\nExample 4: Filter by less than or equal");
 	log_query(r#"from hr::employees filter years_experience <= 5"#);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from hr::employees
@@ -108,14 +108,14 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Shows employees with 5 or fewer years experience
 	}
 
 	// Example 5: Bool filter
 	info!("\nExample 5: Filter by boolean value");
 	log_query(r#"from hr::employees filter is_manager == true"#);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from hr::employees
@@ -125,7 +125,7 @@ fn main() {
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Shows only managers
 	}
 
@@ -135,7 +135,7 @@ fn main() {
 		r#"from hr::employees
 filter department == "Engineering" and salary > 100000"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from hr::employees
@@ -145,7 +145,7 @@ filter department == "Engineering" and salary > 100000"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Shows Engineering employees earning > 100000
 	}
 
@@ -155,7 +155,7 @@ filter department == "Engineering" and salary > 100000"#,
 		r#"from hr::employees
 filter department == "Sales" or department == "Marketing""#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from hr::employees
@@ -165,7 +165,7 @@ filter department == "Sales" or department == "Marketing""#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Shows Sales or Marketing employees
 	}
 
@@ -176,7 +176,7 @@ filter department == "Sales" or department == "Marketing""#,
 filter (department == "Engineering" or department == "Sales")
    and salary >= 100000"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from hr::employees
@@ -187,7 +187,7 @@ filter (department == "Engineering" or department == "Sales")
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Shows Engineering or Sales employees earning >= 100000
 	}
 
@@ -202,7 +202,7 @@ filter (department == "Engineering" or department == "Sales")
 ]
 filter score >= 90"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from [
@@ -217,7 +217,7 @@ filter score >= 90"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Shows only scores >= 90
 	}
 
@@ -228,7 +228,7 @@ filter score >= 90"#,
 filter salary > 80000
 filter is_manager == false"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from hr::employees
@@ -239,7 +239,7 @@ filter is_manager == false"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Shows non-managers earning > 80000
 	}
 
@@ -249,7 +249,7 @@ filter is_manager == false"#,
 		r#"from hr::employees
 filter salary between 90000 and 110000"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from hr::employees
@@ -259,7 +259,7 @@ filter salary between 90000 and 110000"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 		// Shows employees with salary between 90000 and 110000
 		// (inclusive)
 	}

@@ -54,14 +54,14 @@ export function storeClient(db: Db, options: StoreClientOptions = {}): BridgeCli
     // A change for an unknown id is normal: unsubscribe drops the target while the pass that was
     // already staged is still in flight.
     if (!target) return
-    let frames: any[]
+    let results: any[]
     try {
-      frames = rbcf.decode(bytes)
+      results = rbcf.decode(bytes)
     } catch (error) {
       reportEphemeralSubscriptionError(target, error)
       return
     }
-    dispatchChange(target, CONTENT_TYPE_RBCF, { frames })
+    dispatchChange(target, CONTENT_TYPE_RBCF, { results })
   }
 
   const dispatchEnvelope = (bytes: Uint8Array) => {

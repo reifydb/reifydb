@@ -49,7 +49,7 @@ fn main() {
 		r#"from store::products
 sort {price}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from store::products
@@ -59,7 +59,7 @@ sort {price}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 2: Sort by single column, ascending, which must be stated explicitly.
@@ -68,7 +68,7 @@ sort {price}"#,
 		r#"from store::products
 sort {name:asc}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from store::products
@@ -78,7 +78,7 @@ sort {name:asc}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 3: Sort by single column (descending)
@@ -87,7 +87,7 @@ sort {name:asc}"#,
 		r#"from store::products
 sort {rating:desc}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from store::products
@@ -97,7 +97,7 @@ sort {rating:desc}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 4: Sort by multiple columns
@@ -106,7 +106,7 @@ sort {rating:desc}"#,
 		r#"from store::products
 sort { category:asc, price:asc }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from store::products
@@ -116,7 +116,7 @@ sort { category:asc, price:asc }"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 5: Sort with filter
@@ -126,7 +126,7 @@ sort { category:asc, price:asc }"#,
 filter category == "Electronics"
 sort {stock:desc}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from store::products
@@ -137,7 +137,7 @@ sort {stock:desc}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 6: Sort inline data
@@ -151,7 +151,7 @@ sort {stock:desc}"#,
 ]
 sort {score:desc}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from [
@@ -166,7 +166,7 @@ sort {score:desc}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 7: Sort with map (projection)
@@ -176,7 +176,7 @@ sort {score:desc}"#,
 map { name, price, rating }
 sort {rating:desc}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from store::products
@@ -187,7 +187,7 @@ sort {rating:desc}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 8: Complex sort with mixed directions
@@ -196,7 +196,7 @@ sort {rating:desc}"#,
 		r#"from store::products
 sort { category:asc, rating:desc }"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from store::products
@@ -206,7 +206,7 @@ sort { category:asc, rating:desc }"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 
 	// Example 9: Sort numeric data
@@ -215,7 +215,7 @@ sort { category:asc, rating:desc }"#,
 		r#"from store::products
 sort {id:asc}"#,
 	);
-	for frame in db
+	for result_set in db
 		.query_as_root(
 			r#"
 			from store::products
@@ -225,6 +225,6 @@ sort {id:asc}"#,
 		)
 		.unwrap()
 	{
-		info!("{}", frame);
+		info!("{}", result_set);
 	}
 }

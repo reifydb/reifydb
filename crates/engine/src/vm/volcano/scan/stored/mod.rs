@@ -275,7 +275,7 @@ impl StoredCheck {
 		};
 		match fits {
 			true => Ok(()),
-			false => Err(CoreError::FrameError {
+			false => Err(CoreError::ResultSetError {
 				message: format!(
 					"type mismatch for column '{}'({}): incompatible with value {}",
 					self.name, self.storage, stored

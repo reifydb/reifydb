@@ -8,7 +8,7 @@
 
 use proc_macro::TokenStream;
 use reifydb_macro_impl::{
-	derive_from_frame_with_crate, derive_heap_size as derive_heap_size_impl, derive_key as derive_key_impl,
+	derive_from_rows_with_crate, derive_heap_size as derive_heap_size_impl, derive_key as derive_key_impl,
 	derive_typed_key as derive_typed_key_impl, expand_catalog_shape, expand_operator_port,
 	operator_state_with_crate,
 };
@@ -18,9 +18,9 @@ pub fn catalog_shape(input: TokenStream) -> TokenStream {
 	expand_catalog_shape(input.into()).into()
 }
 
-#[proc_macro_derive(FromFrame, attributes(frame))]
-pub fn derive_from_frame(input: TokenStream) -> TokenStream {
-	derive_from_frame_with_crate(input.into(), "reifydb_value", "reifydb_codec").into()
+#[proc_macro_derive(FromRows, attributes(column))]
+pub fn derive_from_rows(input: TokenStream) -> TokenStream {
+	derive_from_rows_with_crate(input.into(), "reifydb_value", "reifydb_codec").into()
 }
 
 #[proc_macro_derive(HeapSize)]

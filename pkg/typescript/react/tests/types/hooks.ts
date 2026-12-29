@@ -77,7 +77,7 @@ function specKindsStayOnTheirOwnHooks() {
 }
 
 function returnTypesComeFromTheSpec() {
-    // A result type that drifts from the spec lets a component read a frame or field that never arrives.
+    // A result type that drifts from the spec lets a component read a result set or field that never arrives.
     const live = useEphemeralSubscription(byId, {id});
     const ephemeralSubscriptionIsTypedByData: Equal<typeof live, Entry<Monitor[]>> = true;
 
@@ -86,20 +86,20 @@ function returnTypesComeFromTheSpec() {
 
     const both = useQuery(pair, null);
     const tupleQueryIsTypedByData: Equal<typeof both, Entry<[Monitor[], MonitorRegion[]]>> = true;
-    const tupleDataIsOneArrayPerFrame: Equal<typeof both.data, [Monitor[], MonitorRegion[]]> = true;
+    const tupleDataIsOneArrayPerResult: Equal<typeof both.data, [Monitor[], MonitorRegion[]]> = true;
 
     const created = useCommand(create).run({id});
-    const commandIsOneArrayPerFrame: Equal<typeof created, Promise<[Monitor[]]>> = true;
+    const commandIsOneArrayPerResult: Equal<typeof created, Promise<[Monitor[]]>> = true;
 
     const admined = useAdmin(create).run({id});
-    const adminIsOneArrayPerFrame: Equal<typeof admined, Promise<[Monitor[]]>> = true;
+    const adminIsOneArrayPerResult: Equal<typeof admined, Promise<[Monitor[]]>> = true;
 
     const inserted = useCommand(insert).run(null);
     const noShapesIsEmpty: Equal<typeof inserted, Promise<[]>> = true;
 }
 
-async function extraFramesFailToDestructure() {
-    // A caller expecting a third frame would read undefined as rows without a compile error.
+async function extraResultsFailToDestructure() {
+    // A caller expecting a third result set would read undefined as rows without a compile error.
     const {run} = useCommand(editor);
 
     // @ts-expect-error

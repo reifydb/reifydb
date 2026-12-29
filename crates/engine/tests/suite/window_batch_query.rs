@@ -31,7 +31,10 @@ fn a_batch_query_with_window_reports_an_error_instead_of_panicking() {
 		panic!("window in a batch query panicked instead of returning an error: {message}")
 	});
 	let Some(err) = result.error else {
-		panic!("window is not supported in a batch query, so it must be an error, got {:?}", result.frames);
+		panic!(
+			"window is not supported in a batch query, so it must be an error, got {:?}",
+			result.result_sets
+		);
 	};
 	let diagnostic = err.diagnostic();
 	assert!(!diagnostic.code.is_empty(), "the error must carry a code, got: {diagnostic:?}");

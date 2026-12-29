@@ -130,11 +130,14 @@ impl Compiler {
 		let format = if let Some(fmt_frag) = create.protocol.format.as_ref() {
 			let fmt_str = fmt_frag.text().to_ascii_lowercase();
 			BindingFormat::parse(&fmt_str).ok_or_else(|| CatalogError::InvalidBindingConfig {
-				reason: format!("unknown binding format '{}': expected json, frames, or rbcf", fmt_str),
+				reason: format!(
+					"unknown binding format '{}': expected json, results, or rbcf",
+					fmt_str
+				),
 				fragment: fmt_frag.to_owned(),
 			})?
 		} else {
-			BindingFormat::Frames
+			BindingFormat::Results
 		};
 
 		Ok(PhysicalPlan::CreateBinding(CreateBindingNode {

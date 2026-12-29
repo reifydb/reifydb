@@ -52,8 +52,8 @@ fn a_series_scan_shows_a_variable_column_bound_by_its_name() {
 fn series_scan_detail(t: &TestEngine, rql: &str) -> String {
 	let result = t.inner().query_as(TestEngine::identity(), &format!("CALL rql::explain(\"{rql}\")"), Params::None);
 	assert!(result.error.is_none(), "{:?}", result.error);
-	let frame = result.frames.last().expect("a frame");
-	let columns = typed_columns(&frame.layout, &frame.rows);
+	let result_set = result.result_sets.last().expect("a result set");
+	let columns = typed_columns(&result_set.layout, &result_set.rows);
 	let (_, _, kind) = columns.iter().find(|(column, _, _)| column == "kind").expect("column kind");
 	let (_, _, detail) = columns.iter().find(|(column, _, _)| column == "detail").expect("column detail");
 	let scans = (0..kind.len()).filter(|&i| kind[i].to_string() == "SeriesScan").collect::<Vec<_>>();

@@ -8,7 +8,7 @@ pub use host::{Measured, dispatch, dispatch_ephemeral_subscribe, dispatch_with};
 mod host {
 	use std::sync::Arc;
 
-	use reifydb_codec::frame::Frame;
+	use reifydb_codec::result_set::ResultSet;
 	use reifydb_core::actors::server::{
 		ServerEphemeralSubscribeResponse, ServerMessage, ServerResponse, Unclaimed, build_server_message,
 	};
@@ -63,7 +63,7 @@ mod host {
 	pub async fn dispatch(
 		state: &AppState,
 		ctx: RequestContext,
-	) -> Result<(Vec<Frame>, ExecutionMetrics), ExecuteError> {
+	) -> Result<(Vec<ResultSet>, ExecutionMetrics), ExecuteError> {
 		RqlLength::of([ctx.rql.as_str()]).check()?;
 		let send = |ctx: &RequestContext, reply| {
 			let msg = build_server_message(
@@ -76,10 +76,10 @@ mod host {
 			send_to_server_actor(state, msg)
 		};
 		let finish = |response, start| {
-			let (frames, metrics) = finalize_dispatch_metrics(response, start)?;
+			let (result_sets, metrics) = finalize_dispatch_metrics(response, start)?;
 			Ok(Measured {
-				rows: frames.len(),
-				result: frames,
+				rows: result_sets.len(),
+				result: result_sets,
 				metrics,
 			})
 		};
@@ -127,7 +127,7 @@ mod host {
 		state: &AppState,
 		ctx: &RequestContext,
 		metrics: &ExecutionMetrics,
-		frame_count: usize,
+		result_set_count: usize,
 	) {
 		if state.request_interceptors().is_empty() {
 			return;
@@ -139,7 +139,7 @@ mod host {
 			params: ctx.params.clone(),
 			metadata: ctx.metadata.clone(),
 			metrics: metrics.clone(),
-			result: Ok(frame_count),
+			result: Ok(result_set_count),
 		};
 		state.request_interceptors().post_execute(&response_ctx).await;
 	}
@@ -154,14 +154,14 @@ mod host {
 	fn finalize_dispatch_metrics(
 		response: ServerResponse,
 		start: Instant,
-	) -> Result<(Vec<Frame>, ExecutionMetrics), ExecuteError> {
+	) -> Result<(Vec<ResultSet>, ExecutionMetrics), ExecuteError> {
 		let wall_duration = start.elapsed();
-		let (frames, compute_duration, mut metrics) = match response {
+		let (result_sets, compute_duration, mut metrics) = match response {
 			ServerResponse::Success {
-				frames,
+				result_sets,
 				duration,
 				metrics,
-			} => (frames, duration, metrics),
+			} => (result_sets, duration, metrics),
 			ServerResponse::EngineError {
 				diagnostic,
 				rql,
@@ -176,7 +176,7 @@ mod host {
 			Duration::from_nanoseconds(wall_duration.as_nanos() as i64).map_err(|e| duration_error(*e))?;
 		metrics.compute = Duration::from_nanoseconds(compute_duration.to_std().as_nanos() as i64)
 			.map_err(|e| duration_error(*e))?;
-		Ok((frames, metrics))
+		Ok((result_sets, metrics))
 	}
 
 	#[inline]

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, Frame, IdentityId, Value, WithSubsystem, server,
+	Database, IdentityId, ResultSet, Value, WithSubsystem, server,
 	value::{error::ValueError, params::Params, value::identity::IdentityKind},
 };
 use reifydb_uptime::migration_path;
@@ -20,22 +20,25 @@ fn params(entries: &[(&str, Value)]) -> Params {
 	Params::from(map)
 }
 
-fn column(frames: &[Frame], name: &str) -> Value {
-	let frame = frames.first().expect("frame");
-	assert_eq!(frame.row_count(), 1, "expected exactly one row when reading column {name}");
-	frame_column(&frame, name).expect("the column reads").unwrap_or_else(|| panic!("column {name}")).get_value(0)
+fn column(result_sets: &[ResultSet], name: &str) -> Value {
+	let result_set = result_sets.first().expect("result set");
+	assert_eq!(result_set.row_count(), 1, "expected exactly one row when reading column {name}");
+	result_set_column(&result_set, name)
+		.expect("the column reads")
+		.unwrap_or_else(|| panic!("column {name}"))
+		.get_value(0)
 }
 
-fn column_names(frames: &[Frame]) -> Vec<&str> {
-	frames.first().expect("frame").layout.user_columns().map(|column| column.name.as_str()).collect()
+fn column_names(result_sets: &[ResultSet]) -> Vec<&str> {
+	result_sets.first().expect("result set").layout.user_columns().map(|column| column.name.as_str()).collect()
 }
 
-fn me(db: &Database, id: IdentityId) -> Vec<Frame> {
+fn me(db: &Database, id: IdentityId) -> Vec<ResultSet> {
 	let r = db.engine().query_as(id, ME, Params::None);
 	if let Some(e) = r.error {
 		panic!("me query failed: {e:?}");
 	}
-	r.frames
+	r.result_sets
 }
 
 fn lookup_identity(db: &Database, name: &str) -> IdentityId {
@@ -47,7 +50,7 @@ fn lookup_identity(db: &Database, name: &str) -> IdentityId {
 	if let Some(e) = r.error {
 		panic!("identity lookup failed: {e:?}");
 	}
-	match column(&r.frames, "id") {
+	match column(&r.result_sets, "id") {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value for {name}: {other:?}"),
 	}
@@ -78,12 +81,12 @@ fn me_returns_the_calling_user_named_by_its_email() {
 	let alice = sign_up(&db, "alice@example.com");
 	sign_up(&db, "bob@example.com");
 
-	let frames = me(&db, alice);
+	let result_sets = me(&db, alice);
 
-	assert_eq!(column_names(&frames), ["id", "name", "kind"]);
-	assert_eq!(column(&frames, "id"), Value::IdentityId(alice));
-	assert_eq!(column(&frames, "name"), Value::Utf8("alice@example.com".to_string()));
-	assert_eq!(column(&frames, "kind"), Value::Utf8("user".to_string()));
+	assert_eq!(column_names(&result_sets), ["id", "name", "kind"]);
+	assert_eq!(column(&result_sets, "id"), Value::IdentityId(alice));
+	assert_eq!(column(&result_sets, "name"), Value::Utf8("alice@example.com".to_string()));
+	assert_eq!(column(&result_sets, "kind"), Value::Utf8("user".to_string()));
 }
 
 #[test]
@@ -92,22 +95,22 @@ fn me_marks_a_guest_by_its_kind() {
 	let db = build();
 	let guest = new_guest(&db);
 
-	let frames = me(&db, guest);
+	let result_sets = me(&db, guest);
 
-	assert_eq!(column_names(&frames), ["id", "name", "kind"]);
-	assert_eq!(column(&frames, "id"), Value::IdentityId(guest));
-	assert_eq!(column(&frames, "name"), Value::Utf8("guest:visitor".to_string()));
-	assert_eq!(column(&frames, "kind"), Value::Utf8("guest".to_string()));
+	assert_eq!(column_names(&result_sets), ["id", "name", "kind"]);
+	assert_eq!(column(&result_sets, "id"), Value::IdentityId(guest));
+	assert_eq!(column(&result_sets, "name"), Value::Utf8("guest:visitor".to_string()));
+	assert_eq!(column(&result_sets, "kind"), Value::Utf8("guest".to_string()));
 }
 
-struct FrameColumn(Vec<Value>);
+struct ResultSetColumn(Vec<Value>);
 
-impl FrameColumn {
+impl ResultSetColumn {
 	fn get_value(&self, index: usize) -> Value {
 		self.0[index].clone()
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
-	Ok(frame.column(name).map(|values| FrameColumn(values.collect())))
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<ResultSetColumn>, ValueError> {
+	Ok(result_set.column(name).map(|values| ResultSetColumn(values.collect())))
 }

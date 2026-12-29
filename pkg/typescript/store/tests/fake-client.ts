@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
-import {asFrameResults} from '@reifydb/core';
-import type {FrameResults, ShapeNode} from '@reifydb/core';
+import {asTypedResults} from '@reifydb/core';
+import type {TypedResults, ShapeNode} from '@reifydb/core';
 import type {EphemeralSubscribeItem} from '@reifydb/client';
 import type {StoreClient} from '../src';
 
@@ -45,22 +45,22 @@ export class FakeClient implements StoreClient {
     readonly commands: RequestCall[] = [];
     readonly admins: RequestCall[] = [];
 
-    query<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<FrameResults<S>> {
+    query<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<TypedResults<S>> {
         const {promise, ...call} = deferred<unknown[][]>();
         this.queries.push({rql, params, shapes, ...call});
-        return promise.then(frames => asFrameResults<S>(frames));
+        return promise.then(results => asTypedResults<S>(results));
     }
 
-    command<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<FrameResults<S>> {
+    command<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<TypedResults<S>> {
         const {promise, ...call} = deferred<unknown[][]>();
         this.commands.push({rql, params, shapes, ...call});
-        return promise.then(frames => asFrameResults<S>(frames));
+        return promise.then(results => asTypedResults<S>(results));
     }
 
-    admin<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<FrameResults<S>> {
+    admin<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<TypedResults<S>> {
         const {promise, ...call} = deferred<unknown[][]>();
         this.admins.push({rql, params, shapes, ...call});
-        return promise.then(frames => asFrameResults<S>(frames));
+        return promise.then(results => asTypedResults<S>(results));
     }
 
     ephemeralSubscribe(subscriptions: EphemeralSubscribeItem[]): Promise<string[]> {

@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::value::{Value, datetime::DateTime, value_type::ValueType};
 
@@ -14,22 +14,22 @@ fn engine_with_queue(declaration: &str) -> TestEngine {
 	t
 }
 
-fn column(frames: &[Frame], name: &str) -> Vec<Value> {
-	let frame = frames.first().expect("a query must always return a frame");
-	let (_, _, values) = typed_columns(&frame.layout, &frame.rows)
+fn column(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	let result_set = result_sets.first().expect("a query must always return a result set");
+	let (_, _, values) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| {
 			panic!(
 				"result has no column {name}; got {:?}",
-				frame.layout.user_columns().map(|column| &column.name).collect::<Vec<_>>()
+				result_set.layout.user_columns().map(|column| &column.name).collect::<Vec<_>>()
 			)
 		});
-	(0..frame.row_count()).map(|i| values[i].clone()).collect()
+	(0..result_set.row_count()).map(|i| values[i].clone()).collect()
 }
 
-fn uint64s(frames: &[Frame], name: &str) -> Vec<u64> {
-	column(frames, name)
+fn uint64s(result_sets: &[ResultSet], name: &str) -> Vec<u64> {
+	column(result_sets, name)
 		.into_iter()
 		.map(|v| match v {
 			Value::Uint64(n) => n,
@@ -38,17 +38,17 @@ fn uint64s(frames: &[Frame], name: &str) -> Vec<u64> {
 		.collect()
 }
 
-fn only_uint64(frames: &[Frame], name: &str) -> u64 {
-	let values = uint64s(frames, name);
+fn only_uint64(result_sets: &[ResultSet], name: &str) -> u64 {
+	let values = uint64s(result_sets, name);
 	assert_eq!(values.len(), 1, "expected exactly one row");
 	values[0]
 }
 
-fn queue_row(t: &TestEngine, name: &str) -> Vec<Frame> {
+fn queue_row(t: &TestEngine, name: &str) -> Vec<ResultSet> {
 	t.query(&format!(r#"FROM system::queues filter {{ name == "{name}" }}"#))
 }
 
-fn partition_rows(t: &TestEngine, queue_id: u64) -> Vec<Frame> {
+fn partition_rows(t: &TestEngine, queue_id: u64) -> Vec<ResultSet> {
 	t.query(&format!("FROM system::queue::partitions filter {{ queue_id == {queue_id} }}"))
 }
 
@@ -56,12 +56,12 @@ fn queue_id(t: &TestEngine, name: &str) -> u64 {
 	only_uint64(&queue_row(t, name), "id")
 }
 
-fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<Frame> {
+fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<ResultSet> {
 	t.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", {count_max}, duration::seconds(30))"#))
 }
 
-fn tokens(frames: &[Frame]) -> Vec<String> {
-	column(frames, "token")
+fn tokens(result_sets: &[ResultSet]) -> Vec<String> {
+	column(result_sets, "token")
 		.into_iter()
 		.map(|v| match v {
 			Value::Utf8(t) => t,

@@ -4,12 +4,13 @@
 use std::{iter::repeat_n, slice::from_ref, sync::Arc};
 
 use reifydb_codec::{
-	frame::{
-		Frame,
-		decode::decode_frames,
-		encode::encode_frames,
-		format::{Encoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE},
+	result_set::{
+		ResultSet,
+		decode::decode_result_sets,
+		encode::encode_result_sets,
+		format::{Encoding, MESSAGE_HEADER_SIZE, RESULT_SET_HEADER_SIZE},
 		options::EncodeOptions,
+		rows::Rows,
 	},
 	row::{layout::RowLayout, view::Row},
 };
@@ -21,7 +22,7 @@ use reifydb_value::value::{
 };
 use smallvec::{SmallVec, smallvec};
 
-const FIRST_COLUMN_ENCODING_BYTE: usize = MESSAGE_HEADER_SIZE + FRAME_HEADER_SIZE + 1;
+const FIRST_COLUMN_ENCODING_BYTE: usize = MESSAGE_HEADER_SIZE + RESULT_SET_HEADER_SIZE + 1;
 
 const NUMERIC_ENCODINGS: [Encoding; 4] = [Encoding::Plain, Encoding::Rle, Encoding::Delta, Encoding::DeltaRle];
 
@@ -29,20 +30,20 @@ const INT128_EXTREMES: [i128; 4] = [i128::MIN, -1, 0, i128::MAX];
 
 const UINT128_BOUNDARIES: [u128; 4] = [0, 1 << 64, 1 << 127, u128::MAX];
 
-fn frame(value_type: ValueType, values: Vec<Value>) -> Frame {
-	frame_of(value_type.into(), values)
+fn result_set(value_type: ValueType, values: Vec<Value>) -> ResultSet {
+	result_set_of(value_type.into(), values)
 }
 
-fn frame_of(field_type: FieldType, values: Vec<Value>) -> Frame {
-	Frame {
+fn result_set_of(field_type: FieldType, values: Vec<Value>) -> ResultSet {
+	ResultSet {
 		layout: Arc::new(RowLayout::overlay([("c".to_string(), field_type)]).unwrap()),
-		rows: values.into_iter().map(|value| Row::new(SmallVec::new(), smallvec![value])).collect(),
+		rows: Rows::new(values.into_iter().map(|value| Row::new(SmallVec::new(), smallvec![value])).collect()),
 		op: None,
 	}
 }
 
-fn view(frame: &Frame) -> (ValueType, Vec<Value>) {
-	let (_, field_type, values) = typed_columns(&frame.layout, &frame.rows).remove(0);
+fn view(result_set: &ResultSet) -> (ValueType, Vec<Value>) {
+	let (_, field_type, values) = typed_columns(&result_set.layout, &result_set.rows).remove(0);
 	(field_type.value_type, values)
 }
 
@@ -58,13 +59,14 @@ fn dictionary_values(entries: impl IntoIterator<Item = DictionaryEntryId>) -> Ve
 	entries.into_iter().map(|entry| Value::dictionary_id(entry, ScalarType::Utf8)).collect()
 }
 
-fn round_trip(frame: &Frame, encoding: Encoding) -> Frame {
-	let encoded = encode_frames(from_ref(frame), &EncodeOptions::forced(encoding)).expect("encode failed");
+fn round_trip(result_set: &ResultSet, encoding: Encoding) -> ResultSet {
+	let encoded =
+		encode_result_sets(from_ref(result_set), &EncodeOptions::forced(encoding)).expect("encode failed");
 	// A silent fallback to plain would leave the forced encoding untested.
 	assert_eq!(encoded[FIRST_COLUMN_ENCODING_BYTE], encoding as u8, "encoder fell back from {encoding:?}");
-	let mut frames = decode_frames(&encoded).expect("decode failed");
-	assert_eq!(frames.len(), 1);
-	frames.remove(0)
+	let mut result_sets = decode_result_sets(&encoded).expect("decode failed");
+	assert_eq!(result_sets.len(), 1);
+	result_sets.remove(0)
 }
 
 fn repeat_each<T: Copy>(values: &[T], times: usize) -> Vec<T> {
@@ -95,14 +97,14 @@ fn uint128_shapes(encoding: Encoding) -> Vec<Vec<u128>> {
 	}
 }
 
-fn fixed(frame: &Frame, expected: ValueType) -> Vec<Value> {
-	let (found, values) = view(frame);
+fn fixed(result_set: &ResultSet, expected: ValueType) -> Vec<Value> {
+	let (found, values) = view(result_set);
 	assert_eq!(found, expected, "expected a {expected:?} column, found {found:?}");
 	values
 }
 
-fn int128s(frame: &Frame) -> Vec<i128> {
-	fixed(frame, ValueType::Int128)
+fn int128s(result_set: &ResultSet) -> Vec<i128> {
+	fixed(result_set, ValueType::Int128)
 		.into_iter()
 		.map(|value| match value {
 			Value::Int128(value) => value,
@@ -111,8 +113,8 @@ fn int128s(frame: &Frame) -> Vec<i128> {
 		.collect()
 }
 
-fn uint128s(frame: &Frame) -> Vec<u128> {
-	fixed(frame, ValueType::Uint128)
+fn uint128s(result_set: &ResultSet) -> Vec<u128> {
+	fixed(result_set, ValueType::Uint128)
 		.into_iter()
 		.map(|value| match value {
 			Value::Uint128(value) => value,
@@ -121,12 +123,12 @@ fn uint128s(frame: &Frame) -> Vec<u128> {
 		.collect()
 }
 
-fn dictionary_column(values: Vec<Value>) -> Frame {
-	frame(ValueType::DictionaryId(ScalarType::Utf8), values)
+fn dictionary_column(values: Vec<Value>) -> ResultSet {
+	result_set(ValueType::DictionaryId(ScalarType::Utf8), values)
 }
 
-fn dictionary_entries(frame: &Frame) -> Vec<DictionaryEntryId> {
-	fixed(frame, ValueType::DictionaryId(ScalarType::Utf8))
+fn dictionary_entries(result_set: &ResultSet) -> Vec<DictionaryEntryId> {
+	fixed(result_set, ValueType::DictionaryId(ScalarType::Utf8))
 		.into_iter()
 		.map(|value| match value {
 			Value::DictionaryId(entry, _) => entry,
@@ -135,7 +137,7 @@ fn dictionary_entries(frame: &Frame) -> Vec<DictionaryEntryId> {
 		.collect()
 }
 
-fn with_none_at_row_one(value_type: ValueType, inner: Vec<Value>) -> Frame {
+fn with_none_at_row_one(value_type: ValueType, inner: Vec<Value>) -> ResultSet {
 	let values = inner
 		.into_iter()
 		.enumerate()
@@ -144,7 +146,7 @@ fn with_none_at_row_one(value_type: ValueType, inner: Vec<Value>) -> Frame {
 			false => Value::none_of(value_type.clone()),
 		})
 		.collect();
-	frame_of(
+	result_set_of(
 		FieldType {
 			optional: true,
 			..FieldType::from(value_type)
@@ -153,8 +155,8 @@ fn with_none_at_row_one(value_type: ValueType, inner: Vec<Value>) -> Frame {
 	)
 }
 
-fn row_values(frame: &Frame) -> Vec<Value> {
-	view(frame).1
+fn row_values(result_set: &ResultSet) -> Vec<Value> {
+	view(result_set).1
 }
 
 #[test]
@@ -162,7 +164,8 @@ fn int128_extremes_round_trip_through_every_encoding() {
 	// A narrowing or wrapping encoder would change a value only a 128 bit column can hold.
 	for encoding in NUMERIC_ENCODINGS {
 		for values in int128_shapes(encoding) {
-			let decoded = round_trip(&frame(ValueType::Int128, int128_values(values.clone())), encoding);
+			let decoded =
+				round_trip(&result_set(ValueType::Int128, int128_values(values.clone())), encoding);
 			assert_eq!(int128s(&decoded), values, "{encoding:?}");
 		}
 	}
@@ -173,7 +176,8 @@ fn uint128_width_boundaries_round_trip_through_every_encoding() {
 	// Rows at 2^64, 2^127 or u128::MAX would be clipped or pick up a sign through the signed 256 bit native.
 	for encoding in NUMERIC_ENCODINGS {
 		for values in uint128_shapes(encoding) {
-			let decoded = round_trip(&frame(ValueType::Uint128, uint128_values(values.clone())), encoding);
+			let decoded =
+				round_trip(&result_set(ValueType::Uint128, uint128_values(values.clone())), encoding);
 			assert_eq!(uint128s(&decoded), values, "{encoding:?}");
 		}
 	}

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::{frame::Frame, row::pod::EncodedPodRow};
+use reifydb_codec::{result_set::ResultSet, row::pod::EncodedPodRow};
 use reifydb_core::interface::store::{SingleVersionGet, SingleVersionRange};
 use reifydb_model::{
 	interface::catalog::{
@@ -106,21 +106,21 @@ fn counters(t: &TestEngine, queue: QueueId, partition: Partition) -> QueuePartit
 }
 
 fn claim(t: &TestEngine, worker: &str, count_max: u32) -> Vec<(u64, String)> {
-	let frames = t.command(&format!(
+	let result_sets = t.command(&format!(
 		r#"CALL queue::claim("{worker}", "test::jobs", {count_max}, duration::seconds(30))"#
 	));
-	let frame: &Frame = frames.first().expect("claim must always return a frame");
+	let result_set: &ResultSet = result_sets.first().expect("claim must always return a result set");
 
-	let (_, _, items) = typed_columns(&frame.layout, &frame.rows)
+	let (_, _, items) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "item")
 		.expect("claim must return an item column");
-	let (_, _, tokens) = typed_columns(&frame.layout, &frame.rows)
+	let (_, _, tokens) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "token")
 		.expect("claim must return a token column");
 
-	(0..frame.row_count())
+	(0..result_set.row_count())
 		.map(|i| {
 			let item = match items[i].clone() {
 				Value::Uint64(n) => n,
@@ -157,8 +157,8 @@ fn fail(t: &TestEngine, token: &str) {
 }
 
 fn replay(t: &TestEngine, row: u64) -> String {
-	let frames = t.command(&format!(r#"CALL queue::replay("test::jobs", {row})"#));
-	match typed_columns(&frames[0].layout, &frames[0].rows)
+	let result_sets = t.command(&format!(r#"CALL queue::replay("test::jobs", {row})"#));
+	match typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "state")
 		.unwrap()

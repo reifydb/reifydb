@@ -23,7 +23,7 @@ describe('HTTP error code', () => {
     });
 
     it.each([
-        {format: 'frames'},
+        {format: 'results'},
         {format: 'rbcf'},
     ] as const)('HttpClient [$format] keeps the server code of an error without a diagnostic', async ({format}) => {
         // A caller branches on the code as it does over ws, so dropping it leaves only message text to match.

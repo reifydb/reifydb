@@ -16,9 +16,11 @@ fn engine() -> TestEngine {
 }
 
 fn stored_b(t: &TestEngine) -> Vec<(i32, Option<bool>)> {
-	let frames = t.query("FROM test::t");
-	let mut rows: Vec<(i32, Option<bool>)> =
-		frames[0].rows().map(|r| (r.get::<i32>("id").unwrap().unwrap(), r.get::<bool>("b").unwrap())).collect();
+	let result_sets = t.query("FROM test::t");
+	let mut rows: Vec<(i32, Option<bool>)> = result_sets[0]
+		.rows()
+		.map(|r| (r.get::<i32>("id").unwrap().unwrap(), r.get::<bool>("b").unwrap()))
+		.collect();
 	rows.sort();
 	rows
 }
@@ -28,10 +30,12 @@ fn between_over_a_nullable_column_answers_per_row_in_a_patch() {
 	// A patch must answer between per row over a nullable column, otherwise a none row fails the update.
 	let t = engine();
 
-	let frames = t.query("FROM test::t | patch { b: a between 2 and 10 }");
+	let result_sets = t.query("FROM test::t | patch { b: a between 2 and 10 }");
 
-	let mut rows: Vec<(i32, Option<bool>)> =
-		frames[0].rows().map(|r| (r.get::<i32>("id").unwrap().unwrap(), r.get::<bool>("b").unwrap())).collect();
+	let mut rows: Vec<(i32, Option<bool>)> = result_sets[0]
+		.rows()
+		.map(|r| (r.get::<i32>("id").unwrap().unwrap(), r.get::<bool>("b").unwrap()))
+		.collect();
 	rows.sort();
 	assert_eq!(rows, vec![(1, Some(false)), (2, Some(true)), (3, None)]);
 }
@@ -53,9 +57,11 @@ fn an_update_stores_a_negated_float_column() {
 
 	t.command("UPDATE test::t { f: -g } FILTER id > 0");
 
-	let frames = t.query("FROM test::t");
-	let mut rows: Vec<(i32, Option<f64>)> =
-		frames[0].rows().map(|r| (r.get::<i32>("id").unwrap().unwrap(), r.get::<f64>("f").unwrap())).collect();
+	let result_sets = t.query("FROM test::t");
+	let mut rows: Vec<(i32, Option<f64>)> = result_sets[0]
+		.rows()
+		.map(|r| (r.get::<i32>("id").unwrap().unwrap(), r.get::<f64>("f").unwrap()))
+		.collect();
 	rows.sort_by_key(|(id, _)| *id);
 	assert_eq!(rows, vec![(1, Some(-1.5)), (2, None), (3, Some(2.0))]);
 }

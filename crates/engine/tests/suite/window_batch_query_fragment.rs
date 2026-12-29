@@ -19,7 +19,10 @@ fn setup() -> TestEngine {
 fn window_refusal(t: &TestEngine, rql: &str) -> Diagnostic {
 	let result = t.inner().query_as(TestEngine::identity(), rql, Params::None);
 	let Some(err) = result.error else {
-		panic!("{rql} runs a window outside a deferred view, so it must be an error, got {:?}", result.frames);
+		panic!(
+			"{rql} runs a window outside a deferred view, so it must be an error, got {:?}",
+			result.result_sets
+		);
 	};
 	let diagnostic = err.diagnostic();
 	assert_eq!(diagnostic.code, "QUERY_007", "{rql} must be refused as a window in a batch query: {diagnostic:?}");

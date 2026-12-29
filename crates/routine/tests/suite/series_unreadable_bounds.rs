@@ -3,7 +3,7 @@
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::normalized_columns};
 use reifydb_value::{params::Params, value::Value};
 
@@ -19,7 +19,7 @@ fn outcome(t: &TestEngine, rql: &str) -> String {
 		Ok(result) => match result.error {
 			Some(err) => format!("error {}", err.diagnostic().code),
 			None => {
-				let column = frame_column(&result.frames[0], "v")
+				let column = result_set_column(&result.result_sets[0], "v")
 					.unwrap_or_else(|| panic!("no column v in {rql}"));
 				let values: Vec<String> = (0..column.len()).map(|i| column[i].to_string()).collect();
 				format!("ok {values:?}")
@@ -59,8 +59,8 @@ fn series_bounds_that_are_not_numbers_are_an_error() {
 	assert!(result.starts_with("error "), "text bounds must be an error, got {result}");
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Option<Vec<Value>> {
-	normalized_columns(&frame.layout, &frame.rows)
+fn result_set_column(result_set: &ResultSet, name: &str) -> Option<Vec<Value>> {
+	normalized_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _)| column == name)
 		.map(|(_, values)| values)

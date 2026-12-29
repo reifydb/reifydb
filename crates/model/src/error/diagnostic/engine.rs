@@ -3,15 +3,15 @@
 
 use reifydb_value::{error::Diagnostic, fragment::Fragment};
 
-pub fn frame_error(message: String) -> Diagnostic {
+pub fn result_set_error(message: String) -> Diagnostic {
 	Diagnostic {
 		code: "ENG_001".to_string(),
 		rql: None,
-		message: format!("Frame processing error: {}", message),
+		message: format!("Result set processing error: {}", message),
 		column: None,
 		fragment: Fragment::None,
 		label: None,
-		help: Some("Check frame data and operations".to_string()),
+		help: Some("Check result set data and operations".to_string()),
 		notes: vec![],
 		cause: None,
 		operator_chain: None,
@@ -22,7 +22,7 @@ pub fn missing_row_number_column() -> Diagnostic {
 	Diagnostic {
 		code: "ENG_003".to_string(),
 		rql: None,
-		message: "Frame must have a __ROW__ID__ column for UPDATE operations".to_string(),
+		message: "Result set must have a __ROW__ID__ column for UPDATE operations".to_string(),
 		column: None,
 		fragment: Fragment::None,
 		label: Some("missing required column".to_string()),

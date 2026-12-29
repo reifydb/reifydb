@@ -24,7 +24,7 @@ fn outcome(t: &TestEngine, rql: &str) -> String {
 			Some(err) => format!("error {}", err.diagnostic().code),
 			None => format!(
 				"ok {}",
-				typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+				typed_columns(&result.result_sets[0].layout, &result.result_sets[0].rows)
 					.into_iter()
 					.find(|(column, _, _)| column == "v")
 					.map(|(_, value_type, _)| format!("Some({value_type})"))

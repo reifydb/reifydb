@@ -22,7 +22,7 @@ fn a_number_plus_none_joins_a_number_branch_of_a_conditional() {
 	if let Some(err) = result.error {
 		panic!("the conditional must accept the none branch, got {:?}", err.diagnostic());
 	}
-	let (_, _, values) = typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+	let (_, _, values) = typed_columns(&result.result_sets[0].layout, &result.result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "v")
 		.expect("column v");
@@ -90,7 +90,7 @@ fn column_v(t: &TestEngine, rql: &str) -> (String, Vec<String>) {
 	if let Some(err) = result.error {
 		panic!("{rql} must run, got {:?}", err.diagnostic());
 	}
-	let (_, value_type, values) = typed_columns(&result.frames[0].layout, &result.frames[0].rows)
+	let (_, value_type, values) = typed_columns(&result.result_sets[0].layout, &result.result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "v")
 		.expect("column v");

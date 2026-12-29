@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::{Frame, encode::encode_frames, options::EncodeOptions},
+	result_set::{ResultSet, encode::encode_result_sets, options::EncodeOptions, rows::Rows},
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
@@ -59,8 +59,11 @@ fn a_change_that_fails_to_rbcf_encode_is_announced_to_the_subscriber() {
 	// A subscription dropped without a notice leaves its client waiting forever for changes.
 	let columns = unencodable_digest();
 	assert!(
-		encode_frames(&[frame_from_rows(columns.clone()).with_op(ChangeOp::Insert)], &EncodeOptions::fast())
-			.is_err(),
+		encode_result_sets(
+			&[result_set_from_rows(columns.clone()).with_op(ChangeOp::Insert)],
+			&EncodeOptions::fast()
+		)
+		.is_err(),
 		"the change must be unencodable for this test to mean anything"
 	);
 	let (push_tx, mut push_rx) = unbounded_channel();
@@ -70,8 +73,8 @@ fn a_change_that_fails_to_rbcf_encode_is_announced_to_the_subscriber() {
 			WireFormat::Rbcf,
 			vec![(
 				EphemeralSubscriptionId(1),
-				vec![vec![StagedBatch::from_frame(
-					frame_from_rows(columns.clone()).with_op(ChangeOp::Insert)
+				vec![vec![StagedBatch::from_result_set(
+					result_set_from_rows(columns.clone()).with_op(ChangeOp::Insert)
 				)
 				.unwrap()]]
 			)]
@@ -108,11 +111,11 @@ fn a_change_that_fails_to_rbcf_encode_is_announced_to_the_subscriber() {
 	assert!(registry.active_ephemeral_subscriptions().is_empty(), "the closed subscription must be forgotten");
 }
 
-fn frame_from_rows(columns: (RowLayout, Vec<Row>)) -> Frame {
+fn result_set_from_rows(columns: (RowLayout, Vec<Row>)) -> ResultSet {
 	let (layout, rows) = columns;
-	Frame {
+	ResultSet {
 		layout: Arc::new(layout),
-		rows,
+		rows: Rows::new(rows),
 		op: None,
 	}
 }

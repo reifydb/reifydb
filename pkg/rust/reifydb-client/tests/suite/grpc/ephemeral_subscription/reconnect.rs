@@ -161,12 +161,12 @@ fn reconnect_ephemeral_resubscribes_every_item_of_one_call() {
 		assert!(!after_a.changes.is_empty(), "the resubscribe should replay table A's row");
 		assert!(!after_b.changes.is_empty(), "the resubscribe should replay table B's row");
 		assert_eq!(
-			find_column(&after_a.changes[0].frame, "id").unwrap().1[0].clone(),
+			find_column(&after_a.changes[0].result_set, "id").unwrap().1[0].clone(),
 			Value::Int32(1),
 			"handle 0 must replay its own table's row"
 		);
 		assert_eq!(
-			find_column(&after_b.changes[0].frame, "id").unwrap().1[0].clone(),
+			find_column(&after_b.changes[0].result_set, "id").unwrap().1[0].clone(),
 			Value::Int32(2),
 			"handle 1 must replay its own table's row"
 		);
@@ -177,7 +177,11 @@ fn reconnect_ephemeral_resubscribes_every_item_of_one_call() {
 }
 
 async fn server_ephemeral_subscriptions(client: &GrpcClient) -> usize {
-	client.query("FROM system::subscriptions", None).await.unwrap().first().map_or(0, |frame| frame.row_count())
+	client.query("FROM system::subscriptions", None)
+		.await
+		.unwrap()
+		.first()
+		.map_or(0, |result_set| result_set.row_count())
 }
 
 async fn settles_at(client: &GrpcClient, expected: usize) -> bool {

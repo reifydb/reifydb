@@ -39,8 +39,8 @@ impl testscript::runner::Runner for Runner {
 
 				println!("admin: {rql}");
 
-				for frame in self.instance.admin_as_root(rql.as_str(), Params::None)? {
-					writeln!(output, "{}", frame).unwrap();
+				for result_set in self.instance.admin_as_root(rql.as_str(), Params::None)? {
+					writeln!(output, "{}", result_set).unwrap();
 				}
 			}
 			"command" => {
@@ -48,8 +48,8 @@ impl testscript::runner::Runner for Runner {
 
 				println!("command: {rql}");
 
-				for frame in self.instance.command_as_root(rql.as_str(), Params::None)? {
-					writeln!(output, "{}", frame).unwrap();
+				for result_set in self.instance.command_as_root(rql.as_str(), Params::None)? {
+					writeln!(output, "{}", result_set).unwrap();
 				}
 			}
 			"query" => {
@@ -57,8 +57,8 @@ impl testscript::runner::Runner for Runner {
 
 				println!("query: {rql}");
 
-				for frame in self.instance.query_as_root(rql.as_str(), Params::None)? {
-					writeln!(output, "{}", frame).unwrap();
+				for result_set in self.instance.query_as_root(rql.as_str(), Params::None)? {
+					writeln!(output, "{}", result_set).unwrap();
 				}
 			}
 			"await" => {

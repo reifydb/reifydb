@@ -5,11 +5,11 @@
 //! cardinality column needs to be stored as an id, and nothing else in the suite covers it: every
 //! other dictionary test declares a non-optional `utf8`.
 
-use reifydb::{Frame, Value};
+use reifydb::{ResultSet, Value};
 use reifydb_testing::{assert::column_values, db::TestDb, prelude::*, tempdir::temp_dir};
 
-fn codes(frames: &[Frame]) -> Vec<Value> {
-	column_values(&frames[0], "code")
+fn codes(result_sets: &[ResultSet]) -> Vec<Value> {
+	column_values(&result_sets[0], "code")
 }
 
 fn absent(inner: &str) -> Value {

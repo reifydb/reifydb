@@ -47,7 +47,7 @@ fn an_async_command_that_conflicts_retries_after_the_policy_backoff_from_the_sle
 	} = RetryStrategy::default();
 	assert!(slept[0] <= base.to_std(), "first backoff {:?} exceeds the policy cap {:?}", slept[0], base);
 	let row = table(&engine, "FROM ns::u | filter { k == 1 } | map { w }");
-	assert_eq!(row.frames.last().unwrap().to_rows()[0][0], ("w".to_string(), Value::Int32(111)));
+	assert_eq!(row.result_sets.last().unwrap().to_rows()[0][0], ("w".to_string(), Value::Int32(111)));
 }
 
 #[test]
@@ -79,5 +79,5 @@ fn an_async_command_whose_backoff_the_stopped_scheduler_refuses_fails_with_shutd
 	assert_eq!(result.error.expect("a refused backoff must fail the command").0.code, "SHUTDOWN");
 	let row = table(&engine, "FROM ns::u | filter { k == 1 } | map { w }");
 	// Only the rival's write may land; the refused retry must not run again.
-	assert_eq!(row.frames.last().unwrap().to_rows()[0][0], ("w".to_string(), Value::Int32(110)));
+	assert_eq!(row.result_sets.last().unwrap().to_rows()[0][0], ("w".to_string(), Value::Int32(110)));
 }

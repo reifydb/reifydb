@@ -4,7 +4,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::{
-	frame::Frame,
+	result_set::ResultSet,
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_runtime::sync::mutex::Mutex;
@@ -101,15 +101,15 @@ impl DurableSubscriptionDelivery for GrpcDurableDelivery {
 		layout: Arc<RowLayout>,
 		rows: Vec<Row>,
 	) -> DurableDelivery {
-		let frame = match Frame::new(&layout, rows) {
-			Ok(frame) => frame,
+		let result_set = match ResultSet::new(&layout, rows) {
+			Ok(result_set) => result_set,
 			Err(error) => {
 				return DurableDelivery::EncodeFailed {
 					message: error.to_string(),
 				};
 			}
 		};
-		match encode_change_payload(vec![frame], WireFormat::Rbcf) {
+		match encode_change_payload(vec![result_set], WireFormat::Rbcf) {
 			Ok(rbcf) => self.deliver(Event::DurableSubscriptionRecords(DurableSubscriptionRecordsEvent {
 				consumer_id: consumer.format(),
 				rbcf,

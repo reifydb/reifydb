@@ -75,8 +75,8 @@ pub fn load(db: &Database) -> Result<Catalog, String> {
 }
 
 pub fn rows(db: &Database, rql: &str) -> Result<Vec<Vec<(String, Value)>>, String> {
-	let frames = db.query_as_root(rql, Params::None).map_err(|e| format!("query `{rql}` failed: {e}"))?;
-	Ok(frames.into_iter().flat_map(|f| f.to_rows()).collect())
+	let result_sets = db.query_as_root(rql, Params::None).map_err(|e| format!("query `{rql}` failed: {e}"))?;
+	Ok(result_sets.into_iter().flat_map(|f| f.to_rows()).collect())
 }
 
 fn cell<'a>(row: &'a [(String, Value)], col: &str) -> Option<&'a Value> {

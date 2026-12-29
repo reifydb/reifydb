@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	error::Diagnostic,
@@ -42,17 +42,17 @@ fn with_digest(digest: &Digest) -> Params {
 	Params::from(map)
 }
 
-fn query(t: &TestEngine, rql: &str, params: Params) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn query(t: &TestEngine, rql: &str, params: Params) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().query_as(TestEngine::identity(), rql, params);
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn column_values(frames: &[Frame], name: &str) -> Vec<Value> {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column_values(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("no column {name}"));
@@ -120,10 +120,11 @@ fn distinct_over_all_columns_including_a_digest_is_an_error() {
 fn a_digest_parameter_reaches_the_result_and_renders_as_its_count() {
 	let t = engine();
 
-	let frames = query(&t, "FROM test::t | extend { d: $d } | map { a, d }", with_digest(&float_digest())).unwrap();
+	let result_sets =
+		query(&t, "FROM test::t | extend { d: $d } | map { a, d }", with_digest(&float_digest())).unwrap();
 
-	assert_eq!(column_values(&frames, "d"), vec![Value::Digest(Box::new(float_digest())); 2]);
-	assert!(frames[0].to_string().contains("digest(n: 3)"), "rendered:\n{}", frames[0]);
+	assert_eq!(column_values(&result_sets, "d"), vec![Value::Digest(Box::new(float_digest())); 2]);
+	assert!(result_sets[0].to_string().contains("digest(n: 3)"), "rendered:\n{}", result_sets[0]);
 }
 
 #[test]
@@ -132,15 +133,15 @@ fn approx_percentile_in_map_reads_p_from_each_row_of_a_float64_digest() {
 	let t = engine();
 	let digest = float_digest();
 
-	let frames = query(
+	let result_sets = query(
 		&t,
 		"FROM test::t | extend { d: $d } | map { a, p: stats::approx_percentile(d, if a == 1 { 0.0 } else { 1.0 }) }",
 		with_digest(&digest),
 	)
 	.unwrap();
 
-	let a = column_values(&frames, "a");
-	let p = column_values(&frames, "p");
+	let a = column_values(&result_sets, "a");
+	let p = column_values(&result_sets, "p");
 	for (row, a) in a.iter().enumerate() {
 		let expected_p = if *a == Value::Int32(1) {
 			0.0
@@ -157,7 +158,7 @@ fn approx_percentile_in_map_returns_duration_for_a_duration_digest() {
 	let t = engine();
 	let digest = duration_digest();
 
-	let frames = query(
+	let result_sets = query(
 		&t,
 		"FROM test::t | extend { d: $d } | map { p: stats::approx_percentile(d, 0.75) }",
 		with_digest(&digest),
@@ -166,7 +167,7 @@ fn approx_percentile_in_map_returns_duration_for_a_duration_digest() {
 
 	let expected = digest.percentile_value(0.75).unwrap();
 	assert!(matches!(expected, Value::Duration(_)));
-	assert_eq!(column_values(&frames, "p"), vec![expected; 2]);
+	assert_eq!(column_values(&result_sets, "p"), vec![expected; 2]);
 }
 
 #[test]
@@ -202,5 +203,5 @@ fn comparing_two_digests_with_equals_is_an_error_not_a_panic() {
 
 	let result = query(&t, "FROM test::t | extend { d: $d } | map { same: d == d }", with_digest(&float_digest()));
 
-	assert!(result.is_err(), "d == d on a digest must fail, got frames: {result:?}");
+	assert!(result.is_err(), "d == d on a digest must fail, got result sets: {result:?}");
 }

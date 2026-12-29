@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use axum::extract::{Path, State};
 use clap::Parser;
 use reifydb::{
-	Database, Frame, IdentityId, Value, WithSubsystem, server,
+	Database, IdentityId, ResultSet, Value, WithSubsystem, server,
 	value::{
 		error::ValueError,
 		params::Params,
@@ -53,7 +53,11 @@ fn new_user(db: &Database, name: &str) -> IdentityId {
 		"from system::identities filter { name == $name } map { id }",
 		params(&[("name", Value::Utf8(name.to_string()))]),
 	);
-	match r.frames.first().and_then(|f| frame_column(&f, "id").expect("the column reads")).map(|c| c.get_value(0)) {
+	match r.result_sets
+		.first()
+		.and_then(|f| result_set_column(&f, "id").expect("the column reads"))
+		.map(|c| c.get_value(0))
+	{
 		Some(Value::IdentityId(id)) => id,
 		other => panic!("unexpected identity for {name}: {other:?}"),
 	}
@@ -138,14 +142,14 @@ fn another_owners_monitor_planted_on_a_page_is_not_published() {
 	assert_eq!(published(&st, "mine"), vec!["own monitor".to_string()]);
 }
 
-struct FrameColumn(Vec<Value>);
+struct ResultSetColumn(Vec<Value>);
 
-impl FrameColumn {
+impl ResultSetColumn {
 	fn get_value(&self, index: usize) -> Value {
 		self.0[index].clone()
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
-	Ok(frame.column(name).map(|values| FrameColumn(values.collect())))
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<ResultSetColumn>, ValueError> {
+	Ok(result_set.column(name).map(|values| ResultSetColumn(values.collect())))
 }

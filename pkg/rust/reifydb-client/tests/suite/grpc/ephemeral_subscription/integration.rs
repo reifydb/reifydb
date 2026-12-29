@@ -68,15 +68,15 @@ fn test_basic_receive_insert_notifications() {
 		ctx.insert(&table, "{ id: 1, name: 'test', value: 100 }").await?;
 
 		let change = TestContext::recv(&mut sub).await.expect("Should receive insert notification");
-		let frame = &change.changes[0].frame;
+		let result_set = &change.changes[0].result_set;
 
-		let id_col = find_column(frame, "id").expect("id column should exist");
+		let id_col = find_column(result_set, "id").expect("id column should exist");
 		assert_eq!(id_col.1[0].clone(), Value::Int32(1));
 
-		let name_col = find_column(frame, "name").expect("name column should exist");
+		let name_col = find_column(result_set, "name").expect("name column should exist");
 		assert_eq!(name_col.1[0].clone(), Value::Utf8("test".to_string()));
 
-		let value_col = find_column(frame, "value").expect("value column should exist");
+		let value_col = find_column(result_set, "value").expect("value column should exist");
 		assert_eq!(value_col.1[0].clone(), Value::Int32(100));
 
 		drop(sub);
@@ -93,11 +93,11 @@ fn test_op_insert_callback() {
 		ctx.insert(&table, "{ id: 1, name: 'alice' }, { id: 2, name: 'bob' }").await?;
 
 		let change = TestContext::recv(&mut sub).await.expect("Should receive insert notification");
-		let frame = &change.changes[0].frame;
+		let result_set = &change.changes[0].result_set;
 
 		assert_eq!(change.changes[0].kind, ChangeKind::Insert, "kind should be Insert");
 
-		let id_col = find_column(frame, "id").expect("id column should exist");
+		let id_col = find_column(result_set, "id").expect("id column should exist");
 		assert_eq!(id_col.1.len(), 2, "Should have 2 rows");
 
 		drop(sub);
@@ -118,10 +118,10 @@ fn test_op_update_callback() {
 		ctx.update(&table, "id == 1", "id: id, name: 'alice_updated'").await?;
 
 		let update_change = TestContext::recv(&mut sub).await.expect("Should receive update notification");
-		let frame = &update_change.changes[0].frame;
+		let result_set = &update_change.changes[0].result_set;
 		assert_eq!(update_change.changes[0].kind, ChangeKind::Update, "kind should be Update");
 
-		let name_col = find_column(frame, "name").expect("name column should exist");
+		let name_col = find_column(result_set, "name").expect("name column should exist");
 		assert_eq!(name_col.1[0].clone(), Value::Utf8("alice_updated".to_string()));
 
 		drop(sub);
@@ -142,7 +142,7 @@ fn test_op_remove_callback() {
 		ctx.delete(&table, "id == 1").await?;
 
 		let delete_change = TestContext::recv(&mut sub).await.expect("Should receive delete notification");
-		let _frame = &delete_change.changes[0].frame;
+		let _result_set = &delete_change.changes[0].result_set;
 		assert_eq!(delete_change.changes[0].kind, ChangeKind::Remove, "kind should be Remove");
 
 		drop(sub);
@@ -183,10 +183,10 @@ fn test_op_batch_consecutive_rows() {
 		ctx.insert(&table, &rows.join(", ")).await?;
 
 		let change = TestContext::recv(&mut sub).await.expect("Should receive batch notification");
-		let frame = &change.changes[0].frame;
+		let result_set = &change.changes[0].result_set;
 
 		// One command must arrive as one notification carrying all ten rows, not ten pushes.
-		let id_col = find_column(frame, "id").expect("id column should exist");
+		let id_col = find_column(result_set, "id").expect("id column should exist");
 		assert_eq!(id_col.1.len(), 10, "Should have 10 rows");
 
 		drop(sub);
@@ -345,9 +345,9 @@ fn test_reconnection_ephemeral_resubscribe_after_disconnect() {
 
 		let change =
 			recv_with_timeout(&mut sub2, 5000).await.expect("Should receive notification after reconnect");
-		let frame = &change.changes[0].frame;
+		let result_set = &change.changes[0].result_set;
 
-		let name_col = find_column(frame, "name").expect("name column should exist");
+		let name_col = find_column(result_set, "name").expect("name column should exist");
 		assert_eq!(name_col.1[0].clone(), Value::Utf8("after_reconnect".to_string()));
 
 		drop(sub2);
@@ -555,12 +555,12 @@ fn test_edge_empty_result_sets() {
 		ctx.insert(&table, "{ id: 1001, value: 200 }").await?;
 
 		let change = recv_with_timeout(&mut sub, 5000).await.expect("Should receive matching data");
-		let frame = &change.changes[0].frame;
+		let result_set = &change.changes[0].result_set;
 
-		let id_col = find_column(frame, "id").expect("id column should exist");
+		let id_col = find_column(result_set, "id").expect("id column should exist");
 		assert_eq!(id_col.1[0].clone(), Value::Int32(1001));
 
-		let value_col = find_column(frame, "value").expect("value column should exist");
+		let value_col = find_column(result_set, "value").expect("value column should exist");
 		assert_eq!(value_col.1[0].clone(), Value::Int32(200));
 
 		drop(sub);
@@ -586,9 +586,9 @@ fn test_edge_large_batch_of_changes() {
 		ctx.insert(&table, &rows.join(", ")).await?;
 
 		let change = TestContext::recv(&mut sub).await.expect("Should receive batch notification");
-		let frame = &change.changes[0].frame;
+		let result_set = &change.changes[0].result_set;
 
-		let id_col = find_column(frame, "id").expect("id column should exist");
+		let id_col = find_column(result_set, "id").expect("id column should exist");
 		assert_eq!(id_col.1.len(), 100, "Should have 100 rows");
 
 		drop(sub);

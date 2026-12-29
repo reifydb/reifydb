@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 #[cfg(not(reifydb_single_threaded))]
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_core::actors::server::Operation;
 #[cfg(not(reifydb_single_threaded))]
@@ -31,7 +31,7 @@ pub async fn dispatch_binding(
 	params: Params,
 	identity: IdentityId,
 	metadata: RequestMetadata,
-) -> Result<(Vec<Frame>, ExecutionMetrics), ExecuteError> {
+) -> Result<(Vec<ResultSet>, ExecutionMetrics), ExecuteError> {
 	let qualified = format!("{namespace_path}::{procedure_name}");
 	let call_text = call_rql(&qualified, 0).map_err(|err| ExecuteError::Engine {
 		diagnostic: Arc::new(err.diagnostic()),

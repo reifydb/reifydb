@@ -497,7 +497,7 @@ class ScriptedSocket {
   }
 
   insertRegion(ephemeralSubscriptionId: string, rownum: number, label: string) {
-    const frame = {
+    const result = {
       op: 1,
       columns: [
         { name: '#rownum', type: { id: 'Uint64' }, payload: [String(rownum)] },
@@ -505,8 +505,8 @@ class ScriptedSocket {
         { name: 'label', type: { id: 'Utf8' }, payload: [label] },
       ],
     }
-    const body = { frames: [frame] }
-    this.receive({ type: 'EphemeralSubscriptionChange', payload: { entries: [{ ephemeral_subscription_id: ephemeralSubscriptionId, content_type: FRAMES, body }] } })
+    const body = { results: [result] }
+    this.receive({ type: 'EphemeralSubscriptionChange', payload: { entries: [{ ephemeral_subscription_id: ephemeralSubscriptionId, content_type: RESULTS, body }] } })
   }
 
   private receive(message: unknown) {
@@ -516,7 +516,7 @@ class ScriptedSocket {
 
 let sockets: ScriptedSocket[] = []
 
-const FRAMES = 'application/vnd.reifydb.frames'
+const RESULTS = 'application/vnd.reifydb.results'
 
 async function firstBatch(view: () => unknown = renderLayout): Promise<ScriptedSocket> {
   view()

@@ -148,7 +148,7 @@ impl Sealed {
 			.db
 			.query(rql)
 			.iter()
-			.flat_map(|frame| frame.to_rows())
+			.flat_map(|result_set| result_set.to_rows())
 			.map(|row| {
 				let find = |name: &str| {
 					row.iter().find(|(column, _)| column == name).map(|(_, value)| value.clone())

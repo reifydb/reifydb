@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{error::Diagnostic, params::Params, value::Value};
 
@@ -13,14 +13,14 @@ fn engine(schema: &str, rows: &str) -> TestEngine {
 	t
 }
 
-fn row_count(frames: &[Frame]) -> usize {
-	assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-	frames[0].row_count()
+fn row_count(result_sets: &[ResultSet]) -> usize {
+	assert_eq!(result_sets.len(), 1, "expected one result set, got {}", result_sets.len());
+	result_sets[0].row_count()
 }
 
-fn column(frames: &[Frame], name: &str) -> Vec<Value> {
-	assert_eq!(frames.len(), 1, "expected one frame, got {}", frames.len());
-	let (_, _, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	assert_eq!(result_sets.len(), 1, "expected one result set, got {}", result_sets.len());
+	let (_, _, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("no column {name}"));
@@ -33,7 +33,7 @@ fn query_error(t: &TestEngine, rql: &str) -> Diagnostic {
 		Some(e) => e.diagnostic(),
 		None => panic!(
 			"expected an error, got:\n{}",
-			r.frames.iter().map(|f| f.to_string()).collect::<String>()
+			r.result_sets.iter().map(|f| f.to_string()).collect::<String>()
 		),
 	}
 }

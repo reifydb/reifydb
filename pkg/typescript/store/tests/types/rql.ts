@@ -21,15 +21,15 @@ function substitutionsDoNotCompile() {
 }
 
 function dataTypeComesFromTheShape() {
-    // A row type that drifts from the Shape lets a component read a field the frame never carries.
+    // A row type that drifts from the Shape lets a component read a field the result set never carries.
     const one = rql(monitor)`from uptime::monitors`;
     const oneIsRows: Equal<SpecData<typeof one>, Monitor[]> = true;
 
     const pair = rql([monitor, monitorRegion])`output from uptime::monitors; output from uptime::monitor_regions`;
-    const pairIsOneArrayPerFrame: Equal<SpecData<typeof pair>, [Monitor[], MonitorRegion[]]> = true;
+    const pairIsOneArrayPerResult: Equal<SpecData<typeof pair>, [Monitor[], MonitorRegion[]]> = true;
 
     const write = rql.write([monitor])`output from uptime::monitors`;
-    const writeIsOneArrayPerFrame: Equal<SpecData<typeof write>, [Monitor[]]> = true;
+    const writeIsOneArrayPerResult: Equal<SpecData<typeof write>, [Monitor[]]> = true;
 
     const none = rql.write([])`insert uptime::monitors [{ id: 1 }]`;
     const noneIsEmpty: Equal<SpecData<typeof none>, []> = true;

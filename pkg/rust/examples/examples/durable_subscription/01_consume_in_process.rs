@@ -114,8 +114,8 @@ fn order_and_attempt(record: &DurableRecord) -> (i32, u32) {
 
 fn wait_until_done(db: &Database, orders: u64) {
 	for _ in 0..WAIT_STEPS {
-		let frames = db.query_as_root("FROM system::queues", Params::None).unwrap();
-		if uint64_column(&frames, "done") == [orders] {
+		let result_sets = db.query_as_root("FROM system::queues", Params::None).unwrap();
+		if uint64_column(&result_sets, "done") == [orders] {
 			return;
 		}
 		sleep(Duration::from_milliseconds(50).unwrap().to_std());

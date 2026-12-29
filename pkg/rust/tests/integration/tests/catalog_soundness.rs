@@ -122,7 +122,7 @@ fn memory_db() -> TestDb {
 }
 
 fn rendered(db: &TestDb, rql: &str) -> String {
-	db.query(rql).iter().map(|frame| frame.to_string()).collect()
+	db.query(rql).iter().map(|result_set| result_set.to_string()).collect()
 }
 
 fn error_of(db: &TestDb, rql: &str) -> String {

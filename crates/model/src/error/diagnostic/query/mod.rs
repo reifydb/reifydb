@@ -57,12 +57,12 @@ pub fn extend_duplicate_column(fragment: Fragment, column_name: &str) -> Diagnos
 		rql: None,
 		message: format!("Cannot extend with duplicate column name '{}'", column_name),
 		fragment,
-		label: Some("column already exists in the current frame".to_string()),
+		label: Some("column already exists in the current result set".to_string()),
 		help: Some("Use a different column name or remove the existing column first".to_string()),
 		column: None,
 		notes: vec![
-			"EXTEND operation cannot add columns that already exist in the frame".to_string(),
-			"Each column name must be unique within the result frame".to_string(),
+			"EXTEND operation cannot add columns that already exist in the result set".to_string(),
+			"Each column name must be unique within the result set".to_string(),
 			"Consider using MAP if you want to replace existing columns".to_string(),
 		],
 		cause: None,
@@ -80,9 +80,9 @@ pub fn unsupported_source_qualification(fragment: Fragment, name: &str) -> Diagn
 		help: Some("Remove the qualification or use it only with a join alias in the ON clause".to_string()),
 		column: None,
 		notes: vec![
-			"RQL uses a dataframe-centered approach where each operation produces a new dataframe"
+			"RQL uses a result set-centered approach where each operation produces a new result set"
 				.to_string(),
-			"Source qualifications are not needed as columns are unambiguous in the dataframe".to_string(),
+			"Source qualifications are not needed as columns are unambiguous in the result set".to_string(),
 			"Only join aliases can be used for qualification within ON clauses to disambiguate columns"
 				.to_string(),
 		],

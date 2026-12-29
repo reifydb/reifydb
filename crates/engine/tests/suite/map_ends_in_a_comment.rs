@@ -26,7 +26,7 @@ fn a_query_that_ends_where_an_expression_is_expected_reports_an_error_instead_of
 		panic!("{rql} panicked instead of returning an error: {message}")
 	});
 	let Some(err) = result.error else {
-		panic!("the query ends after the comma, so it must be an error, got {:?}", result.frames);
+		panic!("the query ends after the comma, so it must be an error, got {:?}", result.result_sets);
 	};
 	let diagnostic = err.diagnostic();
 	assert!(!diagnostic.code.is_empty(), "the error must carry a code, got: {diagnostic:?}");

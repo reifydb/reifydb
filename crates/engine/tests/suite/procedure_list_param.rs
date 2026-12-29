@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{error::Diagnostic, params::Params, value::Value};
 
@@ -12,19 +12,19 @@ fn named(entries: Vec<(&str, Value)>) -> Params {
 	Params::from(map)
 }
 
-fn admin(t: &TestEngine, rql: &str) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn admin(t: &TestEngine, rql: &str) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().admin_as(TestEngine::identity(), rql, Params::None);
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn command(t: &TestEngine, rql: &str, params: Params) -> Result<Vec<Frame>, Box<Diagnostic>> {
+fn command(t: &TestEngine, rql: &str, params: Params) -> Result<Vec<ResultSet>, Box<Diagnostic>> {
 	let r = t.inner().command_as(TestEngine::identity(), rql, params);
 	match r.error {
 		Some(e) => Err(e.0),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
@@ -46,8 +46,8 @@ fn add_all() -> TestEngine {
 }
 
 fn stored_ids(t: &TestEngine) -> Vec<i32> {
-	let frames = t.query("FROM app::t");
-	let mut ids: Vec<i32> = frames[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
+	let result_sets = t.query("FROM app::t");
+	let mut ids: Vec<i32> = result_sets[0].rows().map(|r| r.get::<i32>("id").unwrap().unwrap()).collect();
 	ids.sort();
 	ids
 }
@@ -128,17 +128,17 @@ fn a_for_loop_over_a_list_of_plain_values_runs_once_per_item() {
 	// A list left as one row runs the loop once with the whole list as the loop value.
 	let t = TestEngine::new();
 
-	let frames = command(
+	let result_sets = command(
 		&t,
 		"let $n = 0; for $v in $ids { $n = $n + 1 }; map { n: $n }",
 		named(vec![("ids", Value::list_literal(vec![Value::Int32(10), Value::Int32(20), Value::Int32(30)]))]),
 	)
 	.expect("a loop over a list param must run");
 
-	assert_eq!(frames.len(), 1, "{frames:?}");
-	let (_, _, n) = typed_columns(&frames[0].layout, &frames[0].rows)
+	assert_eq!(result_sets.len(), 1, "{result_sets:?}");
+	let (_, _, n) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == "n")
 		.expect("column n");
-	assert_eq!(n[0].to_string(), "3", "{frames:?}");
+	assert_eq!(n[0].to_string(), "3", "{result_sets:?}");
 }

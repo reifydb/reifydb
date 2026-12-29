@@ -38,14 +38,14 @@ fn range_scan_take_returns_only_rows_past_the_filter_bound() {
 	let db = TestDb::builder().running_clock().memory();
 	seed(&db);
 
-	let frames = db.try_query(&format!("from bench::users filter id > {} take {}", START, WINDOW)).unwrap();
+	let result_sets = db.try_query(&format!("from bench::users filter id > {} take {}", START, WINDOW)).unwrap();
 
 	let mut ids = Vec::new();
-	for frame in &frames {
-		let layout = rows_layout(&frame.layout, &frame.rows).expect("the frame layout reads");
+	for result_set in &result_sets {
+		let layout = rows_layout(&result_set.layout, &result_set.rows).expect("the result set layout reads");
 		let first = layout.columns().first().expect("the first column reads");
-		for row in 0..frame.row_count() {
-			let rendered = format!("{:?}", frame.rows[row].value(first.slot));
+		for row in 0..result_set.row_count() {
+			let rendered = format!("{:?}", result_set.rows[row].value(first.slot));
 			ids.push(rendered);
 		}
 	}

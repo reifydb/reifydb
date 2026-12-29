@@ -25,7 +25,7 @@ fn call(db: &Database, rql: &str, params: Params) -> Result<String, String> {
 	let r = db.engine().command_as(IdentityId::root(), rql, params);
 	match r.error {
 		Some(e) => Err(format!("{e:?}")),
-		None => Ok(r.frames.iter().map(|f| f.to_string()).collect::<Vec<_>>().join("\n")),
+		None => Ok(r.result_sets.iter().map(|f| f.to_string()).collect::<Vec<_>>().join("\n")),
 	}
 }
 

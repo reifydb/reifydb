@@ -137,7 +137,7 @@ describe('subscriptions over the native bridge', () => {
   })
 
   it('reports an update and a remove as their own operations', async () => {
-    // The diff kind travels in the encoded frame, so a bridge that framed changes correctly but
+    // The diff kind travels in the encoded result set, so a bridge that framed changes correctly but
     // dropped the op would deliver every change as an insert and the store would never remove a row.
     await client.command('insert app::t [{ id: 1, val: 10 }]', null, [])
 

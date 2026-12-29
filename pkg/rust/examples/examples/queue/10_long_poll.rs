@@ -44,10 +44,10 @@ fn main() {
 			if let Some(error) = result.error {
 				panic!("claim_wait failed: {error:?}");
 			}
-			let claimed: usize = result.frames.iter().map(|frame| frame.row_count()).sum();
+			let claimed: usize = result.result_sets.iter().map(|result_set| result_set.row_count()).sum();
 			info!("worker woke after {waited:?} holding {claimed} job(s)");
-			for frame in &result.frames {
-				info!("{}", frame);
+			for result_set in &result.result_sets {
+				info!("{}", result_set);
 			}
 		});
 
@@ -71,6 +71,6 @@ fn main() {
 		Duration::from_seconds(30).unwrap(),
 		Duration::from_milliseconds(300).unwrap(),
 	);
-	let rows: usize = empty.frames.iter().map(|frame| frame.row_count()).sum();
+	let rows: usize = empty.result_sets.iter().map(|result_set| result_set.row_count()).sum();
 	info!("waited {:?}, claimed {} job(s), error {:?}", started.elapsed(), rows, empty.error.is_some());
 }

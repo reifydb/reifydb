@@ -5,8 +5,8 @@ use std::{error::Error, future::Future, sync::Arc};
 
 use reifydb::runtime::context::clock::Clock;
 use reifydb_client::{
-	EphemeralSubscribeItem, EphemeralSubscriptionConfig, Frame, GrpcChange, GrpcClient, GrpcEphemeralSubscription,
-	WireFormat,
+	EphemeralSubscribeItem, EphemeralSubscriptionConfig, GrpcChange, GrpcClient, GrpcEphemeralSubscription,
+	ResultSet, WireFormat,
 };
 use reifydb_testing_core::rows::typed_columns;
 use reifydb_value::value::{Value, duration::Duration, value_type::type_spec::TypeSpec};
@@ -54,8 +54,8 @@ pub async fn recv_with_timeout(sub: &mut GrpcEphemeralSubscription, timeout_ms: 
 		.flatten()
 }
 
-pub fn find_column(frame: &Frame, name: &str) -> Option<(TypeSpec, Vec<Value>)> {
-	typed_columns(&frame.layout, &frame.rows).into_iter().find(|(column, _, _)| column == name).map(
+pub fn find_column(result_set: &ResultSet, name: &str) -> Option<(TypeSpec, Vec<Value>)> {
+	typed_columns(&result_set.layout, &result_set.rows).into_iter().find(|(column, _, _)| column == name).map(
 		|(_, field_type, values)| {
 			(
 				TypeSpec {

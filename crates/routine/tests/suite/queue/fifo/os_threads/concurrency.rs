@@ -10,7 +10,7 @@ use std::{
 	thread,
 };
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_testing::{engine::TestEngine, flow::rows::normalized_columns};
 use reifydb_value::value::Value;
@@ -53,16 +53,17 @@ fn enqueue(t: &TestEngine, tenant: &str, id: usize) {
 }
 
 fn claim(t: &TestEngine, worker: &str, count_max: usize) -> Vec<Delivery> {
-	let frames = t.command(&format!(
+	let result_sets = t.command(&format!(
 		r#"CALL queue::claim("{worker}", "test::jobs", {count_max}, duration::seconds(60))"#
 	));
-	let frame: &Frame = frames.first().expect("claim must always return a frame");
+	let result_set: &ResultSet = result_sets.first().expect("claim must always return a result set");
 
-	let column =
-		|name: &str| frame_column(&frame, name).unwrap_or_else(|| panic!("claim must return a {name} column"));
+	let column = |name: &str| {
+		result_set_column(&result_set, name).unwrap_or_else(|| panic!("claim must return a {name} column"))
+	};
 	let (items, tenants, tokens, attempts) = (column("item"), column("tenant"), column("token"), column("attempt"));
 
-	(0..frame.row_count())
+	(0..result_set.row_count())
 		.map(|i| {
 			let item = match items[i].clone() {
 				Value::Uint64(n) => n,
@@ -302,16 +303,16 @@ fn test_a_claim_never_hands_out_an_item_whose_payload_it_cannot_read() {
 			b.wait();
 			let mut idle = 0;
 			while idle < 50 {
-				let frames =
+				let result_sets =
 					t.command(r#"CALL queue::claim("w", "diag::jobs", 4, duration::seconds(60))"#);
-				let frame = frames.first().unwrap();
-				if frame.row_count() == 0 {
+				let result_set = result_sets.first().unwrap();
+				if result_set.row_count() == 0 {
 					idle += 1;
 					continue;
 				}
 				idle = 0;
-				let tenants = frame_column(&frame, "tenant").unwrap();
-				for i in 0..frame.row_count() {
+				let tenants = result_set_column(&result_set, "tenant").unwrap();
+				for i in 0..result_set.row_count() {
 					if matches!(tenants[i], Value::None { .. }) {
 						*missing.lock() += 1;
 					}
@@ -322,8 +323,8 @@ fn test_a_claim_never_hands_out_an_item_whose_payload_it_cannot_read() {
 	assert_eq!(*missing.lock(), 0, "claim handed out items whose payload its snapshot cannot see");
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Option<Vec<Value>> {
-	normalized_columns(&frame.layout, &frame.rows)
+fn result_set_column(result_set: &ResultSet, name: &str) -> Option<Vec<Value>> {
+	normalized_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _)| column == name)
 		.map(|(_, values)| values)

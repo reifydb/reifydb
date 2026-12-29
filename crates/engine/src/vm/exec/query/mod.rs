@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::{
-	frame::Frame,
+	result_set::ResultSet,
 	row::{
 		layout::RowLayout,
 		view::{Row, RowSlot},
@@ -67,7 +67,7 @@ impl Vm {
 		tx: &mut Transaction<'_>,
 		input: QueryInput,
 		then: QueryThen,
-		result: &mut Vec<Frame>,
+		result: &mut Vec<ResultSet>,
 	) -> Result<(), ValueError> {
 		let (layout, rows) = input.finish();
 		match then {

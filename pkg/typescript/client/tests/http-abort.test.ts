@@ -6,7 +6,7 @@ import {
     mockFetchSuccess,
     mockFetchThatRespectsSignal,
     LOGIN_SUCCESS_RESPONSE,
-    FRAMES_SUCCESS_RESPONSE,
+    RESULTS_SUCCESS_RESPONSE,
 } from './helpers/abort-test-utils';
 
 describe('HttpClient abort signal', () => {
@@ -107,12 +107,12 @@ describe('HttpClient abort signal', () => {
 
     describe('query (send)', () => {
         it('completes normally when signal is provided but not aborted', async () => {
-            vi.stubGlobal('fetch', mockFetchSuccess(FRAMES_SUCCESS_RESPONSE));
+            vi.stubGlobal('fetch', mockFetchSuccess(RESULTS_SUCCESS_RESPONSE));
             const controller = new AbortController();
             const client = createClient({token: 'tok'});
 
-            const frames = await client.query('MAP {result: 42}', {}, [], {signal: controller.signal});
-            expect(frames).toBeDefined();
+            const results = await client.query('MAP {result: 42}', {}, [], {signal: controller.signal});
+            expect(results).toBeDefined();
         });
 
         it('rejects when signal is pre-aborted', async () => {

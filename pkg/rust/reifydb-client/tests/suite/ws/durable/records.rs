@@ -54,7 +54,7 @@ fn rbcf_delivers_the_same_records_as_the_default_format() {
 		await_counters(&ctx.root, "feed", |counters| counters.depth == 2).await;
 		await_counters(&ctx.root, "binary", |counters| counters.depth == 2).await;
 
-		let text_client = connect(ctx.port, WireFormat::Frames).await;
+		let text_client = connect(ctx.port, WireFormat::Results).await;
 		let binary_client = connect(ctx.port, WireFormat::Rbcf).await;
 		let mut text = text_client.durable_consume(FEED, "w1", options(10, LONG_LEASE)).await.unwrap();
 		let mut binary =
@@ -63,7 +63,7 @@ fn rbcf_delivers_the_same_records_as_the_default_format() {
 		let from_text = next(&mut text).await;
 		let from_binary = next(&mut binary).await;
 
-		assert_eq!(from_text.content_type, "application/vnd.reifydb.frames");
+		assert_eq!(from_text.content_type, "application/vnd.reifydb.results");
 		assert_eq!(from_binary.content_type, "application/vnd.reifydb.rbcf");
 		assert_eq!(from_text.len(), 2);
 		let text_payload: Vec<_> = from_text.iter().map(payload).collect();

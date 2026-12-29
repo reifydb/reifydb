@@ -11,18 +11,18 @@ export * from './syntax';
 export * from './value';
 export type {
     Params,
-    Frame,
+    ResultSet,
     DiagnosticColumn,
     Fragment,
     Diagnostic,
     Column,
     ErrorResponse,
-    FrameResults,
-    SingleFrameResult,
+    TypedResults,
+    TypedResult,
 } from './types';
 export {
     ReifyError,
-    asFrameResults
+    asTypedResults
 } from './types';
 export type {SourcedDiagnostic, SourcedDiagnosticValue, SourcedFragment, ByteRange} from './diagnostic';
 export {readDiagnostic} from './diagnostic';

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::{ConfigKey, Frame, Value, value::value::duration::Duration};
+use reifydb::{ConfigKey, ResultSet, Value, value::value::duration::Duration};
 use reifydb_codec::row::layout::rows_layout;
 use reifydb_testing::{db::TestDb, engine::AsEngine, prelude::*};
 use reifydb_value::error::ValueError;
@@ -43,48 +43,48 @@ fn seeded_ordered_db() -> TestDb {
 	db
 }
 
-fn column(frames: &[Frame], name: &str) -> Value {
-	frame_column(&frames.first().expect("no frame"), name)
+fn column(result_sets: &[ResultSet], name: &str) -> Value {
+	result_set_column(&result_sets.first().expect("no result set"), name)
 		.expect("the column reads")
 		.unwrap_or_else(|| panic!("no `{name}` column"))[0]
 		.clone()
 }
 
-fn utf8(frames: &[Frame], name: &str) -> String {
-	match column(frames, name) {
+fn utf8(result_sets: &[ResultSet], name: &str) -> String {
+	match column(result_sets, name) {
 		Value::Utf8(s) => s,
 		other => panic!("{name} must be Utf8, got {other:?}"),
 	}
 }
 
-fn uint32(frames: &[Frame], name: &str) -> u32 {
-	match column(frames, name) {
+fn uint32(result_sets: &[ResultSet], name: &str) -> u32 {
+	match column(result_sets, name) {
 		Value::Uint32(v) => v,
 		other => panic!("{name} must be Uint32, got {other:?}"),
 	}
 }
 
-fn uint64(frames: &[Frame], name: &str) -> u64 {
-	match column(frames, name) {
+fn uint64(result_sets: &[ResultSet], name: &str) -> u64 {
+	match column(result_sets, name) {
 		Value::Uint64(v) => v,
 		other => panic!("{name} must be Uint64, got {other:?}"),
 	}
 }
 
-fn int32(frames: &[Frame], name: &str) -> i32 {
-	match column(frames, name) {
+fn int32(result_sets: &[ResultSet], name: &str) -> i32 {
+	match column(result_sets, name) {
 		Value::Int32(v) => v,
 		other => panic!("{name} must be Int32, got {other:?}"),
 	}
 }
 
-fn try_claim(db: &TestDb, worker: &str, lease_ms: u64) -> Option<Vec<Frame>> {
-	let frames =
+fn try_claim(db: &TestDb, worker: &str, lease_ms: u64) -> Option<Vec<ResultSet>> {
+	let result_sets =
 		db.command(&format!(r#"CALL queue::claim("{worker}", "test::jobs", 1, duration::millis({lease_ms}))"#));
-	if frames.first().map(|f| f.row_count()).unwrap_or(0) == 0 {
+	if result_sets.first().map(|f| f.row_count()).unwrap_or(0) == 0 {
 		None
 	} else {
-		Some(frames)
+		Some(result_sets)
 	}
 }
 
@@ -97,8 +97,8 @@ fn extend(db: &TestDb, token: &str, ttl_ms: u64) {
 }
 
 fn depth_and_in_flight(db: &TestDb) -> (u64, u64) {
-	let frames = db.query(r#"FROM system::queues FILTER { name == "jobs" } MAP { depth, in_flight }"#);
-	(uint64(&frames, "depth"), uint64(&frames, "in_flight"))
+	let result_sets = db.query(r#"FROM system::queues FILTER { name == "jobs" } MAP { depth, in_flight }"#);
+	(uint64(&result_sets, "depth"), uint64(&result_sets, "in_flight"))
 }
 
 #[test]
@@ -211,10 +211,10 @@ fn a_crashed_worker_holding_the_head_of_a_key_keeps_its_sibling_parked_until_tim
 	assert_eq!(int32(&sibling, "id"), 2, "the promoted item must be the previously parked sibling");
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
-	let layout = rows_layout(&frame.layout, &frame.rows)?;
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<Vec<Value>>, ValueError> {
+	let layout = rows_layout(&result_set.layout, &result_set.rows)?;
 	let Some(column) = layout.columns().iter().find(|column| column.name == name) else {
 		return Ok(None);
 	};
-	Ok(Some(frame.rows.iter().map(|row| row.value(column.slot)).collect()))
+	Ok(Some(result_set.rows.iter().map(|row| row.value(column.slot)).collect()))
 }

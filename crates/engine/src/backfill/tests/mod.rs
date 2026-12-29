@@ -10,7 +10,7 @@ use std::{
 
 use reifydb_catalog::{interceptor::CatalogCacheInterceptor, system::ids::vtable::TABLES};
 use reifydb_codec::{
-	frame::Frame,
+	result_set::{ResultSet, rows::Rows},
 	row::layout::{RowLayout, rows_layout},
 };
 use reifydb_core::event::EventBus;
@@ -167,13 +167,13 @@ impl Db {
 		txn.commit().unwrap()
 	}
 
-	fn from(&self, tx: &mut Transaction<'_>, source: &str) -> Vec<Frame> {
+	fn from(&self, tx: &mut Transaction<'_>, source: &str) -> Vec<ResultSet> {
 		let rql = format!("FROM {source}");
 		let r = self.executor.rql(tx, &rql, Params::default());
 		if let Some(e) = r.error {
 			panic!("{rql}: {e:?}");
 		}
-		r.frames.into_iter().map(normalized).collect()
+		r.result_sets.into_iter().map(normalized).collect()
 	}
 
 	fn id(&self, tx: &mut Transaction<'_>, kind: Kind, name: &str) -> ObjectId {
@@ -290,18 +290,18 @@ fn pairs(rows: &[(i32, i32)]) -> Vec<Vec<Value>> {
 	rows.iter().map(|&(a, b)| vec![Value::Int32(a), Value::Int32(b)]).collect()
 }
 
-fn normalized(frame: Frame) -> Frame {
-	Frame {
-		layout: Arc::new(rows_layout(&frame.layout, &frame.rows).unwrap()),
-		..frame
+fn normalized(result_set: ResultSet) -> ResultSet {
+	ResultSet {
+		layout: Arc::new(rows_layout(&result_set.layout, &result_set.rows).unwrap()),
+		..result_set
 	}
 }
 
-fn names(batch: &Frame) -> Vec<String> {
+fn names(batch: &ResultSet) -> Vec<String> {
 	batch.layout.columns().iter().map(|column| column.name.clone()).collect()
 }
 
-fn without(batch: &Frame, dropped: &[&str]) -> Frame {
+fn without(batch: &ResultSet, dropped: &[&str]) -> ResultSet {
 	let kept = batch
 		.layout
 		.columns()
@@ -309,14 +309,14 @@ fn without(batch: &Frame, dropped: &[&str]) -> Frame {
 		.filter(|column| !dropped.contains(&column.name.as_str()))
 		.cloned()
 		.collect();
-	Frame {
+	ResultSet {
 		layout: Arc::new(RowLayout::new(kept)),
 		rows: batch.rows.clone(),
 		op: batch.op,
 	}
 }
 
-fn rows_of(batch: &Frame) -> Vec<Row> {
+fn rows_of(batch: &ResultSet) -> Vec<Row> {
 	if batch.rows.is_empty() {
 		return Vec::new();
 	}
@@ -364,18 +364,18 @@ fn datetime(value: Value) -> DateTime {
 	}
 }
 
-fn row_times(batch: &Frame) -> Vec<DateTime> {
+fn row_times(batch: &ResultSet) -> Vec<DateTime> {
 	row_values(&batch.layout, &batch.rows, SystemColumn::Time.name()).into_iter().map(datetime).collect()
 }
 
-fn row_numbers(batch: &Frame) -> Vec<RowNumber> {
+fn row_numbers(batch: &ResultSet) -> Vec<RowNumber> {
 	row_values(&batch.layout, &batch.rows, SystemColumn::RowNumbers.name()).into_iter().map(row_number).collect()
 }
 
 #[derive(Debug, Clone)]
 struct Chunk {
 	change: Change,
-	post: Frame,
+	post: ResultSet,
 }
 
 impl Deref for Chunk {
@@ -394,9 +394,9 @@ fn chunk(change: Change, layout: &RowLayout) -> Chunk {
 		}) => post.to_vec(),
 		_ => Vec::new(),
 	};
-	let post = normalized(Frame {
+	let post = normalized(ResultSet {
 		layout: Arc::new(layout.clone()),
-		rows: post,
+		rows: Rows::new(post),
 		op: None,
 	});
 	Chunk {
@@ -405,7 +405,7 @@ fn chunk(change: Change, layout: &RowLayout) -> Chunk {
 	}
 }
 
-fn post(change: &Chunk) -> &Frame {
+fn post(change: &Chunk) -> &ResultSet {
 	assert_eq!(change.diffs.len(), 1, "a snapshot chunk must be exactly one diff");
 	match &change.diffs[0] {
 		Diff::Insert {
@@ -431,15 +431,15 @@ fn user_values(changes: &[Chunk]) -> Vec<Vec<Value>> {
 	values
 }
 
-fn from_rows(from: &[Frame], dropped: &[&str]) -> (Vec<String>, Vec<Row>) {
-	let projected: Vec<Frame> = from.iter().map(|batch| without(batch, dropped)).collect();
+fn from_rows(from: &[ResultSet], dropped: &[&str]) -> (Vec<String>, Vec<Row>) {
+	let projected: Vec<ResultSet> = from.iter().map(|batch| without(batch, dropped)).collect();
 	let names = names(&projected[0]);
 	let mut rows: Vec<Row> = projected.iter().flat_map(rows_of).collect();
 	rows.sort();
 	(names, rows)
 }
 
-fn from_user_values(from: &[Frame]) -> Vec<Vec<Value>> {
+fn from_user_values(from: &[ResultSet]) -> Vec<Vec<Value>> {
 	let (_, rows) = from_rows(from, &DROPPED);
 	let mut values: Vec<Vec<Value>> = rows.into_iter().map(|row| row.values).collect();
 	values.sort();
@@ -450,7 +450,7 @@ fn assert_matches_from(
 	changes: &[Chunk],
 	source: ObjectId,
 	version: CommitVersion,
-	from: &[Frame],
+	from: &[ResultSet],
 	dropped: &[&str],
 ) -> Vec<Row> {
 	let (expected_names, expected_rows) = from_rows(from, dropped);
@@ -1125,9 +1125,9 @@ fn decoded(db: &Db, tx: &mut Transaction<'_>, changes: &[Chunk]) -> Vec<Chunk> {
 			let (layout, rows) = typed_rows(columns).unwrap();
 			Chunk {
 				change: change.change.clone(),
-				post: Frame {
+				post: ResultSet {
 					layout: Arc::new(layout),
-					rows,
+					rows: Rows::new(rows),
 					op: None,
 				},
 			}
@@ -1402,17 +1402,17 @@ fn a_refused_open_keeps_pulling_the_source_already_open() {
 	scan.open(t, size(1)).unwrap();
 	let mut seen = Vec::new();
 	let first = scan.next().unwrap().expect("a table with rows must give a first chunk");
-	seen.extend(row_numbers(&normalized(Frame {
+	seen.extend(row_numbers(&normalized(ResultSet {
 		layout: Arc::new(first.0),
-		rows: first.1,
+		rows: Rows::new(first.1),
 		op: None,
 	})));
 	assert!(scan.open(queue, size(1)).is_err());
 	while let Some(chunk) = scan.next().unwrap() {
 		if !chunk.1.is_empty() {
-			seen.extend(row_numbers(&normalized(Frame {
+			seen.extend(row_numbers(&normalized(ResultSet {
 				layout: Arc::new(chunk.0),
-				rows: chunk.1,
+				rows: Rows::new(chunk.1),
 				op: None,
 			})));
 		}

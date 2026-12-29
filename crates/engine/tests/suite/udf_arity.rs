@@ -22,7 +22,7 @@ fn a_udf_called_with_more_arguments_than_parameters_is_an_arity_error_on_every_p
 		let result = t.inner().query_as(TestEngine::identity(), &rql, Params::None);
 
 		let Some(err) = result.error else {
-			panic!("{path}: two arguments for one parameter must fail, got {:?}", result.frames);
+			panic!("{path}: two arguments for one parameter must fail, got {:?}", result.result_sets);
 		};
 		let diagnostic = err.diagnostic();
 		assert_eq!(diagnostic.code, "FUNCTION_002", "{path}: {diagnostic:?}");

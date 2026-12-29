@@ -98,8 +98,8 @@ fn main() {
 		)
 		.unwrap();
 
-	for frame in results {
-		info!("{}", frame);
+	for result_set in results {
+		info!("{}", result_set);
 	}
 
 	info!("Dispatching OrderPlaced for order 2 (amount: 129.50)...");
@@ -113,8 +113,8 @@ fn main() {
 		)
 		.unwrap();
 
-	for frame in results {
-		info!("{}", frame);
+	for result_set in results {
+		info!("{}", result_set);
 	}
 
 	info!("Dispatching OrderShipped for order 1 (tracking: TRK-001)...");
@@ -128,8 +128,8 @@ fn main() {
 		)
 		.unwrap();
 
-	for frame in results {
-		info!("{}", frame);
+	for result_set in results {
+		info!("{}", result_set);
 	}
 
 	info!("Querying all orders (populated by on_order_placed handler)...");
@@ -143,8 +143,8 @@ fn main() {
 		)
 		.unwrap();
 
-	for frame in results {
-		info!("{}", frame);
+	for result_set in results {
+		info!("{}", result_set);
 	}
 
 	info!("Querying all shipments (populated by on_order_shipped handler)...");
@@ -158,7 +158,7 @@ fn main() {
 		)
 		.unwrap();
 
-	for frame in results {
-		info!("{}", frame);
+	for result_set in results {
+		info!("{}", result_set);
 	}
 }

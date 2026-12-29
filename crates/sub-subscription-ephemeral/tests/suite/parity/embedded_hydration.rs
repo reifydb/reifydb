@@ -4,7 +4,7 @@
 use std::thread;
 
 use reifydb::{EphemeralSubscription, Params};
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_model::interface::catalog::ephemeral_subscription::EphemeralSubscriptionRows;
 use reifydb_runtime::context::clock::Clock;
 use reifydb_testing::db::TestDb;
@@ -41,7 +41,7 @@ fn drain_collect(sub: &EphemeralSubscription) -> Vec<StagedBatch> {
 	// The handle is drained rather than the raw store because the hydration snapshot lives in the handle's
 	// prelude, which a store drain would bypass.
 	let deadline = Clock::Real.instant() + Duration::from_seconds(10).unwrap().to_std();
-	let mut acc: Vec<Frame> = Vec::new();
+	let mut acc: Vec<ResultSet> = Vec::new();
 	let mut empty = 0u32;
 	while Clock::Real.instant() < deadline {
 		let batch = sub.drain(usize::MAX);
@@ -56,13 +56,13 @@ fn drain_collect(sub: &EphemeralSubscription) -> Vec<StagedBatch> {
 		}
 		thread::sleep(Duration::from_milliseconds(20).unwrap().to_std());
 	}
-	// The op rides the frame now, so it must be carried alongside the columns or normalize cannot tell a
+	// The op rides the result set now, so it must be carried alongside the columns or normalize cannot tell a
 	// remove from an insert.
 	acc.into_iter()
 		.map(|f| StagedBatch {
 			op: f.op.unwrap_or(ChangeOp::Insert),
 			layout: f.layout,
-			rows: f.rows,
+			rows: f.rows.into_vec(),
 			numbers: None,
 			lease: None,
 		})

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { NONE_VALUE, columnsFromWire } from "@reifydb/core";
 import { rbcf } from "../src/rbcf";
 import {
-    COL_FLAG_HAS_NONES, ColumnEncoding, FRAME_HEADER_SIZE, MESSAGE_HEADER_SIZE,
+    COL_FLAG_HAS_NONES, ColumnEncoding, RESULT_SET_HEADER_SIZE, MESSAGE_HEADER_SIZE,
     RBCF_MAGIC, RBCF_VERSION, TAG_OPTIONAL_BIT, TYPE_CODE,
 } from "../src/rbcf/format";
 import { decodeAny } from "../src/rbcf/encoding/plain";
@@ -33,7 +33,7 @@ function enumMessage(enumName: string, names: string[], nones?: boolean[]): Uint
 
     const w = new BinaryWriter();
     const messageAt = w.reserve(MESSAGE_HEADER_SIZE);
-    const frameAt = w.reserve(FRAME_HEADER_SIZE);
+    const resultAt = w.reserve(RESULT_SET_HEADER_SIZE);
     const columnName = new TextEncoder().encode("status");
     w.u8(TYPE_CODE.Enum);
     w.u8(ColumnEncoding.Plain);
@@ -53,11 +53,11 @@ function enumMessage(enumName: string, names: string[], nones?: boolean[]): Uint
     w.bytes(offsetBytes);
     w.bytes(extra);
 
-    w.patchU32(frameAt, names.length);
-    w.patchU16(frameAt + 4, 1);
-    w.patchU8(frameAt + 6, 0);
-    w.patchU8(frameAt + 7, 0);
-    w.patchU32(frameAt + 8, w.length - frameAt);
+    w.patchU32(resultAt, names.length);
+    w.patchU16(resultAt + 4, 1);
+    w.patchU8(resultAt + 6, 0);
+    w.patchU8(resultAt + 7, 0);
+    w.patchU32(resultAt + 8, w.length - resultAt);
     w.patchU32(messageAt, RBCF_MAGIC);
     w.patchU16(messageAt + 4, RBCF_VERSION);
     w.patchU16(messageAt + 6, 0);
@@ -69,14 +69,14 @@ function enumMessage(enumName: string, names: string[], nones?: boolean[]): Uint
 describe("RBCF enum columns", () => {
     it("decode kind 31 as an enum column of plain names", () => {
         // The column type names the enum and cells are plain names; a tag here means the old layout.
-        const [frame] = rbcf.decode(enumMessage("s::status", ["todo", "doing"]));
-        expect(frame.columns[0]).toEqual({ name: "status", type: { Enum: "s::status" }, payload: ["todo", "doing"] });
+        const [result] = rbcf.decode(enumMessage("s::status", ["todo", "doing"]));
+        expect(result.columns[0]).toEqual({ name: "status", type: { Enum: "s::status" }, payload: ["todo", "doing"] });
     });
 
     it("keep none rows of an optional enum as none", () => {
         // A none tag must stay none, not become an empty name.
-        const [frame] = rbcf.decode(enumMessage("s::status", ["", "done"], [false, true]));
-        expect(frame.columns[0]).toEqual({
+        const [result] = rbcf.decode(enumMessage("s::status", ["", "done"], [false, true]));
+        expect(result.columns[0]).toEqual({
             name: "status", type: { Option: { Enum: "s::status" } }, payload: [NONE_VALUE, "done"],
         });
     });
@@ -84,16 +84,16 @@ describe("RBCF enum columns", () => {
     it("refuse a kind 31 column whose name is cut short", () => {
         // A truncated name must fail loud, otherwise the rest of the extra is read as a wrong name.
         const bytes = enumMessage("s::status", ["todo"]);
-        const extraLenAt = MESSAGE_HEADER_SIZE + FRAME_HEADER_SIZE + 24;
+        const extraLenAt = MESSAGE_HEADER_SIZE + RESULT_SET_HEADER_SIZE + 24;
         new DataView(bytes.buffer, bytes.byteOffset).setUint32(extraLenAt, 1, true);
         expect(() => rbcf.decode(bytes)).toThrow();
     });
 
     it("round trip the enum type through the TS encoder", () => {
-        // Encode must write what decode reads, otherwise a forwarded frame drops the enum type.
+        // Encode must write what decode reads, otherwise a forwarded result set drops the enum type.
         const column = { name: "status", type: { Enum: "s::status" }, payload: ["todo"] };
-        const [frame] = rbcf.decode(rbcf.encode([{ columns: [column] }]));
-        expect(frame.columns[0]).toEqual(column);
+        const [result] = rbcf.decode(rbcf.encode([{ columns: [column] }]));
+        expect(result.columns[0]).toEqual(column);
     });
 });
 

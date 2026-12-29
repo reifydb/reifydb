@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable, callee::Callee};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_testing::{
@@ -24,9 +24,9 @@ use crate::vm::{
 	vm::{Vm, frame::CallKind},
 };
 
-fn column(frames: &[Frame], name: &str) -> Value {
-	let frame = frames.last().expect("script must emit a frame");
-	let (_, _, values) = typed_columns(&frame.layout, &frame.rows)
+fn column(result_sets: &[ResultSet], name: &str) -> Value {
+	let result_set = result_sets.last().expect("script must emit a result set");
+	let (_, _, values) = typed_columns(&result_set.layout, &result_set.rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
 		.unwrap_or_else(|| panic!("column {name} missing"));
@@ -37,7 +37,7 @@ fn column(frames: &[Frame], name: &str) -> Value {
 fn caught_error_in_nested_call_restores_caller_scope_and_params() {
 	// A frame left behind by the error would make $secret read the callee argument 7 or hide $p.
 	let t = TestEngine::new();
-	let frames = t.command_with_params(
+	let result_sets = t.command_with_params(
 		"let $secret = 1; \
 		 let $inner = ($v) { no_such_function($v) }; \
 		 let $outer = ($secret) { $inner($secret) }; \
@@ -45,8 +45,8 @@ fn caught_error_in_nested_call_restores_caller_scope_and_params() {
 		 MAP { s: $secret, p: $p }",
 		params! { p: 5 },
 	);
-	assert_eq!(column(&frames, "s"), Value::Int8(1));
-	assert_eq!(column(&frames, "p"), Value::Int32(5));
+	assert_eq!(column(&result_sets, "s"), Value::Int8(1));
+	assert_eq!(column(&result_sets, "p"), Value::Int32(5));
 }
 
 #[test]

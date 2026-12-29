@@ -29,7 +29,7 @@ fn view_rows_after_one_write(db: &Database) -> usize {
 	db.query_as_root("FROM app::v", Params::None)
 		.expect("read the view")
 		.iter()
-		.map(|frame| frame.row_count())
+		.map(|result_set| result_set.row_count())
 		.sum()
 }
 

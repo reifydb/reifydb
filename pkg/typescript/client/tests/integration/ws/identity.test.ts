@@ -32,7 +32,7 @@ describe('WS caller identity', () => {
         await root.admin(`CREATE PROCEDURE ${ns}::whoami AS { MAP { caller: identity::id() } }`, {}, []);
         // Non-privileged callers need a call policy; `filter { true }` admits any authenticated identity.
         await root.admin(`CREATE PROCEDURE POLICY ON ${ns}::whoami { call: { filter { true } } }`, {}, []);
-        // Default (frames) binding format matches the WsClient's default wire format.
+        // Default (results) binding format matches the WsClient's default wire format.
         await root.admin(`CREATE WS BINDING ${ns}::whoami_ws FOR ${ns}::whoami WITH { name: "${binding}" }`, {}, []);
 
         const idShape = [Shape.object({id: Shape.utf8()})];
@@ -53,11 +53,11 @@ describe('WS caller identity', () => {
     it('a called procedure observes the authenticated caller (alice)', async () => {
         const alice = await Client.connectWs(WS_URL, {timeoutMs: 10000, token: aliceToken});
         try {
-            const frames = await alice.call(binding, {}, [Shape.object({caller: Shape.option(Shape.utf8())})]);
+            const results = await alice.call(binding, {}, [Shape.object({caller: Shape.option(Shape.utf8())})]);
             // The observed caller must be alice specifically, not root/anonymous and not bob.
-            expect(frames[0][0].caller.isSome()).toBe(true);
-            expect(frames[0][0].caller.unwrap()).toBe(aliceId);
-            expect(frames[0][0].caller.unwrap()).not.toBe(bobId);
+            expect(results[0][0].caller.isSome()).toBe(true);
+            expect(results[0][0].caller.unwrap()).toBe(aliceId);
+            expect(results[0][0].caller.unwrap()).not.toBe(bobId);
         } finally {
             alice.disconnect();
         }
@@ -66,9 +66,9 @@ describe('WS caller identity', () => {
     it('the same binding observes a different caller (bob)', async () => {
         const bob = await Client.connectWs(WS_URL, {timeoutMs: 10000, token: bobToken});
         try {
-            const frames = await bob.call(binding, {}, [Shape.object({caller: Shape.option(Shape.utf8())})]);
-            expect(frames[0][0].caller.isSome()).toBe(true);
-            expect(frames[0][0].caller.unwrap()).toBe(bobId);
+            const results = await bob.call(binding, {}, [Shape.object({caller: Shape.option(Shape.utf8())})]);
+            expect(results[0][0].caller.isSome()).toBe(true);
+            expect(results[0][0].caller.unwrap()).toBe(bobId);
         } finally {
             bob.disconnect();
         }

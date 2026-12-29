@@ -29,7 +29,7 @@ describe('hook specs', () => {
     });
 
     it('useQuery hands a one shape spec as a one element tuple and a tuple spec as the tuple itself', () => {
-        // The client pairs frames with shapes by index, so the shapes it gets must be exactly the frames asked for.
+        // The client pairs result sets with shapes by index, so the shapes it gets must be exactly the result sets asked for.
         const {client, wrapper} = setup();
         renderHook(() => useQuery(byId, {id: 3}), {wrapper});
         renderHook(() => useQuery(pair, null), {wrapper});
@@ -60,8 +60,8 @@ describe('hook specs', () => {
         expect(client.admins[0].shapes).toEqual([item, total]);
     });
 
-    it('a tuple useQuery holds one array per frame while loading and once ready', async () => {
-        // A component destructures data by frame on every render, so the tuple layout must hold before the result arrives.
+    it('a tuple useQuery holds one array per result set while loading and once ready', async () => {
+        // A component destructures data by result set on every render, so the tuple layout must hold before the result arrives.
         const {client, wrapper} = setup();
         const {result} = renderHook(() => useQuery(pair, null), {wrapper});
         expect(result.current.status).toBe('loading');
@@ -74,8 +74,8 @@ describe('hook specs', () => {
         expect(result.current.data).toEqual([[{id: 1, name: 'a'}], [{total: 1n}]]);
     });
 
-    it('a failed tuple useQuery holds one array per frame alongside the error', async () => {
-        // An error render still reads data by frame, so losing the tuple layout would crash the error path.
+    it('a failed tuple useQuery holds one array per result set alongside the error', async () => {
+        // An error render still reads data by result set, so losing the tuple layout would crash the error path.
         const {client, wrapper} = setup();
         const {result} = renderHook(() => useQuery(pair, null), {wrapper});
         const error = new Error('denied');

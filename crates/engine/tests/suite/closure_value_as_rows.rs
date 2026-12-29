@@ -14,7 +14,7 @@ fn naming_a_closure_where_rows_are_read_says_it_holds_a_closure() {
 	let result = t.inner().query_as(IdentityId::system(), RQL, Params::None);
 
 	let Some(err) = result.error else {
-		panic!("returning a closure is not supported yet, so this must fail, got {:?}", result.frames);
+		panic!("returning a closure is not supported yet, so this must fail, got {:?}", result.result_sets);
 	};
 	let diagnostic = err.diagnostic();
 	assert_eq!(diagnostic.code, "RUNTIME_013", "got: {diagnostic:?}");

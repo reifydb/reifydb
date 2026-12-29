@@ -5,7 +5,7 @@
 // slide sequence. These tests pin the three places that distinction is observable: which windows
 // a row lands in, what a window stamps #time with, and when a window seals.
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{
 	assert::{column_values, timed_rows},
 	db::TestDb,
@@ -24,12 +24,12 @@ fn setup() -> TestDb {
 	TestDb::builder().running_clock().with_flow(|f| f).memory()
 }
 
-fn query_internal(db: &TestDb, rql: &str) -> Vec<Frame> {
+fn query_internal(db: &TestDb, rql: &str) -> Vec<ResultSet> {
 	let result = db.engine().begin_query(IdentityId::root()).expect("begin query").rql(rql, Params::None);
 	if let Some(e) = result.error {
 		panic!("internal query failed: {e:?}\nrql: {rql}")
 	}
-	result.frames
+	result.result_sets
 }
 
 /// One table feeding a sliding window whose size is a whole number of slides, so the window a
@@ -66,9 +66,9 @@ fn a_row_lands_in_every_window_that_covers_it() {
 		timed_rows(&query_internal(&db, "FROM app::w"))
 	);
 
-	let frames = db.query_as_root("FROM app::w | map { total }", ()).expect("query view");
+	let result_sets = db.query_as_root("FROM app::w | map { total }", ()).expect("query view");
 	assert_eq!(
-		column_values(&frames[0], "total"),
+		column_values(&result_sets[0], "total"),
 		vec![Value::Int64(7); 4],
 		"every covering window holds the same single contribution"
 	);
@@ -85,8 +85,8 @@ fn a_sliding_window_stamps_time_with_its_start_not_its_index() {
 	db.command(r#"INSERT app::t [{ id: 1, g: 1, v: 7, ts: "2026-01-01T00:01:10Z" }]"#);
 	db.await_exact_row_count("FROM app::w", 4, TIMEOUT);
 
-	let frames = query_internal(&db, "FROM app::w | sort { #time }");
-	let mut stamped: Vec<String> = timed_rows(&frames).into_iter().map(|row| row.time.to_string()).collect();
+	let result_sets = query_internal(&db, "FROM app::w | sort { #time }");
+	let mut stamped: Vec<String> = timed_rows(&result_sets).into_iter().map(|row| row.time.to_string()).collect();
 	stamped.sort();
 
 	assert_eq!(
@@ -124,8 +124,8 @@ fn a_sliding_window_seals_size_plus_drop_after_its_start() {
 	db.command(r#"INSERT app::t [{ id: 3, g: 1, v: 100, ts: "2026-01-01T00:00:00Z" }]"#);
 	db.await_all_flows_advancing(TIMEOUT);
 
-	let frames = db.query_as_root("FROM app::w | map { total }", ()).expect("query view");
-	let mut totals = column_values(&frames[0], "total");
+	let result_sets = db.query_as_root("FROM app::w | map { total }", ()).expect("query view");
+	let mut totals = column_values(&result_sets[0], "total");
 	totals.sort_by_key(|value| format!("{value:?}"));
 	assert_eq!(
 		totals,

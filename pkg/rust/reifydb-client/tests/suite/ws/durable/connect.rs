@@ -13,7 +13,7 @@ fn consume_without_a_connect_policy_is_refused_with_policy_002() {
 	// Deny by default: without a connect policy a plain identity must be refused with the policy error.
 	run(|ctx| async move {
 		create_user(&ctx.root, "alice", "alice-token").await;
-		let alice = connect_as(ctx.port, WireFormat::Frames, "alice-token").await;
+		let alice = connect_as(ctx.port, WireFormat::Results, "alice-token").await;
 
 		let refusal = match alice.durable_consume(FEED, "w1", options(1, LONG_LEASE)).await {
 			Ok(_) => panic!("a consume without a connect policy must be refused"),
@@ -34,7 +34,7 @@ fn a_query_only_connection_may_not_consume() {
 	// Consuming settles queue items, so a query-only socket must never be allowed to do it.
 	run(|ctx| async move {
 		let port = query_only_port(ctx.acceptor.clone()).await;
-		let client = connect_as(port, WireFormat::Frames, "mysecrettoken").await;
+		let client = connect_as(port, WireFormat::Results, "mysecrettoken").await;
 		assert_eq!(client.query("map { v: 1 }", None).await.unwrap().len(), 1, "queries must still pass");
 
 		let refusal = match client.durable_consume(FEED, "w1", options(1, LONG_LEASE)).await {
@@ -54,7 +54,7 @@ fn authenticating_again_as_the_same_identity_keeps_the_consumer() {
 	run(|ctx| async move {
 		create_user(&ctx.root, "alice", "alice-token").await;
 		allow_connect(&ctx.root, "feed").await;
-		let mut alice = connect_as(ctx.port, WireFormat::Frames, "alice-token").await;
+		let mut alice = connect_as(ctx.port, WireFormat::Results, "alice-token").await;
 		let mut consumer = alice.durable_consume(FEED, "w1", options(1, LONG_LEASE)).await.unwrap();
 
 		alice.authenticate("alice-token").await.unwrap();
@@ -73,7 +73,7 @@ fn authenticating_as_another_identity_closes_the_consumer_with_dsubs_007() {
 		create_user(&ctx.root, "alice", "alice-token").await;
 		create_user(&ctx.root, "bob", "bob-token").await;
 		allow_connect(&ctx.root, "feed").await;
-		let mut client = connect_as(ctx.port, WireFormat::Frames, "alice-token").await;
+		let mut client = connect_as(ctx.port, WireFormat::Results, "alice-token").await;
 		let mut consumer = client.durable_consume(FEED, "w1", options(1, LONG_LEASE)).await.unwrap();
 
 		client.authenticate("bob-token").await.unwrap();
@@ -94,7 +94,7 @@ fn logout_closes_the_consumer_with_dsubs_007() {
 			.await
 			.unwrap();
 		allow_connect(&ctx.root, "feed").await;
-		let mut client = WsClient::connect(&url(ctx.port), WireFormat::Frames).await.unwrap();
+		let mut client = WsClient::connect(&url(ctx.port), WireFormat::Results).await.unwrap();
 		client.login_with_password("alice", "alice-pass").await.unwrap();
 		let mut consumer = client.durable_consume(FEED, "w1", options(1, LONG_LEASE)).await.unwrap();
 

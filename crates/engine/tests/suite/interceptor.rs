@@ -34,8 +34,8 @@ fn test_table_row_pre_insert_mutates_row() {
 	t.admin("CREATE TABLE test::t { a: int64, b: int64 }");
 	t.command("INSERT test::t [{ a: 1, b: 2 }]");
 
-	let frames = t.query("FROM test::t");
-	let row = frames[0].rows().next().unwrap();
+	let result_sets = t.query("FROM test::t");
+	let row = result_sets[0].rows().next().unwrap();
 	assert_eq!(row.get::<i64>("b").unwrap().unwrap(), MUTATED_VALUE);
 }
 
@@ -57,8 +57,8 @@ fn test_table_row_pre_update_mutates_row() {
 	t.command("INSERT test::t [{ a: 1, b: 2 }]");
 	t.command("UPDATE test::t { b: 3 } FILTER { a == 1 }");
 
-	let frames = t.query("FROM test::t");
-	let row = frames[0].rows().next().unwrap();
+	let result_sets = t.query("FROM test::t");
+	let row = result_sets[0].rows().next().unwrap();
 	assert_eq!(row.get::<i64>("b").unwrap().unwrap(), MUTATED_VALUE);
 }
 
@@ -79,8 +79,8 @@ fn test_ringbuffer_row_pre_insert_mutates_row() {
 	t.admin("CREATE RINGBUFFER test::rb { a: int64, b: int64 } WITH { capacity: 10 }");
 	t.command("INSERT test::rb [{ a: 1, b: 2 }]");
 
-	let frames = t.query("FROM test::rb");
-	let row = frames[0].rows().next().unwrap();
+	let result_sets = t.query("FROM test::rb");
+	let row = result_sets[0].rows().next().unwrap();
 	assert_eq!(row.get::<i64>("b").unwrap().unwrap(), MUTATED_VALUE);
 }
 
@@ -102,8 +102,8 @@ fn test_ringbuffer_row_pre_update_mutates_row() {
 	t.command("INSERT test::rb [{ a: 1, b: 2 }]");
 	t.command("UPDATE test::rb { b: 3 } FILTER { a == 1 }");
 
-	let frames = t.query("FROM test::rb");
-	let row = frames[0].rows().next().unwrap();
+	let result_sets = t.query("FROM test::rb");
+	let row = result_sets[0].rows().next().unwrap();
 	assert_eq!(row.get::<i64>("b").unwrap().unwrap(), MUTATED_VALUE);
 }
 
@@ -122,8 +122,8 @@ fn test_dictionary_row_pre_insert_mutates_value() {
 	t.admin("CREATE DICTIONARY test::d FOR Utf8 AS Uint64");
 	t.command("INSERT test::d [{ value: 'hello' }]");
 
-	let frames = t.query("FROM test::d");
-	let row = frames[0].rows().next().unwrap();
+	let result_sets = t.query("FROM test::d");
+	let row = result_sets[0].rows().next().unwrap();
 	assert_eq!(row.get::<String>("value").unwrap().unwrap(), "MUTATED");
 }
 
@@ -151,8 +151,8 @@ fn test_series_row_pre_insert_mutates_row() {
 	t.admin("CREATE SERIES test::s { ts: int64, val: int64 } WITH { key: ts }");
 	t.command("INSERT test::s [{ ts: 1000, val: 42 }]");
 
-	let frames = t.query("FROM test::s");
-	let row = frames[0].rows().next().unwrap();
+	let result_sets = t.query("FROM test::s");
+	let row = result_sets[0].rows().next().unwrap();
 	assert_eq!(row.get::<i64>("val").unwrap().unwrap(), MUTATED_VALUE);
 }
 
@@ -174,8 +174,8 @@ fn test_series_row_pre_update_mutates_row() {
 	t.command("INSERT test::s [{ ts: 1000, val: 42 }]");
 	t.command("UPDATE test::s { val: 100 } FILTER { ts == 1000 }");
 
-	let frames = t.query("FROM test::s");
-	let row = frames[0].rows().next().unwrap();
+	let result_sets = t.query("FROM test::s");
+	let row = result_sets[0].rows().next().unwrap();
 	assert_eq!(row.get::<i64>("val").unwrap().unwrap(), MUTATED_VALUE);
 }
 

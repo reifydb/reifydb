@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, Frame, IdentityId, Value, WithSubsystem,
+	Database, IdentityId, ResultSet, Value, WithSubsystem,
 	auth::service::AuthResponse,
 	server,
 	value::{
@@ -26,12 +26,12 @@ fn build() -> Database {
 		.expect("build memory db")
 }
 
-fn root_query(db: &Database, rql: &str) -> Vec<Frame> {
+fn root_query(db: &Database, rql: &str) -> Vec<ResultSet> {
 	let r = db.engine().query_as(IdentityId::root(), rql, Params::None);
 	if let Some(e) = r.error {
 		panic!("root query failed for [{rql}]: {e:?}");
 	}
-	r.frames
+	r.result_sets
 }
 
 fn seed_tile(db: &Database, tx: u8, ty: u8) {
@@ -56,16 +56,16 @@ fn mark_ready(db: &Database) {
 }
 
 fn tiles(db: &Database) -> i64 {
-	let frames = root_query(db, "from canvas::tile aggregate { n: math::count(tile) }");
-	frames.first().and_then(|f| f.rows().next()).map(|r| r.get::<i64>("n").unwrap().unwrap()).unwrap_or(0)
+	let result_sets = root_query(db, "from canvas::tile aggregate { n: math::count(tile) }");
+	result_sets.first().and_then(|f| f.rows().next()).map(|r| r.get::<i64>("n").unwrap().unwrap()).unwrap_or(0)
 }
 
 fn tile(db: &Database, tx: u8, ty: u8) -> Vec<u8> {
-	let frames = root_query(
+	let result_sets = root_query(
 		db,
 		&format!("from canvas::tile filter {{ tile == {} }} map {{ tile, pixels }}", tile_key(tx, ty)),
 	);
-	let rows: Vec<Vec<u8>> = frames
+	let rows: Vec<Vec<u8>> = result_sets
 		.iter()
 		.flat_map(|f| f.rows())
 		.map(|r| {
@@ -149,11 +149,11 @@ fn edit_rows(db: &Database) -> Vec<(IdentityId, u16, Vec<u8>)> {
 		.collect()
 }
 
-fn anonymous(db: &Database, rql: &str) -> Result<Vec<Frame>, String> {
+fn anonymous(db: &Database, rql: &str) -> Result<Vec<ResultSet>, String> {
 	let r = db.engine().command_as(IdentityId::anonymous(), rql, Params::None);
 	match r.error {
 		Some(e) => Err(format!("{} {}", e.code, e.message)),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
@@ -255,8 +255,8 @@ fn anonymous_can_read_tiles_but_never_insert_or_delete() {
 	seed_tile(&db, 0, 0);
 	mark_ready(&db);
 
-	let frames = anonymous(&db, "from canvas::tile filter { tile == 0 }").expect("anonymous read");
-	assert_eq!(frames.first().map(Frame::row_count).unwrap_or(0), 1);
+	let result_sets = anonymous(&db, "from canvas::tile filter { tile == 0 }").expect("anonymous read");
+	assert_eq!(result_sets.first().map(ResultSet::row_count).unwrap_or(0), 1);
 
 	let err = anonymous(&db, "insert canvas::tile [{ tile: 1, pixels: blob::hex(\"00\") }]").unwrap_err();
 	assert!(err.starts_with("POLICY_002"), "{err}");
@@ -346,7 +346,7 @@ fn pixel_count_of_a_constant_tiles_list_answers_every_row() {
 		panic!("pixel count query failed: {e:?}");
 	}
 	let counts: Vec<i32> =
-		r.frames.iter().flat_map(|f| f.rows()).map(|row| row.get::<i32>("n").unwrap().unwrap()).collect();
+		r.result_sets.iter().flat_map(|f| f.rows()).map(|row| row.get::<i32>("n").unwrap().unwrap()).collect();
 	assert_eq!(counts, vec![3, 3, 3], "every tile row must see the same pixel count of the constant list");
 }
 
@@ -374,8 +374,12 @@ fn tile_keys_of_a_constant_tiles_list_answers_every_row() {
 		vec![Value::Uint16(tile_key(0, 0)), Value::Uint16(tile_key(1, 0))],
 		TypeSpec::bare(ValueType::Uint16),
 	);
-	let keys: Vec<Value> =
-		r.frames.iter().flat_map(|f| f.rows()).map(|row| row.get::<Value>("k").unwrap().unwrap()).collect();
+	let keys: Vec<Value> = r
+		.result_sets
+		.iter()
+		.flat_map(|f| f.rows())
+		.map(|row| row.get::<Value>("k").unwrap().unwrap())
+		.collect();
 	assert_eq!(keys.len(), 3, "one key list per tile row");
 	assert!(keys.iter().all(|k| *k == expected || *k == Value::Any(Box::new(expected.clone()))), "{keys:?}");
 }
@@ -519,7 +523,7 @@ fn tile_key_answers_the_key_of_each_tile_edit() {
 	if let Some(e) = r.error {
 		panic!("tile key query failed: {e:?}");
 	}
-	let row = r.frames.iter().flat_map(|f| f.rows()).next().expect("one row");
+	let row = r.result_sets.iter().flat_map(|f| f.rows()).next().expect("one row");
 	assert_eq!(row.get::<u16>("a").unwrap().unwrap(), tile_key(3, 5));
 	assert_eq!(row.get::<u16>("b").unwrap().unwrap(), tile_key(127, 0));
 }
@@ -553,7 +557,7 @@ fn edit_pixels_answers_the_pixel_count_of_each_tile_edit() {
 	if let Some(e) = r.error {
 		panic!("edit pixels query failed: {e:?}");
 	}
-	let row = r.frames.iter().flat_map(|f| f.rows()).next().expect("one row");
+	let row = r.result_sets.iter().flat_map(|f| f.rows()).next().expect("one row");
 	assert_eq!(row.get::<u16>("one").unwrap().unwrap(), 1);
 	assert_eq!(row.get::<u16>("three").unwrap().unwrap(), 3);
 	assert_eq!(row.get::<u16>("empty").unwrap().unwrap(), 0);

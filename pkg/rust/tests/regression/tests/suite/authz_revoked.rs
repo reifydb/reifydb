@@ -52,7 +52,7 @@ fn revoke(server: &Database) {
 
 async fn ws_client(server: &Database) -> WsClient {
 	let port = server.sub_server_ws().unwrap().port().unwrap();
-	WsClient::connect(&format!("ws://[::1]:{port}"), WireFormat::Frames).await.unwrap()
+	WsClient::connect(&format!("ws://[::1]:{port}"), WireFormat::Results).await.unwrap()
 }
 
 async fn grpc_client(server: &Database) -> GrpcClient {

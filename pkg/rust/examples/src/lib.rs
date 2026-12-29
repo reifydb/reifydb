@@ -4,7 +4,7 @@
 #![cfg_attr(debug_assertions, warn(clippy::disallowed_methods))]
 #![allow(clippy::tabs_in_doc_comments)]
 
-use reifydb::{Database, Frame, Params, Value};
+use reifydb::{Database, Params, ResultSet, Value};
 use tracing::info;
 
 pub fn log_query(query: &str) {
@@ -13,42 +13,42 @@ pub fn log_query(query: &str) {
 	info!("{}", formatted_query);
 }
 
-/// Runs a statement that may modify state, logging the RQL and every returned frame.
-pub fn command(db: &Database, rql: &str) -> Vec<Frame> {
+/// Runs a statement that may modify state, logging the RQL and every returned result set.
+pub fn command(db: &Database, rql: &str) -> Vec<ResultSet> {
 	log_query(rql);
-	let frames = db.command_as_root(rql, Params::None).unwrap();
-	for frame in &frames {
-		info!("{}", frame);
+	let result_sets = db.command_as_root(rql, Params::None).unwrap();
+	for result_set in &result_sets {
+		info!("{}", result_set);
 	}
-	frames
+	result_sets
 }
 
-/// Runs a read-only statement, logging the RQL and every returned frame.
-pub fn query(db: &Database, rql: &str) -> Vec<Frame> {
+/// Runs a read-only statement, logging the RQL and every returned result set.
+pub fn query(db: &Database, rql: &str) -> Vec<ResultSet> {
 	log_query(rql);
-	let frames = db.query_as_root(rql, Params::None).unwrap();
-	for frame in &frames {
-		info!("{}", frame);
+	let result_sets = db.query_as_root(rql, Params::None).unwrap();
+	for result_set in &result_sets {
+		info!("{}", result_set);
 	}
-	frames
+	result_sets
 }
 
-/// Every value of one column of the first frame, empty when the statement returned no rows.
-pub fn column(frames: &[Frame], name: &str) -> Vec<Value> {
-	let Some(frame) = frames.first() else {
+/// Every value of one column of the first result set, empty when the statement returned no rows.
+pub fn column(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	let Some(result_set) = result_sets.first() else {
 		return Vec::new();
 	};
-	let column = frame.column(name).unwrap_or_else(|| {
+	let column = result_set.column(name).unwrap_or_else(|| {
 		panic!(
 			"result has no column {name}, got {:?}",
-			frame.layout.columns().iter().map(|column| column.name.clone()).collect::<Vec<_>>()
+			result_set.layout.columns().iter().map(|column| column.name.clone()).collect::<Vec<_>>()
 		)
 	});
 	column.collect()
 }
 
-pub fn utf8_column(frames: &[Frame], name: &str) -> Vec<String> {
-	column(frames, name)
+pub fn utf8_column(result_sets: &[ResultSet], name: &str) -> Vec<String> {
+	column(result_sets, name)
 		.into_iter()
 		.map(|v| match v {
 			Value::Utf8(s) => s,
@@ -57,8 +57,8 @@ pub fn utf8_column(frames: &[Frame], name: &str) -> Vec<String> {
 		.collect()
 }
 
-pub fn uint64_column(frames: &[Frame], name: &str) -> Vec<u64> {
-	column(frames, name)
+pub fn uint64_column(result_sets: &[ResultSet], name: &str) -> Vec<u64> {
+	column(result_sets, name)
 		.into_iter()
 		.map(|v| match v {
 			Value::Uint64(n) => n,

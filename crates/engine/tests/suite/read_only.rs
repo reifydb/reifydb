@@ -38,6 +38,6 @@ fn test_read_only_allows_query() {
 	t.inner().set_read_only();
 
 	// Read-only gates writes only; blocking reads would make the mode useless.
-	let frames = t.query("FROM test::items");
-	assert_eq!(TestEngine::row_count(&frames), 1);
+	let result_sets = t.query("FROM test::items");
+	assert_eq!(TestEngine::row_count(&result_sets), 1);
 }

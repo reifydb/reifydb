@@ -11,16 +11,16 @@ fn main() {
 
 	// Step 2: a COMMAND may modify state. MAP builds a result set out of computed values.
 	log_query("MAP { answer: 42 }");
-	let frames = db.command_as_root("MAP { answer: 42 }", Params::None).unwrap();
-	for frame in frames {
-		info!("{}", frame);
+	let result_sets = db.command_as_root("MAP { answer: 42 }", Params::None).unwrap();
+	for result_set in result_sets {
+		info!("{}", result_set);
 	}
 
 	// Step 3: a QUERY is read-only - it computes and returns without touching state.
 	log_query("Map { another_answer: 40 + 2 }");
-	let frames = db.query_as_root("Map { another_answer: 40 + 2 }", Params::None).unwrap();
-	for frame in frames {
-		info!("{}", frame);
+	let result_sets = db.query_as_root("Map { another_answer: 40 + 2 }", Params::None).unwrap();
+	for result_set in result_sets {
+		info!("{}", result_set);
 	}
 
 	// Step 4: a SESSION gives an isolated execution context with its own identity and
@@ -33,9 +33,9 @@ fn main() {
 	if let Some(e) = r.error {
 		panic!("query failed: {e:?}");
 	}
-	let frames = r.frames;
-	for frame in frames {
-		info!("{}", frame);
+	let result_sets = r.result_sets;
+	for result_set in result_sets {
+		info!("{}", result_set);
 	}
 
 	// Dropping the database closes it and releases its resources.

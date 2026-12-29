@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_codec::frame::Frame;
+use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	error::Diagnostic,
@@ -23,13 +23,13 @@ use reifydb_value::{
 	},
 };
 
-fn query(rql: &str, params: Params) -> Vec<Frame> {
+fn query(rql: &str, params: Params) -> Vec<ResultSet> {
 	let t = TestEngine::new();
 	let r = t.inner().query_as(TestEngine::identity(), rql, params);
 	if let Some(e) = r.error {
 		panic!("query failed: {e:?}\nrql: {rql}")
 	}
-	r.frames
+	r.result_sets
 }
 
 fn query_err(rql: &str, params: Params) -> Diagnostic {
@@ -37,16 +37,16 @@ fn query_err(rql: &str, params: Params) -> Diagnostic {
 	let r = t.inner().query_as(TestEngine::identity(), rql, params);
 	match r.error {
 		Some(e) => e.diagnostic(),
-		None => panic!("expected an error, got columns {:?}\nrql: {rql}", r.frames[0].layout),
+		None => panic!("expected an error, got columns {:?}\nrql: {rql}", r.result_sets[0].layout),
 	}
 }
 
-fn column(frames: &[Frame], name: &str) -> (TypeSpec, Vec<Value>) {
-	assert_eq!(frames.len(), 1, "expected exactly one frame, got {}", frames.len());
-	let (_, value_type, values) = typed_columns(&frames[0].layout, &frames[0].rows)
+fn column(result_sets: &[ResultSet], name: &str) -> (TypeSpec, Vec<Value>) {
+	assert_eq!(result_sets.len(), 1, "expected exactly one result set, got {}", result_sets.len());
+	let (_, value_type, values) = typed_columns(&result_sets[0].layout, &result_sets[0].rows)
 		.into_iter()
 		.find(|(column, _, _)| column == name)
-		.unwrap_or_else(|| panic!("column {name} missing from {:?}", frames[0].layout));
+		.unwrap_or_else(|| panic!("column {name} missing from {:?}", result_sets[0].layout));
 	(
 		TypeSpec {
 			value_type: value_type.value_type,
@@ -60,9 +60,9 @@ fn assert_values_between_none_rows_keep_type(first: Value, second: Value, expect
 	// Rows are value, none, value so a type lost on either value or on the none row shows up.
 	let params = Params::from(HashMap::from([("a".to_string(), first.clone()), ("b".to_string(), second.clone())]));
 
-	let frames = query("from [{ v: $a }, { v: none }, { v: $b }]", params);
+	let result_sets = query("from [{ v: $a }, { v: none }, { v: $b }]", params);
 
-	let (ty, values) = column(&frames, "v");
+	let (ty, values) = column(&result_sets, "v");
 	let expected_type = TypeSpec::optional(expected.clone());
 	assert_eq!(ty, expected_type);
 	assert_eq!(values, vec![first, Value::none_of(expected), second]);
@@ -79,9 +79,9 @@ fn digest_of(values: &[f64]) -> Value {
 #[test]
 fn duration_literal_reads_back_as_a_duration_column() {
 	// The inferred column must not fall back to the untyped none for a type outside the numeric and text set.
-	let frames = query("from [{ d: duration::hours(25) }]", Params::None);
+	let result_sets = query("from [{ d: duration::hours(25) }]", Params::None);
 
-	let (ty, values) = column(&frames, "d");
+	let (ty, values) = column(&result_sets, "d");
 	assert_eq!(ty, TypeSpec::bare(ValueType::Duration));
 	assert_eq!(values, vec![Value::Duration(Duration::from_hours(25).unwrap())]);
 }
@@ -89,9 +89,9 @@ fn duration_literal_reads_back_as_a_duration_column() {
 #[test]
 fn datetime_literal_reads_back_as_a_datetime_column() {
 	// A temporal literal must keep its instant, not become none.
-	let frames = query("from [{ ts: cast('2024-01-02T03:04:05Z', datetime) }]", Params::None);
+	let result_sets = query("from [{ ts: cast('2024-01-02T03:04:05Z', datetime) }]", Params::None);
 
-	let (ty, values) = column(&frames, "ts");
+	let (ty, values) = column(&result_sets, "ts");
 	assert_eq!(ty, TypeSpec::bare(ValueType::DateTime));
 	assert_eq!(values, vec![Value::DateTime(DateTime::new(2024, 1, 2, 3, 4, 5, 0).unwrap())]);
 }
@@ -99,9 +99,9 @@ fn datetime_literal_reads_back_as_a_datetime_column() {
 #[test]
 fn leading_none_row_does_not_erase_a_later_duration() {
 	// The first non-none row decides the type, so a leading none must not turn the column into the untyped none.
-	let frames = query("from [{ d: none }, { d: duration::hours(1) }]", Params::None);
+	let result_sets = query("from [{ d: none }, { d: duration::hours(1) }]", Params::None);
 
-	let (ty, values) = column(&frames, "d");
+	let (ty, values) = column(&result_sets, "d");
 	assert_eq!(ty, TypeSpec::optional(ValueType::Duration));
 	assert_eq!(
 		values,
@@ -112,9 +112,9 @@ fn leading_none_row_does_not_erase_a_later_duration() {
 #[test]
 fn inline_duration_feeds_arithmetic_in_a_later_step() {
 	// A dropped value would reach the map as none and the sum would silently be none too.
-	let frames = query("from [{ d: duration::hours(1) }] map { w: d + duration::hours(1) }", Params::None);
+	let result_sets = query("from [{ d: duration::hours(1) }] map { w: d + duration::hours(1) }", Params::None);
 
-	let (ty, values) = column(&frames, "w");
+	let (ty, values) = column(&result_sets, "w");
 	assert_eq!(ty, TypeSpec::bare(ValueType::Duration));
 	assert_eq!(values, vec![Value::Duration(Duration::from_hours(2).unwrap())]);
 }
@@ -223,9 +223,9 @@ fn list_values_mixed_with_none_keep_their_type() {
 #[test]
 fn typed_none_only_column_keeps_its_declared_type() {
 	// A column of typed nones must report that type, not the untyped none.
-	let frames = query("from [{ d: cast(none, duration) }, { d: none }]", Params::None);
+	let result_sets = query("from [{ d: cast(none, duration) }, { d: none }]", Params::None);
 
-	let (ty, values) = column(&frames, "d");
+	let (ty, values) = column(&result_sets, "d");
 	assert_eq!(ty, TypeSpec::optional(ValueType::Duration));
 	assert_eq!(values, vec![Value::none_of(ValueType::Duration), Value::none_of(ValueType::Duration)]);
 }
@@ -233,9 +233,9 @@ fn typed_none_only_column_keeps_its_declared_type() {
 #[test]
 fn untyped_none_only_column_is_the_untyped_none() {
 	// With no typed value or typed none to go on, the column must be the untyped none, never a Bool.
-	let frames = query("from [{ v: none }, { v: none }]", Params::None);
+	let result_sets = query("from [{ v: none }, { v: none }]", Params::None);
 
-	let (ty, values) = column(&frames, "v");
+	let (ty, values) = column(&result_sets, "v");
 	assert_eq!(ty, TypeSpec::optional(ValueType::Any));
 	assert_eq!(values, vec![Value::none(), Value::none()]);
 }
@@ -274,8 +274,8 @@ fn digest_rows_with_different_accuracy_are_an_error_with_the_second_fragment() {
 #[test]
 fn integer_rows_that_do_not_fit_a_narrow_type_keep_the_wide_type() {
 	// Mixed integer rows widen like +, so a large row must keep a type at least as wide as its own and its value.
-	let frames = query("from [{ v: 1 }, { v: 100000 }]", Params::None);
-	let (ty, values) = column(&frames, "v");
+	let result_sets = query("from [{ v: 1 }, { v: 100000 }]", Params::None);
+	let (ty, values) = column(&result_sets, "v");
 	assert_eq!(ty, TypeSpec::bare(ValueType::Int64));
 	assert_eq!(values, vec![Value::Int64(1), Value::Int64(100_000)]);
 
@@ -283,8 +283,8 @@ fn integer_rows_that_do_not_fit_a_narrow_type_keep_the_wide_type() {
 		("a".to_string(), Value::Int8(1)),
 		("b".to_string(), Value::Int128(i128::MAX)),
 	]));
-	let frames = query("from [{ v: $a }, { v: $b }]", params);
-	let (ty, values) = column(&frames, "v");
+	let result_sets = query("from [{ v: $a }, { v: $b }]", params);
+	let (ty, values) = column(&result_sets, "v");
 	assert_eq!(ty, TypeSpec::bare(ValueType::Int128));
 	assert_eq!(values, vec![Value::Int128(1), Value::Int128(i128::MAX)]);
 }
@@ -298,22 +298,22 @@ fn integer_column_does_not_silently_truncate_a_decimal_row() {
 		return;
 	}
 
-	let (_, values) = column(&r.frames, "v");
+	let (_, values) = column(&r.result_sets, "v");
 	assert_eq!(values[1].to_string(), "1.5", "got: {values:?}");
 }
 
-fn column_text(frames: &[Frame], name: &str) -> (TypeSpec, Vec<String>) {
-	let (ty, values) = column(frames, name);
+fn column_text(result_sets: &[ResultSet], name: &str) -> (TypeSpec, Vec<String>) {
+	let (ty, values) = column(result_sets, name);
 	(ty, values.iter().map(|value| value.to_string()).collect())
 }
 
 #[test]
 fn integer_then_decimal_rows_widen_to_decimal_and_keep_both_values() {
 	// Decimal holds every integer exactly, so the fractional row must not be cast down to the first row type.
-	let frames = query("from [{ v: 1 }, { v: 1.5 }]", Params::None);
+	let result_sets = query("from [{ v: 1 }, { v: 1.5 }]", Params::None);
 
 	assert_eq!(
-		column_text(&frames, "v"),
+		column_text(&result_sets, "v"),
 		(
 			TypeSpec::bare(ValueType::decimal(Precision::new(4), Scale::new(1))),
 			vec!["1.0".to_string(), "1.5".to_string()]
@@ -324,10 +324,10 @@ fn integer_then_decimal_rows_widen_to_decimal_and_keep_both_values() {
 #[test]
 fn decimal_then_integer_rows_widen_to_decimal_and_keep_both_values() {
 	// The widest row type must win in either order, never only the first row type.
-	let frames = query("from [{ v: 1.5 }, { v: 1 }]", Params::None);
+	let result_sets = query("from [{ v: 1.5 }, { v: 1 }]", Params::None);
 
 	assert_eq!(
-		column_text(&frames, "v"),
+		column_text(&result_sets, "v"),
 		(
 			TypeSpec::bare(ValueType::decimal(Precision::new(4), Scale::new(1))),
 			vec!["1.5".to_string(), "1.0".to_string()]
@@ -338,10 +338,10 @@ fn decimal_then_integer_rows_widen_to_decimal_and_keep_both_values() {
 #[test]
 fn integer_then_float_rows_widen_to_float64_and_keep_both_values() {
 	// An integer first row must not truncate a later float row to an integer.
-	let frames = query("from [{ v: 1 }, { v: cast(1.5, float64) }]", Params::None);
+	let result_sets = query("from [{ v: 1 }, { v: cast(1.5, float64) }]", Params::None);
 
 	assert_eq!(
-		column(&frames, "v"),
+		column(&result_sets, "v"),
 		(TypeSpec::bare(ValueType::Float64), vec![Value::float64(1.0), Value::float64(1.5)])
 	);
 }
@@ -349,10 +349,10 @@ fn integer_then_float_rows_widen_to_float64_and_keep_both_values() {
 #[test]
 fn float_then_integer_rows_widen_to_float64_and_keep_both_values() {
 	// A float first row must keep a later integer row at its exact value.
-	let frames = query("from [{ v: cast(1.5, float64) }, { v: 1 }]", Params::None);
+	let result_sets = query("from [{ v: cast(1.5, float64) }, { v: 1 }]", Params::None);
 
 	assert_eq!(
-		column(&frames, "v"),
+		column(&result_sets, "v"),
 		(TypeSpec::bare(ValueType::Float64), vec![Value::float64(1.5), Value::float64(1.0)])
 	);
 }
@@ -378,10 +378,10 @@ fn integer_beyond_float64_precision_after_a_float_row_is_an_error_with_its_fragm
 #[test]
 fn int128_sized_integer_with_a_decimal_row_widens_to_decimal_and_keeps_every_digit() {
 	// The largest fixed integer must survive widening to decimal digit for digit.
-	let frames = query("from [{ v: 170141183460469231731687303715884105727 }, { v: 1.5 }]", Params::None);
+	let result_sets = query("from [{ v: 170141183460469231731687303715884105727 }, { v: 1.5 }]", Params::None);
 
 	assert_eq!(
-		column_text(&frames, "v"),
+		column_text(&result_sets, "v"),
 		(
 			TypeSpec::bare(ValueType::decimal(Precision::new(40), Scale::new(1))),
 			vec!["170141183460469231731687303715884105727.0".to_string(), "1.5".to_string()]
@@ -404,10 +404,10 @@ fn int128_sized_integer_with_a_float_row_is_an_error_with_its_fragment() {
 #[test]
 fn decimal_then_float_rows_widen_to_decimal_and_keep_both_values() {
 	// Decimal must absorb a float row instead of the float row forcing a lossy float64 column.
-	let frames = query("from [{ v: 1.00000000000000000001 }, { v: cast(0.25, float64) }]", Params::None);
+	let result_sets = query("from [{ v: 1.00000000000000000001 }, { v: cast(0.25, float64) }]", Params::None);
 
 	assert_eq!(
-		column_text(&frames, "v"),
+		column_text(&result_sets, "v"),
 		(
 			TypeSpec::bare(ValueType::decimal(Precision::new(76), Scale::new(20))),
 			vec!["1.00000000000000000001".to_string(), "0.25000000000000000000".to_string()]
@@ -418,10 +418,10 @@ fn decimal_then_float_rows_widen_to_decimal_and_keep_both_values() {
 #[test]
 fn float_then_decimal_rows_widen_to_decimal_and_keep_every_digit() {
 	// A float first row must not round a later high precision decimal row to float64.
-	let frames = query("from [{ v: cast(0.25, float64) }, { v: 1.00000000000000000001 }]", Params::None);
+	let result_sets = query("from [{ v: cast(0.25, float64) }, { v: 1.00000000000000000001 }]", Params::None);
 
 	assert_eq!(
-		column_text(&frames, "v"),
+		column_text(&result_sets, "v"),
 		(
 			TypeSpec::bare(ValueType::decimal(Precision::new(76), Scale::new(20))),
 			vec!["0.25000000000000000000".to_string(), "1.00000000000000000001".to_string()]
@@ -432,10 +432,10 @@ fn float_then_decimal_rows_widen_to_decimal_and_keep_every_digit() {
 #[test]
 fn float32_then_integer_beyond_float32_precision_keeps_the_integer_exact() {
 	// 2^24 + 1 has no exact float32, so the column must widen to float64 rather than stay float32.
-	let frames = query("from [{ v: cast(1.5, float32) }, { v: 16777217 }]", Params::None);
+	let result_sets = query("from [{ v: cast(1.5, float32) }, { v: 16777217 }]", Params::None);
 
 	assert_eq!(
-		column(&frames, "v"),
+		column(&result_sets, "v"),
 		(TypeSpec::bare(ValueType::Float64), vec![Value::float64(1.5), Value::float64(16_777_217.0)])
 	);
 }

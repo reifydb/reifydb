@@ -1,36 +1,36 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import { encodeParams, columnsToRows, transformFrames, checkFrames, framesFromWire } from '@reifydb/core'
-import type { FrameResults, ShapeNode } from '@reifydb/core'
+import { encodeParams, columnsToRows, transformResults, checkResults, resultsFromWire } from '@reifydb/core'
+import type { TypedResults, ShapeNode } from '@reifydb/core'
 import { encodeEphemeralSubscribeOptions } from '@reifydb/client'
-import type { Frame, ReifydbNode, EphemeralSubscriptionTick } from '../native'
+import type { ResultSet, ReifydbNode, EphemeralSubscriptionTick } from '../native'
 import type { Db, EphemeralSubscriptionInput } from './db'
 
 export class NativeDb implements Db {
   constructor(private readonly node: ReifydbNode) {}
 
-  adminRoot<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<FrameResults<S>> {
+  adminRoot<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<TypedResults<S>> {
     return this.execute(this.node.adminRoot(rql, toWireParams(params)), shapes)
   }
 
-  commandRoot<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<FrameResults<S>> {
+  commandRoot<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<TypedResults<S>> {
     return this.execute(this.node.commandRoot(rql, toWireParams(params)), shapes)
   }
 
-  queryRoot<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<FrameResults<S>> {
+  queryRoot<const S extends readonly ShapeNode[]>(rql: string, params: any, shapes: S): Promise<TypedResults<S>> {
     return this.execute(this.node.queryRoot(rql, toWireParams(params)), shapes)
   }
 
-  adminAs<const S extends readonly ShapeNode[]>(identity: string, rql: string, params: any, shapes: S): Promise<FrameResults<S>> {
+  adminAs<const S extends readonly ShapeNode[]>(identity: string, rql: string, params: any, shapes: S): Promise<TypedResults<S>> {
     return this.execute(this.node.adminAs(identity, rql, toWireParams(params)), shapes)
   }
 
-  commandAs<const S extends readonly ShapeNode[]>(identity: string, rql: string, params: any, shapes: S): Promise<FrameResults<S>> {
+  commandAs<const S extends readonly ShapeNode[]>(identity: string, rql: string, params: any, shapes: S): Promise<TypedResults<S>> {
     return this.execute(this.node.commandAs(identity, rql, toWireParams(params)), shapes)
   }
 
-  queryAs<const S extends readonly ShapeNode[]>(identity: string, rql: string, params: any, shapes: S): Promise<FrameResults<S>> {
+  queryAs<const S extends readonly ShapeNode[]>(identity: string, rql: string, params: any, shapes: S): Promise<TypedResults<S>> {
     return this.execute(this.node.queryAs(identity, rql, toWireParams(params)), shapes)
   }
 
@@ -58,13 +58,13 @@ export class NativeDb implements Db {
     return this.node.caughtUp()
   }
 
-  private async execute<const S extends readonly ShapeNode[]>(pending: Promise<Frame[]>, shapes: S): Promise<FrameResults<S>> {
-    // The native binding renders frames the same way the server does, so the column types arrive in the
+  private async execute<const S extends readonly ShapeNode[]>(pending: Promise<ResultSet[]>, shapes: S): Promise<TypedResults<S>> {
+    // The native binding renders result sets the same way the server does, so the column types arrive in the
     // wire's rendering and have to be read into the client's own before anything decodes them.
-    const frames = framesFromWire(await pending)
-    checkFrames(frames, shapes)
-    const rows = frames.map((frame) => columnsToRows(frame.columns, frame.rowNumbers))
-    return transformFrames(rows, shapes)
+    const results = resultsFromWire(await pending)
+    checkResults(results, shapes)
+    const rows = results.map((result) => columnsToRows(result.columns, result.rowNumbers))
+    return transformResults(rows, shapes)
   }
 }
 

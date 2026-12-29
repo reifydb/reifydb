@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, Frame, IdentityId, Value, ValueError, WithSubsystem, server,
+	Database, IdentityId, ResultSet, Value, ValueError, WithSubsystem, server,
 	value::{
 		params::Params,
 		value::{
@@ -32,20 +32,20 @@ fn admin(db: &Database, rql: &str) {
 	}
 }
 
-fn command_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<Frame>, ValueError> {
+fn command_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<ResultSet>, ValueError> {
 	let r = db.engine().command_as(id, rql, params);
 	match r.error {
 		Some(e) => Err(e),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn root_query(db: &Database, rql: &str, params: Params) -> Vec<Frame> {
+fn root_query(db: &Database, rql: &str, params: Params) -> Vec<ResultSet> {
 	let r = db.engine().query_as(IdentityId::root(), rql, params);
 	if let Some(e) = r.error {
 		panic!("root query failed for [{rql}]: {e:?}");
 	}
-	r.frames
+	r.result_sets
 }
 
 fn params(entries: &[(&str, Value)]) -> Params {
@@ -53,24 +53,27 @@ fn params(entries: &[(&str, Value)]) -> Params {
 	Params::from(map)
 }
 
-fn rows(frames: &[Frame]) -> usize {
-	frames.first().map(Frame::row_count).unwrap_or(0)
+fn rows(result_sets: &[ResultSet]) -> usize {
+	result_sets.first().map(ResultSet::row_count).unwrap_or(0)
 }
 
-fn column(frames: &[Frame], name: &str) -> Value {
-	let frame = frames.first().expect("frame");
-	assert_eq!(frame.row_count(), 1, "expected exactly one row when reading column {name}");
-	frame_column(&frame, name).expect("the column reads").unwrap_or_else(|| panic!("column {name}")).get_value(0)
+fn column(result_sets: &[ResultSet], name: &str) -> Value {
+	let result_set = result_sets.first().expect("result set");
+	assert_eq!(result_set.row_count(), 1, "expected exactly one row when reading column {name}");
+	result_set_column(&result_set, name)
+		.expect("the column reads")
+		.unwrap_or_else(|| panic!("column {name}"))
+		.get_value(0)
 }
 
 fn new_user(db: &Database, name: &str) -> IdentityId {
 	admin(db, &format!("CREATE USER {name}"));
-	let frames = root_query(
+	let result_sets = root_query(
 		db,
 		"from system::identities filter { name == $name } map { id }",
 		params(&[("name", Value::Utf8(name.to_string()))]),
 	);
-	match column(&frames, "id") {
+	match column(&result_sets, "id") {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value for {name}: {other:?}"),
 	}
@@ -81,12 +84,12 @@ fn new_id(db: &Database) -> Uuid7 {
 }
 
 fn region(db: &Database, label: &str) -> Uuid7 {
-	let frames = root_query(
+	let result_sets = root_query(
 		db,
 		"from uptime::regions filter { label == $label } map { id }",
 		params(&[("label", Value::Utf8(label.to_string()))]),
 	);
-	match column(&frames, "id") {
+	match column(&result_sets, "id") {
 		Value::Uuid7(id) => id,
 		other => panic!("unexpected region id for {label}: {other:?}"),
 	}
@@ -162,7 +165,9 @@ fn a_failing_later_call_rolls_back_the_earlier_calls() {
 		command_as(&db, alice, CREATE_WITH_TWO_REGIONS, create_params(id, region(&db, "US East"), new_id(&db)));
 
 	match result {
-		Ok(frames) => panic!("the unknown region must fail the command, got {} frame(s)", frames.len()),
+		Ok(result_sets) => {
+			panic!("the unknown region must fail the command, got {} result set(s)", result_sets.len())
+		}
 		Err(e) => {
 			assert_eq!(
 				e.0.code, "ASSERT",
@@ -190,8 +195,11 @@ fn a_denied_later_call_rolls_back_the_earlier_calls() {
 	let result = command_as(&db, alice, rql, create_params(id, region(&db, "US East"), region(&db, "EU West")));
 
 	match result {
-		Ok(frames) => {
-			panic!("find_monitor is service-only and must fail the command, got {} frame(s)", frames.len())
+		Ok(result_sets) => {
+			panic!(
+				"find_monitor is service-only and must fail the command, got {} result set(s)",
+				result_sets.len()
+			)
 		}
 		Err(e) => assert_eq!(e.0.code, "POLICY_001", "unexpected error {:?}", e.0.message),
 	}
@@ -199,14 +207,14 @@ fn a_denied_later_call_rolls_back_the_earlier_calls() {
 	assert_eq!(region_count(&db, id), 0, "the region must be rolled back");
 }
 
-struct FrameColumn(Vec<Value>);
+struct ResultSetColumn(Vec<Value>);
 
-impl FrameColumn {
+impl ResultSetColumn {
 	fn get_value(&self, index: usize) -> Value {
 		self.0[index].clone()
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
-	Ok(frame.column(name).map(|values| FrameColumn(values.collect())))
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<ResultSetColumn>, ValueError> {
+	Ok(result_set.column(name).map(|values| ResultSetColumn(values.collect())))
 }

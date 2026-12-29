@@ -4,7 +4,7 @@
 use std::{ffi::c_void, panic, ptr, slice, str};
 
 use reifydb_codec::{
-	frame::{encode::encode_frames, options::EncodeOptions},
+	result_set::{encode::encode_result_sets, options::EncodeOptions},
 	value::decode_params,
 };
 use reifydb_sdk::{
@@ -20,7 +20,7 @@ use tracing::error;
 
 use super::memory::host_alloc;
 
-/// Runs an RQL statement on the caller's transaction and writes host-allocated encoded frames, or the error
+/// Runs an RQL statement on the caller's transaction and writes host-allocated encoded result sets, or the error
 /// message on failure, into `result_out`.
 ///
 /// # Safety
@@ -83,7 +83,7 @@ pub unsafe extern "C" fn host_rql(
 				return EXTERN_C_ERROR_INTERNAL;
 			}
 
-			let result_bytes = match encode_frames(&result.frames, &EncodeOptions::fast()) {
+			let result_bytes = match encode_result_sets(&result.result_sets, &EncodeOptions::fast()) {
 				Ok(b) => b,
 				Err(e) => {
 					error!("host_rql: failed to serialize result: {}", e);

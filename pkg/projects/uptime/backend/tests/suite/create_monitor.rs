@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, Frame, IdentityId, Value, WithSubsystem, server,
+	Database, IdentityId, ResultSet, Value, WithSubsystem, server,
 	value::{
 		error::ValueError,
 		params::Params,
@@ -27,19 +27,19 @@ fn admin(db: &Database, rql: &str) {
 	}
 }
 
-fn query_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<Frame>, String> {
+fn query_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<ResultSet>, String> {
 	let r = db.engine().query_as(id, rql, params);
 	match r.error {
 		Some(e) => Err(format!("{e:?}")),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn command_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<Frame>, String> {
+fn command_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<ResultSet>, String> {
 	let r = db.engine().command_as(id, rql, params);
 	match r.error {
 		Some(e) => Err(format!("{e:?}")),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
@@ -49,14 +49,14 @@ fn params(entries: &[(&str, Value)]) -> Params {
 }
 
 fn lookup_identity(db: &Database, name: &str) -> IdentityId {
-	let frames = query_as(
+	let result_sets = query_as(
 		db,
 		IdentityId::root(),
 		"from system::identities filter { name == $name } map { id }",
 		params(&[("name", Value::Utf8(name.to_string()))]),
 	)
 	.expect("identity lookup");
-	match column(&frames, "id") {
+	match column(&result_sets, "id") {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value for {name}: {other:?}"),
 	}
@@ -77,14 +77,17 @@ fn new_guest(db: &Database) -> IdentityId {
 	guest.id
 }
 
-fn rows(frames: &[Frame]) -> usize {
-	frames.first().map(Frame::row_count).unwrap_or(0)
+fn rows(result_sets: &[ResultSet]) -> usize {
+	result_sets.first().map(ResultSet::row_count).unwrap_or(0)
 }
 
-fn column(frames: &[Frame], name: &str) -> Value {
-	let frame = frames.first().expect("frame");
-	assert_eq!(frame.row_count(), 1, "expected exactly one row when reading column {name}");
-	frame_column(&frame, name).expect("the column reads").unwrap_or_else(|| panic!("column {name}")).get_value(0)
+fn column(result_sets: &[ResultSet], name: &str) -> Value {
+	let result_set = result_sets.first().expect("result set");
+	assert_eq!(result_set.row_count(), 1, "expected exactly one row when reading column {name}");
+	result_set_column(&result_set, name)
+		.expect("the column reads")
+		.unwrap_or_else(|| panic!("column {name}"))
+		.get_value(0)
 }
 
 fn create_params(id: Uuid7, name: &str, target: &str) -> Params {
@@ -106,8 +109,9 @@ fn create_params(id: Uuid7, name: &str, target: &str) -> Params {
 
 fn create_as(db: &Database, caller: IdentityId, name: &str, target: &str) -> Uuid7 {
 	let id = Uuid7::generate(db.clock(), db.engine().rng());
-	let frames = command_as(db, caller, CREATE_CALL, create_params(id, name, target)).expect("create_monitor call");
-	match column(&frames, "id") {
+	let result_sets =
+		command_as(db, caller, CREATE_CALL, create_params(id, name, target)).expect("create_monitor call");
+	match column(&result_sets, "id") {
 		Value::Uuid7(returned) => {
 			assert_eq!(returned, id, "create_monitor must return the id the caller passed");
 			returned
@@ -116,7 +120,7 @@ fn create_as(db: &Database, caller: IdentityId, name: &str, target: &str) -> Uui
 	}
 }
 
-fn monitor_row(db: &Database, id: Uuid7) -> Vec<Frame> {
+fn monitor_row(db: &Database, id: Uuid7) -> Vec<ResultSet> {
 	query_as(
 		db,
 		IdentityId::root(),
@@ -244,14 +248,14 @@ fn user_cannot_forge_the_owner_by_inserting_directly() {
 	assert_eq!(rows(&bobs), 0, "no monitor must have been planted in bob's account");
 }
 
-struct FrameColumn(Vec<Value>);
+struct ResultSetColumn(Vec<Value>);
 
-impl FrameColumn {
+impl ResultSetColumn {
 	fn get_value(&self, index: usize) -> Value {
 		self.0[index].clone()
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
-	Ok(frame.column(name).map(|values| FrameColumn(values.collect())))
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<ResultSetColumn>, ValueError> {
+	Ok(result_set.column(name).map(|values| ResultSetColumn(values.collect())))
 }

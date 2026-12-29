@@ -354,8 +354,8 @@ pub(crate) fn prefix_type(
 		}
 		.into()
 	};
-	let frame = |message: String| -> ValueError {
-		CoreError::FrameError {
+	let result_set = |message: String| -> ValueError {
+		CoreError::ResultSetError {
 			message,
 		}
 		.into()
@@ -363,8 +363,8 @@ pub(crate) fn prefix_type(
 	let refuse = |category: Option<OperandCategory>, what: &str| -> ValueError {
 		match (not, category) {
 			(true, Some(category)) => logical(category),
-			(true, None) => frame(format!("Cannot apply NOT operator to {what}")),
-			(false, _) => frame(format!("Cannot apply arithmetic prefix operator to {what}")),
+			(true, None) => result_set(format!("Cannot apply NOT operator to {what}")),
+			(false, _) => result_set(format!("Cannot apply arithmetic prefix operator to {what}")),
 		}
 	};
 	let signed = |signed: ValueType| match operator {
@@ -375,7 +375,7 @@ pub(crate) fn prefix_type(
 	match value_type {
 		ValueType::Bool => match not {
 			true => Ok(ValueType::Bool),
-			false => Err(frame("Cannot apply arithmetic prefix operator to bool".to_string())),
+			false => Err(result_set("Cannot apply arithmetic prefix operator to bool".to_string())),
 		},
 		ValueType::Float32
 		| ValueType::Float64

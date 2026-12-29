@@ -14,7 +14,7 @@
 use std::collections::HashMap;
 
 use reifydb::{
-	Database, Frame, IdentityId, Value, WithSubsystem, server,
+	Database, IdentityId, ResultSet, Value, WithSubsystem, server,
 	value::{
 		error::ValueError,
 		params::Params,
@@ -37,19 +37,19 @@ fn admin(db: &Database, rql: &str) {
 	}
 }
 
-fn query_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<Frame>, String> {
+fn query_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<ResultSet>, String> {
 	let r = db.engine().query_as(id, rql, params);
 	match r.error {
 		Some(e) => Err(format!("{e:?}")),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
-fn command_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<Frame>, String> {
+fn command_as(db: &Database, id: IdentityId, rql: &str, params: Params) -> Result<Vec<ResultSet>, String> {
 	let r = db.engine().command_as(id, rql, params);
 	match r.error {
 		Some(e) => Err(format!("{e:?}")),
-		None => Ok(r.frames),
+		None => Ok(r.result_sets),
 	}
 }
 
@@ -61,15 +61,15 @@ fn root_cmd(db: &Database, rql: &str, params: Params) {
 }
 
 fn lookup_identity(db: &Database, name: &str) -> IdentityId {
-	let frames = query_as(
+	let result_sets = query_as(
 		db,
 		IdentityId::root(),
 		"from system::identities filter { name == $name } map { id }",
 		params(&[("name", Value::Utf8(name.to_string()))]),
 	)
 	.expect("identity lookup");
-	let frame = frames.first().expect("identity frame");
-	let col = frame_column(&frame, "id").expect("the column reads").expect("id column");
+	let result_set = result_sets.first().expect("identity result set");
+	let col = result_set_column(&result_set, "id").expect("the column reads").expect("id column");
 	match col.get_value(0) {
 		Value::IdentityId(id) => id,
 		other => panic!("unexpected identity value for {name}: {other:?}"),
@@ -81,8 +81,8 @@ fn params(entries: &[(&str, Value)]) -> Params {
 	Params::from(map)
 }
 
-fn rows(frames: &[Frame]) -> usize {
-	frames.first().map(Frame::row_count).unwrap_or(0)
+fn rows(result_sets: &[ResultSet]) -> usize {
+	result_sets.first().map(ResultSet::row_count).unwrap_or(0)
 }
 
 struct Fixture {
@@ -266,7 +266,7 @@ fn service_reports_result_user_denied() {
 		params(&[("m", f.monitor_id.into_value())]),
 	)
 	.expect("root region read");
-	let cf = region.first().and_then(|fr| frame_column(fr, "consecutive_failures").expect("the column reads"));
+	let cf = region.first().and_then(|fr| result_set_column(fr, "consecutive_failures").expect("the column reads"));
 	let cf = cf.expect("consecutive_failures column").get_value(0);
 	assert_eq!(cf, Value::Int32(1), "one failure must have been recorded by the service report");
 }
@@ -329,7 +329,7 @@ fn service_finds_monitor_across_owner_user_denied() {
 	assert_eq!(rows(&found), 1, "service must read the monitor it does not own via the procedure");
 	let owner = found
 		.first()
-		.and_then(|fr| frame_column(fr, "owner").expect("the column reads"))
+		.and_then(|fr| result_set_column(fr, "owner").expect("the column reads"))
 		.expect("owner column");
 	assert_eq!(owner.get_value(0), Value::IdentityId(f.owner), "row must be the alice-owned monitor");
 }
@@ -349,14 +349,14 @@ fn root_still_bypasses_probe_policies() {
 	assert_eq!(rows(&claimed), 1, "root must still be able to claim jobs");
 }
 
-fn values(frames: &[Frame], name: &str) -> Vec<Value> {
-	let Some(frame) = frames.first() else {
+fn values(result_sets: &[ResultSet], name: &str) -> Vec<Value> {
+	let Some(result_set) = result_sets.first() else {
 		return Vec::new();
 	};
-	let Some(col) = frame_column(&frame, name).expect("the column reads") else {
+	let Some(col) = result_set_column(&result_set, name).expect("the column reads") else {
 		return Vec::new();
 	};
-	(0..frame.row_count()).map(|i| col.get_value(i)).collect()
+	(0..result_set.row_count()).map(|i| col.get_value(i)).collect()
 }
 
 #[test]
@@ -428,14 +428,14 @@ fn report_result_ignores_region_rows_another_owner_planted_on_the_monitor() {
 	);
 }
 
-struct FrameColumn(Vec<Value>);
+struct ResultSetColumn(Vec<Value>);
 
-impl FrameColumn {
+impl ResultSetColumn {
 	fn get_value(&self, index: usize) -> Value {
 		self.0[index].clone()
 	}
 }
 
-fn frame_column(frame: &Frame, name: &str) -> Result<Option<FrameColumn>, ValueError> {
-	Ok(frame.column(name).map(|values| FrameColumn(values.collect())))
+fn result_set_column(result_set: &ResultSet, name: &str) -> Result<Option<ResultSetColumn>, ValueError> {
+	Ok(result_set.column(name).map(|values| ResultSetColumn(values.collect())))
 }

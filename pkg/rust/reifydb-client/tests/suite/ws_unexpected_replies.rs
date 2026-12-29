@@ -44,7 +44,7 @@ fn auth_reply(id: &str, status: &str) -> Value {
 async fn a_ws_auth_reply_of_the_wrong_type_fails_the_request_instead_of_panicking() {
 	// A server answering auth with another reply type must fail that request, not panic the caller.
 	let url = ws_server_answering(logout_reply).await;
-	let mut client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+	let mut client = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 
 	let result =
 		spawn(
@@ -59,7 +59,7 @@ async fn a_ws_auth_reply_of_the_wrong_type_fails_the_request_instead_of_panickin
 async fn a_ws_login_the_server_does_not_authenticate_fails_the_request_instead_of_panicking() {
 	// A login answered with any status but authenticated was refused, so the caller must get an error.
 	let url = ws_server_answering(|id| auth_reply(id, "challenge")).await;
-	let mut client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+	let mut client = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 
 	let result = spawn(async move {
 		timeout(WAIT.to_std(), client.login("password", HashMap::new())).await.map(|login| login.is_err())
@@ -73,7 +73,7 @@ async fn a_ws_login_the_server_does_not_authenticate_fails_the_request_instead_o
 async fn a_ws_login_reply_of_the_wrong_type_fails_the_request_instead_of_panicking() {
 	// A server answering login with another reply type must fail that request, not panic the caller.
 	let url = ws_server_answering(logout_reply).await;
-	let mut client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+	let mut client = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 
 	let result = spawn(async move {
 		timeout(WAIT.to_std(), client.login("password", HashMap::new())).await.map(|login| login.is_err())
@@ -87,7 +87,7 @@ async fn a_ws_login_reply_of_the_wrong_type_fails_the_request_instead_of_panicki
 async fn a_ws_logout_reply_of_the_wrong_type_fails_the_request_instead_of_panicking() {
 	// A server answering logout with another reply type must fail that request, not panic the caller.
 	let url = ws_server_answering(|id| auth_reply(id, "authenticated")).await;
-	let mut client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+	let mut client = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 	client.authenticate("token").await.unwrap();
 
 	let result =
@@ -100,7 +100,7 @@ async fn a_ws_logout_reply_of_the_wrong_type_fails_the_request_instead_of_panick
 async fn a_ws_ephemeral_unsubscribe_reply_of_the_wrong_type_fails_the_request_instead_of_panicking() {
 	// A server answering unsubscribe with another reply type must fail that request, not panic the caller.
 	let url = ws_server_answering(logout_reply).await;
-	let client = WsClient::connect(&url, WireFormat::Frames).await.unwrap();
+	let client = WsClient::connect(&url, WireFormat::Results).await.unwrap();
 
 	let result = spawn(async move {
 		timeout(WAIT.to_std(), client.ephemeral_unsubscribe(&["1"]))

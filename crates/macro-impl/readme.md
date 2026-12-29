@@ -24,15 +24,15 @@ The solution is to put all implementation logic in this regular library crate us
 Each wrapper crate is a one-liner:
 
 ```rust
-#[proc_macro_derive(FromFrame, attributes(frame))]
-pub fn derive_from_frame(input: TokenStream) -> TokenStream {
-    reifydb_macro_impl::derive_from_frame_with_crate(input.into(), "crate_name").into()
+#[proc_macro_derive(FromRows, attributes(column))]
+pub fn derive_from_rows(input: TokenStream) -> TokenStream {
+    reifydb_macro_impl::derive_from_rows_with_crate(input.into(), "crate_name").into()
 }
 ```
 
 ## Adding Support for a New Crate
 
-To add `FromFrame` support for a new crate (e.g., `my-reifydb-wrapper`):
+To add `FromRows` support for a new crate (e.g., `my-reifydb-wrapper`):
 
 1. Create a new proc-macro crate
 2. Add `reifydb-macro-impl` as a dependency
@@ -41,10 +41,10 @@ To add `FromFrame` support for a new crate (e.g., `my-reifydb-wrapper`):
 ```rust
 use proc_macro::TokenStream;
 
-#[proc_macro_derive(FromFrame, attributes(frame))]
-pub fn derive_from_frame(input: TokenStream) -> TokenStream {
-    reifydb_macro_impl::derive_from_frame_with_crate(input.into(), "my_reifydb_wrapper").into()
+#[proc_macro_derive(FromRows, attributes(column))]
+pub fn derive_from_rows(input: TokenStream) -> TokenStream {
+    reifydb_macro_impl::derive_from_rows_with_crate(input.into(), "my_reifydb_wrapper").into()
 }
 ```
 
-The generated code will reference types like `::my_reifydb_wrapper::Frame`, `::my_reifydb_wrapper::FromFrame`, etc.
+The generated code will reference types like `::my_reifydb_wrapper::ResultSet`, `::my_reifydb_wrapper::FromRows`, etc.

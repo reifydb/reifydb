@@ -46,7 +46,7 @@ impl IntoDiagnostic for EngineError {
 			EngineError::MissingRowNumberColumn => Diagnostic {
 				code: "ENG_003".to_string(),
 				rql: None,
-				message: "Frame must have a __ROW__ID__ column for UPDATE operations".to_string(),
+				message: "Result set must have a __ROW__ID__ column for UPDATE operations".to_string(),
 				column: None,
 				fragment: Fragment::None,
 				label: Some("missing required column".to_string()),

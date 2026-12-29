@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 import {useCallback, useState} from 'react';
-import type {FrameResults, ShapeNode} from '@reifydb/core';
+import type {TypedResults, ShapeNode} from '@reifydb/core';
 import type {WriteSpec} from '@reifydb/store';
 import {useStore} from './provider';
 
 export interface Runner<S extends readonly ShapeNode[], P extends object | null> {
-    run: (params: P) => Promise<FrameResults<S>>;
+    run: (params: P) => Promise<TypedResults<S>>;
     isPending: boolean;
     error: Error | undefined;
 }
@@ -23,7 +23,7 @@ export function useRunner<S extends readonly ShapeNode[], P extends object | nul
     const store = useStore();
     const [pending, setPending] = useState(0);
     const [error, setError] = useState<Error | undefined>(undefined);
-    const run = useCallback(async (params: P): Promise<FrameResults<S>> => {
+    const run = useCallback(async (params: P): Promise<TypedResults<S>> => {
         setPending(count => count + 1);
         try {
             const result = await store[kind](spec, params);

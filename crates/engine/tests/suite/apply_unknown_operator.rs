@@ -26,7 +26,7 @@ fn applying_an_unknown_operator_reports_an_error_instead_of_panicking() {
 		panic!("{rql} panicked instead of returning an error: {message}")
 	});
 	let Some(err) = result.error else {
-		panic!("no_such_op is not a registered operator, so it must be an error, got {:?}", result.frames);
+		panic!("no_such_op is not a registered operator, so it must be an error, got {:?}", result.result_sets);
 	};
 	let diagnostic = err.diagnostic();
 	assert!(!diagnostic.code.is_empty(), "the error must carry a code, got: {diagnostic:?}");

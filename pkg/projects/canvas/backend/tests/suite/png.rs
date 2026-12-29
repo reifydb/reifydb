@@ -51,7 +51,7 @@ fn png_of(db: &Database, tiles: &[(u8, u8)], scale: &str) -> Result<Vec<u8>, Str
 	if let Some(e) = r.error {
 		return Err(format!("{e:?}"));
 	}
-	let row = r.frames.first().and_then(|f| f.rows().next()).ok_or("query returned no row")?;
+	let row = r.result_sets.first().and_then(|f| f.rows().next()).ok_or("query returned no row")?;
 	let png = row.get::<Blob>("png").map_err(|e| format!("{e:?}"))?.ok_or("png is none")?;
 	Ok(png.as_bytes().to_vec())
 }

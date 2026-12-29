@@ -128,29 +128,29 @@ export function typeFromWire(wire: WireType): Type {
     return wire.id as BaseType;
 }
 
-/** Reads the column types of a frames payload, leaving the rest of the frame untouched. */
+/** Reads the column types of a results payload, leaving the rest of the result set untouched. */
 export function columnsFromWire<T extends {type: any}>(columns: T[]): T[] {
     return columns.map(column => ({...column, type: typeFromWire(column.type)}));
 }
 
-const LEGACY_FRAME_KEYS = ['row_numbers', 'created_at', 'updated_at', 'time'];
+const LEGACY_RESULT_KEYS = ['row_numbers', 'created_at', 'updated_at', 'time'];
 
-export function framesFromWire(frames: any[]): any[] {
-    return frames.map(frame => {
-        for (const key of LEGACY_FRAME_KEYS) {
-            if (frame && typeof frame === 'object' && key in frame) {
-                throw new Error(`frame key ${key} is not supported, system columns travel as # columns`);
+export function resultsFromWire(results: any[]): any[] {
+    return results.map(result => {
+        for (const key of LEGACY_RESULT_KEYS) {
+            if (result && typeof result === 'object' && key in result) {
+                throw new Error(`result set key ${key} is not supported, system columns travel as # columns`);
             }
         }
-        return frame && frame.columns ? {...frame, columns: columnsFromWire(frame.columns)} : frame;
+        return result && result.columns ? {...result, columns: columnsFromWire(result.columns)} : result;
     });
 }
 
 /**
- * Reads a `format=json` frame envelope into the column shape the decoder works on.
+ * Reads a `format=json` result set envelope into the column shape the decoder works on.
  *
  * The rows carry one value per column and the envelope's `types` says what each column is, so the two
- * together hold everything the frames format carries. Turning them back into columns lets the JSON
+ * together hold everything the results format carries. Turning them back into columns lets the JSON
  * transports run the same decode and the same shape check as every other transport, instead of handing
  * the caller whatever JSON happened to arrive.
  */
@@ -159,7 +159,7 @@ export function envelopeToColumns(envelope: any): {name: string, type: Type, pay
     const rows: any[] = envelope?.rows ?? [];
     if (!types || typeof types !== 'object') {
         if (rows.length > 0) {
-            throw new Error(`Frame envelope carries rows but no column types, got ${JSON.stringify(envelope)}`);
+            throw new Error(`Result set envelope carries rows but no column types, got ${JSON.stringify(envelope)}`);
         }
         return [];
     }
@@ -173,9 +173,9 @@ export function envelopeToColumns(envelope: any): {name: string, type: Type, pay
     });
 }
 
-export function envelopesToFrames(envelopes: any): {columns: {name: string, type: Type, payload: WireCellValue[]}[], row_numbers?: number[]}[] {
+export function envelopesToResults(envelopes: any): {columns: {name: string, type: Type, payload: WireCellValue[]}[], row_numbers?: number[]}[] {
     if (!Array.isArray(envelopes)) {
-        throw new Error(`Expected a list of frame envelopes, got ${JSON.stringify(envelopes)}`);
+        throw new Error(`Expected a list of result set envelopes, got ${JSON.stringify(envelopes)}`);
     }
     return envelopes.map(envelope => {
         const rows: any[] = envelope?.rows ?? [];

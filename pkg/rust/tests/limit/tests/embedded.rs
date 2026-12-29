@@ -37,8 +37,8 @@ impl testscript::runner::Runner for Runner {
 
 				println!("admin: {query}");
 
-				for frame in self.instance.admin_as_root(query.as_str(), Params::None)? {
-					writeln!(output, "{}", frame)?;
+				for result_set in self.instance.admin_as_root(query.as_str(), Params::None)? {
+					writeln!(output, "{}", result_set)?;
 				}
 			}
 			"command" => {
@@ -46,8 +46,8 @@ impl testscript::runner::Runner for Runner {
 
 				println!("command: {query}");
 
-				for frame in self.instance.command_as_root(query.as_str(), Params::None)? {
-					writeln!(output, "{}", frame)?;
+				for result_set in self.instance.command_as_root(query.as_str(), Params::None)? {
+					writeln!(output, "{}", result_set)?;
 				}
 			}
 			"query" => {
@@ -55,8 +55,8 @@ impl testscript::runner::Runner for Runner {
 
 				println!("query: {query}");
 
-				for frame in self.instance.query_as_root(query.as_str(), Params::None)? {
-					writeln!(output, "{}", frame)?;
+				for result_set in self.instance.query_as_root(query.as_str(), Params::None)? {
+					writeln!(output, "{}", result_set)?;
 				}
 			}
 			name => {

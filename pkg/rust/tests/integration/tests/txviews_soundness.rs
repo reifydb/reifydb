@@ -11,7 +11,7 @@ use std::{
 };
 
 use reifydb::{
-	ConfigKey, DurableConsumeOptions, DurableConsumer, DurableMark, EphemeralSubscriptionRows, Frame, Params,
+	ConfigKey, DurableConsumeOptions, DurableConsumer, DurableMark, EphemeralSubscriptionRows, Params, ResultSet,
 	SqliteConfig, Value,
 	value::value::{
 		change_op::ChangeOp, duration::Duration, ephemeral_subscription::hydrate_rows::HydrateRows,
@@ -149,14 +149,14 @@ fn render(row: &[(String, Value)]) -> String {
 	row.iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join(" ")
 }
 
-fn sorted_frames(frames: &[Frame]) -> Vec<String> {
-	let mut out: Vec<String> = rows(frames).into_iter().map(|row| render(&row)).collect();
+fn sorted_result_sets(result_sets: &[ResultSet]) -> Vec<String> {
+	let mut out: Vec<String> = rows(result_sets).into_iter().map(|row| render(&row)).collect();
 	out.sort();
 	out
 }
 
 fn sorted(db: &TestDb, rql: &str) -> Vec<String> {
-	let mut out: Vec<String> = rql.split(" ;; ").flat_map(|part| sorted_frames(&db.query(part))).collect();
+	let mut out: Vec<String> = rql.split(" ;; ").flat_map(|part| sorted_result_sets(&db.query(part))).collect();
 	out.sort();
 	out
 }
@@ -222,12 +222,12 @@ fn divergence(shape: &Shape, pace: Pace, seed: u64, batches: &[Vec<String>]) -> 
 					for (view, oracle) in shape.checks {
 						let got = txn.rql(view, Params::None);
 						assert!(got.error.is_none(), "{view} failed: {:?}", got.error);
-						let got = sorted_frames(&got.frames);
+						let got = sorted_result_sets(&got.result_sets);
 						let mut want = Vec::new();
 						for part in oracle.split(" ;; ") {
 							let ran = txn.rql(part, Params::None);
 							assert!(ran.error.is_none(), "{part} failed: {:?}", ran.error);
-							want.extend(sorted_frames(&ran.frames));
+							want.extend(sorted_result_sets(&ran.result_sets));
 						}
 						want.sort();
 						if got != want {
@@ -392,15 +392,15 @@ fn a_transactional_view_chain_equals_its_query_inside_and_after_every_transactio
 struct Subscriber {
 	held: BTreeMap<String, String>,
 	faults: Vec<String>,
-	frames: usize,
+	result_sets: usize,
 }
 
 impl Subscriber {
-	fn apply(&mut self, frames: &[Frame]) {
-		for frame in frames {
-			self.frames += 1;
-			let op = frame.op.expect("a subscription frame carries its op");
-			for row in frame.to_rows() {
+	fn apply(&mut self, result_sets: &[ResultSet]) {
+		for result_set in result_sets {
+			self.result_sets += 1;
+			let op = result_set.op.expect("a subscription result set carries its op");
+			for row in result_set.to_rows() {
 				let number = row
 					.iter()
 					.find(|(name, _)| name == "#rownum")
@@ -555,7 +555,7 @@ fn feed_divergence(feed: &Feed, reader: Reader, seed: u64, batches: &[Vec<String
 			return Some(found);
 		}
 	}
-	assert!(subscriber.frames > 0, "the subscriber must have seen frames, or the run proves nothing");
+	assert!(subscriber.result_sets > 0, "the subscriber must have seen result sets, or the run proves nothing");
 	None
 }
 

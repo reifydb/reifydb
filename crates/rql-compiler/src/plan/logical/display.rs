@@ -13,7 +13,7 @@ impl Display for LetValue {
 		match self {
 			LetValue::Expression(expr) => write!(f, "{}", expr),
 			LetValue::Statement(plans) => write!(f, "Statement({} plans)", plans.len()),
-			LetValue::EmptyFrame => write!(f, "EmptyFrame"),
+			LetValue::EmptyResultSet => write!(f, "EmptyResultSet"),
 		}
 	}
 }

@@ -11,7 +11,7 @@ use reifydb::{
 	runtime::{context::rng::Rng, sync::mutex::Mutex},
 	sub_core::{
 		registry::EphemeralSubscriptionRegistry,
-		wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, frames_of},
+		wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, result_sets_of},
 	},
 	sub_subscription_ephemeral::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore},
 	subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery},
@@ -27,7 +27,7 @@ use reifydb::{
 	},
 };
 use reifydb_codec::{
-	frame::Frame,
+	result_set::ResultSet,
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_sub_subscription_ephemeral::store::store_capacity::StoreCapacity;
@@ -69,8 +69,8 @@ impl WireSink for RecordingSink {
 	) -> ChangeDelivery {
 		let mut seen = self.seen.lock();
 		for (id, commits) in entries {
-			let frames = frames_of(id, commits);
-			seen.extend(frames.iter().map(|frame| first_value(frame)));
+			let result_sets = result_sets_of(id, commits);
+			seen.extend(result_sets.iter().map(|result_set| first_value(result_set)));
 		}
 		ChangeDelivery::Delivered {
 			failed: Vec::new(),
@@ -86,9 +86,9 @@ impl WireSink for RecordingSink {
 	}
 }
 
-fn first_value(frame: &Frame) -> i64 {
-	let column = frame.layout.user_columns().next().expect("one column");
-	match frame.rows[0].value(column.slot) {
+fn first_value(result_set: &ResultSet) -> i64 {
+	let column = result_set.layout.user_columns().next().expect("one column");
+	match result_set.rows[0].value(column.slot) {
 		Value::Int64(value) => value,
 		other => panic!("expected Int64, got {other:?}"),
 	}

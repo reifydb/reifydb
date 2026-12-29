@@ -90,7 +90,9 @@ fn counter_increment(seed: u64, num_transactions: usize) -> (Schedule, Vec<Box<d
 			predicate: Box::new(move |state, trace| {
 				let counter_val = state.get("counter").ok_or("counter key not found in final state")?;
 
-				let last_writer: Option<TxId> = trace.committed.iter()
+				let last_writer: Option<TxId> = trace
+					.committed
+					.iter()
 					.filter(|(tx_id, _)| tx_id.0 > 0) // skip setup tx
 					.max_by_key(|(_, version)| *version)
 					.map(|(&tx_id, _)| tx_id);

@@ -116,7 +116,7 @@ fn column_query(db: &TestDb) -> ExecutionResult {
 }
 
 fn row_count(result: &ExecutionResult) -> usize {
-	result.frames.iter().map(|frame| frame.row_count()).sum()
+	result.result_sets.iter().map(|result_set| result_set.row_count()).sum()
 }
 
 fn assert_scan_fails_with_column_error(result: &ExecutionResult, what: &str) {
@@ -129,7 +129,7 @@ fn assert_scan_fails_with_column_error(result: &ExecutionResult, what: &str) {
 		err.code,
 		err.message
 	);
-	assert!(result.frames.is_empty(), "no partial frames may accompany the error");
+	assert!(result.result_sets.is_empty(), "no partial result sets may accompany the error");
 }
 
 fn file_names(memory: &MemoryFs, dir: &Path) -> BTreeSet<u64> {
@@ -191,7 +191,7 @@ fn a_cataloged_block_whose_file_is_gone_fails_the_scan_instead_of_reading_empty(
 		err.code,
 		err.message
 	);
-	assert!(result.frames.is_empty(), "no partial frames may accompany the error");
+	assert!(result.result_sets.is_empty(), "no partial result sets may accompany the error");
 }
 
 #[test]
