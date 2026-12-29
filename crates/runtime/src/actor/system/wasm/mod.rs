@@ -47,6 +47,8 @@ struct ActorSystemInner {
 	cancel: CancellationToken,
 	clock: Clock,
 	children: Mutex<Vec<ActorSystem>>,
+	parent: Weak<ActorSystemInner>,
+	keep_alive: Mutex<Option<ActorSystem>>,
 }
 
 #[derive(Clone)]
@@ -61,6 +63,8 @@ impl ActorSystem {
 				cancel: CancellationToken::new(),
 				clock,
 				children: Mutex::new(Vec::new()),
+				parent: Weak::new(),
+				keep_alive: Mutex::new(None),
 			}),
 		}
 	}
@@ -69,12 +73,18 @@ impl ActorSystem {
 		TestingSystem::new(Self::new(Pools::default(), clock))
 	}
 
+	pub(super) fn keep_until_shutdown(&self) {
+		*self.inner.keep_alive.lock().unwrap() = Some(self.clone());
+	}
+
 	pub fn scope(&self) -> Self {
 		let child = Self {
 			inner: Arc::new(ActorSystemInner {
 				cancel: self.inner.cancel.child_token(),
 				clock: self.inner.clock.clone(),
 				children: Mutex::new(Vec::new()),
+				parent: Arc::downgrade(&self.inner),
+				keep_alive: Mutex::new(None),
 			}),
 		};
 		self.inner.children.lock().unwrap().push(child.clone());
@@ -103,10 +113,18 @@ impl ActorSystem {
 	pub fn shutdown(&self) {
 		self.inner.cancel.cancel();
 
-		for child in self.inner.children.lock().unwrap().iter() {
+		let children = mem::take(&mut *self.inner.children.lock().unwrap());
+		for child in &children {
 			child.shutdown();
 		}
+		drop(children);
 		stop_cancelled_actors();
+
+		if let Some(parent) = self.inner.parent.upgrade() {
+			parent.children.lock().unwrap().retain(|child| !Arc::ptr_eq(&child.inner, &self.inner));
+		}
+		let kept = self.inner.keep_alive.lock().unwrap().take();
+		drop(kept);
 	}
 
 	pub fn clock(&self) -> &Clock {

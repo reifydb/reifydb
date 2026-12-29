@@ -5,7 +5,7 @@ use std::{
 	any::Any,
 	cell::{Cell, RefCell},
 	collections::VecDeque,
-	error, fmt,
+	error, fmt, mem,
 	panic::{AssertUnwindSafe, catch_unwind},
 	rc::{Rc, Weak},
 };
@@ -114,6 +114,10 @@ struct DstActorSystemInner {
 	post_stop_panics: RefCell<Vec<(usize, Box<dyn Any + Send>)>>,
 
 	children: RefCell<Vec<ActorSystem>>,
+
+	parent: Weak<DstActorSystemInner>,
+
+	keep_alive: RefCell<Option<ActorSystem>>,
 }
 
 pub struct ActorSystem {
@@ -154,6 +158,8 @@ impl ActorSystem {
 				init_panics: RefCell::new(Vec::new()),
 				post_stop_panics: RefCell::new(Vec::new()),
 				children: RefCell::new(Vec::new()),
+				parent: Weak::new(),
+				keep_alive: RefCell::new(None),
 			}),
 		}
 	}
@@ -168,6 +174,10 @@ impl ActorSystem {
 
 	pub fn testing(clock: Clock) -> TestingSystem {
 		TestingSystem::new(Self::new(Pools::default(), clock))
+	}
+
+	pub(super) fn keep_until_shutdown(&self) {
+		*self.inner.keep_alive.borrow_mut() = Some(self.clone());
 	}
 
 	pub fn scope(&self) -> Self {
@@ -190,6 +200,8 @@ impl ActorSystem {
 				init_panics: RefCell::new(Vec::new()),
 				post_stop_panics: RefCell::new(Vec::new()),
 				children: RefCell::new(Vec::new()),
+				parent: Rc::downgrade(&self.inner),
+				keep_alive: RefCell::new(None),
 			}),
 		};
 		self.inner.children.borrow_mut().push(child.clone());
@@ -218,9 +230,11 @@ impl ActorSystem {
 	pub fn shutdown(&self) {
 		self.inner.cancel.cancel();
 
-		for child in self.inner.children.borrow().iter() {
+		let children = mem::take(&mut *self.inner.children.borrow_mut());
+		for child in &children {
 			child.shutdown();
 		}
+		drop(children);
 
 		self.run_until_idle_or_panic();
 
@@ -237,6 +251,12 @@ impl ActorSystem {
 		let released: Vec<_> = self.inner.actors.borrow_mut().iter_mut().map(Option::take).collect();
 		drop(released);
 		self.inner.alive_count.set(0);
+
+		if let Some(parent) = self.inner.parent.upgrade() {
+			parent.children.borrow_mut().retain(|child| !Rc::ptr_eq(&child.inner, &self.inner));
+		}
+		let kept = self.inner.keep_alive.borrow_mut().take();
+		drop(kept);
 	}
 
 	pub fn clock(&self) -> &Clock {

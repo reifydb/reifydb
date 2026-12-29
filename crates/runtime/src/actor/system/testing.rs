@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{mem, ops::Deref, thread};
+use std::{ops::Deref, thread};
 
 use crate::actor::system::{ActorSystem, JoinError};
 
@@ -31,9 +31,11 @@ impl TestingSystem {
 
 	pub fn detach(mut self) {
 		let system = self.0.take();
-		if cfg!(any(reifydb_dst, reifydb_single_threaded)) {
-			mem::forget(system);
+		#[cfg(any(reifydb_dst, reifydb_single_threaded))]
+		if let Some(system) = &system {
+			system.keep_until_shutdown();
 		}
+		drop(system);
 	}
 }
 
