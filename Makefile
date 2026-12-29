@@ -259,6 +259,7 @@ check-code-quality:
 	@cargo run -q --release -p tidy -- finished
 	@cargo hakari generate --diff
 	@cargo hakari manage-deps --dry-run
+	@./scripts/generate-shared-deps.sh --check
 	@$(MAKE) --no-print-directory check-value-no-features
 	@$(MAKE) --no-print-directory check-guest-sdk
 	@$(MAKE) --no-print-directory check-wasm-release

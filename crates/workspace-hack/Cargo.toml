@@ -8,6 +8,9 @@ repository.workspace = true
 description = "workspace-hack package, managed by hakari"
 publish = false
 
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(reifydb_shared_deps)'] }
+
 ### BEGIN HAKARI SECTION
 [dependencies]
 allocator-api2 = { version = "0.2" }
