@@ -5,7 +5,11 @@ use reifydb_codec::frame::Frame;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	params::Params,
-	value::{Value, enum_variant::EnumVariant, value_type::ValueType},
+	value::{
+		Value,
+		enum_variant::EnumVariant,
+		value_type::{ValueType, interned::Interned},
+	},
 };
 
 fn engine() -> TestEngine {
@@ -77,7 +81,10 @@ fn a_query_patch_of_an_enum_column_gives_its_tag_the_type_a_table_read_gives() {
 	let patched = t.query("FROM s::e PATCH { status: 'inactive' }");
 
 	assert_eq!(status_name(&patched).0, status_name(&read).0);
-	assert_eq!(status_name(&patched).1, [Value::enum_variant(EnumVariant::new("s::status", "inactive"))]);
+	assert_eq!(
+		status_name(&patched).1,
+		[Value::Enum(EnumVariant::new(Interned::of("s::status".to_string()), "inactive"))]
+	);
 }
 
 fn status_name(frames: &[Frame]) -> (Option<String>, Vec<Value>) {

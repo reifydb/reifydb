@@ -67,7 +67,7 @@ pub fn name_enums(
 		.into_iter()
 		.map(|row| {
 			let mut cells = Vec::with_capacity(named.len());
-			for ((index, r#enum, variants), enum_type) in named.iter().zip(&enum_types) {
+			for ((index, _, variants), enum_type) in named.iter().zip(&enum_types) {
 				let column = &layout.columns()[*index];
 				cells.push(match row.value(column.slot) {
 					Value::Uint8(tag) => {
@@ -77,10 +77,7 @@ pub fn name_enums(
 								column.name
 							))
 						})?;
-						Value::Enum(
-							EnumVariant::new(r#enum.as_str(), variant.clone()),
-							enum_type.clone(),
-						)
+						Value::Enum(EnumVariant::new(enum_type.clone(), variant.clone()))
 					}
 					Value::None {
 						..

@@ -167,7 +167,7 @@ pub(crate) fn widen_value(value: Value, target: &ValueType) -> Result<Value, Val
 		(ValueType::Uint128, Value::Uint32(v)) => Value::Uint128(*v as u128),
 		(ValueType::Uint128, Value::Uint64(v)) => Value::Uint128(*v as u128),
 		(ValueType::Float64, Value::Decimal(v)) => unscaled::to_f64(v.unscaled(), v.scale()).into_value(),
-		(ValueType::Utf8, Value::Enum(v, _)) => Value::Utf8(v.variant.clone()),
+		(ValueType::Utf8, Value::Enum(v)) => Value::Utf8(v.variant.clone()),
 		(
 			ValueType::Decimal {
 				precision,

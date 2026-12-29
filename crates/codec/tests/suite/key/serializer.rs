@@ -23,7 +23,7 @@ use reifydb_value::{
 		row_number::RowNumber,
 		time::Time,
 		uuid::{Uuid4, Uuid7},
-		value_type::ValueType,
+		value_type::{ValueType, interned::Interned},
 	},
 };
 
@@ -618,7 +618,9 @@ fn test_extend_value() {
 fn test_enum_value_is_refused_as_a_key() {
 	// An enum is keyed by its stored tag; a name key would order rows by text and never match the stored key.
 	let mut ser = KeySerializer::new();
-	assert!(ser.try_extend_value(&Value::enum_variant(EnumVariant::new("s::status", "doing"))).is_err());
+	assert!(ser
+		.try_extend_value(&Value::Enum(EnumVariant::new(Interned::of("s::status".to_string()), "doing")))
+		.is_err());
 }
 
 #[test]

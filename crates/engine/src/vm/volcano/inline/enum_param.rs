@@ -89,7 +89,7 @@ pub(crate) fn param_enum(ctx: &QueryContext, expression: &Expression) -> Result<
 
 fn declared_enum(value: Option<Value>) -> Option<String> {
 	match value {
-		Some(Value::Enum(value, _)) => Some(value.r#enum),
+		Some(Value::Enum(value)) => Some(value.r#enum.to_string()),
 		_ => None,
 	}
 }
@@ -114,7 +114,9 @@ fn literal_operand(fragment: &Fragment) -> Result<EnumOperand, ValueError> {
 fn describe_operand(fragment: Fragment, value: Option<Value>) -> EnumOperand {
 	match value {
 		Some(Value::Utf8(name)) => EnumOperand::Name(fragment.with_text(name), None),
-		Some(Value::Enum(value, _)) => EnumOperand::Name(fragment.with_text(value.variant), Some(value.r#enum)),
+		Some(Value::Enum(value)) => {
+			EnumOperand::Name(fragment.with_text(value.variant), Some(value.r#enum.to_string()))
+		}
 		Some(Value::None {
 			..
 		}) => EnumOperand::None(fragment),
@@ -142,7 +144,7 @@ fn literal_name(fragment: &Fragment) -> Result<Option<Fragment>, ValueError> {
 fn variant_name(expression: &Expression, value: Option<Value>) -> Option<Fragment> {
 	match value {
 		Some(Value::Utf8(name)) => Some(expression.full_fragment_owned().with_text(name)),
-		Some(Value::Enum(value, _)) => Some(expression.full_fragment_owned().with_text(value.variant)),
+		Some(Value::Enum(value)) => Some(expression.full_fragment_owned().with_text(value.variant)),
 		_ => None,
 	}
 }

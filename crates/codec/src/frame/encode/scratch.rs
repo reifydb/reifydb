@@ -191,8 +191,8 @@ impl Scratch {
 				Value::Uuid7(value),
 			) => bytes.extend_from_slice(&LeBytes::to_le_bytes(&value)),
 			(Cells::Utf8(cells), Value::Utf8(value)) => cells.push(value),
-			(Cells::Utf8(cells), Value::Enum(value, _)) => cells.push(value.variant),
-			(Cells::Enum(cells), Value::Enum(value, _)) => cells.push(value.variant),
+			(Cells::Utf8(cells), Value::Enum(value)) => cells.push(value.variant),
+			(Cells::Enum(cells), Value::Enum(value)) => cells.push(value.variant),
 			(Cells::Enum(cells), Value::Utf8(value)) => cells.push(value),
 			(Cells::Blob(cells), Value::Blob(value)) => cells.push(value.as_bytes().to_vec()),
 			(

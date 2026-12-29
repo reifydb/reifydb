@@ -36,7 +36,7 @@ pub fn extend_key(row: &mut KeySerializer, value: &Value, key_type: &ValueType) 
 				Scale::new(normal.scale()),
 			)?;
 		}
-		Value::Enum(variant, _) => {
+		Value::Enum(variant) => {
 			row.extend_kind(ValueKind::Enum).extend_str(&variant.variant);
 		}
 		present => {

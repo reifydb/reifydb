@@ -25,7 +25,7 @@ pub(crate) fn write_scalar(out: &mut BoundedText, value: &Value) -> fmt::Result 
 		Value::Float32(f) => write!(out, "{f}"),
 		Value::Float64(f) => write!(out, "{f}"),
 		Value::Utf8(text) => write_text(out, text),
-		Value::Enum(variant, _) => write_text(out, &variant.variant),
+		Value::Enum(variant) => write_text(out, &variant.variant),
 		Value::Duration(d) => write!(out, "\"{}\"", d.to_iso_string()),
 		Value::DictionaryId(id, _) => write!(out, "\"{id}\""),
 		_ => write!(out, "\"{value}\""),

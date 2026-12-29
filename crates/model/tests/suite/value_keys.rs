@@ -9,7 +9,7 @@ use reifydb_value::value::{
 	decimal::Decimal,
 	enum_variant::EnumVariant,
 	to_value::ToValue,
-	value_type::ValueType,
+	value_type::{ValueType, interned::Interned},
 };
 
 fn equality_key(value: &Value, key_type: &ValueType) -> Vec<u8> {
@@ -90,9 +90,9 @@ fn negative_and_positive_zero_give_one_equality_key_and_nan_keys_as_none() {
 fn an_enum_value_is_keyed_by_its_declared_name() {
 	// a refused enum fails distinct and sort on a computed enum column, which work today.
 	let key_type = ValueType::enum_named("color");
-	let red = Value::enum_variant(EnumVariant::new("color", "Red"));
-	let lower_red = Value::enum_variant(EnumVariant::new("color", "red"));
-	let blue = Value::enum_variant(EnumVariant::new("color", "Blue"));
+	let red = Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "Red"));
+	let lower_red = Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "red"));
+	let blue = Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "Blue"));
 	assert_eq!(equality_key(&red, &key_type), equality_key(&red.clone(), &key_type));
 	assert_ne!(equality_key(&red, &key_type), equality_key(&blue, &key_type));
 	assert_ne!(equality_key(&red, &key_type), equality_key(&lower_red, &key_type));
@@ -112,12 +112,12 @@ fn enum_direction_keys_order_by_declared_name_with_nones_last_ascending() {
 	// a sort on a computed enum column ranks names in plain byte order, no case folding, none last ascending.
 	let key_type = ValueType::enum_named("color");
 	let values = [
-		Value::enum_variant(EnumVariant::new("color", "beta")),
+		Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "beta")),
 		Value::none(),
-		Value::enum_variant(EnumVariant::new("color", "Zeta")),
-		Value::enum_variant(EnumVariant::new("color", "alpha")),
-		Value::enum_variant(EnumVariant::new("color", "Alpha")),
-		Value::enum_variant(EnumVariant::new("color", "alphabet")),
+		Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "Zeta")),
+		Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "alpha")),
+		Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "Alpha")),
+		Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "alphabet")),
 	];
 	let order = |direction: SortOrder| {
 		let mut keyed: Vec<(Vec<u8>, String)> = values

@@ -350,7 +350,7 @@ pub(crate) fn decoded_column(
 	};
 	let present = |value: Value| match (value, &value_type) {
 		(Value::Utf8(variant), ValueType::Enum(r#enum)) => {
-			Value::Enum(EnumVariant::new(r#enum.as_str(), variant), r#enum.clone())
+			Value::Enum(EnumVariant::new(r#enum.clone(), variant))
 		}
 		(value @ Value::Any(_), _) if any_cells => reloaded_any_cell(&value),
 		(value, _) if any_cells => Value::from_any_cell(reloaded_any_cell(&value), declared_type.as_ref()),

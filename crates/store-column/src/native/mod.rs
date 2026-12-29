@@ -279,9 +279,7 @@ pub fn column_values(
 		}
 		ValueType::Enum(name) => {
 			let binary = binary(array, &mut ctx)?;
-			cells.collect(|index| {
-				Ok(Value::Enum(EnumVariant::new(name.as_str(), text_at(&binary, index)?), name.clone()))
-			})
+			cells.collect(|index| Ok(Value::Enum(EnumVariant::new(name.clone(), text_at(&binary, index)?))))
 		}
 		ValueType::Blob => {
 			let binary = binary(array, &mut ctx)?;

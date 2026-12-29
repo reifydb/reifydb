@@ -56,9 +56,7 @@ pub(crate) fn variable_scalar(ctx: &EvalContext, expr: &VariableExpression) -> R
 				{
 					Some(*inner)
 				}
-				Value::Enum(value, _) if is_param(ctx, variable_name) => {
-					Some(Value::Utf8(value.variant))
-				}
+				Value::Enum(value) if is_param(ctx, variable_name) => Some(Value::Utf8(value.variant)),
 				_ => None,
 			};
 			Ok(match read {

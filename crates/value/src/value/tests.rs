@@ -5,6 +5,7 @@ use std::{
 	cmp::Ordering,
 	collections::{BTreeMap, hash_map::DefaultHasher},
 	hash::{Hash, Hasher},
+	ptr,
 	str::FromStr,
 };
 
@@ -430,4 +431,71 @@ fn a_container_item_that_cannot_take_the_slot_type_is_an_error() {
 	)]);
 	let record = Value::record_literal(vec![("a".to_string(), Value::Decimal(Decimal::parse("1.234").unwrap()))]);
 	assert!(record.adopt(&record_slot).is_err());
+}
+
+fn enum_name(name: &str) -> Interned<String> {
+	// The lookup is spelled out here, so a test that wants one handle twice must clone it.
+	Interned::of(name.to_string())
+}
+
+fn enum_hash(value: &Value) -> u64 {
+	// The hash of the value as a map key sees it, never of one of its parts.
+	let mut hasher = DefaultHasher::new();
+	value.hash(&mut hasher);
+	hasher.finish()
+}
+
+#[test]
+fn an_enum_value_reports_the_very_name_it_was_built_with() {
+	// A value that copies or looks its name up again pays a lock or an allocation for every row of an enum column.
+	let name = enum_name("color_same_handle");
+	let value = Value::Enum(EnumVariant::new(name.clone(), "red"));
+	let ValueType::Enum(reported) = value.get_type() else {
+		panic!("an enum value must report an enum type, not {:?}", value.get_type());
+	};
+	assert!(
+		ptr::eq::<String>(&*reported, &*name),
+		"the type must be the handle the value holds, never a second one"
+	);
+	let Value::Enum(variant) = &value else {
+		panic!("the value must stay an enum");
+	};
+	assert!(ptr::eq::<String>(&*variant.r#enum, &*name), "the value must hold the handle it was given");
+	assert_eq!(variant.variant, "red");
+}
+
+#[test]
+fn an_enum_variant_holds_one_handle_and_one_text() {
+	// A second name inside the value would bring the per-row allocation back, so its size must never exceed one of
+	// each.
+	assert_eq!(size_of::<EnumVariant>(), size_of::<Interned<String>>() + size_of::<String>());
+}
+
+#[test]
+fn enum_values_compare_order_and_hash_by_name_then_variant() {
+	// Names made in reverse order must still sort by their text, otherwise a sort depends on which query ran first.
+	let later = enum_name("enum_order_zzz_made_first");
+	let earlier = enum_name("enum_order_aaa_made_second");
+	let value = |name: &Interned<String>, variant: &str| Value::Enum(EnumVariant::new(name.clone(), variant));
+
+	assert_eq!(value(&earlier, "b").cmp(&value(&later, "a")), Ordering::Less, "the name must decide first");
+	assert_eq!(value(&later, "a").cmp(&value(&later, "b")), Ordering::Less, "then the variant");
+	assert_ne!(value(&later, "a"), value(&earlier, "a"), "the same variant of another enum must differ");
+
+	let looked_up_again = Value::Enum(EnumVariant::new(enum_name("enum_order_zzz_made_first"), "a"));
+	assert_eq!(value(&later, "a"), looked_up_again);
+	assert_eq!(value(&later, "a").cmp(&looked_up_again), Ordering::Equal);
+	assert_eq!(enum_hash(&value(&later, "a")), enum_hash(&looked_up_again));
+}
+
+#[test]
+fn an_enum_variant_is_written_as_its_two_texts_and_read_back() {
+	// A changed serde form would make every stored or sent enum value unreadable, so it must stay name then
+	// variant.
+	let variant = EnumVariant::new(enum_name("color_wire"), "red");
+	let bytes = to_allocvec(&variant).unwrap();
+	assert_eq!(bytes, to_allocvec(&("color_wire".to_string(), "red".to_string())).unwrap());
+	let back: EnumVariant = from_bytes(&bytes).unwrap();
+	assert_eq!(back, variant);
+	assert!(ptr::eq::<String>(&*back.r#enum, &*variant.r#enum), "a name read back must be the one already alive");
 }

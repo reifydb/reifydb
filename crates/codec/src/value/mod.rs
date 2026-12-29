@@ -23,7 +23,7 @@ use reifydb_value::{
 		ordered_f64::OrderedF64,
 		time::Time,
 		uuid::{Uuid4, Uuid7},
-		value_type::ValueType,
+		value_type::{ValueType, interned::Interned},
 	},
 };
 
@@ -62,7 +62,7 @@ fn encode_value_body(w: &mut Writer, value: &Value) -> Result<(), EncodeError> {
 		Value::Int64(v) => w.bytes(&v.to_le_bytes()),
 		Value::Int128(v) => w.bytes(&v.to_le_bytes()),
 		Value::Utf8(s) => encode_len_prefixed(w, s.as_bytes()),
-		Value::Enum(value, _) => {
+		Value::Enum(value) => {
 			encode_len_prefixed(w, value.r#enum.as_bytes());
 			encode_len_prefixed(w, value.variant.as_bytes());
 		}
@@ -267,7 +267,7 @@ fn decode_value_body(r: &mut Reader) -> Result<Value, DecodeError> {
 		ValueKind::Enum => {
 			let r#enum = decode_len_prefixed_str(r)?.to_string();
 			r.check_type_name(&r#enum)?;
-			Ok(Value::enum_variant(EnumVariant::new(r#enum, decode_len_prefixed_str(r)?)))
+			Ok(Value::Enum(EnumVariant::new(Interned::of(r#enum), decode_len_prefixed_str(r)?)))
 		}
 		ValueKind::Digest => Digest::decode(decode_len_prefixed_bytes(r)?)
 			.map(|digest| Value::Digest(Box::new(digest)))

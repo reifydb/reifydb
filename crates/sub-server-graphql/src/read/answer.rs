@@ -136,7 +136,7 @@ fn is_infinite(value: &Value) -> bool {
 
 fn enum_value(value: &Value, names: &HashMap<String, String>) -> Result<Value, String> {
 	let stored = match value {
-		Value::Enum(variant, _) => variant.variant.as_str(),
+		Value::Enum(variant) => variant.variant.as_str(),
 		Value::Utf8(text) => text.as_str(),
 		value if value.is_none() => return Ok(value.clone()),
 		other => return Err(other.to_string()),

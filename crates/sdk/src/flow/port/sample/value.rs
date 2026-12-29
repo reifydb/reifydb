@@ -23,7 +23,7 @@ use reifydb_value::{
 		sumtype::SumTypeId,
 		time::Time,
 		uuid::Uuid4,
-		value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
+		value_type::{ValueType, interned::Interned, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 
@@ -78,7 +78,7 @@ impl PortSample for Value {
 			),
 			Value::tuple_literal(vec![Value::Bool(true), text.clone()]),
 			Value::record_literal(vec![("field".to_string(), text)]),
-			Value::enum_variant(EnumVariant::new("color", "red")),
+			Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "red")),
 		]);
 		samples
 	}

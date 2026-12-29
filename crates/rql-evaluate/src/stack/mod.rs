@@ -239,7 +239,6 @@ struct DefinedFunction {
 
 #[derive(Debug, Clone)]
 struct EnumNames {
-	name: String,
 	r#enum: Interned<String>,
 	variants: HashMap<u8, String>,
 }
@@ -255,7 +254,7 @@ impl EnumNames {
 			.variants
 			.get(&tag)
 			.ok_or_else(|| error!(internal!("tag {} of {} is outside its variants", tag, column)))?;
-		Ok(Value::Enum(EnumVariant::new(self.name.clone(), variant.clone()), self.r#enum.clone()))
+		Ok(Value::Enum(EnumVariant::new(self.r#enum.clone(), variant.clone())))
 	}
 }
 
@@ -420,8 +419,7 @@ impl SymbolTable {
 		Arc::make_mut(&mut self.inner).enums.insert(
 			id,
 			EnumNames {
-				r#enum: Interned::of(name.clone()),
-				name,
+				r#enum: Interned::of(name),
 				variants,
 			},
 		);

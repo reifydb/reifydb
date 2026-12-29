@@ -185,7 +185,7 @@ pub fn cell_text(value: &Value) -> String {
 		} => "none".to_string(),
 		Value::Float32(value) => format_f32(value.value()),
 		Value::Float64(value) => format_f64(value.value()),
-		Value::Enum(value, _) => value.variant.clone(),
+		Value::Enum(value) => value.variant.clone(),
 		other => other.to_string(),
 	}
 }

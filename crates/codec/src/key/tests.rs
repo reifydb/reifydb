@@ -21,7 +21,7 @@ use reifydb_value::{
 		ordered_f64::OrderedF64,
 		time::Time,
 		uuid::{Uuid4, Uuid7},
-		value_type::{ValueType, scalar::ScalarType, type_spec::TypeSpec},
+		value_type::{ValueType, interned::Interned, scalar::ScalarType, type_spec::TypeSpec},
 	},
 };
 use uuid::{Builder, Uuid};
@@ -856,7 +856,7 @@ fn directed_enum_and_record_round_trip() {
 	let escaped_fields = vec![("\0a".to_string(), TypeSpec::bare(ValueType::Int32))];
 	let escaped = Value::record(vec![("\0a".to_string(), Value::Int32(2))], escaped_fields);
 	let values = [
-		Value::enum_variant(EnumVariant::new("color", "red")),
+		Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "red")),
 		record.clone(),
 		Value::list(vec![record.clone()], record_spec.clone()),
 		Value::tuple(vec![Value::Int32(1), record], vec![element, record_spec]),
@@ -1134,10 +1134,10 @@ fn scalar_samples() -> Vec<Vec<Value>> {
 			Value::dictionary_id(DictionaryEntryId::U128(u128::MAX), ScalarType::Utf8),
 		],
 		vec![
-			Value::enum_variant(EnumVariant::new("color", "")),
-			Value::enum_variant(EnumVariant::new("color", "blue")),
-			Value::enum_variant(EnumVariant::new("color", "blue\0")),
-			Value::enum_variant(EnumVariant::new("color", "red")),
+			Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "")),
+			Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "blue")),
+			Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "blue\0")),
+			Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "red")),
 		],
 	]
 }
@@ -1241,7 +1241,7 @@ fn read_value_with_direction_rejects_the_wrong_direction() {
 		decimal("1.5"),
 		decimal("0"),
 		list_of(ValueType::Int32, vec![Value::Int32(1)]),
-		Value::enum_variant(EnumVariant::new("color", "red")),
+		Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "red")),
 	];
 	for value in &values {
 		for (written, read) in [(SortOrder::Asc, SortOrder::Desc), (SortOrder::Desc, SortOrder::Asc)] {
@@ -1304,7 +1304,7 @@ fn read_value_with_direction_rejects_truncated_and_trailing_bytes() {
 #[test]
 fn read_value_with_direction_rejects_an_enum_without_its_enum_type() {
 	// the variant name alone cannot rebuild the enum, so a non-enum key type must fail instead of guessing
-	let value = Value::enum_variant(EnumVariant::new("color", "red"));
+	let value = Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "red"));
 	let bytes = encode_directed(&value, SortOrder::Asc);
 	assert!(read_whole(&bytes, &ValueType::Utf8, SortOrder::Asc).is_err());
 }

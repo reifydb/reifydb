@@ -5,16 +5,18 @@ use std::fmt::{self, Display, Formatter};
 
 use serde::{Deserialize, Serialize};
 
+use crate::value::value_type::interned::Interned;
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct EnumVariant {
-	pub r#enum: String,
+	pub r#enum: Interned<String>,
 	pub variant: String,
 }
 
 impl EnumVariant {
-	pub fn new(r#enum: impl Into<String>, variant: impl Into<String>) -> Self {
+	pub fn new(r#enum: Interned<String>, variant: impl Into<String>) -> Self {
 		Self {
-			r#enum: r#enum.into(),
+			r#enum,
 			variant: variant.into(),
 		}
 	}

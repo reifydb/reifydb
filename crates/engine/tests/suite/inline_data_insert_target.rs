@@ -6,7 +6,7 @@ use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, enum_variant::EnumVariant},
+	value::{Value, enum_variant::EnumVariant, value_type::interned::Interned},
 };
 
 fn engine() -> TestEngine {
@@ -86,7 +86,7 @@ fn tagged_series_insert_with_a_numeric_tag_stores_that_tag() {
 
 	assert_eq!(
 		column_values(&t.query("FROM s::m"), "tag"),
-		vec![Value::enum_variant(EnumVariant::new("s::status", "inactive"))]
+		vec![Value::Enum(EnumVariant::new(Interned::of("s::status".to_string()), "inactive"))]
 	);
 }
 
@@ -109,7 +109,7 @@ fn tagged_series_insert_with_a_variant_name_stores_that_variant_tag() {
 
 	assert_eq!(
 		column_values(&t.query("FROM s::m"), "tag"),
-		vec![Value::enum_variant(EnumVariant::new("s::status", "inactive"))]
+		vec![Value::Enum(EnumVariant::new(Interned::of("s::status".to_string()), "inactive"))]
 	);
 }
 

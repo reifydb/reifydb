@@ -133,7 +133,7 @@ pub enum Value {
 
 	Digest(Box<Digest>),
 
-	Enum(EnumVariant, Interned<String>),
+	Enum(EnumVariant),
 }
 
 impl Value {
@@ -303,11 +303,6 @@ impl Value {
 		Value::Tuple(items, Interned::of(types))
 	}
 
-	pub fn enum_variant(variant: EnumVariant) -> Self {
-		let r#enum = Interned::of(variant.r#enum.clone());
-		Value::Enum(variant, r#enum)
-	}
-
 	pub fn dictionary_id(entry: impl Into<DictionaryEntryId>, decoded: ScalarType) -> Self {
 		Value::DictionaryId(entry.into(), decoded)
 	}
@@ -396,7 +391,7 @@ impl Value {
 			Value::Record(_, fields) => ValueType::Record(fields.clone()),
 			Value::Tuple(_, elements) => ValueType::Tuple(elements.clone()),
 			Value::Digest(digest) => digest.value_type(),
-			Value::Enum(_, r#enum) => ValueType::Enum(r#enum.clone()),
+			Value::Enum(variant) => ValueType::Enum(variant.r#enum.clone()),
 		}
 	}
 

@@ -36,7 +36,9 @@ use reifydb_value::{
 		enum_variant::EnumVariant,
 		ordered_f64::OrderedF64,
 		system_columns::SystemColumn,
-		value_type::{ValueType, field::FieldType, scalar::ScalarType, type_spec::TypeSpec},
+		value_type::{
+			ValueType, field::FieldType, interned::Interned, scalar::ScalarType, type_spec::TypeSpec,
+		},
 	},
 };
 
@@ -280,7 +282,7 @@ fn decimal_arithmetic_takes_scale_and_precision_from_its_node() {
 fn enums_dictionaries_and_negative_zero_compare_by_their_bound_target() {
 	// Each compare must use the target bound for its types, otherwise equal rows read as different.
 	let env = Env::new();
-	let active = Value::enum_variant(EnumVariant::new("status", "Active"));
+	let active = Value::Enum(EnumVariant::new(Interned::of("status".to_string()), "Active"));
 	let status = col("status", active.get_type(), vec![active; 2]);
 	let enums = batch(vec![status]);
 	let same = batch(vec![dictionary_column("l", 7, vec![1, 2]), dictionary_column("r", 7, vec![1, 3])]);

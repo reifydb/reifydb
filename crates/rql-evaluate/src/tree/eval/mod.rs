@@ -75,7 +75,7 @@ pub(crate) fn assert_declared_type(
 
 pub(crate) fn enum_text(value: &Value) -> Option<String> {
 	match value {
-		Value::Enum(value, _) => Some(value.variant.to_lowercase()),
+		Value::Enum(value) => Some(value.variant.to_lowercase()),
 		Value::Utf8(value) => Some(value.to_lowercase()),
 		_ => None,
 	}

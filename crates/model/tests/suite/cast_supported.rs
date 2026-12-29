@@ -18,7 +18,7 @@ use reifydb_value::{
 		identity::IdentityId,
 		time::Time,
 		uuid::{Uuid4, Uuid7},
-		value_type::{ValueType, type_spec::TypeSpec},
+		value_type::{ValueType, interned::Interned, type_spec::TypeSpec},
 	},
 };
 use uuid::Uuid;
@@ -48,7 +48,7 @@ fn samples() -> Vec<Value> {
 		Value::Uuid4(Uuid4(Uuid::from_u128(4))),
 		Value::Uuid7(Uuid7(Uuid::from_u128(7))),
 		Value::IdentityId(IdentityId(Uuid7(Uuid::from_u128(7)))),
-		Value::enum_variant(EnumVariant::new("color", "red")),
+		Value::Enum(EnumVariant::new(Interned::of("color".to_string()), "red")),
 		Value::list_literal(vec![Value::int32(1i32)]),
 		Value::record_literal(vec![("a".to_string(), Value::int32(1i32))]),
 		Value::tuple_literal(vec![Value::int32(1i32)]),

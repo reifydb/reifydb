@@ -46,7 +46,7 @@ impl PartialEq for Value {
 			(Value::Record(l, _), Value::Record(r, _)) => l == r,
 			(Value::Tuple(l, _), Value::Tuple(r, _)) => l == r,
 			(Value::Digest(l), Value::Digest(r)) => l == r,
-			(Value::Enum(l, _), Value::Enum(r, _)) => l == r,
+			(Value::Enum(l), Value::Enum(r)) => l == r,
 			_ => false,
 		}
 	}
@@ -96,7 +96,7 @@ impl hash::Hash for Value {
 			}
 			Value::Tuple(v, _) => v.hash(state),
 			Value::Digest(v) => v.hash(state),
-			Value::Enum(v, _) => v.hash(state),
+			Value::Enum(v) => v.hash(state),
 		}
 	}
 }
@@ -162,7 +162,7 @@ impl Ord for Value {
 			(Value::Tuple(_, _), Value::Tuple(_, _)) => unreachable!("Tuple values are not orderable"),
 			(Value::Any(_), Value::Any(_)) => unreachable!("Any values are not orderable"),
 			(Value::Digest(l), Value::Digest(r)) => l.encode().cmp(&r.encode()),
-			(Value::Enum(l, _), Value::Enum(r, _)) => l.cmp(r),
+			(Value::Enum(l), Value::Enum(r)) => l.cmp(r),
 			_ => unimplemented!(),
 		}
 	}

@@ -236,7 +236,7 @@ impl ColumnWriter {
 						Value::None {
 							..
 						} => None,
-						Value::Enum(variant, _) => Some(variant.variant.into_bytes()),
+						Value::Enum(variant) => Some(variant.variant.into_bytes()),
 						Value::Utf8(text) => Some(text.into_bytes()),
 						value => return Err(mismatch(&value, &self.declared)),
 					},

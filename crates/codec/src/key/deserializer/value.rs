@@ -143,9 +143,7 @@ impl KeyDeserializer<'_> {
 							"enum variant {variant} found nested inside a container key"
 						)));
 					}
-					ValueType::Enum(name) => {
-						Value::Enum(EnumVariant::new(name.as_str(), variant), name.clone())
-					}
+					ValueType::Enum(name) => Value::Enum(EnumVariant::new(name.clone(), variant)),
 					other => {
 						return Err(key_error(format!(
 							"enum variant {variant} found in a key of type {other}"

@@ -169,7 +169,7 @@ fn parse_base(base: &ValueType, text: &str) -> Option<Value> {
 		ValueType::Int64 => text.parse().ok().map(Value::Int64),
 		ValueType::Int128 => text.parse().ok().map(Value::Int128),
 		ValueType::Utf8 => Some(Value::Utf8(text.to_string())),
-		ValueType::Enum(name) => Some(Value::Enum(EnumVariant::new(name.as_str(), text), name.clone())),
+		ValueType::Enum(name) => Some(Value::Enum(EnumVariant::new(name.clone(), text))),
 		ValueType::Uint8 => text.parse().ok().map(Value::Uint8),
 		ValueType::Uint16 => text.parse().ok().map(Value::Uint16),
 		ValueType::Uint32 => text.parse().ok().map(Value::Uint32),

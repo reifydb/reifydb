@@ -364,7 +364,7 @@ pub fn value_heap_size(value: &Value) -> usize {
 	match value {
 		Value::Utf8(text) => text.len(),
 		Value::Blob(blob) => blob.len(),
-		Value::Enum(variant, _) => variant.r#enum.len() + variant.variant.len(),
+		Value::Enum(variant) => variant.r#enum.len() + variant.variant.len(),
 		Value::Any(inner) => size_of::<Value>() + value_heap_size(inner),
 		Value::Digest(_) => size_of::<Digest>(),
 		Value::List(items, _) | Value::Tuple(items, _) => {

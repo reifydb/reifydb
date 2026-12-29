@@ -2,13 +2,17 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::key::{serializer::KeySerializer, sort::SortOrder, value::extend_value_with_direction};
-use reifydb_value::value::{Value, enum_variant::EnumVariant, value_type::ValueType};
+use reifydb_value::value::{
+	Value,
+	enum_variant::EnumVariant,
+	value_type::{ValueType, interned::Interned},
+};
 
 fn enum_key(name: &str, direction: SortOrder) -> Vec<u8> {
 	let mut row = KeySerializer::new();
 	extend_value_with_direction(
 		&mut row,
-		&Value::enum_variant(EnumVariant::new("color", name)),
+		&Value::Enum(EnumVariant::new(Interned::of("color".to_string()), name)),
 		&ValueType::enum_named("color"),
 		direction,
 	)

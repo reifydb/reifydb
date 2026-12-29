@@ -135,7 +135,7 @@ impl<'a> ViewCell<'a> for &'a str {
 			RowCell::None => Ok(None),
 			RowCell::Text(text) => Ok(Some(text)),
 			RowCell::Value(Cow::Borrowed(Value::Utf8(text))) => Ok(Some(text.as_str())),
-			RowCell::Value(Cow::Borrowed(Value::Enum(variant, _))) => Ok(Some(variant.variant.as_str())),
+			RowCell::Value(Cow::Borrowed(Value::Enum(variant))) => Ok(Some(variant.variant.as_str())),
 			cell => match cell.value()? {
 				None => Ok(None),
 				Some(_) => Err(ColumnReadReason::WrongType),

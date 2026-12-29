@@ -6,7 +6,7 @@ use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,
-	value::{Value, enum_variant::EnumVariant},
+	value::{Value, enum_variant::EnumVariant, value_type::interned::Interned},
 };
 
 fn engine() -> TestEngine {
@@ -128,7 +128,8 @@ fn an_optional_enum_field_stores_a_value_and_a_none() {
 
 	let frames = t.query("FROM test::t SORT { id: ASC }");
 
-	let names = ["a", "a", "b"].map(|name| Value::enum_variant(EnumVariant::new("test::e", name)));
+	let names =
+		["a", "a", "b"].map(|name| Value::Enum(EnumVariant::new(Interned::of("test::e".to_string()), name)));
 	assert_eq!(column_values(&frames, "v"), names.to_vec());
 	let x = column_values(&frames, "v_a_x");
 	assert_eq!(x[0], Value::Int32(5), "the stored field value must read back: {x:?}");

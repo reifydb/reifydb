@@ -149,6 +149,10 @@ where
 
 	pub fn clear(&self) {
 		self.cache.invalidate_all();
+		self.cache.run_pending_tasks();
+		while self.cache.entry_count() > 0 {
+			self.cache.run_pending_tasks();
+		}
 	}
 
 	pub fn len(&self) -> usize {

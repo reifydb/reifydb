@@ -72,7 +72,7 @@ impl Display for Value {
 				..
 			} => f.write_str("none"),
 			Value::Digest(digest) => write!(f, "digest(n: {})", digest.count()),
-			Value::Enum(value, _) => Display::fmt(value, f),
+			Value::Enum(value) => Display::fmt(value, f),
 		}
 	}
 }

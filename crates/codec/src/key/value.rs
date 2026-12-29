@@ -33,7 +33,7 @@ pub fn extend_value_with_direction(
 			})?;
 			keycode_type_descending(key_type)
 		}
-		Value::Enum(variant, _) => {
+		Value::Enum(variant) => {
 			row.extend_kind(ValueKind::Enum).extend_str(&variant.variant);
 			keycode_type_descending(&value.get_type())
 		}

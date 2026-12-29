@@ -22,7 +22,7 @@ impl AsString for Value {
 			Value::Int64(i) => i.to_string(),
 			Value::Int128(i) => i.to_string(),
 			Value::Utf8(s) => s.clone(),
-			Value::Enum(value, _) => value.variant.clone(),
+			Value::Enum(value) => value.variant.clone(),
 			Value::Uint8(u) => u.to_string(),
 			Value::Uint16(u) => u.to_string(),
 			Value::Uint32(u) => u.to_string(),
