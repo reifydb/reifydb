@@ -6,9 +6,6 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
-#[cfg(reifydb_shared_deps)]
-extern crate reifydb_deps;
-
 pub mod actors;
 pub mod commit;
 pub mod common;

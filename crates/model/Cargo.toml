@@ -33,12 +33,6 @@ smallvec = { workspace = true }
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }
 
-[target.'cfg(reifydb_shared_deps)'.dependencies]
-reifydb-deps = { workspace = true }
-
-[lints.rust]
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(reifydb_shared_deps)'] }
-
 [dev-dependencies]
 reifydb-runtime = { workspace = true }
 reifydb-testing-core = { workspace = true }

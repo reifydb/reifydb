@@ -11,8 +11,6 @@ REPEAT ?= 1
 
 WORKSPACE_TEST_SET = --workspace --features "reifydb-testing/column"
 
-SHARED_DEPS = --target x86_64-unknown-linux-gnu --config $(CURDIR)/.cargo/shared-deps.toml
-
 .PHONY: test-workspace
 test-workspace:
 	@total_start=$$(date +%s); \
@@ -23,7 +21,7 @@ test-workspace:
 			echo "==> [iter $$i/$(REPEAT)] starting at $$(date -Iseconds)"; \
 		fi; \
 		echo "🔨 Building examples..."; \
-		MAKEFLAGS= cargo build --profile $(PROFILE) $(SHARED_DEPS) $(WORKSPACE_TEST_SET) --examples $(CARGO_OFFLINE) || { \
+		MAKEFLAGS= cargo build --profile $(PROFILE) $(WORKSPACE_TEST_SET) --examples $(CARGO_OFFLINE) || { \
 			rc=$$?; \
 			iter_end=$$(date +%s); \
 			total_end=$$(date +%s); \
@@ -32,7 +30,7 @@ test-workspace:
 			exit $$rc; \
 		}; \
 		echo "🧪 Running workspace tests..."; \
-		MAKEFLAGS= cargo nextest run --cargo-profile $(PROFILE) $(SHARED_DEPS) $(if $(SUITE),-p reifydb-$(SUITE),$(WORKSPACE_TEST_SET)) --no-fail-fast --status-level fail --final-status-level fail $(CARGO_OFFLINE) || { \
+		MAKEFLAGS= cargo nextest run --cargo-profile $(PROFILE) $(if $(SUITE),-p reifydb-$(SUITE),$(WORKSPACE_TEST_SET)) --no-fail-fast --status-level fail --final-status-level fail $(CARGO_OFFLINE) || { \
 			rc=$$?; \
 			iter_end=$$(date +%s); \
 			total_end=$$(date +%s); \

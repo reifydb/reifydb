@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-exclude = ["scripts/proto-gen", "patch/loom", "pkg/rust/reifydb-deps"]
+exclude = ["scripts/proto-gen", "patch/loom"]
 
 members = [
     # Core crates
@@ -325,7 +325,6 @@ reifydb-sub-subscription-ephemeral = { version = "0.10.6", path = "crates/sub-su
 reifydb-remote-proxy = { version = "0.10.6", path = "crates/remote-proxy" }
 reifydb-subscription = { version = "0.10.6", path = "crates/subscription" }
 reifydb-workspace-hack = { version = "0.10.6", path = "crates/workspace-hack" }
-reifydb-deps = { version = "0.10.6", path = "pkg/rust/reifydb-deps" }
 
 # External dependencies
 

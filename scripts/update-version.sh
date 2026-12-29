@@ -62,9 +62,6 @@ if grep -q '^\[workspace\.dependencies\]' Cargo.toml; then
 else
     echo -e "${RED}Warning: [workspace.dependencies] section not found in Cargo.toml${NC}"
 fi
-
-update_file pkg/rust/reifydb-deps/Cargo.toml "/^\[package\]/,/^\[/ s/^version = \".*\"/version = \"$NEW_VERSION\"/"
-echo -e "${GREEN}✓ Updated reifydb-deps version${NC}"
 echo ""
 
 # Step 2: Update Cargo.lock to reflect new version

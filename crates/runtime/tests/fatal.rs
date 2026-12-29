@@ -60,6 +60,30 @@ fn an_armed_panic_aborts_the_process_and_prints_a_ticket_grade_report() {
 }
 
 #[test]
+fn the_report_carries_the_stack_from_the_panic_site_not_the_handler() {
+	// Capturing in a catch_unwind arm yields the landing pad instead, which is exactly the misleading backtrace the
+	// hook exists to replace.
+	if triggered().as_deref() == Some("panic") {
+		install(FatalConfig::armed(true));
+		fn the_frame_that_must_appear() -> ! {
+			panic!("deliberate fatal from a named frame");
+		}
+		the_frame_that_must_appear();
+	}
+
+	let output = run_child("the_report_carries_the_stack_from_the_panic_site_not_the_handler", "panic");
+	let stderr = stderr_of(&output);
+
+	assert_eq!(output.status.signal(), Some(SIGABRT), "stderr was:\n{}", stderr);
+	assert!(stderr.contains("backtrace:"), "stderr was:\n{}", stderr);
+	assert!(
+		stderr.contains("the_frame_that_must_appear"),
+		"the panicking frame must be in the stack, otherwise the backtrace is the handler's and useless; stderr was:\n{}",
+		stderr
+	);
+}
+
+#[test]
 fn a_panic_on_a_background_thread_takes_the_whole_process_down() {
 	// This is the swallow the runtime pools perform today: the actor dies, the process lives, and the database
 	// keeps serving from a wedged store.

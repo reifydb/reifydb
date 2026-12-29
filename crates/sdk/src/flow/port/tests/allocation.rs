@@ -43,3 +43,10 @@ pub(crate) fn peak_bytes<T>(run: impl FnOnce() -> T) -> (T, usize) {
 	let result = run();
 	(result, PEAK.get())
 }
+
+#[test]
+fn the_counter_sees_a_reservation_that_is_never_written() {
+	// a lazy page is invisible to the system, so only the request size shows a forged count
+	let (_, peak) = peak_bytes(|| Vec::<u8>::with_capacity(1 << 30));
+	assert!(peak >= 1 << 30, "{peak}");
+}

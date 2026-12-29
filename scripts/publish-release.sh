@@ -134,50 +134,41 @@ if [ $SKIP_CRATES -eq 0 ]; then
         echo -e "${GREEN}  ✓ Cargo config disabled${NC}"
     fi
 
-    publish_stub() {
-        local name=$1
-        local description=$2
-        local stub_dir
-        stub_dir="$(mktemp -d)"
-        mkdir -p "$stub_dir/src"
-        : > "$stub_dir/src/lib.rs"
-        cat > "$stub_dir/Cargo.toml" <<EOF
+    HACK_STUB_DIR="$(mktemp -d)"
+    mkdir -p "$HACK_STUB_DIR/src"
+    : > "$HACK_STUB_DIR/src/lib.rs"
+    cat > "$HACK_STUB_DIR/Cargo.toml" <<EOF
 [package]
-name = "$name"
+name = "reifydb-workspace-hack"
 version = "$VERSION"
 edition = "2024"
 license = "Apache-2.0"
 repository = "https://github.com/reifydb/reifydb"
-description = "$description"
+description = "workspace-hack package, managed by hakari"
 
 [workspace]
 EOF
-        local stub_args="publish --manifest-path $stub_dir/Cargo.toml --no-verify"
-        if [ $DRY_RUN -eq 1 ]; then
-            stub_args="$stub_args --dry-run"
+    HACK_STUB_ARGS="publish --manifest-path $HACK_STUB_DIR/Cargo.toml --no-verify"
+    if [ $DRY_RUN -eq 1 ]; then
+        HACK_STUB_ARGS="$HACK_STUB_ARGS --dry-run"
+    fi
+    if [ -n "${CRATES_TOKEN:-}" ]; then
+        HACK_STUB_ARGS="$HACK_STUB_ARGS --token ${CRATES_TOKEN}"
+    elif [ -n "${CARGO_REGISTRY_TOKEN:-}" ]; then
+        HACK_STUB_ARGS="$HACK_STUB_ARGS --token ${CARGO_REGISTRY_TOKEN}"
+    fi
+    echo -e "${BLUE}  Publishing reifydb-workspace-hack stub ${VERSION}...${NC}"
+    if ! HACK_STUB_OUT="$(cargo $HACK_STUB_ARGS 2>&1)"; then
+        if echo "$HACK_STUB_OUT" | grep -q "already exists"; then
+            echo -e "${YELLOW}  reifydb-workspace-hack ${VERSION} already published${NC}"
+        else
+            echo "$HACK_STUB_OUT"
+            log_publish "crates:reifydb-workspace-hack" "FAILED"
+            exit 1
         fi
-        if [ -n "${CRATES_TOKEN:-}" ]; then
-            stub_args="$stub_args --token ${CRATES_TOKEN}"
-        elif [ -n "${CARGO_REGISTRY_TOKEN:-}" ]; then
-            stub_args="$stub_args --token ${CARGO_REGISTRY_TOKEN}"
-        fi
-        echo -e "${BLUE}  Publishing $name stub ${VERSION}...${NC}"
-        local stub_out
-        if ! stub_out="$(cargo $stub_args 2>&1)"; then
-            if echo "$stub_out" | grep -q "already exists"; then
-                echo -e "${YELLOW}  $name ${VERSION} already published${NC}"
-            else
-                echo "$stub_out"
-                log_publish "crates:$name" "FAILED"
-                exit 1
-            fi
-        fi
-        log_publish "crates:$name" "SUCCESS"
-        rm -rf "$stub_dir"
-    }
-
-    publish_stub "reifydb-workspace-hack" "workspace-hack package, managed by hakari"
-    publish_stub "reifydb-deps" "Third-party dependencies of ReifyDB as one shared library for fast test rebuilds"
+    fi
+    log_publish "crates:reifydb-workspace-hack" "SUCCESS"
+    rm -rf "$HACK_STUB_DIR"
 
     # Show publishing order
     echo -e "${BLUE}  Publishing order (automatically calculated):${NC}"
