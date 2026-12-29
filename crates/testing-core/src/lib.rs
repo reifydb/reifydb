@@ -11,6 +11,7 @@ extern crate self as reifydb_testing;
 pub mod assert;
 pub mod chaos;
 pub mod crash;
+pub mod each_path;
 pub mod frame;
 pub mod goldenfile;
 pub mod keyspace;
