@@ -250,7 +250,7 @@ impl TestDbBuilder {
 		self.build(Sqlite::new(config), Some(guard)).unwrap()
 	}
 
-	fn runtime_config(&self) -> TestRuntimeConfig {
+	pub fn runtime_config(&self) -> TestRuntimeConfig {
 		let config = TestRuntimeConfig::default().fatal(match self.fatal_armed {
 			true => FatalConfig::armed(true),
 			false => FatalConfig::disarmed(),
