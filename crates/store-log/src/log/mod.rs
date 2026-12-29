@@ -253,7 +253,7 @@ where
 	}
 
 	pub fn segment_bytes(&self, partition: u32) -> Result<ByteSize, StoreLogError> {
-		Ok(self.writer(partition)?.read(|partition| partition.segment().capacity()))
+		Ok(self.writer(partition)?.read(|partition| partition.config().segment_bytes))
 	}
 
 	pub fn bytes(&self, partition: u32) -> Result<ByteSize, StoreLogError> {

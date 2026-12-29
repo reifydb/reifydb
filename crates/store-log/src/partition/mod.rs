@@ -346,6 +346,10 @@ impl<F: Filesystem + Create + Mkdir + Open + OpenMut + ReadDir + Rename + SyncDi
 		&self.bases
 	}
 
+	pub fn config(&self) -> Config {
+		self.config
+	}
+
 	pub fn segment(&self) -> &Segment<F> {
 		&self.segment
 	}
