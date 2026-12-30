@@ -51,11 +51,6 @@ impl<T: Debug + Clone + Send + Sync + 'static> MultiVersionContainer<T> {
 		inner.versions.back().and_then(|entry| entry.value().clone())
 	}
 
-	pub fn versions(&self) -> Vec<CommitVersion> {
-		let inner = self.inner.read();
-		inner.versions.iter().map(|entry| *entry.key()).collect()
-	}
-
 	pub fn remove(&self, version: impl Into<CommitVersion>) -> Option<Option<T>> {
 		let version = version.into();
 		let inner = self.inner.write();
@@ -86,19 +81,9 @@ impl<T: Debug + Clone + Send + Sync + 'static> MultiVersionContainer<T> {
 		unneeded.len()
 	}
 
-	pub fn len(&self) -> usize {
-		let inner = self.inner.read();
-		inner.versions.len()
-	}
-
 	pub fn is_empty(&self) -> bool {
 		let inner = self.inner.read();
 		inner.versions.is_empty()
-	}
-
-	pub fn clear(&self) {
-		let inner = self.inner.write();
-		inner.versions.clear();
 	}
 }
 

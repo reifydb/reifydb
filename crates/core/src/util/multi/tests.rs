@@ -13,7 +13,6 @@ fn test_basic_operations() {
 	let multi = MultiVersionContainer::<Test>::new();
 
 	assert!(multi.is_empty());
-	assert_eq!(multi.len(), 0);
 	assert!(multi.get_latest().is_none());
 
 	let def1 = Test {
@@ -21,7 +20,6 @@ fn test_basic_operations() {
 	};
 	multi.insert(1, def1.clone());
 	assert!(!multi.is_empty());
-	assert_eq!(multi.len(), 1);
 
 	assert_eq!(multi.get(1), Some(def1.clone()));
 	assert_eq!(multi.get(2), Some(def1.clone()));
@@ -31,7 +29,6 @@ fn test_basic_operations() {
 		name: "v2".to_string(),
 	};
 	multi.insert(5, def2.clone());
-	assert_eq!(multi.len(), 2);
 	assert_eq!(multi.get(1), Some(def1.clone()));
 	assert_eq!(multi.get(3), Some(def1.clone()));
 	assert_eq!(multi.get(5), Some(def2.clone()));
