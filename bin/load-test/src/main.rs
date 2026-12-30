@@ -4,6 +4,9 @@
 #![cfg_attr(debug_assertions, warn(clippy::disallowed_methods))]
 #![allow(clippy::disallowed_methods)]
 
+#[cfg(reifydb_test_dylib)]
+extern crate reifydb_test_dylib;
+
 mod client;
 mod config;
 mod metrics;

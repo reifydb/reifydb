@@ -5,6 +5,9 @@
 // row is diff-friendly, a large size imports faster. `if_not_exists(true)` makes the DDL
 // re-appliable, and only namespace / table / dictionary / enum support it, hence the `shop` scope.
 
+#[cfg(reifydb_test_dylib)]
+extern crate reifydb_test_dylib;
+
 use reifydb::{ExportOptions, embedded};
 use reifydb_examples::seed_demo;
 

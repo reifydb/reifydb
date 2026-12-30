@@ -55,3 +55,9 @@ loom = { workspace = true }
 js-sys = { workspace = true }
 wasm-bindgen = { workspace = true }
 web-sys = { workspace = true, features = ["Window", "Performance"] }
+
+[target.'cfg(reifydb_test_dylib)'.dev-dependencies]
+reifydb-test-dylib = { path = "../../pkg/rust/reifydb-test-dylib" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(reifydb_test_dylib)'] }

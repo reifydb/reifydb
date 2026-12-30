@@ -1,0 +1,78 @@
+[package]
+name = "reifydb-test-dylib"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "ReifyDB crates and their dependencies as one shared library for fast test rebuilds"
+publish = false
+
+[lib]
+crate-type = ["dylib"]
+doctest = false
+test = false
+
+[target.'cfg(reifydb_test_dylib)'.dependencies]
+reifydb = { path = "../reifydb" }
+reifydb-auth = { path = "../../../crates/auth" }
+reifydb-catalog = { path = "../../../crates/catalog" }
+reifydb-client = { path = "../reifydb-client" }
+reifydb-codec = { path = "../../../crates/codec" }
+reifydb-console-protocol = { path = "../../../crates/console-protocol" }
+reifydb-core = { path = "../../../crates/core" }
+reifydb-engine = { path = "../../../crates/engine" }
+reifydb-export = { path = "../../../crates/export" }
+reifydb-extension = { path = "../../../crates/extension" }
+reifydb-filter = { path = "../../../crates/filter" }
+reifydb-flow = { path = "../../../crates/flow" }
+reifydb-flow-async = { path = "../../../crates/flow-async" }
+reifydb-flow-host = { path = "../../../crates/flow-host" }
+reifydb-flow-sync = { path = "../../../crates/flow-sync" }
+reifydb-flow-window = { path = "../../../crates/flow-window" }
+reifydb-model = { path = "../../../crates/model" }
+reifydb-policy = { path = "../../../crates/policy" }
+reifydb-profiler = { path = "../../../crates/profiler" }
+reifydb-remote-proxy = { path = "../../../crates/remote-proxy" }
+reifydb-routine = { path = "../../../crates/routine" }
+reifydb-routine-abi = { path = "../../../crates/routine-abi" }
+reifydb-rql-compiler = { path = "../../../crates/rql-compiler" }
+reifydb-rql-evaluate = { path = "../../../crates/rql-evaluate" }
+reifydb-rql-expression = { path = "../../../crates/rql-expression" }
+reifydb-rql-graphql = { path = "../../../crates/rql-graphql" }
+reifydb-rql-plan = { path = "../../../crates/rql-plan" }
+reifydb-rql-syntax = { path = "../../../crates/rql-syntax" }
+reifydb-runtime = { path = "../../../crates/runtime" }
+reifydb-sdk = { path = "../../../crates/sdk" }
+reifydb-sqlite = { path = "../../../crates/sqlite" }
+reifydb-store-column = { path = "../../../crates/store-column" }
+reifydb-store-commit = { path = "../../../crates/store-commit" }
+reifydb-store-log = { path = "../../../crates/store-log" }
+reifydb-store-multi = { path = "../../../crates/store-multi" }
+reifydb-store-operator = { path = "../../../crates/store-operator" }
+reifydb-store-single = { path = "../../../crates/store-single" }
+reifydb-sub-api = { path = "../../../crates/sub-api" }
+reifydb-sub-console = { path = "../../../crates/sub-console" }
+reifydb-sub-core = { path = "../../../crates/sub-core" }
+reifydb-sub-flow = { path = "../../../crates/sub-flow" }
+reifydb-sub-lifecycle = { path = "../../../crates/sub-lifecycle" }
+reifydb-sub-metrics = { path = "../../../crates/sub-metrics" }
+reifydb-sub-server = { path = "../../../crates/sub-server" }
+reifydb-sub-server-graphql = { path = "../../../crates/sub-server-graphql" }
+reifydb-sub-server-grpc = { path = "../../../crates/sub-server-grpc" }
+reifydb-sub-server-http = { path = "../../../crates/sub-server-http" }
+reifydb-sub-server-otel = { path = "../../../crates/sub-server-otel" }
+reifydb-sub-server-ws = { path = "../../../crates/sub-server-ws" }
+reifydb-sub-store = { path = "../../../crates/sub-store", default-features = false }
+reifydb-sub-subscription-durable = { path = "../../../crates/sub-subscription-durable" }
+reifydb-sub-subscription-ephemeral = { path = "../../../crates/sub-subscription-ephemeral" }
+reifydb-sub-task = { path = "../../../crates/sub-task" }
+reifydb-sub-tracing = { path = "../../../crates/sub-tracing" }
+reifydb-subscription = { path = "../../../crates/subscription" }
+reifydb-testing = { path = "../../../crates/testing" }
+reifydb-testing-core = { path = "../../../crates/testing-core" }
+reifydb-transaction = { path = "../../../crates/transaction" }
+reifydb-value = { path = "../../../crates/value" }
+reifydb-wal = { path = "../../../crates/wal" }
+reifydb-wasm = { path = "../../../crates/wasm" }
+reifydb-workspace-hack = { path = "../../../crates/workspace-hack" }

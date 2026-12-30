@@ -6,6 +6,9 @@
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 #![allow(clippy::tabs_in_doc_comments)]
 
+#[cfg(all(test, reifydb_test_dylib))]
+extern crate reifydb_test_dylib;
+
 pub mod call_depth;
 pub mod config;
 #[cfg(all(feature = "runtime", not(target_arch = "wasm32")))]

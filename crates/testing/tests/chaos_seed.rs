@@ -5,6 +5,9 @@
 //! resolves through the real external crate path; an in-crate unit test would resolve it via
 //! `extern crate self` and could not catch a wrong path in the generated code.
 
+#[cfg(reifydb_test_dylib)]
+extern crate reifydb_test_dylib;
+
 use reifydb_testing::{
 	chaos::{
 		corpus::{Corpus, mix},

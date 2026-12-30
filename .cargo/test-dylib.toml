@@ -1,0 +1,2 @@
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "prefer-dynamic", "-C", "rpath", "--cfg", "reifydb_test_dylib", "--check-cfg", "cfg(reifydb_test_dylib)"]

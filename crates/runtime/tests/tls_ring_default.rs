@@ -3,6 +3,9 @@
 
 #![cfg(not(target_arch = "wasm32"))]
 
+#[cfg(reifydb_test_dylib)]
+extern crate reifydb_test_dylib;
+
 use reifydb_runtime::tls::{TlsConfig, install};
 use rustls::crypto::CryptoProvider;
 

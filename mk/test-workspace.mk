@@ -9,7 +9,7 @@
 # stopping at the first failure and reporting the iteration number.
 REPEAT ?= 1
 
-WORKSPACE_TEST_SET = --workspace --features "reifydb-testing/column"
+WORKSPACE_TEST_SET = --workspace --features "reifydb-testing/column" $(TEST_DYLIB_FLAGS)
 
 .PHONY: test-workspace
 test-workspace:

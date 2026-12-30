@@ -5,6 +5,9 @@
 #![cfg_attr(debug_assertions, warn(clippy::disallowed_methods))]
 #![cfg_attr(not(debug_assertions), deny(warnings))]
 
+#[cfg(all(test, reifydb_test_dylib))]
+extern crate reifydb_test_dylib;
+
 use std::fmt;
 
 use reifydb_client::{

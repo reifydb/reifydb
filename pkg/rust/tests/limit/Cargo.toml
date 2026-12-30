@@ -22,3 +22,9 @@ reifydb-workspace-hack = { workspace = true }
 name = "embedded"
 path = "tests/embedded.rs"
 harness = false
+
+[target.'cfg(reifydb_test_dylib)'.dependencies]
+reifydb-test-dylib = { path = "../../reifydb-test-dylib" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(reifydb_test_dylib)'] }

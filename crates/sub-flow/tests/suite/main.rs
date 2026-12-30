@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+#[cfg(reifydb_test_dylib)]
+extern crate reifydb_test_dylib;
+
 mod aggregate_event_time;
 mod aggregate_expression_input;
 mod apply_row_numbers;

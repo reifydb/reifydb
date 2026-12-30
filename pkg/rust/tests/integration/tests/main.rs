@@ -4,6 +4,9 @@
 #![cfg_attr(debug_assertions, warn(clippy::disallowed_methods))]
 #![allow(clippy::tabs_in_doc_comments)]
 
+#[cfg(reifydb_test_dylib)]
+extern crate reifydb_test_dylib;
+
 mod auth;
 mod authz_soundness;
 mod catalog;

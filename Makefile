@@ -39,6 +39,9 @@ endif
 export CARGO_TARGET_DIR := $(CURDIR)/target
 
 PROFILE := gate
+ifdef REIFYDB_TEST_DYLIB
+TEST_DYLIB_FLAGS := --target x86_64-unknown-linux-gnu --target-dir $(CURDIR)/target/test-dylib --config $(CURDIR)/.cargo/test-dylib.toml
+endif
 
 # Build scripts gate reifydb_assertions on this via rerun-if-env-changed, so an unset value recompiles the whole workspace.
 export REIFYDB_ASSERTIONS := 1
@@ -255,7 +258,8 @@ check-code-quality:
 		./scripts/check-em-dashes.sh \
 		./scripts/check-result-aliases.sh \
 		./scripts/check-plan-refs.sh \
-		./scripts/check-bin-test-false.sh
+		./scripts/check-bin-test-false.sh \
+		"./scripts/generate-test-dylib.py --check"
 	@cargo run -q --release -p tidy | tail -n 1
 	@cargo run -q --release -p tidy -- finished
 	@cargo hakari generate --diff

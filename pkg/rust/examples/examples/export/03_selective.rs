@@ -5,6 +5,9 @@
 // they do NOT combine: a second axis REPLACES the first, so `.namespace(..).kind(..)` is just
 // `.kind(..)`. Shown with `.schema_only()` so the output names exactly what is included.
 
+#[cfg(reifydb_test_dylib)]
+extern crate reifydb_test_dylib;
+
 use reifydb::{ExportOptions, ObjectKind, embedded};
 use reifydb_examples::seed_demo;
 

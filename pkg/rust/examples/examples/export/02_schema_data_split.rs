@@ -5,6 +5,9 @@
 // INSERTs (assuming the schema already exists in the target). Splitting the two lets you stand up
 // and tweak the structure before loading any rows.
 
+#[cfg(reifydb_test_dylib)]
+extern crate reifydb_test_dylib;
+
 use reifydb::{ExportOptions, Params, embedded};
 use reifydb_examples::seed_demo;
 use tracing::info;

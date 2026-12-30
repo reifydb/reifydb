@@ -37,3 +37,9 @@ reifydb-workspace-hack = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-testing-core = { workspace = true }
 postcard = { workspace = true }
+
+[target.'cfg(reifydb_test_dylib)'.dev-dependencies]
+reifydb-test-dylib = { path = "../../pkg/rust/reifydb-test-dylib" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(reifydb_test_dylib)'] }

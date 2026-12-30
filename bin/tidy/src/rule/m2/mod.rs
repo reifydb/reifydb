@@ -2,13 +2,15 @@
 // Copyright (c) 2026 ReifyDB
 
 use syn::{
-	Attribute, Expr, Field, FieldValue, File, ImplItemFn, Item, ItemFn, ItemImpl, ItemMod, ItemUse, Meta, Stmt,
-	Token, TraitItemFn,
+	Attribute, Expr, Field, FieldValue, File, ImplItemFn, Item, ItemExternCrate, ItemFn, ItemImpl, ItemMod,
+	ItemUse, Meta, Stmt, Token, TraitItemFn,
 	punctuated::Punctuated,
 	visit::{self, Visit},
 };
 
 use crate::rule::{SourceFile, position::Line, syntax::Named};
+
+const TEST_DYLIB: &str = "reifydb_test_dylib";
 
 struct Finder {
 	lines: Vec<Line>,
@@ -119,6 +121,42 @@ impl TestCondition for Meta {
 	}
 }
 
+trait TestDylibLine {
+	fn is_test_dylib_line(&self) -> bool;
+}
+
+impl TestDylibLine for ItemExternCrate {
+	fn is_test_dylib_line(&self) -> bool {
+		let [gate] = self.attrs.as_slice() else {
+			return false;
+		};
+		self.ident == TEST_DYLIB && self.rename.is_none() && gate.is_test_dylib_gate()
+	}
+}
+
+trait TestDylibGate {
+	fn is_test_dylib_gate(&self) -> bool;
+}
+
+impl TestDylibGate for Attribute {
+	fn is_test_dylib_gate(&self) -> bool {
+		if !self.path().is_ident("cfg") {
+			return false;
+		}
+		let Ok(Meta::List(list)) = self.parse_args::<Meta>() else {
+			return false;
+		};
+		let Ok(items) = list.parse_args_with(Punctuated::<Meta, Token![,]>::parse_terminated) else {
+			return false;
+		};
+		let names: Vec<&Meta> = items.iter().collect();
+		let [Meta::Path(first), Meta::Path(second)] = names.as_slice() else {
+			return false;
+		};
+		list.path.is_ident("all") && first.is_ident("test") && second.is_ident(TEST_DYLIB)
+	}
+}
+
 impl<T> TestGate for &T
 where
 	T: TestGate,
@@ -152,6 +190,13 @@ impl<'ast> Visit<'ast> for Finder {
 	}
 
 	fn visit_item_use(&mut self, _: &'ast ItemUse) {}
+
+	fn visit_item_extern_crate(&mut self, item: &'ast ItemExternCrate) {
+		if item.is_test_dylib_line() {
+			return;
+		}
+		visit::visit_item_extern_crate(self, item);
+	}
 
 	fn visit_item_fn(&mut self, item: &'ast ItemFn) {
 		if let Some(line) = item.attrs.find_marker_line() {

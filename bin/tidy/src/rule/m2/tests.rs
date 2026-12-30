@@ -104,3 +104,16 @@ fn a_test_file_may_hold_test_code() {
 	assert!(check(Path::new("crates/store/src/scan/tests.rs"), text).unwrap().is_empty());
 	assert!(check(Path::new("crates/store/tests/scan.rs"), text).unwrap().is_empty());
 }
+
+#[test]
+fn the_test_dylib_line_passes_m2_and_nothing_near_it_does() {
+	// Without this line a crate's unit tests link statically, and any wider exception would let test code into
+	// source.
+	let line = "#[cfg(all(test, reifydb_test_dylib))]\nextern crate reifydb_test_dylib;\nfn scan() {}";
+	assert!(rules(line).is_empty());
+	assert_eq!(rules("#[cfg(test)]\nextern crate reifydb_test_dylib;\nfn scan() {}"), ["M2"]);
+	assert_eq!(rules("#[cfg(all(test, reifydb_test_dylib))]\nextern crate other;\nfn scan() {}"), ["M2"]);
+	assert_eq!(rules("#[cfg(all(test, reifydb_test_dylib))]\nfn fixture() {}\nfn scan() {}"), ["M2"]);
+	assert_eq!(rules("#[cfg(all(test, reifydb_test_dylib))]\nmod fixtures;\nfn scan() {}"), ["M2"]);
+	assert_eq!(rules("#[cfg(all(test, reifydb_test_dylib, unix))]\nextern crate reifydb_test_dylib;"), ["M2"]);
+}

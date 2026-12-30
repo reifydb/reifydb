@@ -5,6 +5,9 @@
 // every user object into one self-contained RQL script, and re-importing that script into a fresh
 // database reproduces the original exactly.
 
+#[cfg(reifydb_test_dylib)]
+extern crate reifydb_test_dylib;
+
 use reifydb::{Database, ExportOptions, Params, Value, embedded};
 use reifydb_examples::seed_demo;
 use tracing::info;
