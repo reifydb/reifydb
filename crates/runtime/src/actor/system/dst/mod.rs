@@ -176,7 +176,7 @@ impl ActorSystem {
 		TestingSystem::new(Self::new(Pools::default(), clock))
 	}
 
-	pub(super) fn keep_until_shutdown(&self) {
+	pub(crate) fn keep_until_shutdown(&self) {
 		*self.inner.keep_alive.borrow_mut() = Some(self.clone());
 	}
 

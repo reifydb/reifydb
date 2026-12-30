@@ -2,7 +2,10 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
-use reifydb_model::interface::catalog::binding::{BindingFormat, BindingProtocol, HttpMethod};
+use reifydb_model::interface::catalog::{
+	binding::{BindingFormat, BindingProtocol, HttpMethod},
+	procedure::ProcedureParam,
+};
 use reifydb_rql_plan::nodes::create::CreateBindingNode;
 use reifydb_rql_syntax::ast::ast::create::AstBindingProtocolKind;
 use reifydb_transaction::transaction::Transaction;
@@ -88,6 +91,13 @@ impl Compiler {
 					}
 					.into());
 				}
+				if let Some(reason) = path_variable_fault(&path, procedure.params()) {
+					return Err(CatalogError::InvalidBindingConfig {
+						reason,
+						fragment: path_frag.to_owned(),
+					}
+					.into());
+				}
 				BindingProtocol::Http {
 					method,
 					path,
@@ -135,4 +145,25 @@ impl Compiler {
 			format,
 		}))
 	}
+}
+
+fn path_variable_fault(path: &str, params: &[ProcedureParam]) -> Option<String> {
+	let mut names: Vec<&str> = Vec::new();
+	for segment in path.split('/') {
+		if !(segment.starts_with('{') && segment.ends_with('}')) {
+			continue;
+		}
+		let name = &segment[1..segment.len() - 1];
+		if name.is_empty() {
+			return Some("HTTP path has a variable without a name".to_string());
+		}
+		if names.contains(&name) {
+			return Some(format!("HTTP path names the variable `{name}` twice"));
+		}
+		if !params.iter().any(|param| param.name == name) {
+			return Some(format!("HTTP path variable `{name}` is not a parameter of the procedure"));
+		}
+		names.push(name);
+	}
+	None
 }
