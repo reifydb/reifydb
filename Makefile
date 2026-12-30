@@ -85,6 +85,7 @@ help:
 	@printf "  %-25s %s\n" "test-crate" "Run the crate mirror tests (../testcrate; REPEAT=K to repeat K times)"
 	@printf "  %-25s %s\n" "test-crate-dev" "Run fast crate mirror tests, loom excluded"
 	@printf "  %-25s %s\n" "test-crate-loom" "Run crate mirror loom tests (part of all)"
+	@printf "  %-25s %s\n" "test-slow" "Run only the slow tests of the sibling repos, which test skips"
 	@printf "  %-25s %s\n" "test-regression" "Run the fixed bug regression tests (../testregression)"
 	@printf "  %-25s %s\n" "test-query" "Run the query layout tests (../testquery; MATRIX=full, FILTER=, CONFIG=)"
 	@printf "  %-25s %s\n" "test-query-dev" "Run fast query layout tests (MATRIX=dev)"
@@ -363,6 +364,7 @@ include mk/test-wasm.mk
 include mk/test-projects.mk
 include mk/test-examples.mk
 include mk/test-chaos.mk
+include mk/test-slow.mk
 include mk/coverage.mk
 include mk/mutants.mk
 
