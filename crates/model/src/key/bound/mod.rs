@@ -23,6 +23,20 @@ pub fn object_fields(object: ObjectId) -> [OwnedField; 2] {
 	[Field::UAsc(Width::U8, object.type_tag() as u128), Field::UDesc(Width::U64, object.as_u64() as u128)]
 }
 
+fn names_storage_zero(kind: KeyTag, fields: impl IntoIterator<Item = OwnedField>) -> bool {
+	let names_storage = matches!(
+		kind,
+		KeyTag::Row
+			| KeyTag::SeriesRow | KeyTag::PartitionedRow
+			| KeyTag::PartitionedSeriesRow
+			| KeyTag::SortedViewRow
+			| KeyTag::PartitionedSortedViewRow
+			| KeyTag::RingBufferMetadata
+			| KeyTag::Partition | KeyTag::IndexEntry
+	);
+	names_storage && matches!(fields.into_iter().nth(1), Some(Field::UDesc(Width::U64, 0)))
+}
+
 #[derive(Debug, Clone)]
 pub enum TaggedKeyBound {
 	Kind(KeyTag),
@@ -155,6 +169,10 @@ impl TaggedKeyBoundRange {
 	}
 
 	pub fn prefix(kind: KeyTag, fields: impl IntoIterator<Item = OwnedField> + Clone) -> Self {
+		assert!(
+			!names_storage_zero(kind, fields.clone()),
+			"a key range of storage 0 cannot be built for {kind:?}: no object may have id 0"
+		);
 		Self {
 			start: Bound::Included(TaggedKeyBound::prefix(kind, fields.clone())),
 			end: Bound::Excluded(TaggedKeyBound::prefix_end(kind, fields)),
