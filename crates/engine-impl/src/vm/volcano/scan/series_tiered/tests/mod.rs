@@ -20,7 +20,6 @@ use reifydb_catalog_api::catalog::column_block::ColumnBlockToCreate;
 use reifydb_catalog_impl::testing_catalog;
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_engine_api::engine::StandardEngine;
-use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_model::{
 	execution::ExecutionResult,
 	interface::{
@@ -44,6 +43,7 @@ use reifydb_store_column::{
 	stats::build_column_stats,
 	store::ColumnStore,
 };
+use reifydb_store_column_api::block_encoding::registry::BlockEncodings;
 use reifydb_store_operator::{config::MemoryOnlyConfig, store::memory_only_operator_store};
 use reifydb_testing::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_transaction_api::{interceptor::factory::InterceptorFactory, transaction::Transaction};

@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use reifydb_extension::block_encoding::{
+use reifydb_store_column_api::block_encoding::{
 	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, error::BlockEncodingError,
 };
 use reifydb_value::{error::ValueError, value::Value};

@@ -9,7 +9,6 @@ use reifydb_model::{
 	interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
 use reifydb_transaction_api::staged::StagedCommit;
 use reifydb_value::{reifydb_assertions, value::duration::Duration};
 use tokio::{
@@ -20,7 +19,10 @@ use tokio::{
 };
 use tracing::instrument;
 
-use crate::store::{EphemeralSubscriptionStore, commits::Commits};
+use crate::{
+	delivery::{DeliveryResult, EphemeralSubscriptionDelivery},
+	store::{EphemeralSubscriptionStore, commits::Commits},
+};
 
 #[derive(Default)]
 struct PollScratch {

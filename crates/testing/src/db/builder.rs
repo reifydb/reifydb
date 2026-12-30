@@ -17,8 +17,6 @@ use reifydb::{
 };
 use reifydb_core::interface::auth::AuthenticationProvider;
 use reifydb_engine_api::flow_check::FlowRegistrationCheckRef;
-#[cfg(feature = "column")]
-use reifydb_extension::block_encoding::registry::BlockEncodingsConfigurator;
 use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_runtime::{
@@ -29,6 +27,8 @@ use reifydb_runtime::{
 use reifydb_sqlite::SqliteTempPathGuard;
 #[cfg(feature = "column")]
 use reifydb_store_column::store::ColumnStore;
+#[cfg(feature = "column")]
+use reifydb_store_column_api::block_encoding::registry::BlockEncodingsConfigurator;
 use reifydb_transaction_api::{interceptor::builder::InterceptorBuilder, wal::WalConfigurator};
 use reifydb_value::{
 	error::ValueError,

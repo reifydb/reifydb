@@ -10,7 +10,6 @@ use reifydb_core::{actors::flow::FlowActorMessage, interface::store::MultiVersio
 use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, RemoveVisibility},
-	epoch::EpochSpan,
 	interface::catalog::{
 		column_block::ColumnBlockSource,
 		flow::FlowId,
@@ -38,6 +37,7 @@ use reifydb_runtime::actor::{
 use reifydb_testing::{engine::TestEngine, prelude::*};
 use reifydb_transaction_api::{error::TransactionError, multi::RangeScope};
 use reifydb_value::{
+	epoch::EpochSpan,
 	params,
 	value::{Value, duration::Duration as ValueDuration, partition::Partition, row_number::RowNumber},
 };

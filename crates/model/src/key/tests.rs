@@ -264,12 +264,12 @@ fn test_namespace_sumtype_key() {
 
 use reifydb_codec::{key::encoded::EncodedKey, row::shape::id::RowShapeId};
 use reifydb_value::{
+	epoch::EpochSeconds,
 	util::hash::xxh3_64,
 	value::{datetime::DateTime, dictionary::DictionaryId, identity::IdentityId, partition::Partition},
 };
 
 use crate::{
-	epoch::EpochSeconds,
 	interface::catalog::{
 		config::ConfigKey,
 		flow::{FlowEdgeId, FlowId},

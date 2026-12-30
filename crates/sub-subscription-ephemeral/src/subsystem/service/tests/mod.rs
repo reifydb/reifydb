@@ -19,11 +19,12 @@ use reifydb_runtime::{
 	context::clock::Clock,
 	sync::mutex::Mutex,
 };
+use reifydb_subscription::store::store_capacity::StoreCapacity;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{params::Params, value::duration::Duration};
 
 use super::*;
-use crate::{reset::Resets, store::store_capacity::StoreCapacity};
+use crate::reset::Resets;
 
 mod os_threads;
 mod overtaken;

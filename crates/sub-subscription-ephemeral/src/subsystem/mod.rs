@@ -54,6 +54,7 @@ use reifydb_runtime::{
 	sync::{mutex::Mutex, rwlock::RwLock},
 };
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem, SubsystemFactory};
+use reifydb_subscription::store::{EphemeralSubscriptionStore, store_capacity::StoreCapacity};
 use reifydb_transaction_api::{interceptor::builder::InterceptorBuilder, wal::CommitWal};
 use reifydb_value::error::ValueError;
 
@@ -67,7 +68,6 @@ use crate::{
 	position::compute_ephemeral_subscription_positions,
 	reader::{EphemeralSubscriptionReader, EphemeralSubscriptionReaderMessage},
 	reset::{ResetListener, Resets},
-	store::{EphemeralSubscriptionStore, store_capacity::StoreCapacity},
 	tracker::{
 		EphemeralSubscribedObjects, EphemeralSubscriptionPositionTracker, EphemeralSubscriptionSourceTracker,
 	},

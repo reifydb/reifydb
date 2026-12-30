@@ -4,7 +4,7 @@
 use std::{ops::Range, sync::Arc};
 
 use reifydb_catalog_api::catalog::encoding::deserialize_encoding_config;
-use reifydb_extension::block_encoding::{
+use reifydb_store_column_api::block_encoding::{
 	BlockEncoding, BlockField, Lookback, error::BlockEncodingError, registry::BlockEncodings, select_stored,
 };
 use reifydb_value::{

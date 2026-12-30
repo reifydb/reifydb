@@ -5,11 +5,11 @@ use std::ops::Bound;
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_macro::KeyCodec;
+use reifydb_value::epoch::EpochSeconds;
 use serde::{Deserialize, Serialize, de};
 
 use super::KeyTag;
 use crate::{
-	epoch::EpochSeconds,
 	interface::catalog::id::{
 		index::SequenceId,
 		routine::{MigrationEventId, MigrationId},

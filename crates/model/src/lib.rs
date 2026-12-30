@@ -14,7 +14,6 @@ pub mod commit;
 pub mod common;
 pub mod default;
 pub mod delta;
-pub mod epoch;
 pub mod error;
 pub mod execution;
 pub mod fingerprint;

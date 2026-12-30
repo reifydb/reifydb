@@ -6,13 +6,16 @@ use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	common::CommitVersion,
-	epoch::{BUCKET_WIDTH, EpochSeconds, EpochSpan},
 	interface::catalog::config::{ConfigKey, GetConfig},
 	key::{any::TaggedKey, system::VersionEpochKey},
 	return_internal_error,
 };
 use reifydb_transaction_api::multi::RangeScope;
-use reifydb_value::{error::ValueError, value::identity::IdentityId};
+use reifydb_value::{
+	epoch::{BUCKET_WIDTH, EpochSeconds, EpochSpan},
+	error::ValueError,
+	value::identity::IdentityId,
+};
 
 use crate::engine::LifecycleEngine;
 

@@ -21,7 +21,7 @@ use reifydb_runtime::{
 };
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
 use reifydb_sub_server::serve::{LimitedListener, serve_http};
-use reifydb_sub_subscription_ephemeral::poller::StoreBackedPoller;
+use reifydb_subscription::poller::StoreBackedPoller;
 use reifydb_value::error::ValueError;
 use tokio::{
 	net::TcpListener,

@@ -24,10 +24,8 @@ use reifydb_model::{
 	},
 };
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
-use reifydb_sub_subscription_ephemeral::{
-	store::{EphemeralSubscriptionStore, commits::Commits},
-	subsystem::EphemeralSubscriptionSubsystem,
-};
+use reifydb_sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsystem;
+use reifydb_subscription::store::{EphemeralSubscriptionStore, commits::Commits};
 use reifydb_testing::{
 	db::TestDb,
 	flow::rows::{row_values, typed_columns},

@@ -28,7 +28,6 @@ use reifydb_core::{
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_engine_impl::remote::RemoteRegistry;
 use reifydb_engine_impl::{EngineVersion, engine::EngineInternals, new_engine, vm::services::EngineConfig};
-use reifydb_extension::block_encoding::registry::BlockEncodings;
 #[cfg(feature = "wasm")]
 use reifydb_extension::function::extern_wasm::loader::register_extern_wasm_scalar_functions_from_dir;
 #[cfg(reifydb_target = "host")]
@@ -52,6 +51,7 @@ use reifydb_rql_syntax::{
 	DESCRIPTION as RQL_SYNTAX_DESCRIPTION, NAME as RQL_SYNTAX_NAME, VERSION as RQL_SYNTAX_VERSION,
 };
 use reifydb_runtime::context::RuntimeContext;
+use reifydb_store_column_api::block_encoding::registry::BlockEncodings;
 use reifydb_store_multi::MultiStoreVersion;
 use reifydb_store_operator::OperatorStoreVersion;
 use reifydb_store_single::SingleStoreVersion;

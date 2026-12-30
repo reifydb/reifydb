@@ -12,14 +12,14 @@ use reifydb_core::{
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,
 };
-#[cfg(feature = "column")]
-use reifydb_extension::block_encoding::registry::BlockEncodingsConfigurator;
 use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_runtime::{Runtime, version_epoch::VersionEpoch};
 use reifydb_store_api::operator::store::OperatorStore;
 #[cfg(feature = "column")]
 use reifydb_store_column::store::ColumnStore;
+#[cfg(feature = "column")]
+use reifydb_store_column_api::block_encoding::registry::BlockEncodingsConfigurator;
 use reifydb_store_multi::MultiStore;
 use reifydb_store_single::SingleStore;
 use reifydb_sub_api::subsystem::SubsystemFactory;

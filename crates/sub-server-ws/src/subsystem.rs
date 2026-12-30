@@ -24,7 +24,7 @@ use reifydb_sub_server::{
 	state::AppState,
 };
 use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
-use reifydb_sub_subscription_ephemeral::poller::StoreBackedPoller;
+use reifydb_subscription::poller::StoreBackedPoller;
 use reifydb_value::error::ValueError;
 use tokio::{
 	io::{AsyncRead, AsyncWrite},

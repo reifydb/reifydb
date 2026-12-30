@@ -33,7 +33,6 @@ reifydb-subscription = { workspace = true }
 reifydb-transaction-api = { workspace = true }
 reifydb-value = { workspace = true }
 
-dashmap = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 

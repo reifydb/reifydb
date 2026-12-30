@@ -4,10 +4,10 @@
 use std::iter::once;
 
 use reifydb_catalog_api::catalog::{encoding::deserialize_encoding_config, series::SeriesToCreate};
-use reifydb_extension::block_encoding::{BlockField, error::BlockEncodingError};
 use reifydb_model::{interface::catalog::storage::StorageId, row::RowSettings};
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateSeriesNode;
+use reifydb_store_column_api::block_encoding::{BlockField, error::BlockEncodingError};
 use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 

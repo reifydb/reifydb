@@ -18,7 +18,8 @@ use reifydb_model::interface::catalog::{
 	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
-use reifydb_sub_subscription_ephemeral::{store::commits::Commits, subsystem::EphemeralSubscriptionSubsystem};
+use reifydb_sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsystem;
+use reifydb_subscription::store::commits::Commits;
 use reifydb_testing::{
 	db::TestDb,
 	flow::rows::{row_values, typed_columns},

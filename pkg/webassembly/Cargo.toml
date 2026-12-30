@@ -27,7 +27,7 @@ reifydb-build = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-engine-api = { workspace = true }
 reifydb-engine-impl = { workspace = true }
-reifydb-extension = { workspace = true }
+reifydb-store-column-api = { workspace = true }
 reifydb-routine = {workspace = true}
 reifydb-routine-abi = { workspace = true }
 reifydb-rql-expression = { workspace = true }

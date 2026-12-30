@@ -10,3 +10,5 @@
 extern crate reifydb_test_dylib;
 
 pub mod delivery;
+pub mod poller;
+pub mod store;

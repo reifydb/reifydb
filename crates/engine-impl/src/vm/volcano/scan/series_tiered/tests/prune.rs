@@ -8,7 +8,6 @@ use reifydb_catalog_api::catalog::column_block::ColumnBlockToCreate;
 use reifydb_catalog_impl::testing_catalog;
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_engine_api::engine::StandardEngine;
-use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_model::{
 	execution::ExecutionResult,
 	interface::catalog::{column_block::ColumnBlockSource, config::ConfigKey, series::Series},
@@ -29,6 +28,7 @@ use reifydb_store_column::{
 	stats::build_column_stats,
 	store::ColumnStore,
 };
+use reifydb_store_column_api::block_encoding::registry::BlockEncodings;
 use reifydb_store_operator::{config::MemoryOnlyConfig, store::memory_only_operator_store};
 use reifydb_testing::{
 	block_encoding::{DELTA, DeltaEncoding},

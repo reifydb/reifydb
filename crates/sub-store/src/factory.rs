@@ -10,8 +10,6 @@ use reifydb_core::util::ioc::IocContainer;
 #[cfg(feature = "column")]
 use reifydb_engine_api::engine::StandardEngine;
 #[cfg(feature = "column")]
-use reifydb_extension::block_encoding::registry::BlockEncodings;
-#[cfg(feature = "column")]
 use reifydb_model::interface::store_trigger::StoreTrigger;
 #[cfg(feature = "column")]
 use reifydb_runtime::{
@@ -20,6 +18,8 @@ use reifydb_runtime::{
 };
 #[cfg(feature = "column")]
 use reifydb_store_column::{compress::Compressor, store::ColumnStore};
+#[cfg(feature = "column")]
+use reifydb_store_column_api::block_encoding::registry::BlockEncodings;
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
 use reifydb_value::error::ValueError;
 #[cfg(feature = "column")]

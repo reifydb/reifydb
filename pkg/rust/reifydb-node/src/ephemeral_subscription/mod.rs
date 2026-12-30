@@ -27,7 +27,8 @@ use reifydb::{
 		host::EphemeralSubscribeHost,
 		registry::{ConnectionId, EphemeralSubscriptionRegistry},
 	},
-	sub_subscription_ephemeral::{poller::StoreBackedPoller, subsystem::EphemeralSubscriptionSubsystem},
+	sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsystem,
+	subscription::poller::StoreBackedPoller,
 	value::value::uuid::Uuid7,
 };
 use tokio::{sync::watch, task::JoinHandle};

@@ -5,7 +5,7 @@ use std::ops::Range;
 
 use reifydb::{
 	column::block::{CHUNK_ROWS, chunk_ranges},
-	extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, Lookback, select_stored},
+	column_api::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, Lookback, select_stored},
 	value::{
 		error::ValueError,
 		value::{

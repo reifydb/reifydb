@@ -13,7 +13,6 @@ use reifydb_auth::registry::AuthenticationRegistry;
 use reifydb_catalog_impl::testing_catalog;
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_engine_api::engine::StandardEngine;
-use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_model::execution::ExecutionResult;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
@@ -26,6 +25,7 @@ use reifydb_runtime::{
 	},
 	sleep::{ClockSleeper, Sleep, Sleeper},
 };
+use reifydb_store_column_api::block_encoding::registry::BlockEncodings;
 use reifydb_store_operator::{config::MemoryOnlyConfig, store::memory_only_operator_store};
 use reifydb_testing::engine::{TestAdminTransaction, create_test_admin_transaction};
 use reifydb_transaction_api::interceptor::factory::InterceptorFactory;

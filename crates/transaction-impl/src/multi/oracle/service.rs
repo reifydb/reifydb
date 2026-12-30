@@ -13,13 +13,14 @@ use reifydb_core::{
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	delta::{Delta, SetPre},
-	epoch::EpochSeconds,
 	key::any::TaggedKey,
 	util::bloom::hash_item,
 };
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext};
 use reifydb_transaction_api::{error::TransactionError, multi::transaction::write::merge::Merged};
-use reifydb_value::{error::ValueError, reifydb_assertions, util::cowvec::CowVec, value::datetime::DateTime};
+use reifydb_value::{
+	epoch::EpochSeconds, error::ValueError, reifydb_assertions, util::cowvec::CowVec, value::datetime::DateTime,
+};
 use smallvec::SmallVec;
 use tracing::Span;
 

@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::Value;
+use reifydb_value::{epoch::BUCKET_WIDTH, value::Value};
 
-use crate::{
-	epoch::BUCKET_WIDTH,
-	interface::catalog::config::{AcceptError, ConfigKey},
-};
+use crate::interface::catalog::config::{AcceptError, ConfigKey};
 
 impl ConfigKey {
 	fn validate_canonical(&self, value: &Value) -> Result<(), String> {

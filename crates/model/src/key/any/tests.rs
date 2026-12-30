@@ -5,6 +5,7 @@ use std::{borrow::Cow, cmp::Ordering};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::shape::id::RowShapeId};
 use reifydb_value::{
+	epoch::EpochSeconds,
 	util::hash::xxh3_64,
 	value::{
 		datetime::DateTime, dictionary::DictionaryId, identity::IdentityId, partition::Partition,
@@ -15,7 +16,6 @@ use smallvec::SmallVec;
 
 use super::TaggedKey;
 use crate::{
-	epoch::EpochSeconds,
 	interface::catalog::{
 		config::ConfigKey,
 		flow::{FlowEdgeId, FlowId, OperatorId},

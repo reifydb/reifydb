@@ -20,9 +20,9 @@ reifydb-build = { workspace = true }
 [dependencies]
 reifydb-catalog-api = { workspace = true }
 reifydb-codec = { workspace = true }
-reifydb-extension = { workspace = true }
 reifydb-model = { workspace = true }
 reifydb-runtime = { workspace = true }
+reifydb-store-column-api = { workspace = true }
 reifydb-value = { workspace = true }
 
 ethnum = { workspace = true }

@@ -13,8 +13,10 @@ use std::{
 };
 
 use fine_samples::FineSamples;
-use reifydb_model::epoch::{BucketIndex, EpochSeconds, EpochSpan};
-use reifydb_value::value::duration::Duration;
+use reifydb_value::{
+	epoch::{BucketIndex, EpochSeconds, EpochSpan},
+	value::duration::Duration,
+};
 use samples::Samples;
 
 use crate::sync::{mutex::Mutex, rwlock::RwLock};

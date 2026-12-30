@@ -5,15 +5,15 @@ use std::{ops::Range, sync::Arc};
 
 use reifydb_catalog_api::catalog::encoding::serialize_encoding_config;
 use reifydb_codec::row::view::Row;
-use reifydb_extension::block_encoding::{
-	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, registry::BlockEncodings,
-};
 use reifydb_store_column::{
 	block::{BlockData, BlockEncodingHeader, BlockUserColumn, ColumnChunks},
 	decode::BlockDecoder,
 	native::ColumnWriter,
 	reader::BlockReader,
 	session::new_session,
+};
+use reifydb_store_column_api::block_encoding::{
+	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, registry::BlockEncodings,
 };
 use reifydb_testing::block_encoding::{DELTA, DeltaEncoding};
 use reifydb_value::{

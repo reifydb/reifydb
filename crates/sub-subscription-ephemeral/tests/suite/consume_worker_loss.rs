@@ -23,12 +23,12 @@ use reifydb_runtime::{
 use reifydb_sub_subscription_ephemeral::{
 	consumer::EphemeralSubscriptionCommitLogConsumer,
 	delivery::DeliveryBuffer,
-	store::{EphemeralSubscriptionStore, store_capacity::StoreCapacity},
 	tracker::{
 		EphemeralSubscribedObjects, EphemeralSubscriptionPositionTracker, EphemeralSubscriptionSourceTracker,
 	},
 	worker::EphemeralSubscriptionWorkerMessage,
 };
+use reifydb_subscription::store::{EphemeralSubscriptionStore, store_capacity::StoreCapacity};
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
 

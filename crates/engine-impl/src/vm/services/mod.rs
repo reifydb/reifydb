@@ -10,11 +10,11 @@ use reifydb_catalog_api::{
 };
 use reifydb_core::{event::catalog::CatalogStamp, util::ioc::IocContainer};
 use reifydb_engine_api::flow_lineage::ViewLineage;
-use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_policy::cache::PolicyCache;
 use reifydb_routine_abi::{Procedure, registry::Routines};
 use reifydb_rql_plan::compile::RqlCompiler;
 use reifydb_runtime::{context::RuntimeContext, sleep::Sleeper};
+use reifydb_store_column_api::block_encoding::registry::BlockEncodings;
 use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::sumtype::VariantRef;
 

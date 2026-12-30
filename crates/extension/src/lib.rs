@@ -9,7 +9,6 @@
 #[cfg(all(test, reifydb_test_dylib))]
 extern crate reifydb_test_dylib;
 
-pub mod block_encoding;
 pub mod callbacks;
 pub mod error;
 pub mod function;

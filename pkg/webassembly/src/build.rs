@@ -29,7 +29,6 @@ use reifydb_core::{
 	util::ioc::IocContainer,
 };
 use reifydb_engine_impl::{EngineVersion, new_engine, vm::services::EngineConfig};
-use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_model::{
 	common::CommitVersion,
 	interface::{
@@ -54,6 +53,7 @@ use reifydb_runtime::{
 	pool::PoolConfig,
 	version_epoch::VersionEpoch,
 };
+use reifydb_store_column_api::block_encoding::registry::BlockEncodings;
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::{
 	MultiStore, MultiStoreVersion,

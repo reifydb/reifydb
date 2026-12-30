@@ -46,6 +46,7 @@ pub use reifydb_remote_proxy as remote_proxy;
 pub use reifydb_store_column as column;
 #[cfg(feature = "column")]
 pub use reifydb_store_column::error::StoreColumnError;
+pub use reifydb_store_column_api as column_api;
 #[cfg(feature = "column")]
 pub use vortex_array;
 

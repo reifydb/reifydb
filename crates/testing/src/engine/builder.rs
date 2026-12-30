@@ -17,7 +17,6 @@ use reifydb_core::{
 };
 use reifydb_engine_api::flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef};
 use reifydb_engine_impl::{new_engine, vm::services::EngineConfig};
-use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_model::{
 	common::CommitVersion,
 	default::{self, wal::SEGMENT_BYTES},
@@ -39,6 +38,7 @@ use reifydb_runtime::{
 	sleep::ClockSleeper,
 	version_epoch::VersionEpoch,
 };
+use reifydb_store_column_api::block_encoding::registry::BlockEncodings;
 use reifydb_store_multi::{
 	MultiStore,
 	config::{CommitStoreConfig, MultiStoreConfig},

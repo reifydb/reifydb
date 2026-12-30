@@ -16,6 +16,7 @@ pub mod clock;
 pub mod config;
 pub mod count;
 pub mod encoding;
+pub mod epoch;
 pub mod error;
 pub mod factory;
 pub mod fragment;

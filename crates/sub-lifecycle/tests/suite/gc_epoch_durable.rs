@@ -11,7 +11,6 @@ use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::lifecycle::gate::LifecycleStartupGate;
 use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
-	epoch::EpochSeconds,
 	interface::catalog::config::{ConfigKey, GetConfig},
 	key::{any::TaggedKey, system::VersionEpochKey},
 	lifecycle::{progress::Progress, task::LifecycleTask},
@@ -24,6 +23,7 @@ use reifydb_sub_lifecycle::gc::epoch::{
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
+	epoch::EpochSeconds,
 	params::Params,
 	value::{duration::Duration, identity::IdentityId},
 };

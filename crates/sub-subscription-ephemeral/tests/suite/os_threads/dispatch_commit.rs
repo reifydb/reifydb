@@ -20,7 +20,8 @@ use reifydb_model::interface::catalog::{
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_sub_subscription_ephemeral::{store::commits::Commits, subsystem::EphemeralSubscriptionSubsystem};
+use reifydb_sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsystem;
+use reifydb_subscription::store::commits::Commits;
 use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
 use reifydb_transaction_api::staged::StagedBatch;
 use reifydb_value::{

@@ -18,6 +18,7 @@ use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSpawner},
 	sync::{mutex::MutexGuard, rwlock::RwLock},
 };
+use reifydb_subscription::store::EphemeralSubscriptionStore;
 use reifydb_transaction_api::{
 	error::TransactionError,
 	multi::{lease::VersionLeaseGuard, transaction::MultiTransaction},
@@ -30,7 +31,6 @@ use reifydb_value::{
 
 use crate::{
 	reset::Resets,
-	store::EphemeralSubscriptionStore,
 	tracker::{EphemeralSubscribedObjects, EphemeralSubscriptionPositionTracker},
 	worker::{EphemeralSubscriptionWorkerMessage, worker_name},
 };

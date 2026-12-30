@@ -5,7 +5,6 @@ use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::{event::lifecycle::VersionEpochSampledEvent, lifecycle::gate::LifecycleStartupGate};
 use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
-	epoch::EpochSeconds,
 	interface::catalog::config::{ConfigKey, GetConfig},
 	lifecycle::{
 		class::LifecycleClass,
@@ -16,6 +15,7 @@ use reifydb_model::{
 use reifydb_runtime::version_epoch::VersionEpoch;
 use reifydb_value::{
 	count::Count,
+	epoch::EpochSeconds,
 	error::ValueError,
 	value::{duration::Duration, identity::IdentityId},
 };

@@ -15,6 +15,7 @@ reifydb-auth = { workspace = true, optional = true }
 reifydb-catalog-api = { workspace = true, optional = true }
 reifydb-catalog-impl = { workspace = true, optional = true }
 reifydb-store-column = { workspace = true, optional = true }
+reifydb-store-column-api = { workspace = true, optional = true }
 vortex-array = { workspace = true, optional = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true, optional = true }
@@ -124,6 +125,7 @@ host = [
     "dep:reifydb-rql-syntax",
     "dep:reifydb-runtime",
     "dep:reifydb-sqlite",
+    "dep:reifydb-store-column-api",
     "dep:reifydb-store-commit",
     "dep:reifydb-store-multi",
     "dep:reifydb-store-api",

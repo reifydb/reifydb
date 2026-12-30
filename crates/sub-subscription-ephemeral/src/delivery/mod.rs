@@ -5,9 +5,8 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_runtime::sync::mutex::Mutex;
+use reifydb_subscription::store::EphemeralSubscriptionStore;
 use reifydb_transaction_api::staged::StagedCommit;
-
-use crate::store::EphemeralSubscriptionStore;
 
 pub mod buffer;
 pub(crate) mod hydration;

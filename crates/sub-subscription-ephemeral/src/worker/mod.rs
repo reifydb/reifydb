@@ -29,6 +29,7 @@ use reifydb_runtime::{
 	},
 	sync::mutex::Mutex,
 };
+use reifydb_subscription::store::EphemeralSubscriptionStore;
 use reifydb_transaction_api::{multi::lease::VersionLeaseGuard, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
@@ -39,7 +40,6 @@ use tracing::error;
 use crate::{
 	consumer::WorkerDone,
 	delivery::{DeliveryBuffer, buffer::SubscriptionBuffer},
-	store::EphemeralSubscriptionStore,
 	subsystem::registration::register_ephemeral_flow,
 };
 

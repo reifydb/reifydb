@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_value::value::{datetime::DateTime, duration::Duration};
+use crate::value::{datetime::DateTime, duration::Duration};
 
 pub const BUCKET_WIDTH: EpochSpan = EpochSpan::new(1);
 

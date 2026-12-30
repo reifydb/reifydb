@@ -6,7 +6,6 @@ use std::sync::Arc;
 use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	common::CommitVersion,
-	epoch::EpochSeconds,
 	lifecycle::{
 		class::{Floor, FloorTerm, LifecycleClass},
 		floor::{ConsumerPositions, row_expiry_floor},
@@ -14,6 +13,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::version_epoch::VersionEpoch;
 use reifydb_value::{
+	epoch::EpochSeconds,
 	reifydb_assertions,
 	value::{datetime::DateTime, duration::Duration},
 };

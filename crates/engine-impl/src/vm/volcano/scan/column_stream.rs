@@ -7,7 +7,6 @@ use reifydb_codec::row::{
 	layout::{RowLayout, names::NameLookup},
 	view::Row,
 };
-use reifydb_extension::block_encoding::Lookback;
 use reifydb_model::{
 	error::diagnostic::internal::internal, interface::catalog::column_block::ColumnBlock, value::stats::ColumnBound,
 };
@@ -20,6 +19,7 @@ use reifydb_store_column::{
 	reader::BlockReader,
 	store::ColumnStore,
 };
+use reifydb_store_column_api::block_encoding::Lookback;
 use reifydb_value::error::ValueError;
 use vortex_buffer::ByteBuffer;
 use vortex_session::VortexSession;

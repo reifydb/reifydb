@@ -25,7 +25,7 @@ use reifydb_runtime::{
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
 use reifydb_sub_server::{accept::accept_admitted, state::AppState};
 use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
-use reifydb_sub_subscription_ephemeral::poller::StoreBackedPoller;
+use reifydb_subscription::poller::StoreBackedPoller;
 use reifydb_value::{error::ValueError, value::duration::Duration};
 use tokio::{
 	io::{AsyncRead, AsyncWrite, ReadBuf},

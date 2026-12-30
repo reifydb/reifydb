@@ -28,7 +28,6 @@ reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-engine-api = { workspace = true }
 reifydb-rql-evaluate = { workspace = true }
-reifydb-extension = { workspace = true }
 reifydb-flow = { workspace = true, features = ["runtime"] }
 reifydb-flow-sync = { workspace = true }
 reifydb-model = { workspace = true }
@@ -38,6 +37,7 @@ reifydb-rql-plan = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-rql-syntax = { workspace = true }
 reifydb-store-column = { workspace = true, optional = true }
+reifydb-store-column-api = { workspace = true }
 reifydb-transaction-api = { workspace = true }
 reifydb-value = { workspace = true }
 thiserror = { workspace = true }

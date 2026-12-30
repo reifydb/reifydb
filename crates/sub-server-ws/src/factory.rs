@@ -16,7 +16,7 @@ use reifydb_sub_server::{
 	state::{AppState, StateConfig},
 };
 use reifydb_sub_subscription_durable::consumer::DurableSubscriptionConsumers;
-use reifydb_sub_subscription_ephemeral::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore};
+use reifydb_subscription::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore};
 use reifydb_value::{
 	byte_size::ByteSize,
 	error::ValueError,

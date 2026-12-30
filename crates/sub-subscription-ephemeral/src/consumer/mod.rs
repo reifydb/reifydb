@@ -19,13 +19,13 @@ use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSpawner},
 	sync::mutex::Mutex,
 };
+use reifydb_subscription::store::EphemeralSubscriptionStore;
 use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 use tracing::{instrument, warn};
 
 use crate::{
 	delivery::DeliveryBuffer,
-	store::EphemeralSubscriptionStore,
 	tracker::{
 		EphemeralSubscribedObjects, EphemeralSubscriptionPositionTracker, EphemeralSubscriptionSourceTracker,
 	},

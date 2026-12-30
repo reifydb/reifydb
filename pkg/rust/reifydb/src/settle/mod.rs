@@ -25,9 +25,8 @@ use reifydb_model::{
 	error::diagnostic::ephemeral_subscription::ephemeral_subscription_lagged,
 	interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId, internal,
 };
-use reifydb_sub_subscription_ephemeral::{
-	store::EphemeralSubscriptionStore, subsystem::EphemeralSubscriptionSubsystem,
-};
+use reifydb_sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsystem;
+use reifydb_subscription::store::EphemeralSubscriptionStore;
 use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use crate::Database;

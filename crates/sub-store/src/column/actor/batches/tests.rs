@@ -5,9 +5,6 @@ use std::ops::Range;
 
 use reifydb_catalog_api::catalog::encoding::serialize_encoding_config;
 use reifydb_codec::row::shape::id::RowShapeId;
-use reifydb_extension::block_encoding::{
-	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, registry::BlockEncodings,
-};
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
@@ -22,6 +19,9 @@ use reifydb_store_column::{
 	encode::encode_series_block,
 	native::{ColumnWriter, NativeColumn, with_nullable},
 	session::new_session,
+};
+use reifydb_store_column_api::block_encoding::{
+	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, registry::BlockEncodings,
 };
 use reifydb_testing::block_encoding::{DELTA, DeltaEncoding};
 use reifydb_value::{

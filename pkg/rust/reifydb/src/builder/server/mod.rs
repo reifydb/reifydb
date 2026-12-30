@@ -8,14 +8,14 @@ use std::sync::Arc;
 
 use reifydb_auth::service::AuthConfigurator;
 use reifydb_core::interface::auth::AuthenticationProvider;
-#[cfg(feature = "column")]
-use reifydb_extension::block_encoding::registry::BlockEncodingsConfigurator;
 use reifydb_model::{common::CommitVersion, interface::catalog::config::ConfigKey};
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_runtime::{
 	context::{clock::Clock, transaction::TransactionContext},
 	pool::PoolConfig,
 };
+#[cfg(feature = "column")]
+use reifydb_store_column_api::block_encoding::registry::BlockEncodingsConfigurator;
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};

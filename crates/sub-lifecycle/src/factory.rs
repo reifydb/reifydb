@@ -14,7 +14,6 @@ use reifydb_core::{
 use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	default,
-	epoch::{BUCKET_WIDTH, EpochSpan},
 	interface::{
 		catalog::config::{ConfigKey, GetConfig},
 		lifecycle::LifecycleTrigger,
@@ -33,7 +32,11 @@ use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
 use reifydb_transaction_api::interceptor::interceptors::Interceptors;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_value::byte_size::ByteSize;
-use reifydb_value::{error::ValueError, value::duration::Duration};
+use reifydb_value::{
+	epoch::{BUCKET_WIDTH, EpochSpan},
+	error::ValueError,
+	value::duration::Duration,
+};
 use tracing::info;
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]

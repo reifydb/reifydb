@@ -14,6 +14,7 @@ use reifydb_model::{
 	},
 	internal_error,
 };
+use reifydb_subscription::store::{EphemeralSubscriptionStore, commits::Commits};
 use reifydb_transaction_api::staged::StagedBatch;
 use reifydb_value::{
 	error::ValueError,
@@ -23,8 +24,6 @@ use reifydb_value::{
 		value_type::{ValueType, field::FieldType},
 	},
 };
-
-use crate::store::{EphemeralSubscriptionStore, commits::Commits};
 
 const OP_COLUMN: &str = "#op";
 

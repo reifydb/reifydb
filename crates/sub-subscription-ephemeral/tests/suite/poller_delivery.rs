@@ -13,8 +13,11 @@ use reifydb::{
 		registry::EphemeralSubscriptionRegistry,
 		wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, result_sets_of},
 	},
-	sub_subscription_ephemeral::{poller::StoreBackedPoller, store::EphemeralSubscriptionStore},
-	subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery},
+	subscription::{
+		delivery::{DeliveryResult, EphemeralSubscriptionDelivery},
+		poller::StoreBackedPoller,
+		store::EphemeralSubscriptionStore,
+	},
 	value::{
 		error::Diagnostic,
 		value::{
@@ -31,7 +34,7 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_engine_impl::engine::EngineInternals;
-use reifydb_sub_subscription_ephemeral::store::store_capacity::StoreCapacity;
+use reifydb_subscription::store::store_capacity::StoreCapacity;
 use reifydb_testing::db::TestDb;
 use reifydb_transaction_api::staged::{StagedBatch, StagedCommit};
 

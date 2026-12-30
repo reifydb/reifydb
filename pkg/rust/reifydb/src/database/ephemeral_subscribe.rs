@@ -25,9 +25,9 @@ use reifydb_model::{
 #[cfg(feature = "sub_flow")]
 use reifydb_sub_core::cleanup::cleanup_ephemeral_subscription_sync;
 #[cfg(feature = "sub_flow")]
-use reifydb_sub_subscription_ephemeral::{
-	store::EphemeralSubscriptionStore, subsystem::EphemeralSubscriptionSubsystem,
-};
+use reifydb_sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsystem;
+#[cfg(feature = "sub_flow")]
+use reifydb_subscription::store::EphemeralSubscriptionStore;
 #[cfg(feature = "sub_flow")]
 use reifydb_transaction_api::staged::StagedBatch;
 #[cfg(feature = "sub_flow")]

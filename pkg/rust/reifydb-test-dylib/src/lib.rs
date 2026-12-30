@@ -39,6 +39,7 @@ extern crate reifydb_sdk;
 extern crate reifydb_sqlite;
 extern crate reifydb_store_api;
 extern crate reifydb_store_column;
+extern crate reifydb_store_column_api;
 extern crate reifydb_store_commit;
 extern crate reifydb_store_log;
 extern crate reifydb_store_multi;

@@ -31,7 +31,6 @@ object = { workspace = true }
 postcard = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
-vortex-array = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

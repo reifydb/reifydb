@@ -26,7 +26,6 @@ reifydb-runtime = { workspace = true }
 reifydb-sub-api = { workspace = true }
 reifydb-sub-core = { workspace = true }
 reifydb-sub-server = { workspace = true }
-reifydb-sub-subscription-ephemeral = { workspace = true }
 reifydb-subscription = { workspace = true }
 reifydb-transaction-api = { workspace = true }
 reifydb-value = { workspace = true }

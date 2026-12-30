@@ -22,6 +22,7 @@ use reifydb_model::{
 	internal_err,
 };
 use reifydb_runtime::context::{clock::Instant, transaction::TransactionContext};
+use reifydb_subscription::store::HydrationGuard;
 use reifydb_transaction_api::{
 	multi::{lease::VersionLeaseGuard, transaction::read::MultiReadTransaction},
 	staged::StagedCommit,
@@ -35,7 +36,6 @@ use reifydb_value::{
 use super::{EphemeralSubscriptionFlowState, EphemeralSubscriptionWorkerActor, EphemeralSubscriptionWorkerState};
 use crate::{
 	delivery::hydration::{backfill_sources, start_reads_everything},
-	store::HydrationGuard,
 	transaction::EphemeralTransaction,
 };
 

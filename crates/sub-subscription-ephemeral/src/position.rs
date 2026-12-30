@@ -2,11 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::{common::CommitVersion, interface::ephemeral_subscription::EphemeralSubscriptionPositionRow};
+use reifydb_subscription::store::EphemeralSubscriptionStore;
 
-use crate::{
-	store::EphemeralSubscriptionStore,
-	tracker::{EphemeralSubscriptionPositionTracker, EphemeralSubscriptionSourceTracker},
-};
+use crate::tracker::{EphemeralSubscriptionPositionTracker, EphemeralSubscriptionSourceTracker};
 
 pub(crate) fn compute_ephemeral_subscription_positions(
 	source_tracker: &EphemeralSubscriptionSourceTracker,

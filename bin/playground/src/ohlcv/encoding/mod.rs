@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use reifydb::{
-	extension::block_encoding::{
+	column_api::block_encoding::{
 		BlockEncoding, BlockField, BoundBlockEncoding, Lookback, error::BlockEncodingError,
 	},
 	value::{

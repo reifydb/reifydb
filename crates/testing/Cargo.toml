@@ -42,7 +42,7 @@ engine = [
     "dep:reifydb-catalog-impl",
     "dep:reifydb-engine-api",
     "dep:reifydb-engine-impl",
-    "dep:reifydb-extension",
+    "dep:reifydb-store-column-api",
     "dep:reifydb-routine",
     "dep:reifydb-routine-abi",
     "dep:reifydb-rql-compiler",
@@ -57,7 +57,7 @@ engine = [
 ]
 column = [
     "db",
-    "dep:reifydb-extension",
+    "dep:reifydb-store-column-api",
     "dep:reifydb-store-column",
     "reifydb-store-column/testing",
     "reifydb-runtime/testing",
@@ -104,7 +104,7 @@ reifydb-catalog-impl = { workspace = true, optional = true }
 reifydb-client = { workspace = true, optional = true }
 reifydb-engine-api = { workspace = true, optional = true }
 reifydb-engine-impl = { workspace = true, optional = true }
-reifydb-extension = { workspace = true, optional = true }
+reifydb-store-column-api = { workspace = true, optional = true }
 reifydb-flow = { workspace = true, optional = true }
 reifydb-flow-async = { workspace = true, optional = true }
 reifydb-flow-host = { workspace = true, optional = true }

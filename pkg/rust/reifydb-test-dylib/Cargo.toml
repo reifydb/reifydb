@@ -50,6 +50,7 @@ reifydb-sdk = { path = "../../../crates/sdk" }
 reifydb-sqlite = { path = "../../../crates/sqlite" }
 reifydb-store-api = { path = "../../../crates/store-api" }
 reifydb-store-column = { path = "../../../crates/store-column" }
+reifydb-store-column-api = { path = "../../../crates/store-column-api" }
 reifydb-store-commit = { path = "../../../crates/store-commit" }
 reifydb-store-log = { path = "../../../crates/store-log" }
 reifydb-store-multi = { path = "../../../crates/store-multi" }

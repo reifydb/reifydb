@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_extension::block_encoding::{BlockEncoding, BlockField, BoundBlockEncoding, Lookback, select_stored};
+use reifydb_store_column_api::block_encoding::{
+	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, select_stored,
+};
 use reifydb_value::{
 	error::ValueError,
 	value::{
