@@ -2,7 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::interface::catalog::{
-	id::{object::NamespaceId, routine::ProcedureId},
+	id::{
+		index::PrimaryKeyId,
+		object::{NamespaceId, TableId},
+		routine::ProcedureId,
+	},
+	key::PrimaryKey,
+	object::ObjectId,
 	procedure::{Procedure, RqlTrigger, RunAs},
 };
 use reifydb_value::value::sumtype::{SumTypeId, VariantRef};
@@ -45,4 +51,36 @@ fn a_dropped_event_procedure_leaves_no_empty_entry() {
 	assert!(cache.procedures.is_empty(), "the entry of the id stays");
 	assert!(cache.procedures_by_name.is_empty(), "the entry of the name stays");
 	assert!(cache.procedures_by_variant.is_empty(), "the empty list of the event stays");
+}
+
+#[test]
+fn a_dropped_primary_key_leaves_no_entry_for_its_object() {
+	// Ids are never used again, so an entry that outlives its primary key costs memory for good.
+	let cache = CatalogCache::new();
+	let object = |id| ObjectId::Table(TableId::persistent(id));
+	let key = |id| PrimaryKey {
+		id: PrimaryKeyId(id),
+		columns: vec![],
+	};
+	for id in [7, 8] {
+		cache.set_primary_key(PrimaryKeyId(id), CommitVersion(1), Some(key(id)));
+		cache.set_primary_key_object(object(id), PrimaryKeyId(id));
+	}
+	cache.set_primary_key(PrimaryKeyId(7), CommitVersion(3), None);
+	cache.set_primary_key_object(object(7), PrimaryKeyId(7));
+
+	cache.trim(CommitVersion(2));
+	assert_eq!(
+		cache.find_primary_key_id_by_object(object(7)),
+		Some(PrimaryKeyId(7)),
+		"a reader at 2 still needs the entry"
+	);
+
+	cache.trim(CommitVersion(3));
+	assert_eq!(cache.find_primary_key_id_by_object(object(7)), None, "the entry of the dropped primary key stays");
+	assert_eq!(
+		cache.find_primary_key_id_by_object(object(8)),
+		Some(PrimaryKeyId(8)),
+		"the entry of a primary key that still exists must stay"
+	);
 }

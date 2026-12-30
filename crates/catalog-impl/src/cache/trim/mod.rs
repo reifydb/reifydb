@@ -12,6 +12,16 @@ use crate::cache::{CatalogCache, CatalogCacheInner};
 impl CatalogCache {
 	pub fn trim(&self, cutoff: CommitVersion) -> usize {
 		let _guard = self.write_lock.lock();
+		let removed = self.trim_maps(cutoff);
+		for entry in self.primary_keys_by_object.iter() {
+			if !self.primary_keys.contains_key(entry.value()) {
+				entry.remove();
+			}
+		}
+		removed
+	}
+
+	fn trim_maps(&self, cutoff: CommitVersion) -> usize {
 		let CatalogCacheInner {
 			hook_targets: _,
 			bindings,
