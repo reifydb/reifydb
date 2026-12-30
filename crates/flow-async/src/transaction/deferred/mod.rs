@@ -38,6 +38,7 @@ use crate::{
 		operator_queue::TxnOperatorQueues,
 		read::{OperatorStateRangeIter, ReadFrom, range_read_from, read_from},
 		scope::{OperatorScope, operator_state_coordinates},
+		source_watermark::Reach,
 		substrate::FlowSubstrate,
 	},
 };
@@ -69,7 +70,7 @@ pub struct DeferredTransaction {
 
 	pub flow_watermark: Option<DateTime>,
 
-	pub source_watermark_cache: HashMap<OperatorId, i64>,
+	pub source_watermark_cache: HashMap<OperatorId, Reach>,
 
 	pub row_shape_cache: HashMap<OperatorId, HashMap<EncodedKey, RowShape>>,
 

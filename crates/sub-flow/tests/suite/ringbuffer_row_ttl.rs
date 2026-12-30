@@ -36,6 +36,7 @@ fn a_row_expires_during_replay_once_the_operator_watermark_passes_its_ttl() {
 	// the live feed would, so the buffer holds one ttl-window of data rather than of ingestion.
 	// Nothing waits on wall time: the second insert is what carries the flow watermark past row 1.
 	let db = setup();
+	db.admin("call system::config::set('FLOW_AHEAD_MAX', duration::hours(6))");
 	event_ring(&db, "1h");
 
 	insert(&db, 1, 10, "2026-01-01T00:00:00Z");

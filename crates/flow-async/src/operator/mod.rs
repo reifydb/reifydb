@@ -21,7 +21,7 @@ use reifydb_value::{
 	value::{Value, datetime::DateTime, duration::Duration, system_columns::SystemColumn},
 };
 
-use crate::operator::host::HostContext;
+use crate::{operator::host::HostContext, transaction::source_watermark::UNSEEN};
 
 pub mod aggregation;
 pub mod apply;
@@ -340,6 +340,28 @@ pub fn latest_row_time<'a>(
 	layouts: &dyn Fn(&ChangeOrigin) -> Option<&'a RowLayout>,
 ) -> Result<Option<DateTime>, ValueError> {
 	let mut latest = None;
+	each_row_time(changes, layouts, &mut |at| latest = latest.max(Some(at)))?;
+	Ok(latest)
+}
+
+pub fn row_times<'a>(
+	changes: &[Change],
+	layouts: &dyn Fn(&ChangeOrigin) -> Option<&'a RowLayout>,
+) -> Result<Vec<DateTime>, ValueError> {
+	let mut times = Vec::new();
+	each_row_time(changes, layouts, &mut |at| {
+		if at > UNSEEN {
+			times.push(at);
+		}
+	})?;
+	Ok(times)
+}
+
+fn each_row_time<'a>(
+	changes: &[Change],
+	layouts: &dyn Fn(&ChangeOrigin) -> Option<&'a RowLayout>,
+	visit: &mut dyn FnMut(DateTime),
+) -> Result<(), ValueError> {
 	for change in changes {
 		for diff in change.diffs.iter() {
 			let Some(rows) = diff.post().or_else(|| diff.pre()) else {
@@ -356,12 +378,12 @@ pub fn latest_row_time<'a>(
 			};
 			for row in rows.iter() {
 				if let Value::DateTime(at) = row.value(column.slot) {
-					latest = latest.max(Some(at));
+					visit(at);
 				}
 			}
 		}
 	}
-	Ok(latest)
+	Ok(())
 }
 
 #[cfg(test)]

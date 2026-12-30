@@ -22,6 +22,7 @@ use reifydb_flow_async::{
 		pending_get,
 		read::{ReadFrom, range_read_from, read_from},
 		scope::scoped_key,
+		source_watermark::Reach,
 		substrate::FlowSubstrate,
 	},
 };
@@ -69,7 +70,7 @@ pub struct EphemeralTransaction {
 	pub flow_watermark: Option<DateTime>,
 	pub substrate: FlowSubstrate,
 	pub state: HashMap<EncodedKey, EncodedBytes>,
-	pub source_watermark_cache: HashMap<OperatorId, i64>,
+	pub source_watermark_cache: HashMap<OperatorId, Reach>,
 	pub row_shape_cache: HashMap<OperatorId, HashMap<EncodedKey, RowShape>>,
 }
 
@@ -382,7 +383,7 @@ impl FlowTransaction for EphemeralTransaction {
 		self.flow_watermark = Some(flow_watermark);
 	}
 
-	fn source_watermark_cache(&mut self) -> &mut HashMap<OperatorId, i64> {
+	fn source_watermark_cache(&mut self) -> &mut HashMap<OperatorId, Reach> {
 		&mut self.source_watermark_cache
 	}
 

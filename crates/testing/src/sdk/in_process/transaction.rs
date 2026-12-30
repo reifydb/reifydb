@@ -18,7 +18,7 @@ use reifydb_flow_async::{
 	operator::{OperatorOutput, sink::DurableSink},
 	transaction::{
 		FlowTransaction, dictionary::DictionaryExtension, operator_queue::TxnOperatorQueues, pending_get,
-		substrate::FlowSubstrate,
+		source_watermark::Reach, substrate::FlowSubstrate,
 	},
 };
 use reifydb_flow_window::timer::Timer;
@@ -61,7 +61,7 @@ pub struct TestFlowTransaction {
 	operator_queues: TxnOperatorQueues,
 	batch_time: Option<DateTime>,
 	flow_watermark: Option<DateTime>,
-	source_watermarks: HashMap<OperatorId, i64>,
+	source_watermarks: HashMap<OperatorId, Reach>,
 	row_shapes: HashMap<OperatorId, HashMap<EncodedKey, RowShape>>,
 }
 
@@ -151,7 +151,7 @@ impl FlowTransaction for TestFlowTransaction {
 		self.flow_watermark = Some(flow_watermark);
 	}
 
-	fn source_watermark_cache(&mut self) -> &mut HashMap<OperatorId, i64> {
+	fn source_watermark_cache(&mut self) -> &mut HashMap<OperatorId, Reach> {
 		&mut self.source_watermarks
 	}
 

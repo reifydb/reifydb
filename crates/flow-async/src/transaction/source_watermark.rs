@@ -3,13 +3,18 @@
 
 use std::slice::from_ref;
 
+use reifydb_macro::operator_state;
 use reifydb_model::{
 	common::TimeDomain,
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId},
 };
-use reifydb_value::{error::ValueError, reifydb_assertions, value::datetime::DateTime};
-use tracing::{info, warn};
+use reifydb_value::{
+	error::ValueError,
+	reifydb_assertions,
+	value::{datetime::DateTime, duration::Duration},
+};
+use tracing::info;
 
 use crate::transaction::{
 	FlowTransaction,
@@ -18,7 +23,54 @@ use crate::transaction::{
 
 pub const UNSEEN: DateTime = DateTime::MIN;
 
-const IMPLAUSIBLE_JUMP_MS: i64 = 3_600_000;
+#[operator_state]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Reach {
+	pub watermark: DateTime,
+	pub waiting: Option<DateTime>,
+}
+
+impl Reach {
+	pub const NONE: Self = Self {
+		watermark: UNSEEN,
+		waiting: None,
+	};
+}
+
+pub fn reach(from: Reach, times: &[DateTime], ahead_max: Duration) -> Reach {
+	let (Some(first), Some(last)) = (times.iter().copied().min(), times.iter().copied().max()) else {
+		return from;
+	};
+	if from.watermark <= UNSEEN {
+		return Reach {
+			watermark: last,
+			waiting: None,
+		};
+	}
+	if let Some(newest) = newest_within(times, from.watermark.saturating_add(ahead_max)) {
+		return Reach {
+			watermark: from.watermark.max(newest),
+			waiting: None,
+		};
+	}
+	match from.waiting {
+		Some(waiting) if waiting <= last => {
+			let limit = waiting.saturating_add(ahead_max);
+			Reach {
+				watermark: newest_within(times, limit).map_or(waiting, |at| at.max(waiting)),
+				waiting: times.iter().copied().filter(|at| *at > limit).min(),
+			}
+		}
+		_ => Reach {
+			watermark: from.watermark,
+			waiting: Some(first),
+		},
+	}
+}
+
+fn newest_within(times: &[DateTime], limit: DateTime) -> Option<DateTime> {
+	times.iter().copied().filter(|at| *at <= limit).max()
+}
 
 pub fn source_watermark_key() -> GroupStateKey {
 	OperatorStateKey::inner_encoded(GroupId::ROOT, KeyspaceId::SOURCE_WATERMARK, vec![])
@@ -28,33 +80,49 @@ pub struct SourceWatermarks;
 
 impl SourceWatermarks {
 	pub fn advance(source: OperatorId, txn: &mut impl FlowTransaction, at: DateTime) -> Result<(), ValueError> {
-		let coordinate = at.to_millis();
 		let previous = raw(source, txn)?;
-		if coordinate <= previous {
+		if at.to_millis() <= previous.watermark.to_millis() {
 			return Ok(());
 		}
-		if previous > UNSEEN.to_millis() && coordinate > previous.saturating_add(IMPLAUSIBLE_JUMP_MS) {
-			warn!(
-				source = source.0,
-				from_ms = previous,
-				to_ms = coordinate,
-				delta_ms = coordinate - previous,
-				"source watermark jumped by more than an hour in one step; a row stamped from a \
-				 clock rather than from its own event time moves the watermark to now and can seal \
-				 every open window at once"
-			);
-		}
-		Self::persist(source, txn, coordinate)
+		Self::persist(
+			source,
+			txn,
+			Reach {
+				watermark: at,
+				..previous
+			},
+		)
 	}
 
-	pub fn persist(source: OperatorId, txn: &mut impl FlowTransaction, coordinate: i64) -> Result<(), ValueError> {
-		txn.state_set(source, vec![(source_watermark_key(), encode_payload(&coordinate)?)])?;
-		txn.source_watermark_cache().insert(source, coordinate);
+	pub fn observe(
+		source: OperatorId,
+		txn: &mut impl FlowTransaction,
+		times: &[DateTime],
+		ahead_max: Duration,
+	) -> Result<Option<DateTime>, ValueError> {
+		let from = raw(source, txn)?;
+		let next = reach(from, times, ahead_max);
+		if next.waiting != from.waiting {
+			Self::persist(
+				source,
+				txn,
+				Reach {
+					watermark: from.watermark,
+					waiting: next.waiting,
+				},
+			)?;
+		}
+		Ok((next.watermark > from.watermark).then_some(next.watermark))
+	}
+
+	pub fn persist(source: OperatorId, txn: &mut impl FlowTransaction, reach: Reach) -> Result<(), ValueError> {
+		txn.state_set(source, vec![(source_watermark_key(), encode_payload(&reach)?)])?;
+		txn.source_watermark_cache().insert(source, reach);
 		Ok(())
 	}
 
 	pub fn source_watermark(source: OperatorId, txn: &mut impl FlowTransaction) -> Result<DateTime, ValueError> {
-		Ok(DateTime::from_millis(raw(source, txn)?))
+		Ok(DateTime::from_millis(raw(source, txn)?.watermark.to_millis()))
 	}
 
 	pub fn flow_watermark(
@@ -73,7 +141,7 @@ impl SourceWatermarks {
 		let mut event: Option<i64> = None;
 		let mut per_source: Vec<(OperatorId, TimeDomain, i64)> = Vec::with_capacity(sources.len());
 		for (source, domain) in sources {
-			let value = raw(*source, txn)?;
+			let value = raw(*source, txn)?.watermark.to_millis();
 			per_source.push((*source, *domain, value));
 			match domain {
 				TimeDomain::Processing => {
@@ -109,7 +177,7 @@ impl SourceWatermarks {
 	}
 }
 
-fn raw(source: OperatorId, txn: &mut impl FlowTransaction) -> Result<i64, ValueError> {
+fn raw(source: OperatorId, txn: &mut impl FlowTransaction) -> Result<Reach, ValueError> {
 	if let Some(cached) = txn.source_watermark_cache().get(&source).copied() {
 		return Ok(cached);
 	}
@@ -117,8 +185,8 @@ fn raw(source: OperatorId, txn: &mut impl FlowTransaction) -> Result<i64, ValueE
 	let stored = txn.state_get(source, from_ref(&key))?.pop().flatten();
 	txn.state_classify(source, &key, stored.is_some());
 	let value = match stored {
-		Some(row) => decode_payload::<i64>(&row)?,
-		None => UNSEEN.to_millis(),
+		Some(row) => decode_payload::<Reach>(&row)?,
+		None => Reach::NONE,
 	};
 	txn.source_watermark_cache().insert(source, value);
 	Ok(value)

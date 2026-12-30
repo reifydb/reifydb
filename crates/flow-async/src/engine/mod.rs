@@ -47,7 +47,7 @@ use crate::{
 		BoxedHostOperator, HostOperator, metrics::OperatorMetricsRegistry, provider::OperatorProvider,
 		sink::BoxedDurableSink,
 	},
-	transaction::{deferred::DeferredTransaction, substrate::FlowSubstrate},
+	transaction::{deferred::DeferredTransaction, source_watermark::Reach, substrate::FlowSubstrate},
 };
 
 pub const COMPLETENESS_OBJECT: ObjectId = ObjectId::Table(TableId::SOURCE_COMPLETENESS);
@@ -67,10 +67,10 @@ pub struct FlowEngineInner {
 	pub(crate) operator_provider: Arc<dyn OperatorProvider>,
 	pub(crate) substrate: FlowSubstrate,
 	pub(crate) operator_metrics: OperatorMetricsRegistry,
-	pub(crate) source_watermarks: HashMap<OperatorId, i64>,
+	pub(crate) source_watermarks: HashMap<OperatorId, Reach>,
 	pub(crate) dirty_source_watermarks: BTreeSet<OperatorId>,
 	pub(crate) source_domains: BTreeMap<(FlowId, OperatorId), TimeDomain>,
-	pub(crate) staged_source_watermarks: HashMap<OperatorId, i64>,
+	pub(crate) staged_source_watermarks: HashMap<OperatorId, Reach>,
 	pub(crate) forget_pass_held: bool,
 	pub(crate) forget_scans: ForgetScans,
 	pub(crate) row_scans: RowScans,

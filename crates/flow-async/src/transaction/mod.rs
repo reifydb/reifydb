@@ -62,7 +62,10 @@ use reifydb_value::error::ValueError;
 
 use crate::{
 	operator::{OperatorOutput, metrics::ReadTotals, sink::DurableSink},
-	transaction::{operator_queue::TxnOperatorQueues, read::flow_merge_pending_iterator, substrate::FlowSubstrate},
+	transaction::{
+		operator_queue::TxnOperatorQueues, read::flow_merge_pending_iterator, source_watermark::Reach,
+		substrate::FlowSubstrate,
+	},
 };
 
 pub struct DeferredParams {
@@ -244,7 +247,7 @@ pub trait FlowTransaction: FlowGet + FlowBatch + Sized + Send + 'static {
 
 	fn set_flow_watermark(&mut self, flow_watermark: DateTime);
 
-	fn source_watermark_cache(&mut self) -> &mut HashMap<OperatorId, i64>;
+	fn source_watermark_cache(&mut self) -> &mut HashMap<OperatorId, Reach>;
 
 	fn row_shape_cache(&mut self, operator: OperatorId) -> &mut HashMap<EncodedKey, RowShape>;
 

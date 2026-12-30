@@ -107,6 +107,7 @@ use crate::{
 		operator_queue::{OperatorQueueExtension, TxnOperatorQueues},
 		pending_get,
 		row_number::RowNumberExtension,
+		source_watermark::Reach,
 		state::{StateExtension, StateRange},
 		substrate::{FlowSubstrate, tests::persist},
 		tests::FlowTxn,
@@ -430,7 +431,7 @@ impl FlowTransaction for CountingTxn {
 		self.inner.set_flow_watermark(flow_watermark)
 	}
 
-	fn source_watermark_cache(&mut self) -> &mut HashMap<OperatorId, i64> {
+	fn source_watermark_cache(&mut self) -> &mut HashMap<OperatorId, Reach> {
 		self.inner.source_watermark_cache()
 	}
 

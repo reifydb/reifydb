@@ -129,6 +129,7 @@ fn expiring_chain(db: &TestDb) {
 }
 
 fn expire_the_first_of_two_rows(db: &TestDb) {
+	db.admin("call system::config::set('FLOW_AHEAD_MAX', duration::hours(6))");
 	db.command("INSERT fr::src [{ id: 1, g: 1, v: 10, ts: '2026-01-01T00:00:00Z' }]");
 	let first = vec![(1, 10)];
 	assert_eq!(

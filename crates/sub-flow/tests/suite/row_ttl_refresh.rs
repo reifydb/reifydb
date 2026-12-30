@@ -40,6 +40,7 @@ fn a_timer_sees_a_row_refreshed_in_the_commit_before_it() {
 
 fn a_row_whose_key_changed_expires(create: &str) {
 	let db = events();
+	db.admin("call system::config::set('FLOW_AHEAD_MAX', duration::hours(6))");
 	db.admin(create);
 	db.command("INSERT app::events [{ id: 1, v: 10, ts: '2026-01-01T00:00:00Z' }]");
 	assert_eq!(count(&db, "v == 10", 1), 1, "row 1 must reach the view");

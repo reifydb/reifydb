@@ -10,6 +10,7 @@ use reifydb_model::{
 	flow::dag::FlowDag,
 	interface::{
 		catalog::{
+			config::{ConfigKey, GetConfig},
 			flow::{FlowId, OperatorId},
 			object::ObjectId,
 		},
@@ -26,7 +27,7 @@ use tracing::{Span, field, info, instrument};
 
 use crate::{
 	engine::{COMPLETENESS_OBJECT, FlowEngineInner},
-	operator::latest_row_time,
+	operator::{latest_row_time, row_times},
 	transaction::{
 		FlowTransaction,
 		output_watermark::{OutputWatermarks, PublishedWatermark},
@@ -161,21 +162,25 @@ impl FlowEngineInner {
 		}
 
 		let sources = self.flow_watermark_sources(flow);
-		let mut arrivals: SourceArrivals = pending
-			.iter()
-			.map(|(operator_id, changes)| {
-				let layouts = self.inbox_layouts(flow_id, changes)?;
-				Ok(latest_row_time(changes, &|origin| match origin {
-					ChangeOrigin::Flow(id) => layouts.get(id),
-					_ => None,
-				})?
-				.map(|at| SourceArrival {
-					source: *operator_id,
-					at,
-				}))
-			})
-			.filter_map(Result::transpose)
-			.collect::<Result<_, ValueError>>()?;
+		let ahead_max = self.catalog.get_config_duration(ConfigKey::FlowAheadMax);
+		let mut arrivals: SourceArrivals = Vec::new();
+		for (operator_id, changes) in &pending {
+			let layouts = self.inbox_layouts(flow_id, changes)?;
+			let layout_of = |origin: &ChangeOrigin| match origin {
+				ChangeOrigin::Flow(id) => layouts.get(id),
+				_ => None,
+			};
+			let at = if sources.contains(&(*operator_id, TimeDomain::Event)) {
+				let times = row_times(changes, &layout_of)?;
+				SourceWatermarks::observe(*operator_id, txn, &times, ahead_max)?
+			} else {
+				latest_row_time(changes, &layout_of)?
+			};
+			arrivals.extend(at.map(|at| SourceArrival {
+				source: *operator_id,
+				at,
+			}));
+		}
 		arrivals.extend(completeness_arrivals(&self.sources, flow_id, &asserted));
 		let (published, mut silent) = published_arrivals(
 			&self.sources,

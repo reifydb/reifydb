@@ -136,6 +136,11 @@ impl ConfigKey {
 				"How often the flow supervisor wakes every flow after a commit, so a flow with nothing to do moves \
 				 its position forward. Read once at boot; changing it requires a restart."
 			}
+			ConfigKey::FlowAheadMax => {
+				"How far past the watermark of its source a row time may lie and still move that watermark. A row \
+				 further ahead is kept, and its time counts only once the next commit brings a row at or past it. \
+				 Applies to sources with an event time."
+			}
 			ConfigKey::FlowActorBatchSize => {
 				"How many messages a flow actor handles per turn on its worker thread before yielding to the \
 				 other actors pinned to that thread. Smaller values let a woken flow run sooner. Must be >= 1. \

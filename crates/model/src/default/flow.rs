@@ -21,6 +21,9 @@ pub const WAKE_COALESCE_TESTING: Duration = Duration::from_milliseconds_const(20
 pub const FULL_WAKE_INTERVAL: Duration = Duration::from_milliseconds_const(100);
 pub const FULL_WAKE_INTERVAL_TESTING: Duration = Duration::from_milliseconds_const(1);
 
+pub const AHEAD_MAX: Duration = Duration::from_seconds_const(3_600);
+pub const AHEAD_MAX_TESTING: Duration = Duration::from_seconds_const(3_600);
+
 pub const ACTOR_BATCH_SIZE: u16 = 8;
 pub const ACTOR_BATCH_SIZE_TESTING: u16 = 8;
 

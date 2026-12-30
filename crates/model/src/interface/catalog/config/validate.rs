@@ -224,6 +224,12 @@ impl ConfigKey {
 				}
 				_ => Ok(()),
 			},
+			ConfigKey::FlowAheadMax => match value {
+				Value::Duration(d) if !d.is_positive() => {
+					Err("FLOW_AHEAD_MAX must be greater than zero".to_string())
+				}
+				_ => Ok(()),
+			},
 			ConfigKey::FlowActorBatchSize => match value {
 				Value::Uint16(0) => Err("FLOW_ACTOR_BATCH_SIZE must be greater than zero".to_string()),
 				_ => Ok(()),
