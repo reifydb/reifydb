@@ -329,13 +329,13 @@ test: sweep-live .WAIT build
 endif
 
 .PHONY: test-lane-one
-test-lane-one: test-workspace test-sim test-pkg-rust test-examples test-suite
+test-lane-one: test-workspace test-sim test-pkg-rust test-examples test-crate test-graphql
 
 .PHONY: test-lane-two
-test-lane-two: test-regression test-query test-graphql test-crate
+test-lane-two: test-regression test-suite
 
 .PHONY: test-lane-three
-test-lane-three: test-chaos test-external test-pkg-typescript-run
+test-lane-three: test-chaos test-external test-pkg-typescript-run test-query
 
 .PHONY: test-lane-four
 test-lane-four: test-projects test-fuzz
