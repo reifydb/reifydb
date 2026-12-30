@@ -54,11 +54,11 @@ sweep-live:
 	fi; \
 	[ -d "$(CARGO_TARGET_DIR)" ] || exit 0; \
 	if [ -f "$(SWEEP_GREEN)" ] && [ -f "$(SWEEP_START)" ]; then \
-		find "$(CARGO_TARGET_DIR)" -type f -path '*/.fingerprint/*' -newer "$(SWEEP_START)" -exec touch -a {} + || exit 1; \
+		find "$(CARGO_TARGET_DIR)" -type f -path '*/.fingerprint/*' -newer "$(SWEEP_START)" -exec touch -a {} + || { echo "❌ The build folder changed during the sweep. Is another build writing into $(CARGO_TARGET_DIR)?"; exit 1; }; \
 		cargo sweep --time 1 $(CURDIR) || exit 1; \
 	fi; \
 	rm -f "$(SWEEP_GREEN)" || exit 1; \
-	find "$(CARGO_TARGET_DIR)" -type f -path '*/.fingerprint/*' -exec touch -a -d '2000-01-01' {} + || exit 1; \
+	find "$(CARGO_TARGET_DIR)" -type f -path '*/.fingerprint/*' -exec touch -a -d '2000-01-01' {} + || { echo "❌ The build folder changed during the sweep. Is another build writing into $(CARGO_TARGET_DIR)?"; exit 1; }; \
 	touch "$(SWEEP_START)"
 
 sweep-green:
