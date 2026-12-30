@@ -42,6 +42,12 @@ pub struct MultiCommitMetrics {
 	pub queued_bytes: ByteSize,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Markers {
+	Keep,
+	Drop,
+}
+
 pub struct CommitStore<R = MemoryRows>(Arc<Inner<R>>);
 
 struct Inner<R> {
@@ -357,7 +363,13 @@ impl<R: Remove> CommitStore<R> {
 
 impl<R: Read + Remove> CommitStore<R> {
 	#[instrument(name = "store::commit::gc", level = "trace", skip(self), fields(kind = ?kind, cutoff = cutoff.0, batch = batch))]
-	pub fn gc(&self, kind: EntryKind, cutoff: CommitVersion, batch: usize) -> (Vec<EvictedVersion>, u64) {
+	pub fn gc(
+		&self,
+		kind: EntryKind,
+		cutoff: CommitVersion,
+		batch: usize,
+		markers: Markers,
+	) -> (Vec<EvictedVersion>, u64) {
 		let Some(entry) = self.0.entries.get(&kind) else {
 			return (Vec::new(), 0);
 		};
@@ -394,13 +406,27 @@ impl<R: Read + Remove> CommitStore<R> {
 		let mut requeued: Vec<EncodedKey> = Vec::new();
 		let found = entry.rows.versions_batch(&keys);
 		for (key, versions) in keys.into_iter().zip(found) {
-			let listed = versions.partition_point(|version| *version <= cutoff).saturating_sub(1);
-			let requeue = versions.len() - listed >= 2;
+			let mut listed = versions.partition_point(|version| *version <= cutoff).saturating_sub(1);
+			let mut requeue = versions.len() - listed >= 2;
+			let marker = match markers {
+				Markers::Keep => None,
+				Markers::Drop => match entry.rows.get(key.as_slice(), CommitVersion(u64::MAX)) {
+					Some((newest, None)) => Some(newest),
+					_ => None,
+				},
+			};
+			if let Some(newest) = marker {
+				requeue = newest > cutoff;
+				if !requeue {
+					listed = versions.len();
+				}
+			}
 
 			reifydb_assertions! {
 				let visible = versions.iter().rev().find(|version| **version <= cutoff);
 				assert!(
-					versions[..listed].iter().all(|version| visible.is_some_and(|visible| version < visible))
+					marker.is_some_and(|newest| newest <= cutoff && versions.last() == Some(&newest))
+						|| versions[..listed].iter().all(|version| visible.is_some_and(|visible| version < visible))
 						&& versions[listed..].iter().all(|version| visible.is_none_or(|visible| version >= visible)),
 					"gc must list exactly the versions below the one a reader at the cutoff sees; listing \
 					 that version or a newer one loses a visible row (key={key:?}, cutoff={cutoff:?}, \
@@ -408,9 +434,9 @@ impl<R: Read + Remove> CommitStore<R> {
 				);
 				let kept = versions.iter().filter(|version| visible.is_none_or(|visible| *version >= visible)).count();
 				assert!(
-					requeue == (kept >= 2),
-					"gc must requeue a key exactly when it keeps two or more versions, or a kept visible \
-					 version lingers until the key is written again (key={key:?}, kept={kept}, \
+					requeue == marker.map_or(kept >= 2, |newest| newest > cutoff),
+					"gc must requeue a key exactly when it keeps two or more versions or a delete marker \
+					 above the cutoff, or a kept visible version or marker lingers until the key is written again (key={key:?}, kept={kept}, \
 					 requeue={requeue})"
 				);
 			}

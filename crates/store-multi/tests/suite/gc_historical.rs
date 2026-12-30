@@ -16,7 +16,10 @@ use reifydb_model::{
 	key::{any::TaggedKey, row::RowKey},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
-use reifydb_store_commit::{VersionedGetResult, store::CommitStore};
+use reifydb_store_commit::{
+	VersionedGetResult,
+	store::{CommitStore, Markers},
+};
 use reifydb_store_multi::{store::StandardMultiStore, tier::TierStorage};
 use reifydb_value::{cow_vec, util::cowvec::CowVec};
 
@@ -65,7 +68,7 @@ fn sweep(storage: &CommitStore, kind: EntryKind, cutoff: CommitVersion, batch_si
 	// Returns the total versions deleted across every batch, not just the last one.
 	let mut total = 0u64;
 	loop {
-		let (evicted, remaining) = storage.gc(kind, cutoff, batch_size);
+		let (evicted, remaining) = storage.gc(kind, cutoff, batch_size, Markers::Keep);
 		total += evicted.len() as u64;
 		if remaining == 0 {
 			break;

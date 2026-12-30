@@ -15,7 +15,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_runtime::context::clock::Clock;
-use reifydb_store_commit::store::CommitStore;
+use reifydb_store_commit::store::{CommitStore, Markers};
 use reifydb_store_multi::store::StandardMultiStore;
 use reifydb_value::value::duration::Duration;
 use tracing::{debug, instrument, trace};
@@ -73,7 +73,12 @@ impl Actor {
 		cutoff: CommitVersion,
 		batch_size: usize,
 	) -> (u64, u64) {
-		let (removed, remaining) = buffer.gc(entry_kind, cutoff, batch_size);
+		let markers = if self.store.persistent().is_some() {
+			Markers::Keep
+		} else {
+			Markers::Drop
+		};
+		let (removed, remaining) = buffer.gc(entry_kind, cutoff, batch_size, markers);
 		if removed.is_empty() {
 			return (0, remaining);
 		}
