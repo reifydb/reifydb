@@ -50,3 +50,14 @@ fn only_a_deliberate_span_overrides_its_own_duration() {
 		"a new duration override needs an explicit decision, not a default"
 	);
 }
+
+#[test]
+fn a_batched_state_read_is_counted_per_operator_like_a_single_one() {
+	// Without its own spec a batched read vanishes from the profile and looks like time saved.
+	let single = spec_for("flow::state::range").expect("the single read is profiled");
+	let batched = spec_for("flow::state::group_range").expect("the batched read must be profiled");
+	assert_eq!(batched.dims.len(), single.dims.len());
+	for (batched, single) in batched.dims.iter().zip(single.dims) {
+		assert_eq!(batched.field(), single.field());
+	}
+}

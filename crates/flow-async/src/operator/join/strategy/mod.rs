@@ -157,6 +157,24 @@ impl JoinStrategy {
 		}
 	}
 
+	pub(crate) fn prefetched_sides(&self, changed: JoinSide, ignores_right_changes: bool) -> &'static [JoinSide] {
+		match (self, changed) {
+			(_, JoinSide::Left) => &[JoinSide::Right],
+			(JoinStrategy::LatestLeft(_) | JoinStrategy::LatestInner(_), JoinSide::Right) => {
+				match ignores_right_changes {
+					true => &[JoinSide::Right],
+					false => &[JoinSide::Left, JoinSide::Right],
+				}
+			}
+			(JoinStrategy::Left(_) | JoinStrategy::Inner(_), JoinSide::Right) => {
+				match ignores_right_changes {
+					true => &[],
+					false => &[JoinSide::Left],
+				}
+			}
+		}
+	}
+
 	pub(crate) fn rewrites_in_place(&self, side: JoinSide, ignores_right_changes: bool) -> bool {
 		match self {
 			JoinStrategy::Left(_) | JoinStrategy::Inner(_) => true,

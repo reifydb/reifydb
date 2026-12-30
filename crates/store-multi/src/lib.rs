@@ -50,7 +50,7 @@ use reifydb_store_commit::{
 	MultiVersionScope, TierBatch, VersionedGetResult,
 	store::{CommitStore, MultiCommitMetrics},
 };
-use reifydb_value::{error::ValueError, util::cowvec::CowVec};
+use reifydb_value::{error::ValueError, util::cowvec::CowVec, value::partition::Partition};
 use store::{MultiObjectSize, MultiPersistentProbeMetrics, StandardMultiStore};
 use tier::{point::MultiPointShardMetrics, range::MultiRangeShardMetrics};
 
@@ -311,6 +311,18 @@ impl MultiStore {
 			MultiStore::Standard(store) => {
 				Box::new(store.range_partitioned_row(ctx, storage, start, end, scope, batch_size))
 			}
+		}
+	}
+
+	pub fn newest_partitioned_rows(
+		&self,
+		ctx: &Arc<TransactionContext>,
+		storage: StorageId,
+		partitions: &[Partition],
+		scope: MultiVersionScope,
+	) -> Result<Vec<Option<MultiVersionRow<StoragePartitionedRowKey>>>, ValueError> {
+		match self {
+			MultiStore::Standard(store) => store.newest_partitioned_rows(ctx, storage, partitions, scope),
 		}
 	}
 

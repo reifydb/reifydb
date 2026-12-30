@@ -5,7 +5,7 @@ use std::{any::Any, ops::Bound, sync::Arc};
 
 use reifydb_core::{
 	event::EventBus,
-	interface::store::{MultiVersionBatch, WalCheckpoint},
+	interface::store::{MultiVersionBatch, MultiVersionRow, WalCheckpoint},
 	util::ioc::IocContainer,
 };
 use reifydb_model::{
@@ -39,7 +39,10 @@ use reifydb_transaction_api::{
 	},
 	wal::{CheckpointedStore, CommitWal},
 };
-use reifydb_value::{error::ValueError, value::duration::Duration};
+use reifydb_value::{
+	error::ValueError,
+	value::{duration::Duration, partition::Partition},
+};
 
 use crate::{
 	commit::DeferredFlowCommitImpl,
@@ -265,6 +268,16 @@ impl MultiReadApi for MultiReadTransactionImpl {
 		batch_size: usize,
 	) -> MultiRange<'_, StoragePartitionedRowKey> {
 		MultiReadTransactionImpl::range_partitioned_row(self, ctx, storage, start, end, scope, batch_size)
+	}
+
+	fn newest_partitioned_rows(
+		&self,
+		ctx: &Arc<TransactionContext>,
+		storage: StorageId,
+		partitions: &[Partition],
+		scope: RangeScope,
+	) -> Result<Vec<Option<MultiVersionRow<StoragePartitionedRowKey>>>, ValueError> {
+		MultiReadTransactionImpl::newest_partitioned_rows(self, ctx, storage, partitions, scope)
 	}
 
 	fn range_rev(

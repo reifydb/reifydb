@@ -295,6 +295,7 @@ pub trait StateExtension: FlowTransaction {
 
 	#[instrument(name = "flow::state::group_range", level = "debug", skip(self, groups), fields(
 		operator_id = id.0,
+		site = "group_sweep",
 		groups = groups.len()
 	))]
 	fn state_group_range(

@@ -72,9 +72,8 @@ impl LatestInnerHashJoin {
 		match ctx.side {
 			JoinSide::Left => {
 				if ctx.operator.ignores_right_changes() {
-					let ledger = ctx.operator.published_ledger();
 					let published_ctx = PublishedJoinContext {
-						ledger: &ledger,
+						ledger: &ctx.state.published,
 						operator: ctx.operator,
 						right_store: &ctx.state.right,
 					};
@@ -113,9 +112,8 @@ impl LatestInnerHashJoin {
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
 		if ctx.operator.ignores_right_changes() {
-			let ledger = ctx.operator.published_ledger();
 			let published_ctx = PublishedJoinContext {
-				ledger: &ledger,
+				ledger: &ctx.state.published,
 				operator: ctx.operator,
 				right_store: &ctx.state.right,
 			};
@@ -162,9 +160,8 @@ impl LatestInnerHashJoin {
 		match ctx.side {
 			JoinSide::Left => {
 				if ctx.operator.ignores_right_changes() {
-					let ledger = ctx.operator.published_ledger();
 					let published_ctx = PublishedJoinContext {
-						ledger: &ledger,
+						ledger: &ctx.state.published,
 						operator: ctx.operator,
 						right_store: &ctx.state.right,
 					};
@@ -213,9 +210,8 @@ impl LatestInnerHashJoin {
 		let pre_numbers = pre.row_numbers()?;
 		let numbers: Vec<RowNumber> = indices.iter().map(|&idx| pre_numbers[idx]).collect();
 		if ctx.operator.ignores_right_changes() {
-			let ledger = ctx.operator.published_ledger();
 			let published_ctx = PublishedJoinContext {
-				ledger: &ledger,
+				ledger: &ctx.state.published,
 				operator: ctx.operator,
 				right_store: &ctx.state.right,
 			};
@@ -278,9 +274,8 @@ impl LatestInnerHashJoin {
 		match ctx.side {
 			JoinSide::Left => {
 				if ctx.operator.ignores_right_changes() {
-					let ledger = ctx.operator.published_ledger();
 					let published_ctx = PublishedJoinContext {
-						ledger: &ledger,
+						ledger: &ctx.state.published,
 						operator: ctx.operator,
 						right_store: &ctx.state.right,
 					};

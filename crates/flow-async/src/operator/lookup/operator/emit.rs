@@ -4,7 +4,7 @@
 use std::mem;
 
 use reifydb_codec::row::{bytes::EncodedBytes, view::Row};
-use reifydb_model::{interface::change::Diff, internal_err};
+use reifydb_model::{interface::change::Diff, internal_err, key::operator::state::group::GroupId};
 use reifydb_value::{
 	error::ValueError,
 	util::hash::xxh3_128,
@@ -15,6 +15,7 @@ use crate::operator::{
 	host::HostContext,
 	join::{
 		rows::{SideRows, decode_side},
+		store::prefetch,
 		strategy::hash::decode::decode_runs,
 	},
 	lookup::{
@@ -44,11 +45,25 @@ impl LookupOperator {
 		}
 		let at = self.position_read(host);
 		let rows = host.lookup_read_at(self.config.storage, at, &due)?;
+		self.prefetch_left(host, &due)?;
 		for (partition, right) in due.into_iter().zip(rows) {
 			self.waiting.remove(&partition);
 			self.re_emit(host, partition, right, result)?;
 		}
+		self.left_store.release();
 		Ok(())
+	}
+
+	pub(crate) fn prefetch_left(
+		&self,
+		host: &mut dyn HostContext,
+		partitions: &[Partition],
+	) -> Result<(), ValueError> {
+		let groups: Vec<GroupId> = partitions
+			.iter()
+			.map(|partition| self.left_store.group_of(&xxh3_128(partition.as_bytes())))
+			.collect();
+		prefetch(host, &[&self.left_store], &groups)
 	}
 
 	pub(crate) fn re_emit(

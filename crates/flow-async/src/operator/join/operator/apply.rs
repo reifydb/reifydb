@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use reifydb_model::{interface::change::Diff, key::operator::state::group::GroupId};
-use reifydb_value::{error::ValueError, value::row_number::RowNumber};
+use reifydb_value::{error::ValueError, util::hash::Hash128, value::row_number::RowNumber};
 use tracing::instrument;
 
 use crate::operator::{
@@ -13,11 +13,50 @@ use crate::operator::{
 		operator::{ForgetMoves, JoinOperator, group_by_key},
 		rows::SideRows,
 		state::{JoinSide, JoinState},
+		store::{Store, prefetch},
 		strategy::{JoinContext, UpdateKeys, hash::JoinRows},
 	},
 };
 
 impl JoinOperator {
+	fn prefetch(
+		&self,
+		host: &mut dyn HostContext,
+		state: &JoinState,
+		side: JoinSide,
+		changed: &[(&SideRows, &[Option<Hash128>])],
+	) -> Result<(), ValueError> {
+		let ignores_right_changes = self.ignores_right_changes();
+		let stores: Vec<&Store> = self
+			.strategy
+			.prefetched_sides(side, ignores_right_changes)
+			.iter()
+			.map(|side| match side {
+				JoinSide::Left => &state.left,
+				JoinSide::Right => &state.right,
+			})
+			.collect();
+		let mut rows: Vec<(GroupId, RowNumber)> = Vec::new();
+		for (columns, keys) in changed {
+			let numbers = columns.row_numbers()?;
+			rows.extend(keys
+				.iter()
+				.zip(numbers)
+				.filter_map(|(key, number)| key.as_ref().map(|key| (GroupId::hashed(*key), *number))));
+		}
+		if !stores.is_empty() {
+			let groups: Vec<GroupId> = rows.iter().map(|(group, _)| *group).collect();
+			prefetch(host, &stores, &groups)?;
+		}
+		if !ignores_right_changes {
+			return Ok(());
+		}
+		if side == JoinSide::Right {
+			rows.clear();
+		}
+		state.published.read_ahead(host, &rows, &state.right.held_versions())
+	}
+
 	#[inline]
 	#[allow(clippy::too_many_arguments)]
 	#[instrument(name = "flow::operator::join::insert", level = "trace", skip_all, fields(rows = post.num_rows()))]
@@ -30,6 +69,7 @@ impl JoinOperator {
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
 		let keys = self.compute_join_keys(post, side)?;
+		self.prefetch(host, state, side, &[(post, &keys)])?;
 
 		let (order, groups, undefined) = group_by_key(&keys);
 		let mut rows = JoinRows::new(post, side);
@@ -70,6 +110,7 @@ impl JoinOperator {
 		let side = JoinSide::Right;
 		let pre_keys = self.compute_join_keys(pre, side)?;
 		let post_keys = self.compute_join_keys(post, side)?;
+		self.prefetch(host, state, side, &[(pre, &pre_keys), (post, &post_keys)])?;
 		let (pre_order, pre_groups, pre_undefined) = group_by_key(&pre_keys);
 		let (post_order, post_groups, post_undefined) = group_by_key(&post_keys);
 		let mut pre_rows = JoinRows::new(pre, side);
@@ -156,6 +197,7 @@ impl JoinOperator {
 		result: &mut Vec<Diff>,
 	) -> Result<(), ValueError> {
 		let keys = self.compute_join_keys(pre, side)?;
+		self.prefetch(host, state, side, &[(pre, &keys)])?;
 
 		let (order, groups, undefined) = group_by_key(&keys);
 		let mut rows = JoinRows::new(pre, side);
@@ -198,6 +240,7 @@ impl JoinOperator {
 	) -> Result<(), ValueError> {
 		let pre_keys = self.compute_join_keys(pre, side)?;
 		let post_keys = self.compute_join_keys(post, side)?;
+		self.prefetch(host, state, side, &[(pre, &pre_keys), (post, &post_keys)])?;
 		let row_count = post.num_rows();
 		let post_times = match self.forget_of(side) {
 			Some(_) => post.times(),

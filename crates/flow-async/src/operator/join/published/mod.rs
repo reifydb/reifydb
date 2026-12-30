@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{cell::RefCell, collections::HashMap, mem::take, slice::from_ref};
+use std::{
+	cell::RefCell,
+	collections::{HashMap, HashSet},
+	mem::take,
+	slice::from_ref,
+};
 
 use reifydb_codec::row::{
 	operator::state::{decode, encode},
@@ -90,6 +95,25 @@ fn cached<T: Clone>(
 	Ok(value)
 }
 
+fn load<T>(
+	host: &mut dyn HostContext,
+	cache: &Cache<T>,
+	mut keys: Vec<GroupStateKey>,
+	decode: fn(&EncodedPodRow) -> Result<T, ValueError>,
+) -> Result<(), ValueError> {
+	let mut seen = HashSet::with_capacity(keys.len());
+	keys.retain(|key| !cache.borrow().contains_key(key) && seen.insert(key.clone()));
+	if keys.is_empty() {
+		return Ok(());
+	}
+	let rows = host.state_get(&keys)?;
+	let mut cache = cache.borrow_mut();
+	for (key, row) in keys.into_iter().zip(rows) {
+		cache.insert(key, (row.map(|row| decode(&row)).transpose()?, false));
+	}
+	Ok(())
+}
+
 impl PublishedLedger {
 	pub(crate) fn new() -> Self {
 		Self::default()
@@ -105,18 +129,19 @@ impl PublishedLedger {
 
 	pub(crate) fn flush(&self, host: &mut dyn HostContext) -> Result<(), ValueError> {
 		let written = take(&mut *self.written.borrow_mut());
-		let mut sets = take(&mut *self.sets.borrow_mut());
-		let mut pins = take(&mut *self.pins.borrow_mut());
+		let mut sets = self.sets.borrow_mut();
+		let mut pins = self.pins.borrow_mut();
 		let mut rows = Vec::new();
 		let mut removes = Vec::new();
 		for key in written {
-			let row = match sets.remove(&key) {
-				Some((set, _)) => set.map(|set| encode_published_set(&set)).transpose()?,
-				None => pins
-					.remove(&key)
-					.and_then(|(pin, _)| pin)
-					.map(|pin| encode_pin(&pin))
-					.transpose()?,
+			let row = if let Some((set, written)) = sets.get_mut(&key) {
+				*written = false;
+				set.as_ref().map(encode_published_set).transpose()?
+			} else if let Some((pin, written)) = pins.get_mut(&key) {
+				*written = false;
+				pin.as_ref().map(encode_pin).transpose()?
+			} else {
+				None
 			};
 			match row {
 				Some(row) => rows.push((key, row)),
@@ -130,6 +155,25 @@ impl PublishedLedger {
 			host.state_remove(&removes)?;
 		}
 		Ok(())
+	}
+
+	pub(crate) fn read_ahead(
+		&self,
+		host: &mut dyn HostContext,
+		rows: &[(GroupId, RowNumber)],
+		rights: &[(GroupId, RowNumber, ContentVersion)],
+	) -> Result<(), ValueError> {
+		let sets = rows.iter().map(|(group, left)| self.published_key(*group, *left)).collect();
+		load(host, &self.sets, sets, decode_published_set)?;
+		let mut pins: Vec<GroupStateKey> =
+			rights.iter().map(|(group, right, version)| self.pin_key(*group, *right, *version)).collect();
+		for (group, left) in rows {
+			let set = self.published_set(host, *group, *left)?;
+			pins.extend(set.entries.iter().filter(|entry| entry.tag == TAG_JOINED).map(|entry| {
+				self.pin_key(*group, RowNumber(entry.right), ContentVersion(entry.version))
+			}));
+		}
+		load(host, &self.pins, pins, decode_pin)
 	}
 
 	fn published_key(&self, group: GroupId, left: RowNumber) -> GroupStateKey {

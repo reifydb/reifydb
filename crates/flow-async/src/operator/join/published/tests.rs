@@ -228,3 +228,128 @@ fn stashing_a_version_nothing_published_against_stores_nothing() {
 	let key = ledger.pin_key(group(), rn(7), ContentVersion::of(&content));
 	assert!(b(&mut txn).state_get(from_ref(&key)).unwrap().pop().flatten().is_none());
 }
+
+fn forget_stored(txn: &mut DeferredTransaction, keys: &[GroupStateKey]) {
+	b(txn).state_remove(keys).unwrap();
+	assert!(b(txn).state_get(keys).unwrap().iter().all(Option::is_none), "the stored copy must be gone");
+}
+
+#[test]
+fn a_read_ahead_ledger_answers_without_reading_the_store_again() {
+	// A set or pin the read ahead misses is read one key at a time again, so its stored copy is removed here.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let old = encoded_bytes(b"v1");
+	let new = encoded_bytes(b"v2");
+	let first = ledger();
+	first.publish(&mut b(&mut txn), group(), rn(1), rn(7), &old).unwrap();
+	first.publish(&mut b(&mut txn), group(), rn(2), rn(7), &old).unwrap();
+	first.stash(&mut b(&mut txn), group(), rn(7), &old).unwrap();
+	first.publish_unmatched(&mut b(&mut txn), group(), rn(3)).unwrap();
+	first.publish(&mut b(&mut txn), group(), rn(4), rn(8), &new).unwrap();
+	first.flush(&mut b(&mut txn)).unwrap();
+
+	let ledger = ledger();
+	let rows = [(group(), rn(1)), (group(), rn(2)), (group(), rn(3)), (group(), rn(9))];
+	ledger.read_ahead(&mut b(&mut txn), &rows, &[(group(), rn(8), ContentVersion::of(&new))]).unwrap();
+	forget_stored(
+		&mut txn,
+		&[
+			ledger.published_key(group(), rn(1)),
+			ledger.published_key(group(), rn(2)),
+			ledger.published_key(group(), rn(3)),
+			ledger.pin_key(group(), rn(7), ContentVersion::of(&old)),
+			ledger.pin_key(group(), rn(8), ContentVersion::of(&new)),
+		],
+	);
+
+	assert_eq!(ledger.release(&mut b(&mut txn), group(), rn(1), rn(7)).unwrap(), Some(old.clone()));
+	assert_eq!(ledger.release(&mut b(&mut txn), group(), rn(2), rn(7)).unwrap(), Some(old));
+	assert_eq!(ledger.published(&mut b(&mut txn), group(), rn(3)).unwrap()[0].right, PublishedRight::Unmatched);
+	assert!(ledger.published(&mut b(&mut txn), group(), rn(9)).unwrap().is_empty());
+	ledger.stash(&mut b(&mut txn), group(), rn(8), &new).unwrap();
+	ledger.flush(&mut b(&mut txn)).unwrap();
+	let pin = ledger.pin_key(group(), rn(8), ContentVersion::of(&new));
+	assert!(
+		b(&mut txn).state_get(from_ref(&pin)).unwrap().pop().flatten().is_some(),
+		"the pin of a held right row must come from the read ahead, otherwise its stash is dropped"
+	);
+}
+
+#[test]
+fn a_read_ahead_never_replaces_a_change_that_is_not_flushed() {
+	// The stored set is older than the one in memory, so taking it back loses the pair just published.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let ledger = ledger();
+	let content = encoded_bytes(b"v1");
+	ledger.publish(&mut b(&mut txn), group(), rn(1), rn(7), &content).unwrap();
+	ledger.flush(&mut b(&mut txn)).unwrap();
+	ledger.publish(&mut b(&mut txn), group(), rn(1), rn(8), &content).unwrap();
+
+	ledger.read_ahead(&mut b(&mut txn), &[(group(), rn(1)), (group(), rn(2))], &[]).unwrap();
+
+	assert_eq!(ledger.published(&mut b(&mut txn), group(), rn(1)).unwrap().len(), 2);
+	ledger.flush(&mut b(&mut txn)).unwrap();
+	assert_eq!(self::ledger().published(&mut b(&mut txn), group(), rn(1)).unwrap().len(), 2);
+}
+
+#[test]
+fn a_flushed_ledger_still_holds_what_it_wrote() {
+	// A flush runs after every key, so one that forgets the read ahead makes every later key read again.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let ledger = ledger();
+	let content = encoded_bytes(b"v1");
+	ledger.publish(&mut b(&mut txn), group(), rn(1), rn(7), &content).unwrap();
+	ledger.flush(&mut b(&mut txn)).unwrap();
+	let set = ledger.published_key(group(), rn(1));
+	forget_stored(&mut txn, from_ref(&set));
+
+	assert_eq!(ledger.published(&mut b(&mut txn), group(), rn(1)).unwrap().len(), 1);
+	ledger.flush(&mut b(&mut txn)).unwrap();
+	assert!(
+		b(&mut txn).state_get(from_ref(&set)).unwrap().pop().flatten().is_none(),
+		"a second flush must write only what changed since the first"
+	);
+}
+
+#[test]
+fn a_ledger_used_across_flushes_ends_in_the_same_state_as_a_new_one_per_step() {
+	// A stale entry kept over a flush drifts the reference count and a later withdraw fails.
+	let steps = |shared: bool| {
+		let engine = TestEngine::new();
+		let mut txn = engine.flow_txn().deferred();
+		let mut ledger = ledger();
+		let mut seen = Vec::new();
+		for (left, content) in [(1, "v1"), (2, "v1"), (1, "v2"), (1, "v2"), (2, "v2"), (1, "v1")] {
+			let content = encoded_bytes(content.as_bytes());
+			ledger.publish(&mut b(&mut txn), group(), rn(left), rn(7), &content).unwrap();
+			ledger.stash(&mut b(&mut txn), group(), rn(7), &content).unwrap();
+			ledger.flush(&mut b(&mut txn)).unwrap();
+			if !shared {
+				ledger = self::ledger();
+			}
+			seen.push(ledger.published(&mut b(&mut txn), group(), rn(left)).unwrap());
+		}
+		let released: Vec<_> = [1, 2]
+			.map(|left| ledger.release(&mut b(&mut txn), group(), rn(left), rn(7)).unwrap())
+			.into_iter()
+			.collect();
+		ledger.flush(&mut b(&mut txn)).unwrap();
+		let pins = ["v1", "v2"].map(|content| {
+			let version = ContentVersion::of(&encoded_bytes(content.as_bytes()));
+			b(&mut txn)
+				.state_get(&[self::ledger().pin_key(group(), rn(7), version)])
+				.unwrap()
+				.pop()
+				.flatten()
+				.is_some()
+		});
+		(seen, released, pins)
+	};
+
+	let shared = steps(true);
+	assert_eq!(shared, steps(false));
+	assert_eq!(shared.2, [false, false], "both pins must be gone once every pair is released");
+}

@@ -1052,7 +1052,10 @@ use std::collections::HashMap;
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::interface::store::MultiVersionGetPrevious;
-use reifydb_model::key::row::partitioned::PartitionedRowKey;
+use reifydb_model::{
+	key::row::partitioned::{PartitionedRowKey, StoragePartitionedRowKey},
+	metrics::scan::StoredRowsRead,
+};
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock, shutdown::Shutdown};
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
 use reifydb_store_commit::{TierBatch, store::CommitStore};
@@ -1584,4 +1587,136 @@ fn a_scan_of_a_volatile_object_returns_every_buffered_row() {
 	assert_eq!(reverse_rows(&store, VOLATILE, 2), expected, "a reverse scan must return exactly the buffered rows");
 	assert_eq!(typed_rows(&store, VOLATILE, 2), expected, "a row scan must return exactly the buffered rows");
 	assert_eq!(latest_rows(&store, VOLATILE).len(), expected.len().min(WHOLE_SCAN as usize));
+}
+
+fn partition(name: &str) -> Partition {
+	Partition::from_encoded(name.as_bytes())
+}
+
+fn write_partitioned(store: &StandardMultiStore, name: &str, row: u64, version: u64, text: Option<&str>) {
+	let key = TaggedKey::from(PartitionedRowKey::new(STORAGE, partition(name), RowNumber(row)));
+	let delta = match text {
+		Some(text) => Delta::Set {
+			key,
+			bytes: EncodedBytes(CowVec::new(text.as_bytes().to_vec())),
+			pre: SetPre::Unknown,
+		},
+		None => Delta::remove_silent(key),
+	};
+	MultiVersionCommit::commit(store, cow_vec![delta], CommitVersion(version)).unwrap();
+}
+
+type NewestRow = Option<(u64, u64, Vec<u8>)>;
+
+fn newest_together(store: &StandardMultiStore, names: &[&str], read: u64) -> Vec<NewestRow> {
+	let partitions: Vec<Partition> = names.iter().map(|name| partition(name)).collect();
+	let scope = MultiVersionScope::AsOf {
+		read: CommitVersion(read),
+	};
+	store.newest_partitioned_rows(&system_ctx(), STORAGE, &partitions, scope)
+		.unwrap()
+		.into_iter()
+		.map(|row| row.map(|row| (row.key.row().0, row.version.0, row.bytes.as_slice().to_vec())))
+		.collect()
+}
+
+fn newest_alone(store: &StandardMultiStore, name: &str, read: u64) -> NewestRow {
+	let key = |row: u64| StoragePartitionedRowKey::new(partition(name), RowNumber(row));
+	let scope = MultiVersionScope::AsOf {
+		read: CommitVersion(read),
+	};
+	let (start, end) = (Bound::Included(key(u64::MAX)), Bound::Included(key(0)));
+	store.range_partitioned_row(&system_ctx(), STORAGE, start, end, scope, 1)
+		.next()
+		.transpose()
+		.unwrap()
+		.map(|row| (row.key.row().0, row.version.0, row.bytes.as_slice().to_vec()))
+}
+
+fn partitions_over_both_tiers() -> (StandardMultiStore, SqliteTempPathGuard) {
+	let (store, guard) = store_without_read_tier();
+	for name in ["disk", "above", "rewritten", "top gone", "all gone"] {
+		write_partitioned(&store, name, 1, 1, Some("old"));
+		write_partitioned(&store, name, 2, 2, Some("newer"));
+	}
+	flush(&store, CommitVersion(2));
+	write_partitioned(&store, "above", 3, 3, Some("newest"));
+	write_partitioned(&store, "rewritten", 2, 3, Some("rewritten"));
+	write_partitioned(&store, "top gone", 2, 3, None);
+	write_partitioned(&store, "all gone", 1, 3, None);
+	write_partitioned(&store, "all gone", 2, 3, None);
+	write_partitioned(&store, "buffer", 5, 3, Some("only buffered"));
+	write_partitioned(&store, "buffer", 6, 4, Some("too new"));
+	(store, guard)
+}
+
+#[test]
+fn the_newest_rows_of_many_partitions_equal_one_read_per_partition() {
+	// A deleted or too new top row must yield the row below it, never none and never the deleted one.
+	let (store, _guard) = partitions_over_both_tiers();
+	let names = ["top gone", "missing", "buffer", "disk", "rewritten", "all gone", "above", "disk"];
+
+	for read in 2..=4 {
+		let alone: Vec<NewestRow> = names.iter().map(|name| newest_alone(&store, name, read)).collect();
+		assert_eq!(newest_together(&store, &names, read), alone, "read at version {read}");
+	}
+	assert_eq!(
+		newest_together(&store, &names, 3),
+		[
+			Some((1, 1, b"old".to_vec())),
+			None,
+			Some((5, 3, b"only buffered".to_vec())),
+			Some((2, 2, b"newer".to_vec())),
+			Some((2, 3, b"rewritten".to_vec())),
+			None,
+			Some((3, 3, b"newest".to_vec())),
+			Some((2, 2, b"newer".to_vec())),
+		]
+	);
+	assert!(newest_together(&store, &[], 3).is_empty());
+}
+
+#[test]
+fn the_newest_rows_of_many_partitions_read_one_stored_row_each() {
+	// Without a stop per partition the read walks every old row of a partition to find its newest.
+	let (store, _guard) = store_without_read_tier();
+	let names = ["a", "b", "c", "d"];
+	for name in names {
+		for row in 1..=50 {
+			write_partitioned(&store, name, row, 1, Some("row"));
+		}
+	}
+	flush(&store, CommitVersion(1));
+
+	let read = StoredRowsRead::sample();
+	let newest = newest_together(&store, &names, 1);
+	assert_eq!(read.since(), names.len() as u64);
+	assert!(newest.iter().all(|row| row.as_ref().is_some_and(|(row, _, _)| *row == 50)));
+}
+
+#[test]
+fn the_newest_rows_survive_a_flush_that_lands_between_the_two_tiers() {
+	// A row moved to disk after the buffer was read and before the disk was must still be found.
+	let (store, _guard) = store_without_read_tier();
+	for name in ["a", "b", "c"] {
+		write_partitioned(&store, name, 1, 1, Some("old"));
+	}
+	flush(&store, CommitVersion(1));
+	for name in ["a", "b", "c"] {
+		write_partitioned(&store, name, 2, 2, Some("new"));
+	}
+	let fired = Rc::new(Cell::new(false));
+	{
+		let store = store.clone();
+		let fired = fired.clone();
+		arm_pass_interlock(move || {
+			flush(&store, CommitVersion(2));
+			fired.set(true);
+		});
+	}
+
+	let newest = newest_together(&store, &["a", "b", "c"], 2);
+
+	assert!(fired.get(), "the flush never ran between the tiers, so nothing moved under the read");
+	assert_eq!(newest, vec![Some((2, 2, b"new".to_vec())); 3]);
 }

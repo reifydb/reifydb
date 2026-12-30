@@ -5,6 +5,9 @@ use reifydb_codec::row::layout::rows_layout;
 
 use super::*;
 
+const TIERS: u64 = 2;
+const EXTRA: u64 = 5;
+
 fn h(v: u128) -> Hash128 {
 	Hash128(v)
 }
@@ -71,7 +74,7 @@ use reifydb_model::{
 			traits::Keyspace,
 		},
 	},
-	metrics::heap::DropCounts,
+	metrics::{heap::DropCounts, scan::PageRequests},
 	state::timer::TimerKind,
 };
 use reifydb_rql_expression_compile::expression::parse_expression;
@@ -1588,4 +1591,290 @@ fn a_group_emptied_across_two_fires_is_forgotten_only_by_the_last() {
 	fire(&mut op, &mut txn, at_millis(15_001));
 	assert_eq!(group_rows(&op, &mut txn, group), 0, "the last fire leaves nothing of the group");
 	assert_eq!(armed_timers(&op, &mut txn), 0, "and no timer");
+}
+
+type JoinKind = (JoinType, Emit, Option<JoinPick>);
+
+fn join_kinds() -> Vec<JoinKind> {
+	let mut kinds = Vec::new();
+	for join_type in [JoinType::Left, JoinType::Inner] {
+		for emit in [Emit::On, Emit::Off] {
+			for pick in [None, Some(JoinPick::latest())] {
+				kinds.push((join_type, emit, pick));
+			}
+		}
+	}
+	kinds
+}
+
+fn join_of(kind: &JoinKind, left_forget: Option<Duration>, right_forget: Option<Duration>) -> JoinOperator {
+	let (join_type, emit, pick) = kind.clone();
+	let latest = pick.is_some();
+	let mut op = join_with(30, emit, pick, left_forget, right_forget);
+	op.strategy = JoinStrategy::from(join_type, latest);
+	op
+}
+
+#[derive(Clone)]
+enum Step {
+	Insert(JoinSide, Vec<(i32, u64)>, i64),
+	Remove(JoinSide, Vec<(i32, u64)>, i64),
+	Update(JoinSide, Vec<(i32, i32, u64)>, i64, i64),
+	Replace(Vec<(i32, u64)>, i64, i64),
+}
+
+fn keyed(pairs: &[(i32, u64)], at: i64) -> SideRows {
+	let (keys, numbers): (Vec<i32>, Vec<u64>) = pairs.iter().copied().unzip();
+	rows(&keys, &numbers, at_millis(at))
+}
+
+fn by_key(pairs: &[(i32, u64)]) -> Vec<Vec<(i32, u64)>> {
+	let mut split: Vec<Vec<(i32, u64)>> = Vec::new();
+	for pair in pairs {
+		match split.iter_mut().find(|group| group[0].0 == pair.0) {
+			Some(group) => group.push(*pair),
+			None => split.push(vec![*pair]),
+		}
+	}
+	split
+}
+
+impl Step {
+	fn one_key_at_a_time(&self) -> Vec<Step> {
+		match self {
+			Step::Insert(side, pairs, at) => {
+				by_key(pairs).into_iter().map(|pairs| Step::Insert(*side, pairs, *at)).collect()
+			}
+			Step::Remove(side, pairs, at) => {
+				by_key(pairs).into_iter().map(|pairs| Step::Remove(*side, pairs, *at)).collect()
+			}
+			Step::Update(side, moves, from, to) => {
+				moves.iter().map(|row| Step::Update(*side, vec![*row], *from, *to)).collect()
+			}
+			Step::Replace(pairs, from, to) => {
+				by_key(pairs).into_iter().map(|pairs| Step::Replace(pairs, *from, *to)).collect()
+			}
+		}
+	}
+
+	fn run(&self, op: &mut JoinOperator, txn: &mut DeferredTransaction) -> Vec<Diff> {
+		match self {
+			Step::Insert(side, pairs, at) => insert(op, txn, *side, &keyed(pairs, *at)),
+			Step::Remove(side, pairs, at) => remove(op, txn, *side, &keyed(pairs, *at)),
+			Step::Update(side, moves, from, to) => {
+				let pre: Vec<(i32, u64)> =
+					moves.iter().map(|(pre, _, number)| (*pre, *number)).collect();
+				let post: Vec<(i32, u64)> =
+					moves.iter().map(|(_, post, number)| (*post, *number)).collect();
+				update(op, txn, *side, &keyed(&pre, *from), &keyed(&post, *to))
+			}
+			Step::Replace(pairs, from, to) => {
+				let (pre, post) = (keyed(pairs, *from), keyed(pairs, *to));
+				if !op.strategy.coalesces_right_replace(op.ignores_right_changes()) {
+					let mut out = Vec::new();
+					for pairs in by_key(pairs) {
+						out.extend(remove(op, txn, JoinSide::Right, &keyed(&pairs, *from)));
+						out.extend(insert(op, txn, JoinSide::Right, &keyed(&pairs, *to)));
+					}
+					return out;
+				}
+				let mut state = JoinState::new(Vec::new(), Vec::new());
+				let mut out = Vec::new();
+				let operator = op.operator;
+				op.apply_join_replace(
+					&mut TxnHostContext::new(txn, operator),
+					&pre,
+					&post,
+					&mut state,
+					&mut out,
+				)
+				.unwrap();
+				out
+			}
+		}
+	}
+}
+
+fn every_step() -> Vec<Step> {
+	let many = |key: i32, first: u64| (first..first + 40).map(move |number| (key, number));
+	let left: Vec<(i32, u64)> =
+		[(1, 1), (2, 2), (1, 3), (3, 4), (4, 5), (5, 6)].into_iter().chain(many(6, 1_000)).collect();
+	let right: Vec<(i32, u64)> =
+		[(1, 101), (2, 102), (3, 103), (6, 106), (8, 108)].into_iter().chain(many(7, 2_000)).collect();
+	vec![
+		Step::Insert(JoinSide::Left, left, 1_000),
+		Step::Insert(JoinSide::Right, right, 2_000),
+		Step::Insert(JoinSide::Left, vec![(7, 7), (8, 8), (9, 9)], 2_500),
+		Step::Update(JoinSide::Right, vec![(1, 1, 101), (2, 2, 102), (6, 6, 106)], 2_000, 3_000),
+		Step::Insert(JoinSide::Right, vec![(1, 201), (2, 202), (4, 204)], 4_000),
+		Step::Update(JoinSide::Left, vec![(1, 2, 1), (2, 3, 2), (3, 1, 4), (4, 4, 5)], 1_000, 4_500),
+		Step::Replace(vec![(1, 201), (2, 202), (3, 103), (4, 204)], 4_000, 5_000),
+		Step::Update(JoinSide::Right, vec![(1, 9, 201), (3, 5, 103)], 5_000, 6_000),
+		Step::Remove(JoinSide::Right, vec![(2, 202), (4, 204), (6, 106)], 5_000),
+		Step::Remove(JoinSide::Left, vec![(2, 1), (3, 2), (1, 4), (6, 1_000), (7, 7)], 4_500),
+	]
+}
+
+fn emitted(op: &JoinOperator, diffs: &[Diff]) -> Vec<(Option<Vec<Value>>, Option<Vec<Value>>)> {
+	let layout = output(op);
+	let values = |rows: &[Row], index: usize| -> Vec<Value> {
+		layout.columns()
+			.iter()
+			.flat_map(|column| row_values(&layout, from_ref(&rows[index]), &column.name))
+			.collect()
+	};
+	diffs.iter()
+		.flat_map(|diff| {
+			let count = diff.pre().or(diff.post()).expect("a diff carries rows").len();
+			(0..count)
+				.map(|index| {
+					(
+						diff.pre().map(|rows| values(rows, index)),
+						diff.post().map(|rows| values(rows, index)),
+					)
+				})
+				.collect::<Vec<_>>()
+		})
+		.collect()
+}
+
+fn stored_state(op: &JoinOperator, txn: &mut DeferredTransaction) -> Vec<(EncodedKey, EncodedBytes)> {
+	scan_operator(txn, op.operator).into_iter().map(|item| (item.key.encode(), item.bytes)).collect()
+}
+
+#[test]
+fn every_join_kind_answers_many_keys_at_once_like_one_key_at_a_time() {
+	// One key at a time is never prefetched, so any row lost, stale or doubled by the batch shows up as a
+	// difference.
+	for kind in join_kinds() {
+		let run = |split: bool| {
+			let engine = TestEngine::new();
+			let mut op = join_of(&kind, None, None);
+			let mut seen = Vec::new();
+			for (index, step) in every_step().into_iter().enumerate() {
+				let mut txn = txn_at(&engine, 100 + index as u64);
+				let steps = match split {
+					true => step.one_key_at_a_time(),
+					false => vec![step],
+				};
+				let mut out = Vec::new();
+				for step in steps {
+					let diffs = step.run(&mut op, &mut txn);
+					out.extend(emitted(&op, &diffs));
+				}
+				commit(&engine, &mut txn);
+				let mut txn = txn_at(&engine, 100 + index as u64);
+				seen.push((out, stored_state(&op, &mut txn)));
+			}
+			seen
+		};
+		let together = run(false);
+		let alone = run(true);
+		for (index, (together, alone)) in together.iter().zip(&alone).enumerate() {
+			assert_eq!(together.0, alone.0, "{kind:?} emitted different rows at step {index}");
+			assert_eq!(together.1, alone.1, "{kind:?} stored different state at step {index}");
+		}
+		assert!(
+			together.iter().any(|(out, _)| !out.is_empty()),
+			"{kind:?} emitted nothing, so nothing was compared"
+		);
+	}
+}
+
+fn pages_of_a_right_replace(kind: &JoinKind, keys: i32) -> u64 {
+	let engine = TestEngine::new();
+	let mut op = join_of(kind, None, None);
+	let mut txn = txn_at(&engine, 100);
+	let left: Vec<(i32, u64)> = (1..=keys).map(|key| (key, key as u64)).collect();
+	let right: Vec<(i32, u64)> = (1..=keys).map(|key| (key, 100 + key as u64)).collect();
+	Step::Insert(JoinSide::Right, right.clone(), 1_000).run(&mut op, &mut txn);
+	Step::Insert(JoinSide::Left, left, 1_000).run(&mut op, &mut txn);
+	commit(&engine, &mut txn);
+
+	let mut txn = txn_at(&engine, 101);
+	let moves = right.iter().map(|(key, number)| (*key, *key, *number)).collect();
+	let pages = PageRequests::sample();
+	Step::Update(JoinSide::Right, moves, 1_000, 2_000).run(&mut op, &mut txn);
+	pages.since()
+}
+
+#[test]
+fn a_right_change_over_more_keys_costs_no_more_state_reads() {
+	// One read per key is what makes a slow slice, so every key past the second must be free.
+	let mut failed = Vec::new();
+	for kind in join_kinds() {
+		let presence_checks = match kind {
+			(JoinType::Left, Emit::On, None) => 2,
+			_ => 0,
+		};
+		let few = pages_of_a_right_replace(&kind, 2);
+		let many = pages_of_a_right_replace(&kind, 2 + EXTRA as i32);
+		if many > few + presence_checks * TIERS * EXTRA {
+			failed.push(format!("{kind:?}: {few} pages for 2 keys, {many} for 7"));
+		}
+	}
+	assert!(failed.is_empty(), "these kinds still read per key:\n{}", failed.join("\n"));
+}
+
+#[test]
+fn a_change_reads_ahead_only_the_sides_its_strategy_reads() {
+	// A missing side brings back one read per key; an extra side reads rows nobody asks for.
+	for join_type in [JoinType::Left, JoinType::Inner] {
+		for (latest, ignores_right_changes, on_left, on_right) in [
+			(true, false, &[JoinSide::Right][..], &[JoinSide::Left, JoinSide::Right][..]),
+			(true, true, &[JoinSide::Right][..], &[JoinSide::Right][..]),
+			(false, false, &[JoinSide::Right][..], &[JoinSide::Left][..]),
+			(false, true, &[JoinSide::Right][..], &[][..]),
+		] {
+			let strategy = JoinStrategy::from(join_type, latest);
+			assert_eq!(strategy.prefetched_sides(JoinSide::Left, ignores_right_changes), on_left);
+			assert_eq!(strategy.prefetched_sides(JoinSide::Right, ignores_right_changes), on_right);
+		}
+	}
+}
+
+fn fire_over_due_rights(keys: i32) -> (u64, Vec<(EncodedKey, EncodedBytes)>, JoinOperator, TestEngine) {
+	let engine = TestEngine::new();
+	let mut op = join(31, Some(seconds(3_600)), Some(seconds(10)));
+	let mut txn = txn_at(&engine, 100);
+	let left: Vec<(i32, u64)> = (1..=keys).map(|key| (key, key as u64)).collect();
+	let right: Vec<(i32, u64)> = (1..=keys).map(|key| (key, 100 + key as u64)).collect();
+	Step::Insert(JoinSide::Left, left, 5_000).run(&mut op, &mut txn);
+	Step::Insert(JoinSide::Right, right, 9_000).run(&mut op, &mut txn);
+	commit(&engine, &mut txn);
+
+	let mut txn = txn_at(&engine, 101);
+	let pages = PageRequests::sample();
+	fire(&mut op, &mut txn, at_millis(19_001));
+	let pages = pages.since();
+	commit(&engine, &mut txn);
+	let mut txn = txn_at(&engine, 102);
+	let state = stored_state(&op, &mut txn);
+	(pages, state, op, engine)
+}
+
+#[test]
+fn a_forget_pass_over_many_keys_frees_every_due_row_and_keeps_the_rest() {
+	// A group emptied from stale memory loses its left row; one judged full forever is never freed.
+	let (_, _, mut op, engine) = fire_over_due_rights(7);
+	let mut txn = txn_at(&engine, 103);
+	let left = keyed(&(1..=7).map(|key| (key, key as u64)).collect::<Vec<_>>(), 5_000);
+	let groups: Vec<GroupId> = (0..7).map(|index| group_of(&hash_of(&op, JoinSide::Left, &left, index))).collect();
+	for group in &groups {
+		assert_eq!(side_rows(&op, &mut txn, *group, JoinSide::Right), 0);
+		assert_eq!(side_rows(&op, &mut txn, *group, JoinSide::Left), 1);
+	}
+
+	fire(&mut op, &mut txn, at_millis(3_605_001));
+	for group in &groups {
+		assert_eq!(group_rows(&op, &mut txn, *group), 0, "a group with no rows left must be forgotten whole");
+	}
+}
+
+#[test]
+fn a_forget_pass_reads_the_left_sides_of_all_due_keys_together() {
+	// Only the row forget probe may stay per key; the left side must never be read once per key.
+	let few = fire_over_due_rights(2).0;
+	let many = fire_over_due_rights(7).0;
+	assert!(many <= few + 5 * TIERS, "{few} pages for 2 keys, {many} for 7");
 }

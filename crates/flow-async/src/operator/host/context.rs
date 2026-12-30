@@ -92,23 +92,8 @@ impl<T: FlowTransaction + Intern> HostContext for TxnHostContext<'_, T> {
 		let ctx = self.txn.context().clone();
 		let mut query = self.txn.query();
 		query.read_as_of_version_inclusive(version);
-		partitions
-			.iter()
-			.map(|partition| {
-				let key = |row: u64| StoragePartitionedRowKey::new(partition.clone(), RowNumber(row));
-				query.range_partitioned_row(
-					&ctx,
-					storage,
-					Bound::Included(key(u64::MAX)),
-					Bound::Included(key(0)),
-					RangeScope::All,
-					1,
-				)
-				.next()
-				.map(|row| row.map(|row| (row.key.row.0, row.bytes)))
-				.transpose()
-			})
-			.collect()
+		let rows = query.newest_partitioned_rows(&ctx, storage, partitions, RangeScope::All)?;
+		Ok(rows.into_iter().map(|row| row.map(|row| (row.key.row.0, row.bytes))).collect())
 	}
 
 	fn lookup_view_read(&self, view: ViewId, source: SourceVersion) -> LookupAt {
@@ -178,11 +163,16 @@ impl<T: FlowTransaction + Intern> HostContext for TxnHostContext<'_, T> {
 		let ctx = self.txn.context().clone();
 		let mut query = self.txn.query();
 		query.read_as_of_version_inclusive(base);
+		let untouched: Vec<Partition> =
+			partitions.iter().filter(|partition| !written.contains_key(*partition)).cloned().collect();
+		let mut newest = query.newest_partitioned_rows(&ctx, storage, &untouched, RangeScope::All)?.into_iter();
 		partitions
 			.iter()
 			.map(|partition| {
-				let layered = written.get(partition);
-				let skip = layered.map_or(0, BTreeMap::len);
+				let Some(layered) = written.get(partition) else {
+					let row = newest.next().expect("one answer per partition asked");
+					return Ok(row.map(|row| (row.key.row.0, row.bytes)));
+				};
 				let key = |row: u64| StoragePartitionedRowKey::new(partition.clone(), RowNumber(row));
 				let mut newest_base = None;
 				for row in query.range_partitioned_row(
@@ -191,20 +181,19 @@ impl<T: FlowTransaction + Intern> HostContext for TxnHostContext<'_, T> {
 					Bound::Included(key(u64::MAX)),
 					Bound::Included(key(0)),
 					RangeScope::All,
-					skip + 1,
+					layered.len() + 1,
 				) {
 					let row = row?;
-					if layered.is_some_and(|layered| layered.contains_key(&row.key.row.0)) {
+					if layered.contains_key(&row.key.row.0) {
 						continue;
 					}
 					newest_base = Some((row.key.row.0, row.bytes));
 					break;
 				}
-				let newest_layered = layered.and_then(|layered| {
-					layered.iter()
-						.rev()
-						.find_map(|(row, bytes)| bytes.clone().map(|bytes| (*row, bytes)))
-				});
+				let newest_layered = layered
+					.iter()
+					.rev()
+					.find_map(|(row, bytes)| bytes.clone().map(|bytes| (*row, bytes)));
 				Ok(match (newest_layered, newest_base) {
 					(Some(layered), Some(base)) => Some(if layered.0 >= base.0 {
 						layered

@@ -258,10 +258,12 @@ impl LookupOperator {
 		}
 		let version = self.read_version(host, source, reads);
 		self.prefetch(host, reads, changed.iter().map(|partition| (partition.clone(), version)).collect())?;
+		self.prefetch_left(host, &changed)?;
 		for partition in changed {
 			let right = reads.rows.get(&(partition.clone(), version)).cloned().flatten();
 			self.re_emit(host, partition, right, result)?;
 		}
+		self.left_store.release();
 		Ok(())
 	}
 }

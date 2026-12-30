@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::ops::Bound;
+use std::{collections::HashMap, ops::Bound};
 
 use reifydb_core::interface::store::EntryKind;
 use reifydb_model::{
@@ -24,7 +24,10 @@ use crate::tier::persistent::{
 	NarrowRangeRequest,
 	sqlite::{
 		query::{
-			range::{build_range_current_sql_partitioned, build_range_current_sql_row},
+			range::{
+				build_newest_current_sql_partitioned, build_range_current_sql_partitioned,
+				build_range_current_sql_row,
+			},
 			version_from_bytes, version_to_bytes,
 		},
 		schema::{row_from_sql, row_to_sql},
@@ -35,7 +38,69 @@ use crate::tier::persistent::{
 	},
 };
 
+const PARTITIONS_PER_QUERY: usize = 64;
+
 impl SqlitePersistentStorage {
+	pub(crate) fn newest_partitioned_rows(
+		&self,
+		_ctx: &TransactionContext,
+		table: EntryKind,
+		partitions: &[Partition],
+		scope: MultiVersionScope,
+	) -> Result<Vec<Option<RawEntry<StoragePartitionedRowKey>>>, ValueError> {
+		let guard = self.inner.readers.acquire();
+		let Some(conn) = guard.as_ref() else {
+			return Err(error!(internal(
+				"Persistent storage is shut down; refusing to report partitions empty having read \
+				 nothing"
+				.to_string()
+			)));
+		};
+		let table_sql = self.table_sql(conn, table)?;
+		let version_bytes = version_to_bytes(scope.read()).to_vec();
+		let mut newest: HashMap<Partition, RawEntry<StoragePartitionedRowKey>> =
+			HashMap::with_capacity(partitions.len());
+		for chunk in partitions.chunks(PARTITIONS_PER_QUERY) {
+			let sql = build_newest_current_sql_partitioned(&table_sql.table_name, chunk.len());
+			let mut stmt = match conn.prepare_cached(&sql) {
+				Ok(s) => s,
+				Err(e) if e.to_string().contains("no such table") => {
+					return Ok(vec![None; partitions.len()]);
+				}
+				Err(e) => {
+					return Err(error!(internal(format!(
+						"Failed to prepare persistent newest rows: {}",
+						e
+					))));
+				}
+			};
+			let params =
+				chunk.iter().map(|partition| partition.as_bytes()).chain([version_bytes.as_slice()]);
+			let raw = stmt
+				.query_map(params_from_iter(params), |row| {
+					let partition: Vec<u8> = row.get(0)?;
+					let r: i64 = row.get(1)?;
+					let version_blob: Vec<u8> = row.get(2)?;
+					let value: Option<Vec<u8>> = row.get(3)?;
+					Ok(RawEntry {
+						key: StoragePartitionedRowKey::new(
+							Partition::from_encoded(&partition),
+							RowNumber(row_from_sql(r)),
+						),
+						version: version_from_bytes(&version_blob),
+						value: value.map(CowVec::new),
+					})
+				})
+				.and_then(|rows| rows.collect::<Result<Vec<_>, SqliteError>>())
+				.map_err(|e| {
+					error!(internal(format!("Failed to read persistent newest rows: {}", e)))
+				})?;
+			record_stored_rows_read(raw.len() as u64);
+			newest.extend(raw.into_iter().map(|entry| (entry.key.partition(), entry)));
+		}
+		Ok(partitions.iter().map(|partition| newest.get(partition).cloned()).collect())
+	}
+
 	pub(crate) fn range_chunk_row(
 		&self,
 		_ctx: &TransactionContext,

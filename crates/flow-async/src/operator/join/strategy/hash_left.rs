@@ -121,9 +121,8 @@ impl LeftHashJoin {
 		add_to_state_entry_batch(host, &ctx.state.left, key_hash, ctx.rows, indices)?;
 
 		if ctx.operator.ignores_right_changes() {
-			let ledger = ctx.operator.published_ledger();
 			let published_ctx = PublishedJoinContext {
-				ledger: &ledger,
+				ledger: &ctx.state.published,
 				operator: ctx.operator,
 				right_store: &ctx.state.right,
 			};
@@ -151,14 +150,15 @@ impl LeftHashJoin {
 		key_hash: &Hash128,
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
+		if ctx.operator.ignores_right_changes() {
+			add_to_state_entry_batch(host, &ctx.state.right, key_hash, ctx.rows, indices)?;
+			return Ok(Vec::new());
+		}
+
 		let is_first = is_first_right_row(host, &ctx.state.right, key_hash)?;
 
 		let mut result = Vec::new();
 		add_to_state_entry_batch(host, &ctx.state.right, key_hash, ctx.rows, indices)?;
-
-		if ctx.operator.ignores_right_changes() {
-			return Ok(result);
-		}
 
 		if is_first && ctx.state.left.contains_key(host, key_hash)? {
 			let operator = ctx.operator;
@@ -212,9 +212,8 @@ impl LeftHashJoin {
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
 		let result = if ctx.operator.ignores_right_changes() {
-			let ledger = ctx.operator.published_ledger();
 			let published_ctx = PublishedJoinContext {
-				ledger: &ledger,
+				ledger: &ctx.state.published,
 				operator: ctx.operator,
 				right_store: &ctx.state.right,
 			};
@@ -281,9 +280,8 @@ impl LeftHashJoin {
 		}
 
 		if ctx.operator.ignores_right_changes() {
-			let ledger = ctx.operator.published_ledger();
 			let published_ctx = PublishedJoinContext {
-				ledger: &ledger,
+				ledger: &ctx.state.published,
 				operator: ctx.operator,
 				right_store: &ctx.state.right,
 			};
@@ -369,9 +367,8 @@ impl LeftHashJoin {
 			)? {
 				return self.handle_insert(host, post, &[row_idx], keys.post, ctx);
 			}
-			let ledger = ctx.operator.published_ledger();
 			let published_ctx = PublishedJoinContext {
-				ledger: &ledger,
+				ledger: &ctx.state.published,
 				operator: ctx.operator,
 				right_store: &ctx.state.right,
 			};
@@ -416,9 +413,8 @@ impl LeftHashJoin {
 		let pre_row_number = pre.row_numbers()?[row_idx];
 
 		if ctx.operator.ignores_right_changes() {
-			let ledger = ctx.operator.published_ledger();
 			let published_ctx = PublishedJoinContext {
-				ledger: &ledger,
+				ledger: &ctx.state.published,
 				operator: ctx.operator,
 				right_store: &ctx.state.right,
 			};

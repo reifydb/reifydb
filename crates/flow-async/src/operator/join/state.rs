@@ -3,11 +3,12 @@
 
 use reifydb_value::value::value_type::ValueType;
 
-use crate::operator::join::store::Store;
+use crate::operator::join::{published::PublishedLedger, store::Store};
 
 pub(crate) struct JoinState {
 	pub(crate) left: Store,
 	pub(crate) right: Store,
+	pub(crate) published: PublishedLedger,
 }
 
 impl JoinState {
@@ -15,6 +16,7 @@ impl JoinState {
 		Self {
 			left: Store::new(JoinSide::Left, left),
 			right: Store::new(JoinSide::Right, right),
+			published: PublishedLedger::new(),
 		}
 	}
 }

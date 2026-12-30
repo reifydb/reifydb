@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, slice::from_ref};
+use std::{
+	collections::{HashMap, HashSet},
+	slice::from_ref,
+};
 
 use reifydb_flow_window::{
 	drops::DropCounter,
@@ -28,6 +31,7 @@ use crate::{
 			operator::{FORGET_PASS_BATCH, ForgetMoves, JoinOperator, QUEUE_SWEEP_EVERY},
 			rows::{SideRows, kept_rows},
 			state::{JoinSide, JoinState},
+			store::prefetch,
 			strategy::JoinStrategy,
 		},
 		state::seal::check::first_admitted_once,
@@ -187,7 +191,7 @@ impl JoinOperator {
 		let group = entry.group;
 		let row_number = entry.row_number;
 		if self.ignores_right_changes() {
-			let ledger = self.published_ledger();
+			let ledger = &state.published;
 			ledger.release_all(host, group, row_number)?;
 			ledger.flush(host)?;
 		}
@@ -207,7 +211,7 @@ impl JoinOperator {
 		if self.ignores_right_changes()
 			&& let Some(content) = state.right.get_row_in(host, group, row_number)?
 		{
-			let ledger = self.published_ledger();
+			let ledger = &state.published;
 			ledger.stash(host, group, row_number, &content)?;
 			ledger.flush(host)?;
 		}
@@ -258,6 +262,19 @@ impl JoinOperator {
 					Vec::new()
 				})
 				.push((side, *entry));
+		}
+		prefetch(host, &[&state.left, &state.right], &emptied)?;
+		if self.ignores_right_changes() {
+			let due_on = |side: JoinSide| {
+				due.iter()
+					.filter(move |entry| entry.side == side.tag())
+					.map(|entry| (entry.group, entry.row_number))
+			};
+			let lefts: Vec<(GroupId, RowNumber)> = due_on(JoinSide::Left).collect();
+			let rights: HashSet<(GroupId, RowNumber)> = due_on(JoinSide::Right).collect();
+			let mut versions = state.right.held_versions();
+			versions.retain(|(group, number, _)| rights.contains(&(*group, *number)));
+			state.published.read_ahead(host, &lefts, &versions)?;
 		}
 		for group in &emptied {
 			let rows = &by_group[group];

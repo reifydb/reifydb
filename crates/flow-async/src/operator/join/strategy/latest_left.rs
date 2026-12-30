@@ -24,7 +24,6 @@ use crate::operator::{
 	host::HostContext,
 	join::{
 		Identity,
-		operator::JoinOperator,
 		published::context::{PublishedJoinContext, publish_slot, stash_slot, withdraw_slot},
 		rows::SideRows,
 		state::JoinSide,
@@ -35,16 +34,16 @@ pub(crate) struct LatestLeftHashJoin;
 
 fn publish_unkeyed(
 	host: &mut dyn HostContext,
-	operator: &JoinOperator,
+	ctx: &JoinContext,
 	left: &SideRows,
 	row_idx: usize,
 	reuse: Option<RowNumber>,
 ) -> Result<Vec<Row>, ValueError> {
 	let left_number = left.row_numbers()?[row_idx];
-	let ledger = operator.published_ledger();
+	let ledger = &ctx.state.published;
 	let (id, _) = ledger.publish_unmatched_as(host, GroupId::UNKEYED, left_number, reuse)?;
 	ledger.flush(host)?;
-	operator.unmatched_left_latest(left, &[row_idx], &[id])
+	ctx.operator.unmatched_left_latest(left, &[row_idx], &[id])
 }
 
 fn withdraw_unkeyed(
@@ -53,9 +52,8 @@ fn withdraw_unkeyed(
 	pre: &SideRows,
 	row_idx: usize,
 ) -> Result<Option<(Vec<Row>, RowNumber)>, ValueError> {
-	let ledger = ctx.operator.published_ledger();
 	let published_ctx = PublishedJoinContext {
-		ledger: &ledger,
+		ledger: &ctx.state.published,
 		operator: ctx.operator,
 		right_store: &ctx.state.right,
 	};
@@ -72,7 +70,7 @@ impl LatestLeftHashJoin {
 	) -> Result<Vec<Diff>, ValueError> {
 		match ctx.side {
 			JoinSide::Left if ctx.operator.ignores_right_changes() => {
-				Ok(vec![Diff::insert(publish_unkeyed(host, ctx.operator, post, row_idx, None)?)])
+				Ok(vec![Diff::insert(publish_unkeyed(host, ctx, post, row_idx, None)?)])
 			}
 			JoinSide::Left => Ok(ctx
 				.operator
@@ -117,7 +115,7 @@ impl LatestLeftHashJoin {
 			JoinSide::Left if ctx.operator.ignores_right_changes() => {
 				let withdrawn = withdraw_unkeyed(host, ctx, pre, row_idx)?;
 				let reuse = withdrawn.as_ref().map(|(_, id)| *id);
-				let published = publish_unkeyed(host, ctx.operator, post, row_idx, reuse)?;
+				let published = publish_unkeyed(host, ctx, post, row_idx, reuse)?;
 				Ok(update_diff(withdrawn.map(|(columns, _)| columns), Some(published)))
 			}
 			JoinSide::Left => republish(host, ctx.operator, (pre, None), (post, None), &[row_idx]),
@@ -140,9 +138,8 @@ impl LatestLeftHashJoin {
 		match ctx.side {
 			JoinSide::Left => {
 				if ctx.operator.ignores_right_changes() {
-					let ledger = ctx.operator.published_ledger();
 					let published_ctx = PublishedJoinContext {
-						ledger: &ledger,
+						ledger: &ctx.state.published,
 						operator: ctx.operator,
 						right_store: &ctx.state.right,
 					};
@@ -178,9 +175,8 @@ impl LatestLeftHashJoin {
 		ctx: &mut JoinContext,
 	) -> Result<Vec<Diff>, ValueError> {
 		if ctx.operator.ignores_right_changes() {
-			let ledger = ctx.operator.published_ledger();
 			let published_ctx = PublishedJoinContext {
-				ledger: &ledger,
+				ledger: &ctx.state.published,
 				operator: ctx.operator,
 				right_store: &ctx.state.right,
 			};
@@ -282,9 +278,8 @@ impl LatestLeftHashJoin {
 		match ctx.side {
 			JoinSide::Left => {
 				if ctx.operator.ignores_right_changes() {
-					let ledger = ctx.operator.published_ledger();
 					let published_ctx = PublishedJoinContext {
-						ledger: &ledger,
+						ledger: &ctx.state.published,
 						operator: ctx.operator,
 						right_store: &ctx.state.right,
 					};
@@ -333,9 +328,8 @@ impl LatestLeftHashJoin {
 		let pre_numbers = pre.row_numbers()?;
 		let numbers: Vec<RowNumber> = indices.iter().map(|&idx| pre_numbers[idx]).collect();
 		if ctx.operator.ignores_right_changes() {
-			let ledger = ctx.operator.published_ledger();
 			let published_ctx = PublishedJoinContext {
-				ledger: &ledger,
+				ledger: &ctx.state.published,
 				operator: ctx.operator,
 				right_store: &ctx.state.right,
 			};
@@ -393,9 +387,8 @@ impl LatestLeftHashJoin {
 		match ctx.side {
 			JoinSide::Left => {
 				if ctx.operator.ignores_right_changes() {
-					let ledger = ctx.operator.published_ledger();
 					let published_ctx = PublishedJoinContext {
-						ledger: &ledger,
+						ledger: &ctx.state.published,
 						operator: ctx.operator,
 						right_store: &ctx.state.right,
 					};

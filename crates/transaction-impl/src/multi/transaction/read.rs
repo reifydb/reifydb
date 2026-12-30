@@ -19,7 +19,7 @@ use reifydb_transaction_api::{
 	counting::Counters,
 	multi::{RangeScope, lease::VersionLeaseGuard, types::TransactionValue},
 };
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::partition::Partition};
 
 use super::{MultiTransactionImpl, manager::TransactionManagerQuery, version::StandardVersionProvider};
 use crate::multi::into_multi_scope;
@@ -157,6 +157,23 @@ impl MultiReadTransactionImpl {
 		}
 		let multi_scope = into_multi_scope(scope, self.tm.version());
 		Box::new(self.engine.store.range_partitioned_row(ctx, storage, start, end, multi_scope, batch_size))
+	}
+
+	pub fn newest_partitioned_rows(
+		&self,
+		ctx: &Arc<TransactionContext>,
+		storage: StorageId,
+		partitions: &[Partition],
+		scope: RangeScope,
+	) -> Result<Vec<Option<MultiVersionRow<StoragePartitionedRowKey>>>, ValueError> {
+		if partitions.is_empty() {
+			return Ok(Vec::new());
+		}
+		if let Some(counters) = &self.counters {
+			counters.range_call();
+		}
+		let multi_scope = into_multi_scope(scope, self.tm.version());
+		self.engine.store.newest_partitioned_rows(ctx, storage, partitions, multi_scope)
 	}
 
 	pub fn range_rev(

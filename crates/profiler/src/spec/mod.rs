@@ -95,6 +95,19 @@ static SPECS: &[SpanSpec] = &[
 		render: Some(render_state_range),
 	},
 	SpanSpec {
+		name: "flow::state::group_range",
+		duration_override: None,
+		dims: &[
+			DimSource::Text("site"),
+			DimSource::Number {
+				field: "operator_id",
+				prefix: "op",
+			},
+		],
+		extras: &[],
+		render: None,
+	},
+	SpanSpec {
 		name: "flow::committer::flush",
 		duration_override: None,
 		dims: &[DimSource::Text("committer")],

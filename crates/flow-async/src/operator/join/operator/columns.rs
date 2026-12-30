@@ -32,17 +32,12 @@ use crate::operator::{
 		Emitted, Identity,
 		column::JoinedRowsBuilder,
 		operator::{JOIN_MAPPING_TAG, JoinOperator, UNMATCHED_RIGHT},
-		published::PublishedLedger,
 		rows::{KeyRead, SideRows, access_column_name, decode_side, key_hashes},
 		state::JoinSide,
 	},
 };
 
 impl JoinOperator {
-	pub(crate) fn published_ledger(&self) -> PublishedLedger {
-		PublishedLedger::new()
-	}
-
 	fn bind_keys(&self, layout: &RowLayout, side: JoinSide) -> Result<Vec<KeyRead>, ValueError> {
 		let session = EvalContext {
 			params: &self.ctx.params,

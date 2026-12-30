@@ -7,6 +7,7 @@ use reifydb_model::{
 		config::{ConfigKey, GetConfig},
 		flow::OperatorId,
 	},
+	metrics::scan::PageRequests,
 	state::timer::StateStore,
 };
 use reifydb_testing::engine::TestEngine;
@@ -481,4 +482,179 @@ fn an_unknown_shape_number_resolves_to_none() {
 	let store = Store::new(JoinSide::Right, Vec::new());
 
 	assert_eq!(store.shape_of_number(&mut b(&mut txn, operator), OperatorShapeNumber(9)).unwrap(), None);
+}
+
+fn groups_of(store: &Store, keys: impl IntoIterator<Item = u128>) -> Vec<GroupId> {
+	keys.into_iter().map(|key| store.group_of(&h(key))).collect()
+}
+
+fn fill(store: &Store, txn: &mut DeferredTransaction, operator: OperatorId, group: GroupId, numbers: &[u64]) {
+	let rows = numbers.iter().map(|number| (group, rn(*number), row(*number as u8))).collect();
+	store.write_rows(&mut b(txn, operator), rows).unwrap();
+}
+
+fn all_rows(
+	store: &Store,
+	txn: &mut DeferredTransaction,
+	operator: OperatorId,
+	group: GroupId,
+) -> Vec<(RowNumber, EncodedBytes)> {
+	store.rows_for_group(&mut b(txn, operator), group, None, usize::MAX).unwrap()
+}
+
+#[test]
+fn a_prefetched_store_answers_every_read_like_an_unprefetched_one() {
+	// A sweep stopped by its row limit must never pass a half read group off as whole, otherwise rows are lost.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(80);
+	let plain = Store::new(JoinSide::Left, Vec::new());
+	let other = Store::new(JoinSide::Right, Vec::new());
+	let groups = groups_of(&plain, 1..=70);
+	for (index, group) in groups.iter().enumerate() {
+		let numbers: Vec<u64> = match index % 4 {
+			0 => Vec::new(),
+			1 => vec![3],
+			2 => vec![9, 2, 5],
+			_ => (1..=40).collect(),
+		};
+		fill(&plain, &mut txn, operator, *group, &numbers);
+		fill(&other, &mut txn, operator, *group, &[200]);
+	}
+	let block_size = txn.catalog().get_config_uint64(ConfigKey::FlowJoinProbeBlockSize);
+	assert!(block_size < 40, "precondition: the largest group must not fit into one sweep");
+
+	for count in [2, 3, 5, 64, 65, 70] {
+		let store = Store::new(JoinSide::Left, Vec::new());
+		prefetch(&mut b(&mut txn, operator), &[&store], &groups[..count]).unwrap();
+		for group in &groups {
+			for (after, limit) in
+				[(None, 1), (None, 2), (None, usize::MAX), (Some(rn(3)), 2), (Some(rn(9)), 100)]
+			{
+				assert_eq!(
+					store.rows_for_group(&mut b(&mut txn, operator), *group, after.as_ref(), limit)
+						.unwrap(),
+					plain.rows_for_group(&mut b(&mut txn, operator), *group, after.as_ref(), limit)
+						.unwrap(),
+					"{count} groups prefetched, after {after:?}, limit {limit}"
+				);
+			}
+			assert_eq!(
+				store.row_numbers_in(&mut b(&mut txn, operator), *group).unwrap(),
+				plain.row_numbers_in(&mut b(&mut txn, operator), *group).unwrap()
+			);
+			assert_eq!(
+				store.holds_rows(&mut b(&mut txn, operator), *group).unwrap(),
+				plain.holds_rows(&mut b(&mut txn, operator), *group).unwrap()
+			);
+		}
+	}
+}
+
+#[test]
+fn a_prefetched_group_is_never_read_again_even_when_it_is_empty() {
+	// An empty group left out of memory must cost one read per key again, exactly the cost prefetch removes.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(81);
+	let left = Store::new(JoinSide::Left, Vec::new());
+	let right = Store::new(JoinSide::Right, Vec::new());
+	let groups = groups_of(&left, 1..=6);
+	for group in &groups[..4] {
+		fill(&left, &mut txn, operator, *group, &[1]);
+		fill(&right, &mut txn, operator, *group, &[2]);
+	}
+
+	prefetch(&mut b(&mut txn, operator), &[&left, &right], &groups).unwrap();
+
+	let pages = PageRequests::sample();
+	for (index, group) in groups.iter().enumerate() {
+		let held = index < 4;
+		assert_eq!(left.row_numbers_in(&mut b(&mut txn, operator), *group).unwrap().len(), held as usize);
+		assert_eq!(right.holds_rows(&mut b(&mut txn, operator), *group).unwrap(), held);
+	}
+	assert_eq!(pages.since(), 0, "every group was read by the prefetch");
+}
+
+#[test]
+fn a_prefetch_of_one_group_reads_nothing() {
+	// A lone group must keep its single paged read, otherwise a one key change pays for a sweep on top.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(82);
+	let store = Store::new(JoinSide::Left, Vec::new());
+	let group = store.group_of(&h(1));
+	fill(&store, &mut txn, operator, group, &[1]);
+
+	let pages = PageRequests::sample();
+	prefetch(&mut b(&mut txn, operator), &[&store], &[]).unwrap();
+	prefetch(&mut b(&mut txn, operator), &[&store], &[group, group]).unwrap();
+	assert_eq!(pages.since(), 0);
+}
+
+#[test]
+fn a_prefetched_store_sees_the_rows_it_writes_and_removes() {
+	// Without mirroring writes a later key of the same change joins against rows that are already gone.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(83);
+	let store = Store::new(JoinSide::Right, Vec::new());
+	let groups = groups_of(&store, 1..=3);
+	fill(&store, &mut txn, operator, groups[0], &[1, 2]);
+	fill(&store, &mut txn, operator, groups[1], &[7]);
+	prefetch(&mut b(&mut txn, operator), &[&store], &groups).unwrap();
+
+	fill(&store, &mut txn, operator, groups[0], &[5, 4]);
+	store.write_rows(&mut b(&mut txn, operator), vec![(groups[0], rn(2), row(0x99))]).unwrap();
+	store.remove_row_in(&mut b(&mut txn, operator), groups[0], &[rn(1)]).unwrap();
+	assert_eq!(store.remove_rows(&mut b(&mut txn, operator), groups[1], &[rn(7), rn(8)]).unwrap(), [true, false]);
+	fill(&store, &mut txn, operator, groups[2], &[3]);
+
+	let fresh = Store::new(JoinSide::Right, Vec::new());
+	for group in &groups {
+		assert_eq!(
+			all_rows(&store, &mut txn, operator, *group),
+			all_rows(&fresh, &mut txn, operator, *group),
+			"memory and stored state must agree after every write"
+		);
+	}
+	assert_eq!(store.row_numbers_in(&mut b(&mut txn, operator), groups[0]).unwrap(), [rn(2), rn(4), rn(5)]);
+	assert!(!store.holds_rows(&mut b(&mut txn, operator), groups[1]).unwrap());
+	assert!(store.holds_rows(&mut b(&mut txn, operator), groups[2]).unwrap());
+}
+
+#[test]
+fn a_second_prefetch_keeps_what_the_first_one_holds() {
+	// Reading a held group again must not bring back a row this change removed.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(84);
+	let store = Store::new(JoinSide::Left, Vec::new());
+	let groups = groups_of(&store, 1..=4);
+	for group in &groups {
+		fill(&store, &mut txn, operator, *group, &[1, 2]);
+	}
+	prefetch(&mut b(&mut txn, operator), &[&store], &groups[..2]).unwrap();
+	store.remove_row_in(&mut b(&mut txn, operator), groups[0], &[rn(1)]).unwrap();
+	prefetch(&mut b(&mut txn, operator), &[&store], &groups).unwrap();
+
+	assert_eq!(store.row_numbers_in(&mut b(&mut txn, operator), groups[0]).unwrap(), [rn(2)]);
+	assert_eq!(store.row_numbers_in(&mut b(&mut txn, operator), groups[3]).unwrap(), [rn(1), rn(2)]);
+}
+
+#[test]
+fn a_released_store_reads_rows_another_writer_added() {
+	// A long lived store must never answer a later change from rows it held for an earlier one.
+	let engine = TestEngine::new();
+	let mut txn = engine.flow_txn().deferred();
+	let operator = OperatorId(85);
+	let store = Store::new(JoinSide::Left, Vec::new());
+	let groups = groups_of(&store, 1..=2);
+	prefetch(&mut b(&mut txn, operator), &[&store], &groups).unwrap();
+	let other = Store::new(JoinSide::Left, Vec::new());
+	fill(&other, &mut txn, operator, groups[0], &[1]);
+
+	store.release();
+
+	assert_eq!(store.row_numbers_in(&mut b(&mut txn, operator), groups[0]).unwrap(), [rn(1)]);
 }

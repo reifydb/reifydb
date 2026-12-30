@@ -57,6 +57,16 @@ pub(crate) fn build_range_current_sql_partitioned(
 	sql
 }
 
+pub(crate) fn build_newest_current_sql_partitioned(table_name: &str, partitions: usize) -> String {
+	let asked = vec!["(?)"; partitions].join(", ");
+	format!("SELECT t.partition, t.row, t.version, t.value FROM (VALUES {asked}) AS asked \
+		 CROSS JOIN \"{table_name}\" AS t \
+		 WHERE t.partition = asked.column1 AND t.row = (\
+		 SELECT row FROM \"{table_name}\" \
+		 WHERE partition = asked.column1 AND value IS NOT NULL AND version <= ? \
+		 ORDER BY row ASC LIMIT 1)")
+}
+
 pub(crate) fn build_range_current_sql_partitioned_exact(
 	table_name: &str,
 	lower_row: Bound<()>,

@@ -15,8 +15,12 @@ use reifydb_model::{
 	key::row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_store_commit::MultiVersionScope;
-use reifydb_value::{error::ValueError, util::cowvec::CowVec};
+use reifydb_store_commit::{MultiVersionScope, RangeCursor, RawEntry};
+use reifydb_value::{
+	error::ValueError,
+	util::cowvec::CowVec,
+	value::{partition::Partition, row_number::RowNumber},
+};
 
 #[cfg(test)]
 use crate::store::multi::tests;
@@ -57,6 +61,84 @@ impl StandardMultiStore {
 		batch_size: usize,
 	) -> MultiVersionPartitionedRowRangeIter {
 		self.range_narrow::<StoragePartitionedRowKey>(ctx, storage, start, end, scope, batch_size)
+	}
+
+	pub fn newest_partitioned_rows(
+		&self,
+		ctx: &Arc<TransactionContext>,
+		storage: StorageId,
+		partitions: &[Partition],
+		scope: MultiVersionScope,
+	) -> Result<Vec<Option<MultiVersionRow<StoragePartitionedRowKey>>>, ValueError> {
+		if partitions.is_empty() {
+			return Ok(Vec::new());
+		}
+		let table = StoragePartitionedRowKey::kind(storage);
+		let buffered: Vec<BufferedPartition> = partitions
+			.iter()
+			.map(|partition| self.buffered_partition(table, storage, partition, scope))
+			.collect();
+
+		#[cfg(test)]
+		tests::pass_interlock();
+
+		let stored = match &self.persistent {
+			Some(persistent) if table.durability() == Durability::Persistent => {
+				persistent.newest_partitioned_rows(ctx, table, partitions, scope)?
+			}
+			_ => vec![None; partitions.len()],
+		};
+
+		partitions
+			.iter()
+			.zip(buffered.into_iter().zip(stored))
+			.map(|(partition, (buffered, stored))| match buffered.newest_with(stored) {
+				Newest::Settled(row) => Ok(row),
+				Newest::Unsettled => {
+					let (start, end) = partition_bounds(partition);
+					self.range_partitioned_row(ctx, storage, start, end, scope, 1)
+						.next()
+						.transpose()
+				}
+			})
+			.collect()
+	}
+
+	fn buffered_partition(
+		&self,
+		table: EntryKind,
+		storage: StorageId,
+		partition: &Partition,
+		scope: MultiVersionScope,
+	) -> BufferedPartition {
+		let widen = |bound: Bound<StoragePartitionedRowKey>| {
+			bound.map(|key| StoragePartitionedRowKey::widen(storage, &key))
+		};
+		let (start, end) = partition_bounds(partition);
+		let (start, end) = (widen(start), widen(end));
+		let mut entries = Vec::new();
+		let more = self.commit.range_next_into(
+			table,
+			&mut RangeCursor::new(),
+			start.as_ref().map(|key| key.as_slice()),
+			end.as_ref().map(|key| key.as_slice()),
+			scope,
+			TIER_SCAN_CHUNK_SIZE,
+			&mut entries,
+		);
+		BufferedPartition {
+			rows: entries
+				.into_iter()
+				.filter_map(|entry| {
+					StoragePartitionedRowKey::narrow(table, &entry.key).map(|key| RawEntry {
+						key,
+						version: entry.version,
+						value: entry.value,
+					})
+				})
+				.collect(),
+			more,
+		}
 	}
 
 	pub fn range_narrow<L: PersistentRangeLayout>(
@@ -218,6 +300,54 @@ impl StandardMultiStore {
 			has_more: !cursor.exhausted,
 		})
 	}
+}
+
+struct BufferedPartition {
+	rows: Vec<RawEntry<StoragePartitionedRowKey>>,
+	more: bool,
+}
+
+enum Newest {
+	Settled(Option<MultiVersionRow<StoragePartitionedRowKey>>),
+	Unsettled,
+}
+
+impl BufferedPartition {
+	fn newest_with(self, stored: Option<RawEntry<StoragePartitionedRowKey>>) -> Newest {
+		let settled = |entry: RawEntry<StoragePartitionedRowKey>| {
+			Newest::Settled(entry.value.map(|value| MultiVersionRow {
+				key: entry.key,
+				bytes: EncodedBytes(value),
+				version: entry.version,
+			}))
+		};
+		let live = self.rows.iter().position(|entry| entry.value.is_some());
+		let Some(stored) = stored else {
+			return match live {
+				Some(live) => self.rows.into_iter().nth(live).map_or(Newest::Unsettled, settled),
+				None if self.more => Newest::Unsettled,
+				None => Newest::Settled(None),
+			};
+		};
+		if let Some(live) = live {
+			let newest = &self.rows[live];
+			if newest.key < stored.key || (newest.key == stored.key && newest.version >= stored.version) {
+				return self.rows.into_iter().nth(live).map_or(Newest::Unsettled, settled);
+			}
+		}
+		let covered = !self.more || self.rows.last().is_some_and(|last| last.key >= stored.key);
+		let overwritten =
+			self.rows.iter().any(|entry| entry.key == stored.key && entry.version > stored.version);
+		match covered && !overwritten {
+			true => settled(stored),
+			false => Newest::Unsettled,
+		}
+	}
+}
+
+fn partition_bounds(partition: &Partition) -> (Bound<StoragePartitionedRowKey>, Bound<StoragePartitionedRowKey>) {
+	let key = |row: u64| StoragePartitionedRowKey::new(partition.clone(), RowNumber(row));
+	(Bound::Included(key(u64::MAX)), Bound::Included(key(0)))
 }
 
 fn forward_horizon_narrow<L: NarrowLayout>(table: EntryKind, cursor: &NarrowRangeCursor<L>) -> Option<L> {

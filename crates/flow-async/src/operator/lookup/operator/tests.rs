@@ -35,7 +35,7 @@ use reifydb_model::{
 		change::{Change, Diff},
 	},
 	key::{any::TaggedKey, row::partitioned::StoragePartitionedRowKey},
-	metrics::heap::DropCounts,
+	metrics::{heap::DropCounts, scan::PageRequests},
 	partition::{layout::PartitionLayout, partition_of_exact_values},
 	row::row_shape_from_columns,
 	state::timer::{StateStore, TimerKind},
@@ -2044,4 +2044,146 @@ fn one_fire_frees_one_batch_and_re_arms_until_every_due_row_is_gone() {
 	assert_eq!(held(&mut txn), 0, "the next fire frees the tail");
 	assert!(stores_a_right_row(&mut txn, 10_000), "the row inside its forget survives");
 	assert_eq!(armed_forget(&mut txn), Some(at_millis(40_001)), "and the timer moves on to the next due row");
+}
+
+fn right_changes(keys: &[&str]) -> Vec<Row> {
+	let rows = keys.iter().map(|key| vec![("k", Value::Utf8(key.to_string()))]).collect();
+	rows_of(&right_rows_layout(), rows)
+}
+
+fn names(count: usize) -> Vec<String> {
+	(0..count).map(|index| format!("key{index}")).collect()
+}
+
+fn re_emit_over(emit_after: bool, keys: usize, together: bool) -> (u64, Vec<(Value, Value)>) {
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	let names = names(keys);
+	let mut version = CommitVersion(0);
+	for (index, name) in names.iter().enumerate() {
+		version = put_right(&engine, name, index as i32);
+	}
+	let mut op = match emit_after {
+		true => delayed(&table, Duration::from_hours(1).unwrap()),
+		false => re_emitting(&table, JoinType::Inner, None),
+	};
+	let mut txn = txn_at(&engine, version);
+	let left: Vec<Option<&str>> = names.iter().map(|name| Some(name.as_str())).collect();
+	let numbers: Vec<u64> = (1..=keys as u64).collect();
+	run(&mut op, &mut txn, version, Diff::insert(rows(&left, &numbers, at_millis(5))));
+	commit(&engine, &mut txn);
+	for (index, name) in names.iter().enumerate() {
+		version = put_right(&engine, name, 100 + index as i32);
+	}
+
+	let mut txn = txn_at(&engine, version);
+	txn.position = version;
+	let changed: Vec<&str> = names.iter().map(String::as_str).collect();
+	let pages = PageRequests::sample();
+	let mut out = Vec::new();
+	for changed in changed.chunks(if together {
+		keys
+	} else {
+		1
+	}) {
+		out.extend(run_right(&mut op, &mut txn, version, Diff::insert(right_changes(changed))));
+	}
+	if emit_after {
+		assert!(out.is_empty(), "a delayed lookup must wait");
+		for due in op.waiting.values_mut() {
+			*due = at_millis(1);
+		}
+		out = tick(&mut op, &mut txn);
+	}
+	let pages = pages.since();
+	let mut seen: Vec<(Value, Value)> = out
+		.iter()
+		.flat_map(|diff| {
+			let rows = diff.post().expect("a changed right row must republish").to_vec();
+			(0..rows.len())
+				.map(|row| (cell(&op, &rows, "lk", row), cell(&op, &rows, "r_v", row)))
+				.collect::<Vec<_>>()
+		})
+		.collect();
+	seen.sort_by_key(|(key, _)| format!("{key:?}"));
+	(pages, seen)
+}
+
+#[test]
+fn a_right_change_over_many_keys_re_emits_every_left_row_with_its_own_right() {
+	// A block handed to the wrong key pairs a left row with another key's right row.
+	for emit_after in [false, true] {
+		let expected: Vec<(Value, Value)> = names(9)
+			.into_iter()
+			.enumerate()
+			.map(|(index, name)| (Value::Utf8(name), Value::Int32(100 + index as i32)))
+			.collect();
+		assert_eq!(re_emit_over(emit_after, 9, true).1, expected);
+		assert_eq!(re_emit_over(emit_after, 9, false).1, expected);
+	}
+}
+
+#[test]
+fn a_right_change_over_more_keys_costs_no_more_left_reads() {
+	// Every changed key holds its own left rows, so one read per key grows with the change.
+	let grown: Vec<String> = [false, true]
+		.into_iter()
+		.filter_map(|emit_after| {
+			let few = re_emit_over(emit_after, 2, true).0;
+			let many = re_emit_over(emit_after, 9, true).0;
+			(many > few).then(|| format!("emit after {emit_after}: {few} pages for 2 keys, {many} for 9"))
+		})
+		.collect();
+	assert!(grown.is_empty(), "these lookups still read per key:\n{}", grown.join("\n"));
+}
+
+#[test]
+fn a_second_right_change_sees_left_rows_written_after_the_first() {
+	// The left store outlives a change, so rows it still held from the first would hide the new left row.
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	put_right(&engine, "a", 1);
+	let mut version = put_right(&engine, "b", 1);
+	let mut op = re_emitting(&table, JoinType::Inner, None);
+	let mut txn = txn_at(&engine, version);
+	run(&mut op, &mut txn, version, Diff::insert(rows(&[Some("a"), Some("b")], &[1, 2], at_millis(5))));
+	for round in 0..3u64 {
+		put_right(&engine, "a", 10 + round as i32);
+		version = put_right(&engine, "b", 20 + round as i32);
+		commit(&engine, &mut txn);
+		txn = txn_at(&engine, version);
+		let out = run_right(&mut op, &mut txn, version, Diff::insert(right_changes(&["a", "b"])));
+		let sent: usize = out.iter().map(|diff| diff.post().map_or(0, |rows| rows.len())).sum();
+		assert_eq!(sent as u64, 2 + round, "round {round} must re-emit every left row held by then");
+		run(&mut op, &mut txn, version, Diff::insert(rows(&[Some("a")], &[10 + round], at_millis(6))));
+	}
+}
+
+#[test]
+fn a_read_of_many_partitions_returns_each_newest_row_in_the_order_asked() {
+	// A batched read answers in key order, so without mapping back a partition gets another one's row.
+	let engine = TestEngine::new();
+	let table = right_table(&engine, false);
+	for value in 0..3 {
+		for name in ["c", "a", "b"] {
+			put_right(&engine, name, value);
+		}
+	}
+	let version = engine.inner().current_version().expect("current version");
+	let mut txn = txn_at(&engine, version);
+	let partition = |name: &str| partition_of_exact_values(&[Value::Utf8(name.to_string())]).unwrap();
+	let asked: Vec<Partition> = ["b", "missing", "c", "a", "b"].into_iter().map(partition).collect();
+	let storage = StorageId::from(table.id);
+	let mut host = TxnHostContext::new(&mut txn, OperatorId(OP));
+
+	let together = host.lookup_read(storage, version, &asked).unwrap();
+	let alone: Vec<_> = asked
+		.iter()
+		.map(|partition| host.lookup_read(storage, version, from_ref(partition)).unwrap().remove(0))
+		.collect();
+
+	assert_eq!(together, alone);
+	assert!(together[1].is_none() && together[0].is_some());
+	assert_eq!(together[0], together[4]);
+	assert_ne!(together[0], together[2]);
 }

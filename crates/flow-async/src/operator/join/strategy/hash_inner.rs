@@ -88,9 +88,8 @@ impl InnerHashJoin {
 		}
 
 		if ctx.operator.ignores_right_changes() {
-			let ledger = ctx.operator.published_ledger();
 			let published_ctx = PublishedJoinContext {
-				ledger: &ledger,
+				ledger: &ctx.state.published,
 				operator: ctx.operator,
 				right_store: &ctx.state.right,
 			};
@@ -127,9 +126,8 @@ impl InnerHashJoin {
 		let mut result = Vec::new();
 
 		if ctx.operator.ignores_right_changes() {
-			let ledger = ctx.operator.published_ledger();
 			let published_ctx = PublishedJoinContext {
-				ledger: &ledger,
+				ledger: &ctx.state.published,
 				operator: ctx.operator,
 				right_store: &ctx.state.right,
 			};
@@ -228,7 +226,6 @@ impl InnerHashJoin {
 		let pre_row_number = pre.row_numbers()?[row_idx];
 
 		if ctx.operator.ignores_right_changes() {
-			let ledger = ctx.operator.published_ledger();
 			return match ctx.side {
 				JoinSide::Left => {
 					if !update_single_row_in_entry(
@@ -242,7 +239,7 @@ impl InnerHashJoin {
 						return self.handle_insert(host, post, &[row_idx], keys.post, ctx);
 					}
 					let published_ctx = PublishedJoinContext {
-						ledger: &ledger,
+						ledger: &ctx.state.published,
 						operator: ctx.operator,
 						right_store: &ctx.state.right,
 					};
@@ -250,7 +247,7 @@ impl InnerHashJoin {
 				}
 				JoinSide::Right => {
 					let published_ctx = PublishedJoinContext {
-						ledger: &ledger,
+						ledger: &ctx.state.published,
 						operator: ctx.operator,
 						right_store: &ctx.state.right,
 					};

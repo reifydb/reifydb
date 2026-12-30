@@ -17,8 +17,14 @@ use reifydb_model::{
 use reifydb_runtime::{context::transaction::TransactionContext, shutdown::Shutdown};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
-use reifydb_store_commit::{MultiVersionScope, RangeBatch, RangeCursor, RangeStop, TierBatch, VersionedGetResult};
-use reifydb_value::{byte_size::ByteSize, count::Count, value::datetime::DateTime};
+use reifydb_store_commit::{
+	MultiVersionScope, RangeBatch, RangeCursor, RangeStop, RawEntry, TierBatch, VersionedGetResult,
+};
+use reifydb_value::{
+	byte_size::ByteSize,
+	count::Count,
+	value::{datetime::DateTime, partition::Partition},
+};
 
 use crate::{
 	filter::MultiKeys,
@@ -81,6 +87,18 @@ impl MultiPersistentTier {
 		}
 	}
 
+	pub(crate) fn newest_partitioned_rows(
+		&self,
+		ctx: &TransactionContext,
+		table: EntryKind,
+		partitions: &[Partition],
+		scope: MultiVersionScope,
+	) -> Result<Vec<Option<RawEntry<StoragePartitionedRowKey>>>, ValueError> {
+		match self {
+			MultiPersistentTier::Sqlite(s) => s.newest_partitioned_rows(ctx, table, partitions, scope),
+		}
+	}
+
 	pub(crate) fn range_next_series(
 		&self,
 		ctx: &TransactionContext,
@@ -121,6 +139,16 @@ impl MultiPersistentTier {
 		_cursor: &mut Cursor<RangeStop, StoragePartitionedRowKey>,
 		_request: NarrowRangeRequest<'_, StoragePartitionedRowKey>,
 	) -> Result<RangeBatch<StoragePartitionedRowKey>, ValueError> {
+		match *self {}
+	}
+
+	pub(crate) fn newest_partitioned_rows(
+		&self,
+		_ctx: &TransactionContext,
+		_table: EntryKind,
+		_partitions: &[Partition],
+		_scope: MultiVersionScope,
+	) -> Result<Vec<Option<RawEntry<StoragePartitionedRowKey>>>, ValueError> {
 		match *self {}
 	}
 

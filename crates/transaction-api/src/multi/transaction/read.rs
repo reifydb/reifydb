@@ -18,7 +18,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, value::partition::Partition};
 
 use crate::{
 	TransactionId,
@@ -80,6 +80,14 @@ pub trait MultiReadApi: Any + Send + Sync {
 		scope: RangeScope,
 		batch_size: usize,
 	) -> MultiRange<'_, StoragePartitionedRowKey>;
+
+	fn newest_partitioned_rows(
+		&self,
+		ctx: &Arc<TransactionContext>,
+		storage: StorageId,
+		partitions: &[Partition],
+		scope: RangeScope,
+	) -> Result<Vec<Option<MultiVersionRow<StoragePartitionedRowKey>>>, ValueError>;
 
 	fn range_rev(
 		&self,
