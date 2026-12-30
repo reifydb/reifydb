@@ -15,7 +15,7 @@ doctest = false
 reifydb-build = { workspace = true }
 
 [dependencies]
-reifydb-catalog = { workspace = true }
+reifydb-catalog-api = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-rql-evaluate = { workspace = true }
@@ -40,6 +40,7 @@ serde_bytes = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+reifydb-catalog-impl = { workspace = true }
 reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-routine = { workspace = true }
 reifydb-rql-expression-compile = { workspace = true }

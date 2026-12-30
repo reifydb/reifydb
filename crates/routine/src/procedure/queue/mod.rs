@@ -9,7 +9,7 @@ pub mod kill;
 pub mod replay;
 pub mod token;
 
-use reifydb_catalog::{
+use reifydb_catalog_api::{
 	catalog::Catalog,
 	error::{CatalogError, kind::CatalogObjectKind},
 };

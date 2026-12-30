@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionContext;
 use reifydb_flow::context::FlowContext;

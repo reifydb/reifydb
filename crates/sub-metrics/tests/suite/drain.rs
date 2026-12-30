@@ -9,7 +9,7 @@ use std::{
 	time::{Duration as StdDuration, Instant},
 };
 
-use reifydb_catalog::bootstrap::bootstrap_system_objects;
+use reifydb_catalog_impl::{bootstrap::bootstrap_system_objects, cache_of};
 use reifydb_core::event::{
 	EventBus,
 	metric::{Request, RequestExecutedEvent},
@@ -35,7 +35,7 @@ fn executed_requests_drain_into_both_ringbuffers() {
 	let services = engine.services();
 	let multi = engine.multi().clone();
 	let single = engine.single().clone();
-	let catalog_cache = services.catalog.cache().clone();
+	let catalog_cache = cache_of(&services.catalog).clone();
 	let eventbus: EventBus = services.ioc.resolve::<EventBus>().expect("EventBus must be in TestEngine IoC");
 	let spawner: ActorSpawner =
 		services.ioc.resolve::<ActorSpawner>().expect("ActorSpawner must be in TestEngine IoC");

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::{
 	error::diagnostic::catalog::{enum_value_expected, sumtype_variant_not_found},
 	interface::{

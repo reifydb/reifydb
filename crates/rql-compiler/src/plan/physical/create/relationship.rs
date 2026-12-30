@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
+use reifydb_catalog_api::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_model::interface::catalog::{
 	id::{column::ColumnId, object::NamespaceId},
 	relationship::{RelationshipCardinality, RelationshipObject},

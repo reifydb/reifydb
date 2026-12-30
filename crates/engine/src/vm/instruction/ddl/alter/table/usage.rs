@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
+use reifydb_catalog_api::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_model::interface::catalog::{column::Column, table::Table};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};

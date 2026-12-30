@@ -4,7 +4,8 @@
 use std::sync::Arc;
 
 use postcard::to_stdvec;
-use reifydb_catalog::catalog::{dictionary::DictionaryToCreate, namespace::NamespaceToCreate};
+use reifydb_catalog_api::catalog::{dictionary::DictionaryToCreate, namespace::NamespaceToCreate};
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_model::{
 	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
@@ -38,11 +39,11 @@ fn symbols(values: Vec<(&str, Value)>) -> SymbolTable {
 
 fn chosen(keys: &[PartitionKey], values: Vec<(&str, Value)>) -> ScanPartitions {
 	let mut admin = create_test_admin_transaction();
-	choose_partition(keys, &Catalog::testing(), &mut Transaction::Admin(&mut admin), &symbols(values)).unwrap()
+	choose_partition(keys, &testing_catalog(), &mut Transaction::Admin(&mut admin), &symbols(values)).unwrap()
 }
 
 fn dictionary_fixture() -> (Catalog, TestAdminTransaction, Dictionary) {
-	let catalog = Catalog::testing();
+	let catalog = testing_catalog();
 	let mut admin = create_test_admin_transaction();
 	let namespace = catalog
 		.create_namespace(

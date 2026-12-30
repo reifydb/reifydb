@@ -3,7 +3,7 @@
 
 use std::{collections::Bound, slice, sync::Arc};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_core::{
 	commit::tracker::WriteTracker,
@@ -112,7 +112,7 @@ fn deferred_shared(engine: &TestEngine) -> DeferredTransaction {
 		pending: Pending::new(),
 		query: Some(parent.multi.begin_query(parent.multi.generate_transaction_id()).unwrap()),
 		state_query: Some(parent.multi.begin_query(parent.multi.generate_transaction_id()).unwrap()),
-		catalog: Catalog::testing(),
+		catalog: testing_catalog(),
 		interceptors: Interceptors::new(),
 		clock: Clock::Mock(MockClock::from_millis(1000)),
 		substrate: FlowSubstrate::with_dictionary(
@@ -169,7 +169,7 @@ fn test_state_get_set() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -191,7 +191,7 @@ fn test_state_get_nonexistent() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -210,7 +210,7 @@ fn test_state_remove() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -233,7 +233,7 @@ fn test_state_isolation_between_nodes() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -262,7 +262,7 @@ fn test_state_scan_all() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -285,7 +285,7 @@ fn test_state_scan_only_own_node() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -311,7 +311,7 @@ fn test_state_scan_empty() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -328,7 +328,7 @@ fn test_state_range_all() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -354,7 +354,7 @@ fn test_state_multiple_nodes() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -423,7 +423,7 @@ fn deferred_reads_owned_rows_at_state_version() {
 		pending: Pending::new(),
 		query: Some(engine.multi().begin_query(engine.multi().generate_transaction_id()).unwrap()),
 		state_query: Some(engine.multi().begin_query(engine.multi().generate_transaction_id()).unwrap()),
-		catalog: Catalog::testing(),
+		catalog: testing_catalog(),
 		interceptors: engine.create_interceptors(),
 		clock: engine.clock().clone(),
 		substrate: FlowSubstrate::new(engine.inner().dictionary_allocators(), WriteTracker::detached()),
@@ -591,7 +591,7 @@ fn a_group_range_answers_exactly_what_the_per_group_ranges_answer() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -631,7 +631,7 @@ fn a_group_range_honours_a_pending_write_that_storage_has_never_seen() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));

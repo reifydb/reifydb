@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::catalog::queue::QueueToCreate;
+use reifydb_catalog_api::catalog::queue::QueueToCreate;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateQueueNode;
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};

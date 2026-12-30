@@ -8,7 +8,8 @@ use std::{
 	sync::{Arc, Weak},
 };
 
-use reifydb_catalog::{interceptor::CatalogCacheInterceptor, system::ids::vtable::TABLES};
+use reifydb_catalog_api::interceptor::CatalogCacheInterceptor;
+use reifydb_catalog_impl::system::ids::vtable::TABLES;
 use reifydb_codec::{
 	result_set::{ResultSet, rows::Rows},
 	row::layout::{RowLayout, rows_layout},

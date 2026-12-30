@@ -3,81 +3,12 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::vtable::{
-	VTableContext,
-	system::{
-		authentication::{credentials::SystemAuthenticationCredentials, methods::SystemAuthenticationMethods},
-		bindings::{
-			grpc::SystemBindingGrpc, http::SystemBindingHttp, list::SystemBindings, ws::SystemBindingWs,
-		},
-		column_properties::SystemColumnProperties,
-		columns::SystemColumnsTable,
-		configs::SystemConfigs,
-		dictionaries::SystemDictionaries,
-		enum_variants::SystemEnumVariants,
-		enums::SystemEnums,
-		ephemeral_subscription_positions::SystemEphemeralSubscriptionPositions,
-		event_variants::SystemEventVariants,
-		events::SystemEvents,
-		flow_edges::SystemFlowEdges,
-		flow_positions::SystemFlowPositions,
-		flow_units::SystemFlowUnits,
-		flows::SystemFlowFlows,
-		functions::SystemFunctions,
-		generators::SystemGenerators,
-		granted_roles::SystemGrantedRoles,
-		handlers::SystemHandlers,
-		identities::SystemIdentities,
-		identity_attribute_values::SystemIdentityAttributeValues,
-		identity_attributes::SystemIdentityAttributes,
-		migrations::SystemMigrations,
-		namespaces::SystemNamespaces,
-		operator_libraries::SystemOperatorLibraries,
-		operator_library_inputs::SystemOperatorLibraryInputs,
-		operator_library_outputs::SystemOperatorLibraryOutputs,
-		operator_library_parameters::SystemOperatorLibraryParameters,
-		operator_types::SystemOperatorTypes,
-		operators::SystemOperators,
-		policies::SystemPolicies,
-		policy_operations::SystemPolicyOperations,
-		primary_key_columns::SystemPrimaryKeyColumns,
-		primary_keys::SystemPrimaryKeys,
-		procedures::{
-			extern_c::SystemProcedureExternC, extern_wasm::SystemProcedureExternWasm,
-			in_process::SystemProcedureInProcess, list::SystemProcedures, rql::SystemProcedureRql,
-			test::SystemProcedureTest,
-		},
-		queue_partitions::SystemQueuePartitions,
-		queues::SystemQueueQueues,
-		relationships::SystemRelationships,
-		ringbuffers::SystemRingBuffers,
-		roles::SystemRoles,
-		row_sequences::SystemRowSequences,
-		row_shape_fields::SystemRowShapeFields,
-		row_shapes::SystemRowShapes,
-		sequences::SystemSequences,
-		series::SystemSeries,
-		subscriptions::{
-			durable::SystemSubscriptionDurable, ephemeral::SystemSubscriptionEphemeral,
-			list::SystemSubscriptions,
-		},
-		tables::SystemTables,
-		tables_virtual::SystemTablesVirtual,
-		types::SystemTypes,
-		versions::SystemVersions,
-		views::SystemViews,
-		virtual_table_columns::SystemVirtualTableColumns,
-		windowed_view_group_members::SystemWindowedViewGroupMembers,
-		windowed_view_groups::SystemWindowedViewGroups,
-	},
-	tables::VTables,
-};
+use reifydb_catalog_api::vtable::{BaseVTable, SystemVTableContext, VTableContext};
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_model::{
 	error::diagnostic::catalog::virtual_table_not_found,
 	interface::{catalog::id::object::NamespaceId, resolved::table::ResolvedTableVirtual},
 };
-use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_plan::nodes::{TableVirtualPushdownContext, TableVirtualScanNode};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, return_error, value::value_type::field::FieldType};
@@ -103,7 +34,7 @@ pub(crate) fn compile_virtual_scan(
 		return compile_unknown(&node.source, mode);
 	};
 	if let Mode::Type(_) = mode {
-		return compile_layout(&virtual_table);
+		return compile_layout(virtual_table.as_ref());
 	}
 	let virtual_context = build_virtual_context(node.pushdown_context, &context);
 	let scan = VirtualScanNode::new(virtual_table, context, virtual_context, rx)?;
@@ -111,7 +42,7 @@ pub(crate) fn compile_virtual_scan(
 	Ok(scan)
 }
 
-fn resolve_virtual_table(source: &ResolvedTableVirtual, context: &QueryContext) -> Option<VTables> {
+fn resolve_virtual_table(source: &ResolvedTableVirtual, context: &QueryContext) -> Option<Box<dyn BaseVTable>> {
 	let namespace = namespace_of(source);
 	let table = source.def();
 	let user_table = context.services.virtual_table_registry.find_by_name(namespace, &table.name);
@@ -125,28 +56,18 @@ fn namespace_of(source: &ResolvedTableVirtual) -> NamespaceId {
 	source.namespace().def().id()
 }
 
-fn compile_builtin_vtable(namespace: NamespaceId, name: &str, context: &QueryContext) -> Option<VTables> {
-	match namespace {
-		NamespaceId::SYSTEM => compile_system_vtable(name, context),
-		NamespaceId::SYSTEM_FLOW => compile_flow_vtable(name, context),
-		NamespaceId::SYSTEM_FLOW_OPERATOR => compile_flow_operator_vtable(name, context),
-		NamespaceId::SYSTEM_FLOW_OPERATOR_LIBRARY => compile_flow_operator_library_vtable(name, context),
-		NamespaceId::SYSTEM_PROCEDURE => compile_procedures_vtable(name, context),
-		NamespaceId::SYSTEM_BINDING => compile_bindings_vtable(name),
-		NamespaceId::SYSTEM_QUEUE => compile_queue_vtable(name),
-		NamespaceId::SYSTEM_AUTHENTICATION => compile_authentication_vtable(name),
-		NamespaceId::SYSTEM_ENUM => compile_enum_vtable(name),
-		NamespaceId::SYSTEM_EVENT => compile_event_vtable(name),
-		NamespaceId::SYSTEM_VIRTUAL_TABLE => compile_virtual_table_vtable(name, context),
-		NamespaceId::SYSTEM_ROW_SHAPE => compile_row_shape_vtable(name, context),
-		NamespaceId::SYSTEM_POLICY => compile_policy_vtable(name),
-		NamespaceId::SYSTEM_SUBSCRIPTION => compile_subscription_vtable(name, context),
-		NamespaceId::SYSTEM_PRIMARY_KEY => compile_primary_key_vtable(name),
-		NamespaceId::SYSTEM_COLUMN => compile_column_vtable(name),
-		NamespaceId::SYSTEM_IDENTITY => compile_identity_vtable(name),
-		NamespaceId::SYSTEM_WINDOWED_VIEW_GROUP => compile_windowed_view_group_vtable(name),
-		_ => None,
-	}
+fn compile_builtin_vtable(namespace: NamespaceId, name: &str, context: &QueryContext) -> Option<Box<dyn BaseVTable>> {
+	let services = &context.services;
+	services.catalog.create_system_vtable(
+		namespace,
+		name,
+		&SystemVTableContext {
+			ioc: &services.ioc,
+			operators: &services.operators,
+			functions: &|| function_rows(&services.routines),
+			generators: &|| generator_rows(&services.routines),
+		},
+	)
 }
 
 fn compile_unknown(source: &ResolvedTableVirtual, mode: Mode<'_>) -> Result<Box<dyn QueryNode>, ValueError> {
@@ -161,7 +82,7 @@ fn compile_unknown(source: &ResolvedTableVirtual, mode: Mode<'_>) -> Result<Box<
 	}))
 }
 
-fn compile_layout(virtual_table: &VTables) -> Result<Box<dyn QueryNode>, ValueError> {
+fn compile_layout(virtual_table: &dyn BaseVTable) -> Result<Box<dyn QueryNode>, ValueError> {
 	let layout = RowLayout::overlay(virtual_table.vtable().columns.iter().map(|column| {
 		(
 			column.name.clone(),
@@ -185,214 +106,6 @@ fn build_virtual_context(pushdown: Option<TableVirtualPushdownContext>, context:
 			params: context.params.clone(),
 		},
 	}
-}
-
-fn compile_system_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
-	match name {
-		"functions" => compile_functions_vtable(&context.services.routines),
-		"generators" => compile_generators_vtable(&context.services.routines),
-		_ => compile_catalog_vtable(name, context),
-	}
-}
-
-fn compile_functions_vtable(routines: &Routines) -> Option<VTables> {
-	let rows = function_rows(routines);
-	let functions = SystemFunctions::new(rows);
-	let virtual_table = VTables::Functions(functions);
-	Some(virtual_table)
-}
-
-fn compile_generators_vtable(routines: &Routines) -> Option<VTables> {
-	let rows = generator_rows(routines);
-	let generators = SystemGenerators::new(rows);
-	let virtual_table = VTables::Generators(generators);
-	Some(virtual_table)
-}
-
-fn compile_catalog_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
-	Some(match name {
-		"sequences" => VTables::Sequences(SystemSequences::new()),
-		"namespaces" => VTables::Namespaces(SystemNamespaces::new()),
-		"tables" => VTables::Tables(SystemTables::new()),
-		"views" => VTables::Views(SystemViews::new()),
-		"flows" => VTables::FlowFlows(SystemFlowFlows::new()),
-		"queues" => VTables::QueueQueues(SystemQueueQueues::new()),
-		"procedures" => VTables::Procedures(SystemProcedures::new(context.services.catalog.clone())),
-		"bindings" => VTables::Bindings(SystemBindings::new()),
-		"columns" => VTables::Columns(SystemColumnsTable::new()),
-		"primary_keys" => VTables::PrimaryKeys(SystemPrimaryKeys::new()),
-		"relationships" => VTables::Relationships(SystemRelationships::new()),
-		"windowed_view_groups" => VTables::WindowedViewGroups(SystemWindowedViewGroups::new()),
-		"versions" => VTables::Versions(SystemVersions::new(context.services.ioc.clone())),
-		"dictionaries" => VTables::Dictionaries(SystemDictionaries::new()),
-		"virtual_tables" => VTables::TablesVirtual(SystemTablesVirtual::new(context.services.catalog.clone())),
-		"types" => VTables::Types(SystemTypes::new()),
-		"ringbuffers" => VTables::RingBuffers(SystemRingBuffers::new()),
-		"row_sequences" => VTables::RowSequences(SystemRowSequences::new(context.services.catalog.clone())),
-		"row_shapes" => VTables::RowShapes(SystemRowShapes::new(context.services.catalog.clone())),
-		"enums" => VTables::Enums(SystemEnums::new()),
-		"events" => VTables::Events(SystemEvents::new()),
-		"handlers" => VTables::Handlers(SystemHandlers::new(context.services.catalog.clone())),
-		"series" => VTables::Series(SystemSeries::new()),
-		"identities" => VTables::Identities(SystemIdentities::new()),
-		"roles" => VTables::Roles(SystemRoles::new()),
-		"policies" => VTables::Policies(SystemPolicies::new()),
-		"migrations" => VTables::Migrations(SystemMigrations::new()),
-		"configs" => VTables::Configs(SystemConfigs::new(context.services.ioc.clone())),
-		"subscriptions" => VTables::Subscriptions(SystemSubscriptions::new(context.services.ioc.clone())),
-		_ => return None,
-	})
-}
-
-fn compile_flow_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
-	Some(match name {
-		"operators" => VTables::Operators(SystemOperators::new()),
-		"edges" => VTables::FlowEdges(SystemFlowEdges::new()),
-		"units" => VTables::FlowUnits(SystemFlowUnits::new(context.services.ioc.clone())),
-		"positions" => VTables::FlowPositions(SystemFlowPositions::new(context.services.ioc.clone())),
-		_ => return None,
-	})
-}
-
-fn compile_flow_operator_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
-	Some(match name {
-		"types" => VTables::OperatorTypes(SystemOperatorTypes::new()),
-		"libraries" => {
-			VTables::OperatorLibraries(SystemOperatorLibraries::new(context.services.operators.clone()))
-		}
-		_ => return None,
-	})
-}
-
-fn compile_flow_operator_library_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
-	Some(match name {
-		"inputs" => VTables::OperatorLibraryInputs(SystemOperatorLibraryInputs::new(
-			context.services.operators.clone(),
-		)),
-		"outputs" => VTables::OperatorLibraryOutputs(SystemOperatorLibraryOutputs::new(
-			context.services.operators.clone(),
-		)),
-		"parameters" => VTables::OperatorLibraryParameters(SystemOperatorLibraryParameters::new(
-			context.services.operators.clone(),
-		)),
-		_ => return None,
-	})
-}
-
-fn compile_procedures_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
-	let catalog = context.services.catalog.clone();
-	Some(match name {
-		"rql" => VTables::ProcedureRql(SystemProcedureRql::new()),
-		"test" => VTables::ProcedureTest(SystemProcedureTest::new()),
-		"in_process" => VTables::ProcedureInProcess(SystemProcedureInProcess::new(catalog)),
-		"extern_c" => VTables::ProcedureExternC(SystemProcedureExternC::new(catalog)),
-		"extern_wasm" => VTables::ProcedureExternWasm(SystemProcedureExternWasm::new(catalog)),
-		_ => return None,
-	})
-}
-
-fn compile_bindings_vtable(name: &str) -> Option<VTables> {
-	Some(match name {
-		"http" => VTables::BindingHttp(SystemBindingHttp::new()),
-		"grpc" => VTables::BindingGrpc(SystemBindingGrpc::new()),
-		"ws" => VTables::BindingWs(SystemBindingWs::new()),
-		_ => return None,
-	})
-}
-
-fn compile_queue_vtable(name: &str) -> Option<VTables> {
-	Some(match name {
-		"partitions" => VTables::QueuePartitions(SystemQueuePartitions::new()),
-		_ => return None,
-	})
-}
-
-fn compile_authentication_vtable(name: &str) -> Option<VTables> {
-	Some(match name {
-		"methods" => VTables::AuthenticationMethods(SystemAuthenticationMethods::new()),
-		_ => return None,
-	})
-}
-
-fn compile_enum_vtable(name: &str) -> Option<VTables> {
-	Some(match name {
-		"variants" => VTables::EnumVariants(SystemEnumVariants::new()),
-		_ => return None,
-	})
-}
-
-fn compile_event_vtable(name: &str) -> Option<VTables> {
-	Some(match name {
-		"variants" => VTables::EventVariants(SystemEventVariants::new()),
-		_ => return None,
-	})
-}
-
-fn compile_virtual_table_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
-	Some(match name {
-		"columns" => {
-			VTables::VirtualTableColumns(SystemVirtualTableColumns::new(context.services.catalog.clone()))
-		}
-		_ => return None,
-	})
-}
-
-fn compile_row_shape_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
-	Some(match name {
-		"fields" => VTables::RowShapeFields(SystemRowShapeFields::new(context.services.catalog.clone())),
-		_ => return None,
-	})
-}
-
-fn compile_policy_vtable(name: &str) -> Option<VTables> {
-	Some(match name {
-		"operations" => VTables::PolicyOperations(SystemPolicyOperations::new()),
-		_ => return None,
-	})
-}
-
-fn compile_subscription_vtable(name: &str, context: &QueryContext) -> Option<VTables> {
-	Some(match name {
-		"ephemeral_positions" => VTables::EphemeralSubscriptionPositions(
-			SystemEphemeralSubscriptionPositions::new(context.services.ioc.clone()),
-		),
-		"ephemeral" => {
-			VTables::SubscriptionEphemeral(SystemSubscriptionEphemeral::new(context.services.ioc.clone()))
-		}
-		"durable" => VTables::SubscriptionDurable(SystemSubscriptionDurable::new(context.services.ioc.clone())),
-		_ => return None,
-	})
-}
-
-fn compile_primary_key_vtable(name: &str) -> Option<VTables> {
-	Some(match name {
-		"columns" => VTables::PrimaryKeyColumns(SystemPrimaryKeyColumns::new()),
-		_ => return None,
-	})
-}
-
-fn compile_column_vtable(name: &str) -> Option<VTables> {
-	Some(match name {
-		"properties" => VTables::ColumnProperties(SystemColumnProperties::new()),
-		_ => return None,
-	})
-}
-
-fn compile_identity_vtable(name: &str) -> Option<VTables> {
-	Some(match name {
-		"attributes" => VTables::IdentityAttributes(SystemIdentityAttributes::new()),
-		"attribute_values" => VTables::IdentityAttributeValues(SystemIdentityAttributeValues::new()),
-		"roles" => VTables::GrantedRoles(SystemGrantedRoles::new()),
-		"credentials" => VTables::AuthenticationCredentials(SystemAuthenticationCredentials::new()),
-		_ => return None,
-	})
-}
-
-fn compile_windowed_view_group_vtable(name: &str) -> Option<VTables> {
-	Some(match name {
-		"members" => VTables::WindowedViewGroupMembers(SystemWindowedViewGroupMembers::new()),
-		_ => return None,
-	})
 }
 
 struct UnknownVirtualScanNode {

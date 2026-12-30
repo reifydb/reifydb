@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::error::CatalogError;
+use reifydb_catalog_api::error::CatalogError;
 use reifydb_model::interface::catalog::policy::{PolicyOpToCreate, PolicyTargetType, PolicyToCreate};
 use reifydb_policy::reject_body_scan;
 use reifydb_rql_evaluate::stack::Variable;

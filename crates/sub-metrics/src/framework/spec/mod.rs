@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::vtable::user::UserVTableColumn;
+use reifydb_catalog_api::vtable::user::UserVTableColumn;
 use reifydb_model::{interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
 use reifydb_value::value::value_type::{ValueType, type_spec::TypeSpec};
 

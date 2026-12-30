@@ -7,7 +7,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_engine::vm::volcano::{
 	query::{Next, QueryContext, QueryNode, query_budget},
 	scan::{

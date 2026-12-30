@@ -3,7 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use reifydb_catalog::bootstrap::bootstrap_system_objects;
+use reifydb_catalog_impl::{bootstrap::bootstrap_system_objects, cache_of};
 use reifydb_core::event::EventBus;
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
 use reifydb_value::{params::Params, value::Value};
@@ -47,7 +47,7 @@ fn bootstrapped() -> TestEngine {
 	bootstrap_system_objects(
 		t.inner().multi(),
 		t.inner().single(),
-		services.catalog.cache(),
+		cache_of(&services.catalog),
 		&eventbus,
 		&services.runtime_context,
 	)

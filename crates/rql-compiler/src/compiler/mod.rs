@@ -24,7 +24,7 @@ use std::{
 };
 
 use compile_capacity::CompileCapacity;
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::event::catalog::CatalogStamp;
 use reifydb_model::{
 	error::diagnostic::ephemeral_subscription,

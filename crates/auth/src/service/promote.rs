@@ -3,7 +3,6 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_catalog::{create_session_token, drop_session_tokens_by_identity};
 use reifydb_core::retry::RetryStrategy;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -60,8 +59,14 @@ impl AuthService {
 			if let Some((attribute, value)) = lookup {
 				self.set_lookup_attribute(&mut admin, guest, attribute, value)?;
 			}
-			drop_session_tokens_by_identity(&mut admin, guest)?;
-			create_session_token(&mut admin, &token, guest, self.expires_at(ttl)?, self.now()?)?;
+			self.engine.catalog().drop_session_tokens_by_identity(&mut admin, guest)?;
+			self.engine.catalog().create_session_token(
+				&mut admin,
+				&token,
+				guest,
+				self.expires_at(ttl)?,
+				self.now()?,
+			)?;
 			admin.commit()?;
 			Ok(())
 		})?;
@@ -89,7 +94,13 @@ impl AuthService {
 			if let Some((attribute, value)) = lookup {
 				self.set_lookup_attribute(&mut admin, identity.id, attribute, value)?;
 			}
-			create_session_token(&mut admin, &token, identity.id, self.expires_at(ttl)?, self.now()?)?;
+			self.engine.catalog().create_session_token(
+				&mut admin,
+				&token,
+				identity.id,
+				self.expires_at(ttl)?,
+				self.now()?,
+			)?;
 			admin.commit()?;
 			Ok(identity.id)
 		})?;

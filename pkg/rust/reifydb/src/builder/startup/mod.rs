@@ -5,7 +5,8 @@
 //! commit buffer and the persistent tier are consulted: a value written by a previous run lives only
 //! in persistent, and reading the buffer alone would silently fall back to the default.
 
-use reifydb_catalog::{bootstrap::read_configs, error::CatalogError};
+use reifydb_catalog_api::error::CatalogError;
+use reifydb_catalog_impl::bootstrap::read_configs;
 use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_runtime::{context::transaction::TransactionContext, pool::PoolConfig};
 use reifydb_store_commit::store::CommitStore;

@@ -18,7 +18,7 @@ default = []
 
 [dependencies]
 ethnum = { workspace = true }
-reifydb-catalog = { workspace = true }
+reifydb-catalog-api = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-model = { workspace = true }
@@ -39,6 +39,7 @@ postcard = { workspace = true }
 sha2 = { workspace = true }
 
 [dev-dependencies]
+reifydb-catalog-impl = { workspace = true }
 reifydb-testing = { workspace = true, features = ["engine", "flow"] }
 reifydb-engine = { workspace = true, features = ["tokio"] }
 reifydb-model = { workspace = true, features = ["testing"] }

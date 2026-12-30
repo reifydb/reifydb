@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::layout::LayoutColumn;
 use reifydb_flow::{
 	pick::BoundPick,

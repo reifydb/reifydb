@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
+use reifydb_catalog_api::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_model::{
 	flow::operator::{LookupObject, OperatorDef},
 	interface::catalog::id::object::NamespaceId,

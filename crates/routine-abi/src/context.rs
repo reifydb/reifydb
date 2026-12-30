@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::view::Row;
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};

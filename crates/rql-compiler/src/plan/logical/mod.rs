@@ -3,7 +3,7 @@
 
 use std::cell::Cell;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::interface::catalog::namespace::Namespace;
 use reifydb_rql_plan::logical::{LogicalPlan, PlanTarget};
 use reifydb_rql_syntax::ast::ast::AstStatement;

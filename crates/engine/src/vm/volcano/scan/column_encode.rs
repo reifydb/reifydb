@@ -3,7 +3,7 @@
 
 use std::{iter::once, ops::Range, sync::Arc};
 
-use reifydb_catalog::store::series::shape::deserialize_encoding_config;
+use reifydb_catalog_api::catalog::encoding::deserialize_encoding_config;
 use reifydb_extension::block_encoding::{
 	BlockEncoding, BlockField, BoundBlockEncoding, error::BlockEncodingError, registry::BlockEncodings,
 	select_stored,

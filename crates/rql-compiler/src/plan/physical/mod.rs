@@ -18,7 +18,7 @@ pub mod create;
 pub mod drop;
 pub mod mutate;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_rql_plan::nodes::create::{
 	CreateDictionaryNode, CreateNamespaceNode, CreateQueueNode, CreateRingBufferNode, CreateTableNode,
 };

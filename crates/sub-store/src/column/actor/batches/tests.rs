@@ -3,7 +3,7 @@
 
 use std::ops::Range;
 
-use reifydb_catalog::store::series::shape::serialize_encoding_config;
+use reifydb_catalog_api::catalog::encoding::serialize_encoding_config;
 use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_engine::vm::volcano::scan::column_encode::encode_series_block;
 use reifydb_extension::block_encoding::{

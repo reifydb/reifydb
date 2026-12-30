@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_catalog::bootstrap::bootstrap_system_objects;
+use reifydb_catalog_impl::{bootstrap::bootstrap_system_objects, cache_of};
 use reifydb_codec::{
 	result_set::ResultSet,
 	row::view::{RowOverlayIndex, RowSlot},
@@ -31,7 +31,7 @@ fn bootstrapped() -> TestEngine {
 	bootstrap_system_objects(
 		t.inner().multi(),
 		t.inner().single(),
-		services.catalog.cache(),
+		cache_of(&services.catalog),
 		&eventbus,
 		&services.runtime_context,
 	)

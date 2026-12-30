@@ -3,10 +3,8 @@
 
 use std::sync::mpsc;
 
-use reifydb_catalog::{
-	cache::{CatalogCache, load::CatalogCacheLoader},
-	store::column_block::create::ColumnBlockToCreate,
-};
+use reifydb_catalog_api::catalog::column_block::ColumnBlockToCreate;
+use reifydb_catalog_impl::cache::{CatalogCache, load::CatalogCacheLoader};
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{actors::flow::FlowActorMessage, interface::store::MultiVersionRow};
 use reifydb_model::{

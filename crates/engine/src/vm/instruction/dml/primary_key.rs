@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet, hash_map::Entry};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, read_shape_id},
 	pod::EncodedPodRow,

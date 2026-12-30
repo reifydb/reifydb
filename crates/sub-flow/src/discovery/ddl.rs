@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::CatalogStore;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::interface::commit::CommitEntry;
 use reifydb_model::{
 	common::CommitVersion,
@@ -55,7 +55,7 @@ pub struct DroppedView {
 	pub queue: Option<QueueId>,
 }
 
-pub fn extract_dropped_views(entries: &[Arc<CommitEntry>]) -> Vec<DroppedView> {
+pub fn extract_dropped_views(catalog: &Catalog, entries: &[Arc<CommitEntry>]) -> Vec<DroppedView> {
 	let mut dropped: Vec<DroppedView> = Vec::new();
 	for entry in entries {
 		for delta in &entry.deltas {
@@ -78,7 +78,7 @@ pub fn extract_dropped_views(entries: &[Arc<CommitEntry>]) -> Vec<DroppedView> {
 					let Some(bytes) = announce.pre() else {
 						continue;
 					};
-					let queue = CatalogStore::view_queue_id(bytes);
+					let queue = catalog.view_queue_id(bytes);
 					match dropped.iter_mut().find(|item| item.view == key.view) {
 						Some(item) => item.queue = Some(queue),
 						None => dropped.push(DroppedView {

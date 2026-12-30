@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::cache::CatalogCache;
+use reifydb_catalog_impl::cache::CatalogCache;
 #[cfg(feature = "sub_metric_profiler")]
 use reifydb_profiler::{
 	event::{ProfilerScopeBatchEvent, ProfilerScopeClosedEvent},

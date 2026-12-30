@@ -10,7 +10,7 @@ mod token;
 
 use std::{collections::HashMap, ops::Deref, sync::Arc};
 
-use reifydb_catalog::{catalog::Catalog, create_session_token, create_token};
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::retry::RetryStrategy;
 use reifydb_model::interface::catalog::token::Token;
 use reifydb_runtime::context::{clock::Clock, rng::Rng as SystemRng};
@@ -180,8 +180,13 @@ impl AuthService {
 		RetryStrategy::default().retry(&self.rng, "auth::persist_token", || {
 			let mut admin = self.engine.begin_admin()?;
 
-			let def =
-				create_session_token(&mut admin, token, identity, self.expires_at(ttl)?, self.now()?)?;
+			let def = self.engine.catalog().create_session_token(
+				&mut admin,
+				token,
+				identity,
+				self.expires_at(ttl)?,
+				self.now()?,
+			)?;
 
 			admin.commit()?;
 			Ok(def)
@@ -196,7 +201,13 @@ impl AuthService {
 	) -> Result<Token, ValueError> {
 		RetryStrategy::default().retry(&self.rng, "auth::create_token", || {
 			let mut admin = self.engine.begin_admin()?;
-			let def = create_token(&mut admin, token, identity, expires_at, self.now()?)?;
+			let def = self.engine.catalog().create_token(
+				&mut admin,
+				token,
+				identity,
+				expires_at,
+				self.now()?,
+			)?;
 			admin.commit()?;
 			Ok(def)
 		})

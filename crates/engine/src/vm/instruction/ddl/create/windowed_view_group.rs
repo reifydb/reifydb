@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::{
+use reifydb_catalog_api::{
 	catalog::{
 		flow::FlowToCreate,
 		name::{NameAllowed, QualifiedName},
@@ -13,7 +13,6 @@ use reifydb_catalog::{
 		CatalogError,
 		kind::{CatalogObjectKind, NameKind},
 	},
-	store::row_settings::create::create_row_settings,
 };
 use reifydb_flow::compiler::{
 	compile_group_flow,
@@ -132,7 +131,7 @@ pub(crate) fn create_deferred_windowed_view_group(
 		)?;
 
 		if let Some(ttl) = &member.ttl {
-			create_row_settings(
+			services.catalog.create_row_settings(
 				txn,
 				StorageId::View(view.id()),
 				&RowSettings {

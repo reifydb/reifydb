@@ -4,7 +4,7 @@
 pub(crate) mod removal;
 pub(crate) mod rows;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	shape::{RowShape, id::RowShapeId},

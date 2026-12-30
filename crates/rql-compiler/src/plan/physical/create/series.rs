@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::{
+use reifydb_catalog_api::{
+	catalog::encoding::serialize_encoding_config,
 	error::{CatalogError, kind::CatalogObjectKind},
-	store::series::shape::serialize_encoding_config,
 };
 use reifydb_model::{
 	error::diagnostic::catalog::namespace_not_found,

@@ -3,7 +3,6 @@
 
 use reifydb::{
 	IdentityId, MockClock,
-	catalog::find_token_by_value,
 	sub_task::{
 		context::TaskContext,
 		task::{TaskExecutor, TaskWork},
@@ -38,7 +37,7 @@ fn login(db: &TestDb) -> String {
 
 fn token_row_exists(db: &TestDb, token: &str) -> bool {
 	let mut txn = db.engine().begin_query(IdentityId::system()).unwrap();
-	find_token_by_value(&mut Transaction::Query(&mut txn), token).unwrap().is_some()
+	db.engine().catalog().find_token_by_value(&mut Transaction::Query(&mut txn), token).unwrap().is_some()
 }
 
 #[test]

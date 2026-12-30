@@ -17,7 +17,7 @@ reifydb-build = { workspace = true }
 default = []
 testing = ["dep:reifydb-runtime"]
 runtime = [
-    "dep:reifydb-catalog",
+    "dep:reifydb-catalog-api",
     "dep:reifydb-rql-evaluate",
     "dep:reifydb-routine-abi",
     "dep:reifydb-rql-plan",
@@ -28,7 +28,7 @@ runtime = [
 ]
 
 [dependencies]
-reifydb-catalog = { workspace = true, optional = true }
+reifydb-catalog-api = { workspace = true, optional = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-model = { workspace = true }
@@ -49,6 +49,7 @@ tracing = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+reifydb-catalog-impl = { workspace = true }
 reifydb-rql-expression-compile = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-testing = { workspace = true, features = ["sdk", "engine", "flow"] }

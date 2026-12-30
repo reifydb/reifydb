@@ -3,10 +3,7 @@
 
 use std::iter::once;
 
-use reifydb_catalog::{
-	catalog::series::SeriesToCreate,
-	store::{row_settings::create::create_row_settings, series::shape::deserialize_encoding_config},
-};
+use reifydb_catalog_api::catalog::{encoding::deserialize_encoding_config, series::SeriesToCreate};
 use reifydb_extension::block_encoding::{BlockField, error::BlockEncodingError};
 use reifydb_model::{interface::catalog::storage::StorageId, row::RowSettings};
 use reifydb_rql_evaluate::stack::Variable;
@@ -71,7 +68,7 @@ pub(crate) fn create_series(
 	}
 
 	if let Some(ttl) = plan.ttl {
-		create_row_settings(
+		services.catalog.create_row_settings(
 			txn,
 			StorageId::Series(result.id),
 			&RowSettings {

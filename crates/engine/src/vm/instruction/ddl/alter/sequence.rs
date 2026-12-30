@@ -12,7 +12,7 @@ use reifydb_rql_evaluate::{
 	stack::{SymbolTable, Variable},
 };
 use reifydb_rql_plan::nodes::create::AlterSequenceNode;
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, params::Params, return_error, value::Value};
 
 use crate::vm::{exec::constant::evaluate_for_write, instruction::result::result_rows, services::Services};
@@ -50,7 +50,7 @@ pub(crate) fn alter_table_sequence(
 	let mut eval_ctx = base.with_eval_empty();
 	eval_ctx.target = Some(TargetColumn::of_column(None, &column));
 	let value = evaluate_for_write(&plan.value, &eval_ctx)?;
-	services.catalog.column_sequence_set_value(txn, table.id, column.id, value.clone())?;
+	services.catalog.column_sequence_set_value(&mut Transaction::Admin(txn), table.id, column.id, value.clone())?;
 
 	result_rows(
 		&["namespace", "table", "column", "value"],

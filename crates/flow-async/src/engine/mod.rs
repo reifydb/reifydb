@@ -18,7 +18,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::actors::flow::{CellsScanned, ForgetScanned, ScannedRows};
 use reifydb_flow::analyzer::{FlowDependencyGraph, FlowGraphAnalyzer};
 use reifydb_model::{

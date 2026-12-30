@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use std::collections::BTreeMap;
+
+use reifydb_catalog_api::error::{CatalogError, kind::CatalogObjectKind};
+use reifydb_model::{
+	interface::catalog::{authentication::Authentication, change::CatalogTrackAuthenticationChangeOperations},
+	key::identity::IdentityKey,
+};
+use reifydb_transaction::{
+	change::TransactionalAuthenticationChanges,
+	transaction::{Transaction, admin::AdminTransaction},
+};
+use reifydb_value::{error::ValueError, fragment::Fragment, value::identity::IdentityId};
+use tracing::{instrument, warn};
+
+use crate::{CatalogStore, catalog::CatalogImpl};
+
+impl CatalogImpl {
+	#[instrument(name = "catalog::authentication::create", level = "info", skip(self, txn))]
+	pub fn create_authentication(
+		&self,
+		txn: &mut AdminTransaction,
+		identity: IdentityId,
+		method: &str,
+		properties: BTreeMap<String, String>,
+	) -> Result<Authentication, ValueError> {
+		if CatalogStore::find_authentication_method_by_name(&mut Transaction::Admin(&mut *txn), method)?
+			.is_none()
+		{
+			return Err(CatalogError::AuthenticationMethodNotDeclared {
+				method: method.to_string(),
+			}
+			.into());
+		}
+		if self.find_authentication_by_identity_and_method(
+			&mut Transaction::Admin(&mut *txn),
+			identity,
+			method,
+		)?
+		.is_some()
+		{
+			return Err(CatalogError::AlreadyExists {
+				kind: CatalogObjectKind::Credential,
+				namespace: "system".to_string(),
+				name: method.to_string(),
+				fragment: Fragment::None,
+			}
+			.into());
+		}
+		txn.mark_read(&IdentityKey::new(identity).into())?;
+		let auth = CatalogStore::create_authentication(txn, identity, method, properties)?;
+		txn.track_authentication_created(auth.clone())?;
+		Ok(auth)
+	}
+
+	#[instrument(name = "catalog::authentication::find_by_identity_and_method", level = "trace", skip(self, txn))]
+	pub fn find_authentication_by_identity_and_method(
+		&self,
+		txn: &mut Transaction<'_>,
+		identity: IdentityId,
+		method: &str,
+	) -> Result<Option<Authentication>, ValueError> {
+		match txn.reborrow() {
+			Transaction::Command(cmd) => {
+				if let Some(auth) = self.cache.find_authentication_by_identity_and_method_at(
+					identity,
+					method,
+					cmd.version(),
+				) {
+					return Ok(Some(auth));
+				}
+
+				if let Some(auth) = CatalogStore::find_authentication_by_identity_and_method(
+					&mut Transaction::Command(&mut *cmd),
+					identity,
+					method,
+				)? {
+					warn!(
+						"Authentication for identity {} method '{}' found in storage but not in CatalogCache",
+						identity, method
+					);
+					return Ok(Some(auth));
+				}
+
+				Ok(None)
+			}
+			Transaction::Admin(admin) => {
+				if let Some(auth) =
+					TransactionalAuthenticationChanges::find_authentication_by_identity_and_method(
+						admin, identity, method,
+					) {
+					return Ok(Some(auth.clone()));
+				}
+
+				if TransactionalAuthenticationChanges::is_authentication_deleted_by_identity_and_method(
+					admin, identity, method,
+				) {
+					return Ok(None);
+				}
+
+				if let Some(auth) = self.cache.find_authentication_by_identity_and_method_at(
+					identity,
+					method,
+					admin.version(),
+				) {
+					return Ok(Some(auth));
+				}
+
+				if let Some(auth) = CatalogStore::find_authentication_by_identity_and_method(
+					&mut Transaction::Admin(&mut *admin),
+					identity,
+					method,
+				)? {
+					warn!(
+						"Authentication for identity {} method '{}' found in storage but not in CatalogCache",
+						identity, method
+					);
+					return Ok(Some(auth));
+				}
+
+				Ok(None)
+			}
+			Transaction::Query(qry) => {
+				if let Some(auth) = self.cache.find_authentication_by_identity_and_method_at(
+					identity,
+					method,
+					qry.version(),
+				) {
+					return Ok(Some(auth));
+				}
+
+				if let Some(auth) = CatalogStore::find_authentication_by_identity_and_method(
+					&mut Transaction::Query(&mut *qry),
+					identity,
+					method,
+				)? {
+					warn!(
+						"Authentication for identity {} method '{}' found in storage but not in CatalogCache",
+						identity, method
+					);
+					return Ok(Some(auth));
+				}
+
+				Ok(None)
+			}
+			Transaction::Test(t) => {
+				if let Some(auth) =
+					TransactionalAuthenticationChanges::find_authentication_by_identity_and_method(
+						t.inner, identity, method,
+					) {
+					return Ok(Some(auth.clone()));
+				}
+
+				if TransactionalAuthenticationChanges::is_authentication_deleted_by_identity_and_method(
+					t.inner, identity, method,
+				) {
+					return Ok(None);
+				}
+
+				if let Some(auth) = self.cache.find_authentication_by_identity_and_method_at(
+					identity,
+					method,
+					t.inner.version(),
+				) {
+					return Ok(Some(auth));
+				}
+
+				if let Some(auth) = CatalogStore::find_authentication_by_identity_and_method(
+					&mut Transaction::Admin(&mut *t.inner),
+					identity,
+					method,
+				)? {
+					warn!(
+						"Authentication for identity {} method '{}' found in storage but not in CatalogCache",
+						identity, method
+					);
+					return Ok(Some(auth));
+				}
+
+				Ok(None)
+			}
+		}
+	}
+
+	#[instrument(name = "catalog::authentication::list_by_method", level = "trace", skip(self, txn))]
+	pub fn list_authentications_by_method(
+		&self,
+		txn: &mut Transaction<'_>,
+		method: &str,
+	) -> Result<Vec<Authentication>, ValueError> {
+		match txn.reborrow() {
+			Transaction::Command(cmd) => {
+				Ok(self.cache.list_authentications_by_method_at(method, cmd.version()))
+			}
+			Transaction::Admin(admin) => {
+				let mut auths = CatalogStore::list_all_authentications(&mut Transaction::Admin(admin))?;
+				auths.retain(|a| a.method == method);
+				Ok(auths)
+			}
+			Transaction::Query(qry) => {
+				Ok(self.cache.list_authentications_by_method_at(method, qry.version()))
+			}
+			Transaction::Test(t) => {
+				let mut auths = self.cache.list_authentications_by_method_at(method, t.inner.version());
+				for change in &t.inner.changes.authentication {
+					if let Some(auth) = &change.post
+						&& auth.method == method && !auths
+						.iter()
+						.any(|existing| existing.id == auth.id)
+					{
+						auths.push(auth.clone());
+					}
+				}
+				auths.retain(|a| !t.inner.is_authentication_deleted(a.id));
+				Ok(auths)
+			}
+		}
+	}
+
+	#[instrument(name = "catalog::authentication::drop", level = "info", skip(self, txn))]
+	pub fn drop_authentication(
+		&self,
+		txn: &mut AdminTransaction,
+		identity: IdentityId,
+		method: &str,
+	) -> Result<bool, ValueError> {
+		let Some(auth) = CatalogStore::find_authentication_by_identity_and_method(
+			&mut Transaction::Admin(&mut *txn),
+			identity,
+			method,
+		)?
+		else {
+			return Ok(false);
+		};
+		CatalogStore::drop_authentication(txn, auth.id)?;
+		txn.track_authentication_deleted(auth)?;
+		Ok(true)
+	}
+}

@@ -3,7 +3,7 @@
 
 use std::{mem, num::NonZeroU64, ops::ControlFlow, sync::Arc};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_engine::{
 	backfill::{self, ScanOrder},
 	ephemeral_subscription::{HydrateError, HydrateOutcome},

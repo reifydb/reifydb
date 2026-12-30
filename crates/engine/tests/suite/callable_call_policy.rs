@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::bootstrap::bootstrap_system_objects;
+use reifydb_catalog_impl::{bootstrap::bootstrap_system_objects, cache_of};
 use reifydb_core::event::EventBus;
 use reifydb_model::execution::ExecutionResult;
 use reifydb_testing::{engine::TestEngine, fixture::identity::identity};
@@ -31,7 +31,7 @@ fn bootstrap(t: &TestEngine) {
 	bootstrap_system_objects(
 		t.inner().multi(),
 		t.inner().single(),
-		services.catalog.cache(),
+		cache_of(&services.catalog),
 		&eventbus,
 		&services.runtime_context,
 	)

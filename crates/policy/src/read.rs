@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::interface::{
 	catalog::policy::{DataOp, Policy, PolicyOperation, PolicyTargetType},
 	resolved::object::ResolvedObject,

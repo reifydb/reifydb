@@ -16,7 +16,8 @@ use std::{
 };
 
 use reifydb_auth::registry::AuthenticationRegistry;
-use reifydb_catalog::{catalog::Catalog, store::column_block::create::ColumnBlockToCreate};
+use reifydb_catalog_api::catalog::column_block::ColumnBlockToCreate;
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_model::{
@@ -92,7 +93,7 @@ fn engine(store: ColumnStore) -> (StandardEngine, TestAdminTransaction) {
 		single,
 		event_bus,
 		InterceptorFactory::default(),
-		Catalog::testing(),
+		testing_catalog(),
 		EngineConfig {
 			compiler: Compiler::shared,
 			runtime_context: RuntimeContext::builder(Spawner::inline()).clock(Clock::Real).build(),

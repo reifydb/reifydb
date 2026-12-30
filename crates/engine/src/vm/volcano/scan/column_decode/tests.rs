@@ -3,7 +3,7 @@
 
 use std::{ops::Range, sync::Arc};
 
-use reifydb_catalog::store::series::shape::serialize_encoding_config;
+use reifydb_catalog_api::catalog::encoding::serialize_encoding_config;
 use reifydb_codec::row::view::Row;
 use reifydb_extension::block_encoding::{
 	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, registry::BlockEncodings,

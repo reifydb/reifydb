@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::catalog::table::TableColumnToCreate;
+use reifydb_catalog_api::catalog::table::TableColumnToCreate;
 use reifydb_rql_syntax::ast::identifier::MaybeQualifiedTableIdentifier;
 use reifydb_value::fragment::Fragment;
 

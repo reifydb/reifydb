@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::catalog::migration::MigrationToCreate;
+use reifydb_catalog_api::catalog::migration::MigrationToCreate;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateMigrationNode;
 use reifydb_transaction::transaction::admin::AdminTransaction;

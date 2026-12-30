@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_flow_async::{
 	engine::{FlowEngineInner, output_watermark_hold::OutputWatermarkHolds},
 	transaction::{DeferredParams, FlowTransaction, deferred::DeferredTransaction},

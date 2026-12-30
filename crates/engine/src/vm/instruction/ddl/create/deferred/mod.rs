@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::{
-	catalog::{
-		queue::{QueueColumnToCreate, QueueToCreate},
-		view::ViewToCreate,
-	},
-	store::{row_settings::create::create_row_settings, view::create::ViewStorage},
+use reifydb_catalog_api::catalog::{
+	queue::{QueueColumnToCreate, QueueToCreate},
+	view::{ViewStorage, ViewToCreate},
 };
 use reifydb_model::{
 	common::TimeSource, error::diagnostic::catalog::view_already_exists, interface::catalog::storage::StorageId,
@@ -89,7 +86,7 @@ pub(crate) fn create_deferred_view(
 	)?;
 
 	if let Some(ttl) = &plan.ttl {
-		create_row_settings(
+		services.catalog.create_row_settings(
 			txn,
 			StorageId::View(result.id()),
 			&RowSettings {

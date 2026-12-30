@@ -3,7 +3,7 @@
 
 use std::mem;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_rql_plan::{
 	compile::RqlCompiler,
 	logical::{

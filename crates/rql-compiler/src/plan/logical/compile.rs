@@ -3,7 +3,7 @@
 
 use std::cell::Cell;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::interface::catalog::namespace::Namespace;
 use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpression};
 use reifydb_rql_expression_compile::expression::ExpressionCompiler;

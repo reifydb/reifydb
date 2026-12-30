@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::catalog::procedure::ResolvedProcedure;
+use reifydb_catalog_api::catalog::procedure::ResolvedProcedure;
 use reifydb_transaction::transaction::Transaction;
 #[cfg(reifydb_single_threaded)]
 use reifydb_value::error::{ProcedureErrorKind, TypeError};

@@ -6,7 +6,7 @@ use std::{
 	sync::{Arc, Mutex},
 };
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::commit::tracker::WriteTracker;
 use reifydb_flow_async::{
@@ -82,7 +82,7 @@ fn ephemeral(engine: &TestEngine, state: HashMap<EncodedKey, EncodedBytes>) -> E
 		Arc::new(TransactionContext::system(RuntimeContext::testing(0, 0))),
 		CommitVersion(1),
 		engine.multi().begin_query(engine.multi().generate_transaction_id()).unwrap(),
-		Catalog::testing(),
+		testing_catalog(),
 		state,
 		engine.clock().clone(),
 		FlowSubstrate::with_dictionary(

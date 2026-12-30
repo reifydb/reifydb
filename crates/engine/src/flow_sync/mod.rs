@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeSet, num::NonZeroU64, sync::Arc};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, shape::registered::RegisteredRowShape},

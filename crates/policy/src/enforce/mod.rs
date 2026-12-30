@@ -3,7 +3,7 @@
 
 use std::{slice::Iter, sync::Arc};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_expression_compile::expression::ExpressionCompiler;

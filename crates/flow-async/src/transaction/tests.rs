@@ -3,7 +3,8 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_core::commit::tracker::WriteTracker;
 use reifydb_model::{actors::pending::Pending, common::CommitVersion};
 use reifydb_runtime::context::{
@@ -80,7 +81,7 @@ impl FlowTxn for TestEngine {
 			engine: self,
 			version: CommitVersion(1),
 			clock: self.clock().clone(),
-			catalog: Catalog::testing(),
+			catalog: testing_catalog(),
 		}
 	}
 }

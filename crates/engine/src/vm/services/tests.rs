@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_model::flow::dag::FlowDag;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_rql_compiler::compiler::Compiler;
@@ -32,7 +33,7 @@ impl Services {
 		ioc.register_service::<FlowRegistrationCheckRef>(Arc::new(AcceptAnyFlow));
 
 		let services = Self::new(
-			Catalog::testing(),
+			testing_catalog(),
 			EngineConfig {
 				compiler: Compiler::shared,
 				runtime_context: RuntimeContext::builder(Spawner::inline()).clock(Clock::Real).build(),

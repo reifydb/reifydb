@@ -3,6 +3,7 @@
 
 use std::sync::Arc;
 
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_model::interface::catalog::series::TimestampPrecision;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_expression::reference::VariableExpression;
@@ -48,7 +49,7 @@ fn ranged(
 		ends,
 		partition_keys,
 		key,
-		&Catalog::testing(),
+		&testing_catalog(),
 		&mut Transaction::Query(&mut query),
 		symbols,
 	)

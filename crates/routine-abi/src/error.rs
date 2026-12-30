@@ -3,7 +3,7 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use reifydb_catalog::error::CatalogError;
+use reifydb_catalog_api::error::CatalogError;
 use reifydb_model::error::diagnostic::durable_subscription::queue_access_refused;
 use reifydb_value::{
 	error::{Diagnostic, IntoDiagnostic, TypeError, ValueError},

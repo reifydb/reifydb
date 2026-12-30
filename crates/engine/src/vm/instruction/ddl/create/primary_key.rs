@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use reifydb_catalog::{catalog::primary_key::PrimaryKeyToCreate, error::CatalogError};
+use reifydb_catalog_api::{catalog::primary_key::PrimaryKeyToCreate, error::CatalogError};
 use reifydb_codec::row::{
 	shape::{RowShape, id::RowShapeId},
 	table::EncodedTableRow,

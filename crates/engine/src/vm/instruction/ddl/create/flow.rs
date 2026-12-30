@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::{
+use reifydb_catalog_api::{
 	catalog::{Catalog, flow::FlowToCreate, name::NameAllowed},
-	vtable::system::operator_libary::OperatorLibrary,
+	vtable::operator_library::OperatorLibrary,
 };
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_flow::{

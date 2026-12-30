@@ -16,7 +16,8 @@ test = false
 [target.'cfg(reifydb_test_dylib)'.dependencies]
 reifydb = { path = "../reifydb" }
 reifydb-auth = { path = "../../../crates/auth" }
-reifydb-catalog = { path = "../../../crates/catalog" }
+reifydb-catalog-api = { path = "../../../crates/catalog-api" }
+reifydb-catalog-impl = { path = "../../../crates/catalog-impl" }
 reifydb-client = { path = "../reifydb-client" }
 reifydb-codec = { path = "../../../crates/codec" }
 reifydb-console-protocol = { path = "../../../crates/console-protocol" }

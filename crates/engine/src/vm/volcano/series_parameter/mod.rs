@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::interface::catalog::series::SeriesKey;
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_rql_plan::nodes::{PartitionKey, SeriesBound};

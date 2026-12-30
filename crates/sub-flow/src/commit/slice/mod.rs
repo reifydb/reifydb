@@ -6,7 +6,7 @@ mod tick;
 
 use std::{collections::BTreeSet, iter::once, sync::Arc};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::{
 	layout::{RowLayout, names::NameLookup, rows_layout},
 	view::{Row, RowSlot},

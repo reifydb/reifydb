@@ -23,7 +23,7 @@ reifydb-build = { workspace = true }
 [dependencies]
 reifydb-auth = { workspace = true }
 reifydb-routine-abi = { workspace = true }
-reifydb-catalog = { workspace = true }
+reifydb-catalog-api = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-rql-evaluate = { workspace = true }
@@ -51,6 +51,7 @@ vortex-buffer = { workspace = true, optional = true }
 vortex-session = { workspace = true, optional = true }
 
 [dev-dependencies]
+reifydb-catalog-impl = { workspace = true }
 reifydb-rql-compiler = { workspace = true }
 reifydb-flow = { workspace = true, features = ["runtime", "testing"] }
 reifydb-model = { workspace = true, features = ["testing"] }

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb::{IdentityId, MockClock, catalog::find_token_by_value, transaction::transaction::Transaction};
+use reifydb::{IdentityId, MockClock, transaction::transaction::Transaction};
 use reifydb_testing::{auth::AuthResponseAssert, db::TestDb, prelude::*};
 use reifydb_value::value::{datetime::DateTime, identity::IdentityKind};
 
@@ -35,7 +35,12 @@ fn a_guest_login_creates_a_guest_identity_and_its_session() {
 	assert_eq!(suffix.len(), 36, "{}", guest.name);
 	assert_eq!(&suffix[14..15], "7", "the suffix must be a version 7 uuid: {}", guest.name);
 
-	let row = find_token_by_value(&mut Transaction::Query(&mut txn), &token).unwrap().expect("the session row");
+	let row = db
+		.engine()
+		.catalog()
+		.find_token_by_value(&mut Transaction::Query(&mut txn), &token)
+		.unwrap()
+		.expect("the session row");
 	assert_eq!(row.identity, identity);
 	assert_eq!(row.expires_at, Some(DateTime::from_nanos(issued.to_nanos() + HOUR_NANOS)));
 }

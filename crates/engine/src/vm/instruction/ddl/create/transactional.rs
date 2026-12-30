@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::{catalog::view::ViewToCreate, store::view::create::ViewStorage};
+use reifydb_catalog_api::catalog::view::{ViewStorage, ViewToCreate};
 use reifydb_model::error::diagnostic::{catalog::view_already_exists, flow::flow_transactional_not_supported};
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::nodes::create::{CompiledViewStorageKind, CreateTransactionalViewNode};

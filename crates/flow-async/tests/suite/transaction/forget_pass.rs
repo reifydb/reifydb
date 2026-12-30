@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{operator::state::OperatorState, pod::EncodedPodRow},
@@ -56,7 +56,7 @@ fn deferred(engine: &TestEngine) -> DeferredTransaction {
 		pending: Pending::new(),
 		query: Some(parent.multi.begin_query(parent.multi.generate_transaction_id()).unwrap()),
 		state_query: Some(parent.multi.begin_query(parent.multi.generate_transaction_id()).unwrap()),
-		catalog: Catalog::testing(),
+		catalog: testing_catalog(),
 		interceptors: Interceptors::new(),
 		clock: Clock::Mock(MockClock::from_millis(0)),
 		substrate: FlowSubstrate::with_dictionary(

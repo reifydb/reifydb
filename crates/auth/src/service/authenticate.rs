@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::interface::auth::{AuthStep, AuthenticationProvider};
 use reifydb_model::interface::catalog::{
 	authentication::Authentication, authentication_method::AuthenticationMethod, identity::Identity,

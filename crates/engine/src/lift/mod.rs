@@ -8,7 +8,7 @@ use std::{
 	mem::size_of,
 };
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::EncodedBytes,
 	shape::RowShape,

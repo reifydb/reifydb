@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use reifydb_auth::registry::AuthenticationRegistry;
-use reifydb_catalog::{
+use reifydb_catalog_api::{
 	catalog::Catalog,
-	vtable::{system::operator_libary::OperatorLibrary, user::registry::UserVTableRegistry},
+	vtable::{operator_library::OperatorLibrary, user::registry::UserVTableRegistry},
 };
 use reifydb_core::{event::catalog::CatalogStamp, util::ioc::IocContainer};
 use reifydb_extension::block_encoding::registry::BlockEncodings;

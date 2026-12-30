@@ -6,7 +6,7 @@ use std::{
 	ops::Bound,
 };
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::interface::store::MultiVersionRow;
 use reifydb_flow::{operator::source::ResolvedIds, txn::Resolve, writer::table::TableRowAddress};
 use reifydb_model::{

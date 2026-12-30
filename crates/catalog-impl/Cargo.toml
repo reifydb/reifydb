@@ -1,0 +1,54 @@
+[package]
+name = "reifydb-catalog-impl"
+authors.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Database catalog and metadata management for ReifyDB"
+
+[lib]
+doctest = false
+
+[features]
+default = []
+
+[build-dependencies]
+reifydb-build = { workspace = true }
+
+[dependencies]
+reifydb-catalog-api = { workspace = true }
+reifydb-codec = { workspace = true }
+reifydb-core = { workspace = true }
+reifydb-runtime = { workspace = true }
+reifydb-store-commit = { workspace = true }
+reifydb-store-multi = { workspace = true }
+reifydb-store-single = { workspace = true }
+reifydb-transaction = { workspace = true }
+reifydb-value = { workspace = true }
+
+crossbeam-skiplist = {workspace = true}
+once_cell = {workspace = true}
+reifydb-macro = { workspace = true }
+reifydb-model = { workspace = true }
+tracing = { workspace = true }
+postcard = { workspace = true }
+serde_json.workspace = true
+sha2 = { workspace = true }
+subtle = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+reifydb-engine = { workspace = true, features = ["tokio"] }
+reifydb-model = { workspace = true, features = ["testing"] }
+reifydb-testing = { workspace = true, features = ["engine", "flow"] }
+test_each_file = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
+reifydb-workspace-hack = { workspace = true }
+
+[target.'cfg(reifydb_test_dylib)'.dev-dependencies]
+reifydb-test-dylib = { path = "../../pkg/rust/reifydb-test-dylib" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(reifydb_test_dylib)'] }

@@ -6,7 +6,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_flow::writer::series::{SeriesInsertTally, SeriesRowAddress, apply_series_metadata_after_insert};
 use reifydb_model::{
 	error::CoreError,

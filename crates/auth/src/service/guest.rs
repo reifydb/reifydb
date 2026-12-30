@@ -3,7 +3,6 @@
 
 use std::collections::HashMap;
 
-use reifydb_catalog::create_session_token;
 use reifydb_core::retry::RetryStrategy;
 use reifydb_value::{
 	error::ValueError,
@@ -40,7 +39,13 @@ impl AuthService {
 				&self.clock,
 				&self.rng,
 			)?;
-			create_session_token(&mut admin, &token, identity.id, self.expires_at(ttl)?, self.now()?)?;
+			self.engine.catalog().create_session_token(
+				&mut admin,
+				&token,
+				identity.id,
+				self.expires_at(ttl)?,
+				self.now()?,
+			)?;
 			admin.commit()?;
 			Ok(identity.id)
 		})?;

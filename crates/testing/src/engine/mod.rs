@@ -12,14 +12,11 @@ use std::{
 	thread,
 };
 
-use reifydb_catalog::{
-	cache::CatalogCache,
-	catalog::{
-		Catalog,
-		namespace::NamespaceToCreate,
-		table::{TableColumnToCreate, TableToCreate},
-	},
+use reifydb_catalog_api::catalog::{
+	namespace::NamespaceToCreate,
+	table::{TableColumnToCreate, TableToCreate},
 };
+use reifydb_catalog_impl::{cache::CatalogCache, new_catalog};
 use reifydb_codec::result_set::ResultSet;
 use reifydb_core::{
 	commit::queue::{CommitPull, CommitQueue},
@@ -427,7 +424,7 @@ pub fn create_test_admin_transaction_with_internal_shape() -> TestAdminTransacti
 	result.set_dictionary_allocators(dictionary_allocators);
 
 	let catalog_cache = CatalogCache::new();
-	let catalog = Catalog::new(catalog_cache);
+	let catalog = new_catalog(catalog_cache);
 
 	let namespace = catalog
 		.create_namespace(

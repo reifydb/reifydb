@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, ops::Range, sync::Arc};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::retry::is_conflict;
 use reifydb_engine::engine::StandardEngine;
 use reifydb_extension::block_encoding::registry::BlockEncodings;

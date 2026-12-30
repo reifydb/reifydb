@@ -3,7 +3,7 @@
 
 use std::{collections::HashSet, fs, path::Path};
 
-use reifydb_catalog::store::series::shape::deserialize_encoding_config;
+use reifydb_catalog_api::catalog::encoding::deserialize_encoding_config;
 use reifydb_export::{
 	error::ExportError,
 	model::{

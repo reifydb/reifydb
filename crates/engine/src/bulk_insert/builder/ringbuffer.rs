@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use reifydb_catalog::{
+use reifydb_catalog_api::{
 	catalog::Catalog,
 	error::{CatalogError, kind::CatalogObjectKind},
 };

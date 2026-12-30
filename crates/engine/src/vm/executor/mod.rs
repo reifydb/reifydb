@@ -9,7 +9,7 @@ pub(crate) mod units;
 
 use std::{ops::Deref, sync::Arc};
 
-use reifydb_catalog::{catalog::Catalog, vtable::system::operator_libary::OperatorLibrary};
+use reifydb_catalog_api::{catalog::Catalog, vtable::operator_library::OperatorLibrary};
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_codec::result_set::ResultSet;
 #[cfg(not(reifydb_single_threaded))]

@@ -8,7 +8,7 @@ use std::{
 	slice::Iter,
 };
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, RowBuilder},
 	layout::{RowLayout, names::NameLookup},

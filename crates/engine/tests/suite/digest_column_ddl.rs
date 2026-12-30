@@ -3,7 +3,10 @@
 
 use std::collections::HashMap;
 
-use reifydb_catalog::cache::{CatalogCache, load::CatalogCacheLoader};
+use reifydb_catalog_impl::{
+	cache::{CatalogCache, load::CatalogCacheLoader},
+	cache_of,
+};
 use reifydb_codec::result_set::ResultSet;
 use reifydb_model::{
 	common::CommitVersion,
@@ -106,7 +109,7 @@ fn a_digest_column_type_reads_back_from_the_catalog() {
 	let t = engine();
 	admin(&t, DIGEST_TABLE).expect("create table with digest columns");
 
-	assert_eq!(table_types(t.catalog().cache(), "latency"), expected_digest_table());
+	assert_eq!(table_types(cache_of(&t.catalog()), "latency"), expected_digest_table());
 	assert_eq!(digest(ScalarType::Duration, 10_000).to_string(), "Digest(Duration, 0.01)");
 }
 
@@ -258,7 +261,7 @@ fn every_column_ddl_form_keeps_a_digest_column_type_across_a_reload() {
 
 	let cold = reloaded_catalog(&t);
 
-	for catalog in [t.catalog().cache(), &cold] {
+	for catalog in [cache_of(&t.catalog()), &cold] {
 		let ns = test_namespace(catalog);
 		let table = catalog.find_table_by_name_at(ns, "src", CommitVersion(u64::MAX)).unwrap();
 		assert_eq!(column_type(&table.columns, "lat"), TypeSpec::bare(digest(ScalarType::Float64, 10_000)));
@@ -289,7 +292,7 @@ fn procedure_parameters_and_variant_fields_keep_a_digest_type_across_a_reload() 
 
 	let cold = reloaded_catalog(&t);
 
-	for catalog in [t.catalog().cache(), &cold] {
+	for catalog in [cache_of(&t.catalog()), &cold] {
 		let ns = test_namespace(catalog);
 		let procedure = catalog.find_procedure_by_name_at(ns, "p", CommitVersion(u64::MAX)).unwrap();
 		assert_eq!(procedure.params()[0].param_type, TypeConstraint::of(digest(ScalarType::Float64, 10_000)));

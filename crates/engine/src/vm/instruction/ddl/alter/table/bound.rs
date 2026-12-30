@@ -3,7 +3,7 @@
 
 use std::slice;
 
-use reifydb_catalog::error::CatalogError;
+use reifydb_catalog_api::error::CatalogError;
 use reifydb_model::{
 	interface::catalog::{
 		partition::{PartitionColumn, PartitionMode},

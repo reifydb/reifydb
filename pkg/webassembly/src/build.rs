@@ -13,11 +13,11 @@ use reifydb_auth::{
 	registry::AuthenticationRegistry,
 	service::{AuthService, AuthServiceConfig},
 };
-use reifydb_catalog::{
+use reifydb_catalog_impl::{
 	CatalogVersion,
 	bootstrap::{bootstrap_system_objects, load_catalog_cache},
 	cache::CatalogCache,
-	catalog::Catalog,
+	new_catalog,
 	system::SystemCatalog,
 };
 use reifydb_core::{
@@ -191,7 +191,7 @@ impl WasmDB {
 			single.clone(),
 			eventbus,
 			InterceptorFactory::default(),
-			Catalog::new(catalog_cache),
+			new_catalog(catalog_cache),
 			EngineConfig {
 				compiler: Compiler::shared,
 				runtime_context,

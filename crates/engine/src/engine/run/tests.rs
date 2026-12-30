@@ -3,7 +3,7 @@
 
 use std::{sync::Arc, thread, time::Duration as StdDuration};
 
-use reifydb_catalog::interceptor::CatalogCacheInterceptor;
+use reifydb_catalog_api::interceptor::CatalogCacheInterceptor;
 use reifydb_codec::result_set::ResultSet;
 use reifydb_core::event::EventBus;
 use reifydb_model::{common::CommitVersion, execution::ExecutionResult};

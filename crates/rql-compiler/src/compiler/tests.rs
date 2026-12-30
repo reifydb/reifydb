@@ -3,7 +3,8 @@
 
 use std::sync::{Arc, atomic::Ordering};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_core::event::catalog::CatalogStamp;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::{Expression, compound::ListItems};
@@ -33,7 +34,7 @@ fn an_entry_stamped_before_the_last_catalog_change_is_not_served() {
 	for exact in [false, true] {
 		// Both caches check the stamp on their own; without either check a changed table keeps its old plan.
 		let stamp = CatalogStamp::new();
-		let compiler = Compiler::new(Catalog::testing(), Routines::empty(), stamp.clone());
+		let compiler = Compiler::new(testing_catalog(), Routines::empty(), stamp.clone());
 		let compile = || {
 			let mut q = t.inner().begin_query(TestEngine::identity()).unwrap();
 			let mut tx = Transaction::Query(&mut q);

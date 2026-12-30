@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, slice, sync::Arc};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::commit::tracker::WriteTracker;
 use reifydb_flow::txn::FlowGet;
@@ -35,7 +35,7 @@ fn ephemeral(engine: &TestEngine) -> EphemeralTransaction {
 		system_ctx(),
 		version,
 		engine.multi().begin_query(engine.multi().generate_transaction_id()).unwrap(),
-		Catalog::testing(),
+		testing_catalog(),
 		HashMap::new(),
 		engine.clock().clone(),
 		FlowSubstrate::with_dictionary(
@@ -92,7 +92,7 @@ fn row_reads_stay_pinned_to_requested_version() {
 		system_ctx(),
 		low_version,
 		engine.multi().begin_query(engine.multi().generate_transaction_id()).unwrap(),
-		Catalog::testing(),
+		testing_catalog(),
 		HashMap::new(),
 		engine.clock().clone(),
 		FlowSubstrate::with_dictionary(

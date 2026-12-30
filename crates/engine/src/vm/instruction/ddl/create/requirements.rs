@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::{catalog::Catalog, vtable::system::operator_libary::OperatorLibrary};
+use reifydb_catalog_api::{catalog::Catalog, vtable::operator_library::OperatorLibrary};
 use reifydb_flow::time_domain::source_time_domain;
 use reifydb_model::{
 	common::{

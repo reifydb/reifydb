@@ -5,7 +5,8 @@
 
 extern crate reifydb;
 extern crate reifydb_auth;
-extern crate reifydb_catalog;
+extern crate reifydb_catalog_api;
+extern crate reifydb_catalog_impl;
 extern crate reifydb_client;
 extern crate reifydb_codec;
 extern crate reifydb_console_protocol;

@@ -8,7 +8,8 @@ members = [
     "crates/build",
     "crates/routine",
     "crates/routine-abi",
-    "crates/catalog",
+    "crates/catalog-api",
+    "crates/catalog-impl",
     "crates/codec",
     "crates/core",
     "crates/engine",
@@ -105,7 +106,8 @@ default-members = [
     # Core crates
     "crates/auth",
     "crates/routine",
-    "crates/catalog",
+    "crates/catalog-api",
+    "crates/catalog-impl",
     "crates/codec",
     "crates/core",
     "crates/engine",
@@ -259,7 +261,8 @@ reifydb-node = { version = "0.10.6", path = "pkg/rust/reifydb-node" }
 # Internal crates
 reifydb-auth = { version = "0.10.6", path = "crates/auth" }
 reifydb-routine = { version = "0.10.6", path = "crates/routine" }
-reifydb-catalog = { version = "0.10.6", path = "crates/catalog" }
+reifydb-catalog-api = { version = "0.10.6", path = "crates/catalog-api" }
+reifydb-catalog-impl = { version = "0.10.6", path = "crates/catalog-impl" }
 reifydb-codec = { version = "0.10.6", path = "crates/codec" }
 reifydb-core = { version = "0.10.6", path = "crates/core" }
 reifydb-engine = { version = "0.10.6", path = "crates/engine" }

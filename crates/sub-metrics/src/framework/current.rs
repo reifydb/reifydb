@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::vtable::user::{UserVTable, UserVTableColumn};
+use reifydb_catalog_api::vtable::user::{UserVTable, UserVTableColumn};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_runtime::sync::rwlock::RwLock;
 use reifydb_value::error::ValueError;

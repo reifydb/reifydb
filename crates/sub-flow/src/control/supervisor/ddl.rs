@@ -39,7 +39,10 @@ impl FlowSupervisor {
 		ctx: &Context<FlowSupervisorMessage>,
 	) {
 		let deleted = extract_deleted_flow_ids(items);
-		let gate = RemoveDroppedGate::new(extract_dropped_views(items), ctx.self_ref().clone());
+		let gate = RemoveDroppedGate::new(
+			extract_dropped_views(&self.engine.catalog(), items),
+			ctx.self_ref().clone(),
+		);
 		let operators = self.engine.operator_state();
 		let mut changed = false;
 		let mut lineage_dirty = false;

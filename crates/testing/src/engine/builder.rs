@@ -4,10 +4,10 @@
 use std::sync::Arc;
 
 use reifydb_auth::registry::AuthenticationRegistry;
-use reifydb_catalog::{
+use reifydb_catalog_impl::{
 	bootstrap::{bootstrap_root_namespaces, load_catalog_cache},
 	cache::CatalogCache,
-	catalog::Catalog,
+	new_catalog,
 };
 use reifydb_core::{
 	commit::queue::{CommitQueue, FlowQueuePosition},
@@ -187,7 +187,7 @@ impl TestEngineBuilder {
 			single.clone(),
 			eventbus.clone(),
 			InterceptorFactory::default(),
-			Catalog::new(catalog_cache),
+			new_catalog(catalog_cache),
 			EngineConfig {
 				compiler: Compiler::shared,
 				runtime_context: RuntimeContext::builder(Spawner::inline())

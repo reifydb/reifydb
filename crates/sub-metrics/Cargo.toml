@@ -14,7 +14,7 @@ doctest = false
 reifydb-build = { workspace = true }
 
 [dependencies]
-reifydb-catalog = { workspace = true }
+reifydb-catalog-api = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-engine = { workspace = true }
@@ -41,6 +41,7 @@ server = ["dep:reifydb-sub-server"]
 libc = { workspace = true }
 
 [dev-dependencies]
+reifydb-catalog-impl = { workspace = true }
 reifydb = { workspace = true, features = ["sub_metric_profiler", "testing"] }
 reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-testing = { workspace = true, features = ["engine", "flow", "db", "profiler"] }

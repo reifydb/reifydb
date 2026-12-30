@@ -9,7 +9,8 @@ use std::{
 	},
 };
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
 use reifydb_core::commit::tracker::WriteTracker;
 #[cfg(reifydb_target = "host")]
@@ -109,7 +110,7 @@ impl<O> Harness<O> {
 			version: 1,
 			pending: Pending::new(),
 			substrate,
-			catalog: Catalog::testing(),
+			catalog: testing_catalog(),
 			flow_watermark: None,
 			input_layout: None,
 		}

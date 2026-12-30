@@ -5,7 +5,7 @@ mod encoded;
 
 use std::collections::HashMap;
 
-use reifydb_catalog::{
+use reifydb_catalog_api::{
 	catalog::Catalog,
 	error::{CatalogError, kind::CatalogObjectKind},
 };

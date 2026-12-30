@@ -17,11 +17,11 @@ use std::{
 };
 
 use reifydb_auth::{AuthVersion, registry::AuthenticationRegistry};
-use reifydb_catalog::{
+use reifydb_catalog_impl::{
 	CatalogVersion,
 	bootstrap::{apply_bootstrap_configs, bootstrap_system_objects, load_catalog_cache, seed_bootstrap_configs},
 	cache::CatalogCache,
-	catalog::Catalog,
+	new_catalog,
 	system::SystemCatalog,
 };
 use reifydb_codec::result_set::{encode::encode_result_sets, options::EncodeOptions};
@@ -197,7 +197,7 @@ impl Bridge {
 			single.clone(),
 			eventbus,
 			InterceptorFactory::default(),
-			Catalog::new(catalog_cache),
+			new_catalog(catalog_cache),
 			EngineConfig {
 				compiler: Compiler::shared,
 				runtime_context,

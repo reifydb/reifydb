@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
+use reifydb_catalog_api::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_rql_plan::logical::{LogicalPlan, create::CreateTransactionalViewNode};
 use reifydb_rql_syntax::ast::ast::{
 	create_object::AstPartitionColumn,

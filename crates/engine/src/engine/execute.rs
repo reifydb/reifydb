@@ -3,12 +3,11 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::{
+use reifydb_catalog_api::{
 	catalog::{Catalog, name::QualifiedName},
 	error::kind::{CatalogObjectKind, NameKind},
-	store::definition::reject_too_many_columns,
 	vtable::{
-		tables::UserVTableDataFunction,
+		UserVTableDataFunction,
 		user::{UserVTable, UserVTableColumn, registry::UserVTableEntry},
 	},
 };
@@ -175,7 +174,7 @@ impl StandardEngine {
 
 		let table_columns = table.vtable();
 		reject_counter_column(namespace_id, name, &table_columns)?;
-		let def = build_vtable(table_id, namespace_id, name, &table_columns)?;
+		let def = build_vtable(&catalog, table_id, namespace_id, name, &table_columns)?;
 
 		let system = IdentityId::system();
 		let mut query = self.begin_query(system)?;
@@ -221,12 +220,13 @@ fn reject_counter_column(namespace: NamespaceId, name: &str, columns: &[UserVTab
 }
 
 fn build_vtable(
+	catalog: &Catalog,
 	id: VTableId,
 	namespace: NamespaceId,
 	name: &str,
 	columns: &[UserVTableColumn],
 ) -> Result<Arc<VTable>, ValueError> {
-	let columns = convert_vtable_user_columns_to_columns(name, columns)?;
+	let columns = convert_vtable_user_columns_to_columns(catalog, name, columns)?;
 	let name = name.to_string();
 	let def = VTable {
 		id,
@@ -253,8 +253,12 @@ fn reject_taken_name(
 	)
 }
 
-fn convert_vtable_user_columns_to_columns(name: &str, columns: &[UserVTableColumn]) -> Result<Vec<Column>, ValueError> {
-	reject_too_many_columns(CatalogObjectKind::VirtualTable, &Fragment::internal(name), columns.len())?;
+fn convert_vtable_user_columns_to_columns(
+	catalog: &Catalog,
+	name: &str,
+	columns: &[UserVTableColumn],
+) -> Result<Vec<Column>, ValueError> {
+	catalog.reject_too_many_columns(CatalogObjectKind::VirtualTable, &Fragment::internal(name), columns.len())?;
 	columns.iter()
 		.enumerate()
 		.map(|(idx, col)| {

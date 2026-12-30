@@ -3,7 +3,7 @@
 
 use std::{collections::VecDeque, sync::Arc};
 
-use reifydb_catalog::vtable::{VTableContext, tables::VTables};
+use reifydb_catalog_api::vtable::{BaseVTable, VTableContext};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
@@ -15,7 +15,7 @@ use crate::vm::volcano::{
 };
 
 pub(crate) struct VirtualScanNode {
-	virtual_table: VTables,
+	virtual_table: Box<dyn BaseVTable>,
 	layout: RowLayout,
 	ready: VecDeque<Row>,
 	source: String,
@@ -23,7 +23,7 @@ pub(crate) struct VirtualScanNode {
 
 impl VirtualScanNode {
 	pub fn new(
-		mut virtual_table: VTables,
+		mut virtual_table: Box<dyn BaseVTable>,
 		_context: Arc<QueryContext>,
 		table_context: VTableContext,
 		rx: &mut Transaction<'_>,

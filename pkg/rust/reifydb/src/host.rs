@@ -3,8 +3,7 @@
 
 pub use reifydb_auth as auth;
 pub use reifydb_auth::error::AuthError;
-pub use reifydb_catalog as catalog;
-pub use reifydb_catalog::error::CatalogError;
+pub use reifydb_catalog_api::error::CatalogError;
 pub use reifydb_codec::result_set::{
 	ResultSet,
 	extract::ResultSetError,
@@ -62,6 +61,13 @@ pub use crate::{
 	database::Database,
 	health::HealthMonitor,
 };
+pub mod catalog {
+	pub use reifydb_catalog_api::*;
+	pub use reifydb_catalog_impl::{
+		CatalogStore, CatalogVersion, bootstrap, cache, cache_of, new_catalog, row_sequence, store, system,
+		test_utils, testing_catalog,
+	};
+}
 pub mod routine {
 	pub use reifydb_routine::{function, procedure};
 	pub use reifydb_routine_abi as abi;

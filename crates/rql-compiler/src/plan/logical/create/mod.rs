@@ -27,7 +27,7 @@ pub mod transactional;
 pub mod ttl;
 pub mod windowed_view_group;
 
-use reifydb_catalog::{
+use reifydb_catalog_api::{
 	catalog::view::ViewColumnToCreate,
 	error::{CatalogError, kind::CatalogObjectKind},
 };

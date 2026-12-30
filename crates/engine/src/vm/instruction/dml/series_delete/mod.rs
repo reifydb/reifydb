@@ -5,7 +5,7 @@ pub(crate) mod metadata;
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, read_shape_id},
 	layout::RowLayout,

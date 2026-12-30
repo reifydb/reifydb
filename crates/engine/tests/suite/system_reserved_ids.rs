@@ -7,14 +7,11 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::{
-	bootstrap::bootstrap_system_objects,
-	catalog::{
-		Catalog,
-		namespace::NamespaceToCreate,
-		table::{TableColumnToCreate, TableToCreate},
-	},
+use reifydb_catalog_api::catalog::{
+	namespace::NamespaceToCreate,
+	table::{TableColumnToCreate, TableToCreate},
 };
+use reifydb_catalog_impl::{bootstrap::bootstrap_system_objects, cache_of, new_catalog};
 use reifydb_core::event::EventBus;
 use reifydb_model::{
 	common::TimeSource,
@@ -44,13 +41,13 @@ fn system_series_use_reserved_ids_and_first_user_source_starts_at_16385() {
 	let services = engine.services();
 	let multi = engine.multi().clone();
 	let single = engine.single().clone();
-	let catalog_cache = services.catalog.cache().clone();
+	let catalog_cache = cache_of(&services.catalog).clone();
 	let eventbus: EventBus = services.ioc.resolve::<EventBus>().expect("EventBus must be in TestEngine IoC");
 
 	bootstrap_system_objects(&multi, &single, &catalog_cache, &eventbus, &services.runtime_context)
 		.expect("bootstrap must succeed");
 
-	let catalog_api = Catalog::new(catalog_cache);
+	let catalog_api = new_catalog(catalog_cache);
 	let mut admin = AdminTransaction::new(
 		multi.begin_command(multi.generate_transaction_id()).expect("admin transaction"),
 		single.clone(),

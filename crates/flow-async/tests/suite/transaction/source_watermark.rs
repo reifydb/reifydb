@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_core::commit::tracker::WriteTracker;
 use reifydb_flow_async::transaction::{
 	DeferredParams, FlowTransaction, deferred::DeferredTransaction, source_watermark::*, substrate::FlowSubstrate,
@@ -42,7 +42,7 @@ fn deferred(engine: &TestEngine, clock: MockClock) -> DeferredTransaction {
 		pending: Pending::new(),
 		query: Some(parent.multi.begin_query(parent.multi.generate_transaction_id()).unwrap()),
 		state_query: Some(parent.multi.begin_query(parent.multi.generate_transaction_id()).unwrap()),
-		catalog: Catalog::testing(),
+		catalog: testing_catalog(),
 		interceptors: Interceptors::new(),
 		clock: Clock::Mock(clock),
 		substrate: FlowSubstrate::with_dictionary(

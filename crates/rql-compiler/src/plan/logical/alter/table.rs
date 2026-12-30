@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::catalog::table::TableColumnToCreate;
+use reifydb_catalog_api::catalog::table::TableColumnToCreate;
 use reifydb_rql_expression_compile::convert::convert_data_type_with_constraints;
 use reifydb_rql_plan::logical::{
 	LogicalPlan,

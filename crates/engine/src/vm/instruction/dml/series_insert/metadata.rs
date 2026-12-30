@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::{bytes::EncodedBytes, shape::RowShape};
 use reifydb_flow::writer::series::{SeriesInsertTally, apply_series_metadata_after_insert};
 use reifydb_model::{

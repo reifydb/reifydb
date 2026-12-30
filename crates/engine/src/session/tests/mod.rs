@@ -10,7 +10,7 @@ use std::{
 };
 
 use reifydb_auth::registry::AuthenticationRegistry;
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_model::execution::ExecutionResult;
@@ -63,7 +63,7 @@ fn engine_with(sleeper: Arc<dyn Sleeper>) -> (StandardEngine, TestAdminTransacti
 		single,
 		event_bus,
 		InterceptorFactory::default(),
-		Catalog::testing(),
+		testing_catalog(),
 		EngineConfig {
 			compiler: Compiler::shared,
 			runtime_context: RuntimeContext::builder(Spawner::inline()).clock(Clock::Real).build(),

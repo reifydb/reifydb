@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::interface::catalog::queue::Queue;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo,

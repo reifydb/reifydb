@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_catalog_api::{catalog::dictionary::DictionaryToCreate, error::kind::NameKind};
+use reifydb_model::interface::catalog::{
+	change::CatalogTrackDictionaryChangeOperations, dictionary::Dictionary, id::object::NamespaceId,
+};
+use reifydb_transaction::{
+	change::TransactionalDictionaryChanges,
+	transaction::{Transaction, admin::AdminTransaction},
+};
+use reifydb_value::{error::ValueError, value::dictionary::DictionaryId};
+use tracing::{instrument, warn};
+
+use crate::{
+	CatalogStore, catalog::CatalogImpl, store::dictionary::create::DictionaryToCreate as StoreDictionaryToCreate,
+};
+
+impl From<DictionaryToCreate> for StoreDictionaryToCreate {
+	fn from(to_create: DictionaryToCreate) -> Self {
+		StoreDictionaryToCreate {
+			name: to_create.name,
+			namespace: to_create.namespace,
+			value_type: to_create.value_type,
+			id_type: to_create.id_type,
+		}
+	}
+}
+
+impl CatalogImpl {
+	#[instrument(name = "catalog::dictionary::find", level = "trace", skip(self, txn))]
+	pub fn find_dictionary(
+		&self,
+		txn: &mut Transaction<'_>,
+		id: DictionaryId,
+	) -> Result<Option<Dictionary>, ValueError> {
+		match txn.reborrow() {
+			Transaction::Command(cmd) => {
+				if let Some(dict) = self.cache.find_dictionary_at(id, cmd.version()) {
+					return Ok(Some(dict));
+				}
+
+				if let Some(dict) =
+					CatalogStore::find_dictionary(&mut Transaction::Command(&mut *cmd), id)?
+				{
+					warn!("Dictionary with ID {:?} found in storage but not in CatalogCache", id);
+					return Ok(Some(dict));
+				}
+
+				Ok(None)
+			}
+			Transaction::Admin(admin) => {
+				if let Some(dict) = TransactionalDictionaryChanges::find_dictionary(admin, id) {
+					return Ok(Some(dict.clone()));
+				}
+
+				if TransactionalDictionaryChanges::is_dictionary_deleted(admin, id) {
+					return Ok(None);
+				}
+
+				if let Some(dict) = self.cache.find_dictionary_at(id, admin.version()) {
+					return Ok(Some(dict));
+				}
+
+				if let Some(dict) =
+					CatalogStore::find_dictionary(&mut Transaction::Admin(&mut *admin), id)?
+				{
+					warn!("Dictionary with ID {:?} found in storage but not in CatalogCache", id);
+					return Ok(Some(dict));
+				}
+
+				Ok(None)
+			}
+			Transaction::Query(qry) => {
+				if let Some(dict) = self.cache.find_dictionary_at(id, qry.version()) {
+					return Ok(Some(dict));
+				}
+
+				if let Some(dict) =
+					CatalogStore::find_dictionary(&mut Transaction::Query(&mut *qry), id)?
+				{
+					warn!("Dictionary with ID {:?} found in storage but not in CatalogCache", id);
+					return Ok(Some(dict));
+				}
+
+				Ok(None)
+			}
+			Transaction::Test(mut t) => {
+				if let Some(dict) = TransactionalDictionaryChanges::find_dictionary(t.inner, id) {
+					return Ok(Some(dict.clone()));
+				}
+				if TransactionalDictionaryChanges::is_dictionary_deleted(t.inner, id) {
+					return Ok(None);
+				}
+				if let Some(dict) = CatalogStore::find_dictionary(
+					&mut Transaction::Test(Box::new(t.reborrow())),
+					id,
+				)? {
+					return Ok(Some(dict));
+				}
+				Ok(None)
+			}
+		}
+	}
+
+	#[instrument(name = "catalog::dictionary::find_by_name", level = "trace", skip(self, txn, name))]
+	pub fn find_dictionary_by_name(
+		&self,
+		txn: &mut Transaction<'_>,
+		namespace: NamespaceId,
+		name: &str,
+	) -> Result<Option<Dictionary>, ValueError> {
+		match txn.reborrow() {
+			Transaction::Command(cmd) => {
+				if let Some(dict) =
+					self.cache.find_dictionary_by_name_at(namespace, name, cmd.version())
+				{
+					return Ok(Some(dict));
+				}
+
+				if let Some(dict) = CatalogStore::find_dictionary_by_name(
+					&mut Transaction::Command(&mut *cmd),
+					namespace,
+					name,
+				)? {
+					warn!(
+						"Dictionary '{}' in namespace {:?} found in storage but not in CatalogCache",
+						name, namespace
+					);
+					return Ok(Some(dict));
+				}
+
+				Ok(None)
+			}
+			Transaction::Admin(admin) => {
+				if let Some(dict) =
+					TransactionalDictionaryChanges::find_dictionary_by_name(admin, namespace, name)
+				{
+					return Ok(Some(dict.clone()));
+				}
+
+				if TransactionalDictionaryChanges::is_dictionary_deleted_by_name(admin, namespace, name)
+				{
+					return Ok(None);
+				}
+
+				if let Some(dict) =
+					self.cache.find_dictionary_by_name_at(namespace, name, admin.version())
+				{
+					return Ok(Some(dict));
+				}
+
+				if let Some(dict) = CatalogStore::find_dictionary_by_name(
+					&mut Transaction::Admin(&mut *admin),
+					namespace,
+					name,
+				)? {
+					warn!(
+						"Dictionary '{}' in namespace {:?} found in storage but not in CatalogCache",
+						name, namespace
+					);
+					return Ok(Some(dict));
+				}
+
+				Ok(None)
+			}
+			Transaction::Query(qry) => {
+				if let Some(dict) =
+					self.cache.find_dictionary_by_name_at(namespace, name, qry.version())
+				{
+					return Ok(Some(dict));
+				}
+
+				if let Some(dict) = CatalogStore::find_dictionary_by_name(
+					&mut Transaction::Query(&mut *qry),
+					namespace,
+					name,
+				)? {
+					warn!(
+						"Dictionary '{}' in namespace {:?} found in storage but not in CatalogCache",
+						name, namespace
+					);
+					return Ok(Some(dict));
+				}
+
+				Ok(None)
+			}
+			Transaction::Test(mut t) => {
+				if let Some(dict) = TransactionalDictionaryChanges::find_dictionary_by_name(
+					t.inner, namespace, name,
+				) {
+					return Ok(Some(dict.clone()));
+				}
+				if TransactionalDictionaryChanges::is_dictionary_deleted_by_name(
+					t.inner, namespace, name,
+				) {
+					return Ok(None);
+				}
+				if let Some(dict) = CatalogStore::find_dictionary_by_name(
+					&mut Transaction::Test(Box::new(t.reborrow())),
+					namespace,
+					name,
+				)? {
+					return Ok(Some(dict));
+				}
+				Ok(None)
+			}
+		}
+	}
+
+	#[instrument(name = "catalog::dictionary::get", level = "trace", skip(self, txn))]
+	pub fn get_dictionary(&self, txn: &mut Transaction<'_>, id: DictionaryId) -> Result<Dictionary, ValueError> {
+		CatalogStore::get_dictionary(txn, id)
+	}
+
+	#[instrument(name = "catalog::dictionary::create", level = "info", skip(self, txn, to_create))]
+	pub fn create_dictionary(
+		&self,
+		txn: &mut AdminTransaction,
+		to_create: DictionaryToCreate,
+	) -> Result<Dictionary, ValueError> {
+		self.reject_name_taken(
+			&mut Transaction::Admin(&mut *txn),
+			to_create.qualified(),
+			NameKind::Dictionary,
+		)?;
+		let dictionary = CatalogStore::create_dictionary(txn, to_create.into())?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), dictionary.namespace)?;
+		txn.track_dictionary_created(namespace.name(), dictionary.clone())?;
+		Ok(dictionary)
+	}
+
+	#[instrument(name = "catalog::dictionary::drop", level = "info", skip(self, txn))]
+	pub fn drop_dictionary(&self, txn: &mut AdminTransaction, dictionary: Dictionary) -> Result<(), ValueError> {
+		CatalogStore::drop_dictionary(txn, dictionary.id)?;
+		let namespace = self.get_namespace(&mut Transaction::Admin(&mut *txn), dictionary.namespace)?;
+		txn.track_dictionary_deleted(namespace.name(), dictionary)?;
+		Ok(())
+	}
+
+	#[instrument(name = "catalog::dictionary::list", level = "trace", skip(self, txn))]
+	pub fn list_dictionaries(
+		&self,
+		txn: &mut Transaction<'_>,
+		namespace: NamespaceId,
+	) -> Result<Vec<Dictionary>, ValueError> {
+		CatalogStore::list_dictionaries(txn, namespace)
+	}
+
+	#[instrument(name = "catalog::dictionary::list_all", level = "trace", skip(self, txn))]
+	pub fn list_all_dictionaries(&self, txn: &mut Transaction<'_>) -> Result<Vec<Dictionary>, ValueError> {
+		CatalogStore::list_all_dictionaries(txn)
+	}
+}

@@ -3,7 +3,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::interface::catalog::{
 	column::Column, id::object::NamespaceId, namespace::Namespace, policy::PolicyTargetType,
 	relationship::RelationshipObject,

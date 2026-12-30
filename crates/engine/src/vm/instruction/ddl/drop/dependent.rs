@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::{
-	catalog::Catalog,
+use reifydb_catalog_api::{
+	catalog::{Catalog, column::ColumnInfo},
 	error::{CatalogError, kind::CatalogObjectKind},
-	store::column::list::ColumnInfo,
 };
 use reifydb_model::{
 	flow::{

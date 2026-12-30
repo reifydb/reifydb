@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, mem, sync::Arc};
 
-use reifydb_catalog::vtable::user::UserVTableColumn;
+use reifydb_catalog_api::vtable::user::UserVTableColumn;
 use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, value_heap_size},

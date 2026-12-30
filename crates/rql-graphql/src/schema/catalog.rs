@@ -3,7 +3,7 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 

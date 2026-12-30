@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::{event::lifecycle::VersionEpochSampledEvent, lifecycle::gate::LifecycleStartupGate};
 use reifydb_engine::engine::StandardEngine;
 use reifydb_model::{

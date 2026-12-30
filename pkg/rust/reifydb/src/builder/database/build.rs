@@ -8,11 +8,11 @@ use reifydb_auth::{
 	registry::AuthenticationRegistry,
 	service::{AuthConfigurator, AuthService, AuthServiceConfig},
 };
-use reifydb_catalog::{
+use reifydb_catalog_impl::{
 	CatalogVersion,
 	bootstrap::{apply_bootstrap_configs, bootstrap_system_objects, load_catalog_cache, seed_bootstrap_configs},
 	cache::CatalogCache,
-	catalog::Catalog,
+	new_catalog,
 	system::SystemCatalog,
 };
 #[cfg(feature = "sub_flow")]
@@ -251,7 +251,7 @@ impl DatabaseBuilder {
 			single.clone(),
 			eventbus.clone(),
 			self.interceptors.build()?,
-			Catalog::new(catalog.clone()),
+			new_catalog(catalog.clone()),
 			EngineConfig {
 				compiler: Compiler::shared,
 				runtime_context: runtime_context.clone(),

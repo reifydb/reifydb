@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::queue::EncodedQueueRow;
 use reifydb_core::interface::store::MultiVersionRow;
 use reifydb_model::{

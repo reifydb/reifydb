@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::{
 	bytes::{EncodedBytes, read_shape_id},
 	shape::{RowShape, id::RowShapeId},

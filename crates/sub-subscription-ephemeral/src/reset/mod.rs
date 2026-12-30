@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Weak};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::event::{
 	EventListener,
 	catalog::{AccessChangedEvent, AccessScope, CatalogChangedEvent, CatalogChangedEventPayload},

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::vtable::system::{functions::FunctionRow, generators::GeneratorRow};
+use reifydb_catalog_api::vtable::{FunctionRow, GeneratorRow};
 use reifydb_routine_abi::{
 	Arity, FunctionKind, Generator,
 	registry::{FunctionEntry, Routines},

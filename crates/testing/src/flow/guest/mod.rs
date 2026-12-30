@@ -3,7 +3,8 @@
 
 use std::{collections::HashMap, marker::PhantomData, mem, ops::Index, sync::Arc};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_core::commit::tracker::WriteTracker;
 use reifydb_flow_async::{
@@ -260,7 +261,7 @@ impl<C: MountedOperator + OperatorMetadata + 'static> GuestOperatorHarnessBuilde
 			.with_bound_layouts()?;
 
 		let allocators = engine.inner().dictionary_allocators();
-		let catalog = Catalog::testing();
+		let catalog = testing_catalog();
 		for (dictionary, values) in &self.dictionaries {
 			catalog.cache().set_dictionary(dictionary.id, CommitVersion(1), Some(dictionary.clone()));
 			allocators.intern_batch(dictionary, values)?;

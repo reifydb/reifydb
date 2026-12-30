@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::{
+use reifydb_catalog_api::{
 	catalog::series::SeriesColumnToCreate,
 	error::{CatalogError, kind::CatalogObjectKind},
 };

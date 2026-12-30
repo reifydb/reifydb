@@ -3,7 +3,8 @@
 
 use std::{collections::HashMap, iter, sync::Arc};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{bytes::EncodedBytes, pod::EncodedPodRow, shape::RowShape},
@@ -77,7 +78,7 @@ impl TestFlowTransaction {
 			ctx,
 			version,
 			clock,
-			catalog: Catalog::testing(),
+			catalog: testing_catalog(),
 			substrate: FlowSubstrate::with_dictionary(
 				dictionary,
 				OperatorStore::memory_only(MemoryOnlyConfig {}),

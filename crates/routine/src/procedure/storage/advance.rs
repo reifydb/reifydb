@@ -3,7 +3,7 @@
 
 use std::sync::LazyLock;
 
-use reifydb_catalog::{
+use reifydb_catalog_api::{
 	catalog::Catalog,
 	completeness::{Advanced, CompletenessWriterRef},
 };

@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use reifydb_catalog::catalog::primary_key::PrimaryKeyToCreate;
+use reifydb_catalog_api::catalog::primary_key::PrimaryKeyToCreate;
 use reifydb_codec::result_set::ResultSet;
 use reifydb_model::{execution::ExecutionResult, interface::catalog::object::ObjectId};
 use reifydb_testing::engine::TestEngine;

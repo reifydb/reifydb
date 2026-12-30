@@ -3,6 +3,7 @@
 
 use std::{cmp::Ordering, slice::from_ref};
 
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_model::partition::partition_of_values;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_expression::reference::VariableExpression;
@@ -145,7 +146,7 @@ fn chosen(keys: Vec<PartitionKey>, values: Vec<(&str, Value)>) -> Option<ChosenS
 		symbols.set(name.to_string(), Variable::scalar(value), false).expect("a fresh name");
 	}
 	let mut admin = create_test_admin_transaction();
-	choose_span(&[PartitionKey::Prefix(keys)], &Catalog::testing(), &mut Transaction::Admin(&mut admin), &symbols)
+	choose_span(&[PartitionKey::Prefix(keys)], &testing_catalog(), &mut Transaction::Admin(&mut admin), &symbols)
 		.unwrap()
 }
 
@@ -241,7 +242,7 @@ fn keys_without_a_prefix_are_left_to_the_equality_paths() {
 	// Only a prefix may take the span path, otherwise an equality key is resolved twice with different rules.
 	let mut admin = create_test_admin_transaction();
 	let keys = [PartitionKey::Constant(Value::Int32(3))];
-	let chosen = choose_span(&keys, &Catalog::testing(), &mut Transaction::Admin(&mut admin), &SymbolTable::new())
+	let chosen = choose_span(&keys, &testing_catalog(), &mut Transaction::Admin(&mut admin), &SymbolTable::new())
 		.unwrap();
 	assert_eq!(chosen, None);
 }

@@ -7,10 +7,7 @@ pub(crate) mod requirements;
 
 use std::iter::once;
 
-use reifydb_catalog::{
-	catalog::view::ViewColumnToCreate,
-	store::view::create::{ViewSortToCreate, ViewStorage},
-};
+use reifydb_catalog_api::catalog::view::{ViewColumnToCreate, ViewSortToCreate, ViewStorage};
 use reifydb_model::sort::SortKey;
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{nodes::create::CompiledViewStorageKind, query::QueryPlan};

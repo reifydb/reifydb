@@ -44,7 +44,7 @@ fn empty_input_yields_empty_partitions() {
 
 use std::{ops::Bound, slice::from_ref, sync::Arc};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, operator::state::decode, shape::RowShape, view::Row};
 use reifydb_core::interface::store::{MultiVersionRow, WalkStep};
 use reifydb_flow::{

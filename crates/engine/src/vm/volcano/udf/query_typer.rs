@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_catalog::catalog::procedure::ResolvedProcedure;
+use reifydb_catalog_api::catalog::procedure::ResolvedProcedure;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_model::{interface::catalog::procedure::Procedure, internal_error};
 use reifydb_policy::inject_from_policies;

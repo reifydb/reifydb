@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, mem, sync::Arc};
 
-use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
+use reifydb_catalog_api::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::{
 	error::diagnostic::catalog::sumtype_variant_not_found, interface::catalog::procedure::Procedure,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::catalog::{table::TableColumnToCreate, view::ViewColumnToCreate};
+use reifydb_catalog_api::catalog::{table::TableColumnToCreate, view::ViewColumnToCreate};
 use reifydb_model::{
 	common::JoinType,
 	interface::{

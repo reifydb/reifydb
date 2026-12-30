@@ -3,7 +3,7 @@
 
 use std::{ops::Bound, slice};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_impl::testing_catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::interface::store::WalkStep;
 use reifydb_flow::txn::{FlowBatch, FlowGet};
@@ -83,7 +83,7 @@ fn test_get_from_pending() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -117,7 +117,7 @@ fn test_get_from_committed() {
 		&parent,
 		t.inner().operator_state(),
 		version,
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -138,7 +138,7 @@ fn test_get_pending_shadows_committed() {
 		&parent,
 		operators,
 		version,
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -162,7 +162,7 @@ fn test_get_removed_returns_none() {
 		&parent,
 		operators,
 		version,
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -180,7 +180,7 @@ fn test_get_nonexistent_key() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -196,7 +196,7 @@ fn test_contains_key_pending() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -225,7 +225,7 @@ fn test_contains_key_committed() {
 		&parent,
 		t.inner().operator_state(),
 		version,
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -245,7 +245,7 @@ fn test_contains_key_removed_returns_false() {
 		&parent,
 		operators,
 		version,
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -261,7 +261,7 @@ fn test_contains_key_nonexistent() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -276,7 +276,7 @@ fn test_scan_empty() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -292,7 +292,7 @@ fn test_scan_only_pending() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -319,7 +319,7 @@ fn test_scan_filters_removes() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -345,7 +345,7 @@ fn test_range_empty() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -365,7 +365,7 @@ fn test_range_only_pending() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -394,7 +394,7 @@ fn test_prefix_empty() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -410,7 +410,7 @@ fn test_prefix_only_pending() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -436,7 +436,7 @@ fn test_writes_not_visible_to_parent() {
 		&parent,
 		operators,
 		CommitVersion(1),
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));
@@ -463,7 +463,7 @@ fn test_removes_not_visible_to_parent() {
 		&parent,
 		operators,
 		parent_version,
-		Catalog::testing(),
+		testing_catalog(),
 		Interceptors::new(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	));

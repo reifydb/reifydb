@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::error::CatalogError;
+use reifydb_catalog_api::error::CatalogError;
 use reifydb_model::error::diagnostic::catalog::namespace_not_found;
 use reifydb_rql_expression_compile::{convert::convert_data_type_with_constraints, expression::ExpressionCompiler};
 use reifydb_rql_plan::{logical, nodes, physical::PhysicalPlan};

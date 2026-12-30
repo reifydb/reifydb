@@ -7,7 +7,7 @@ pub mod rollback;
 
 use std::sync::Arc;
 
-use reifydb_catalog::error::CatalogError;
+use reifydb_catalog_api::error::CatalogError;
 use reifydb_model::{
 	error::diagnostic::engine::admin_session_required,
 	interface::catalog::migration::{Migration, MigrationAction},

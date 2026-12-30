@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_auth::error::AuthError;
-use reifydb_catalog::error::CatalogError;
+use reifydb_catalog_api::error::CatalogError;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::nodes::security::CreateAuthenticationNode;

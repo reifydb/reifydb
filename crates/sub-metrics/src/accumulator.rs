@@ -7,7 +7,7 @@ use std::sync::{
 };
 
 use dashmap::DashMap;
-use reifydb_catalog::bootstrap::metric::STATEMENT_STATS_CAPACITY;
+use reifydb_catalog_api::catalog::metric::STATEMENT_STATS_CAPACITY;
 use reifydb_model::{fingerprint::StatementFingerprint, metrics::execution::cut_normalized_rql};
 use reifydb_value::value::duration::Duration;
 

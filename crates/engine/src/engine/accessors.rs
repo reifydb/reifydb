@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, atomic::Ordering};
 
-use reifydb_catalog::{catalog::Catalog, vtable::system::operator_libary::OperatorLibrary};
+use reifydb_catalog_api::{catalog::Catalog, vtable::operator_library::OperatorLibrary};
 use reifydb_core::{
 	actors::flow::FlowWriterRegistry,
 	commit::{queue::CommitQueue, tracker::WriteTracker},

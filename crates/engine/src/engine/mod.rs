@@ -12,11 +12,11 @@ use std::{
 };
 
 use reifydb_auth::service::AuthEngine;
-use reifydb_catalog::{
+use reifydb_catalog_api::{
 	catalog::Catalog,
 	completeness::CompletenessWriterRef,
 	interceptor::CatalogCacheInterceptor,
-	vtable::system::operator_libary::{OperatorLibrary, OperatorLibraryEventListener},
+	vtable::operator_library::{OperatorLibrary, OperatorLibraryEventListener},
 };
 use reifydb_core::{actors::flow::FlowWriterRegistry, event::EventBus, interface::WithEventBus};
 use reifydb_runtime::{context::transaction::TransactionContext, shutdown::Shutdown};

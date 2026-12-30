@@ -5,7 +5,7 @@ pub mod position;
 
 use std::{fmt::Debug, sync::Arc, vec::IntoIter};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::{
 	fingerprint::StatementFingerprint, interface::catalog::namespace::Namespace, metrics::collect::MetricsCollector,
 };

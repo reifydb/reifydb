@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb::model::{
-	common::CommitVersion,
-	interface::catalog::binding::{BindingFormat, BindingProtocol, HttpMethod},
+use reifydb::{
+	catalog::cache_of,
+	model::{
+		common::CommitVersion,
+		interface::catalog::binding::{BindingFormat, BindingProtocol, HttpMethod},
+	},
 };
 use reifydb_testing::{db::TestDb, prelude::*};
 
@@ -18,7 +21,7 @@ fn create_binding_propagates_to_materialized_cache() {
 	);
 
 	let cat = db.catalog();
-	let mat = cat.cache();
+	let mat = cache_of(&cat);
 	let ns = mat.find_namespace_by_name_at("demo", CommitVersion(u64::MAX)).unwrap();
 	let binding = mat.find_binding_by_name_at(ns.id(), "greet_http", CommitVersion(u64::MAX)).unwrap();
 	let proc = mat.find_procedure_by_name_at(ns.id(), "greet", CommitVersion(u64::MAX)).unwrap();

@@ -3,7 +3,7 @@
 
 use std::{cmp::Ordering, collections::BTreeMap, ops::Range, sync::Arc};
 
-use reifydb_catalog::store::column_block::create::ColumnBlockToCreate;
+use reifydb_catalog_api::catalog::column_block::ColumnBlockToCreate;
 use reifydb_engine::vm::volcano::scan::column_decode::BlockDecoder;
 use reifydb_model::{
 	interface::catalog::{

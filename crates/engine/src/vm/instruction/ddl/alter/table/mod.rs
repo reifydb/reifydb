@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::{catalog::table::TableColumnToCreate, error::CatalogError};
+use reifydb_catalog_api::{catalog::table::TableColumnToCreate, error::CatalogError};
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_model::{
 	interface::catalog::{object::ObjectId, table::Table},

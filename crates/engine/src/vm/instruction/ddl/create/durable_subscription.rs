@@ -1,19 +1,18 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::{
+use reifydb_catalog_api::{
 	catalog::{
 		durable_subscription::DurableSubscriptionToCreate,
 		flow::FlowToCreate,
 		name::{NameAllowed, QualifiedName},
 		queue::{QueueColumnToCreate, QueueToCreate},
-		view::ViewToCreate,
+		view::{ViewStorage, ViewToCreate},
 	},
 	error::{
 		CatalogError,
 		kind::{CatalogObjectKind, NameKind},
 	},
-	store::view::create::ViewStorage,
 };
 use reifydb_flow::compiler::compile_flow;
 use reifydb_model::{common::TimeSource, interface::catalog::id::object::NamespaceId};

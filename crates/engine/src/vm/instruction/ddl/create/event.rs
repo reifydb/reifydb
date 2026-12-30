@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::{catalog::sumtype::SumTypeToCreate, error::kind::CatalogObjectKind};
+use reifydb_catalog_api::{catalog::sumtype::SumTypeToCreate, error::kind::CatalogObjectKind};
 use reifydb_model::interface::catalog::sumtype::SumTypeKind;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateEventNode;

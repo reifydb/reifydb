@@ -3,7 +3,7 @@
 
 use std::{iter::once, mem};
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::{
 	error::diagnostic::flow::{
 		flow_dictionary_source_unsupported, flow_queue_source_unsupported, flow_remote_source_unsupported,

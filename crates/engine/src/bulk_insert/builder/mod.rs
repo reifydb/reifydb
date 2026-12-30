@@ -8,7 +8,7 @@ pub(crate) mod table;
 
 use std::sync::Arc;
 
-use reifydb_catalog::catalog::Catalog;
+use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::retry::RetryStrategy;
 use reifydb_runtime::context::clock::Instant;
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};

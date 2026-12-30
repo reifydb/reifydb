@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::{catalog::table::TableToCreate, store::row_settings::create::create_row_settings};
+use reifydb_catalog_api::catalog::table::TableToCreate;
 use reifydb_model::{interface::catalog::storage::StorageId, row::RowSettings};
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateTableNode;
@@ -48,7 +48,7 @@ pub(crate) fn create_table(
 		},
 	)?;
 	if let Some(ttl) = plan.ttl {
-		create_row_settings(
+		services.catalog.create_row_settings(
 			txn,
 			StorageId::Table(table.id),
 			&RowSettings {

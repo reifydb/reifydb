@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::{
-	catalog::{flow::FlowToCreate, name::NameAllowed},
+use reifydb_catalog_api::catalog::{flow::FlowToCreate, name::NameAllowed};
+use reifydb_catalog_impl::{
 	test_utils::{create_namespace, create_view},
+	testing_catalog,
 };
 use reifydb_model::{
 	common::JoinType,
@@ -54,7 +55,7 @@ fn source_table(time_domain: TimeDomain) -> OperatorDef {
 
 fn upstream(txn: &mut AdminTransaction, name: &str, sources: Vec<OperatorDef>) -> ViewId {
 	let view = create_view(txn, "test", name, &[]);
-	let catalog = Catalog::testing();
+	let catalog = testing_catalog();
 	let mut builder = FlowDag::builder(catalog.next_flow_id(txn).unwrap());
 	for source in sources {
 		builder.add_node(FlowNode::new(catalog.next_operator_id(txn).unwrap(), source));
@@ -111,7 +112,7 @@ impl Harness {
 	}
 
 	fn resolve(self, txn: &mut AdminTransaction) -> Result<TimeDomain, ValueError> {
-		source_time_domain(&Catalog::testing(), &mut Transaction::Admin(txn), &self.builder.build())
+		source_time_domain(&testing_catalog(), &mut Transaction::Admin(txn), &self.builder.build())
 	}
 
 	fn domain(self, txn: &mut AdminTransaction) -> TimeDomain {
@@ -287,7 +288,7 @@ fn join(id: u64, left: Option<Duration>, right: Option<Duration>) -> FlowNode {
 }
 
 fn check_event_time(harness: Harness, txn: &mut AdminTransaction) -> Result<(), ValueError> {
-	check_join_drop_requirements(&Catalog::testing(), &mut Transaction::Admin(txn), &harness.builder.build())
+	check_join_drop_requirements(&testing_catalog(), &mut Transaction::Admin(txn), &harness.builder.build())
 }
 
 #[test]
@@ -450,7 +451,7 @@ fn join_time_of(left: TimeDomain, right: TimeDomain) -> JoinTime {
 		.edge(3, 4)
 		.builder
 		.build();
-	join_time(&Catalog::testing(), &mut Transaction::Admin(&mut txn), &flow, OperatorId(3)).unwrap()
+	join_time(&testing_catalog(), &mut Transaction::Admin(&mut txn), &flow, OperatorId(3)).unwrap()
 }
 
 #[test]
@@ -493,7 +494,7 @@ fn a_side_fed_by_a_mixed_time_view_counts_as_processing() {
 		.builder
 		.build();
 
-	let time = join_time(&Catalog::testing(), &mut Transaction::Admin(&mut txn), &flow, OperatorId(3)).unwrap();
+	let time = join_time(&testing_catalog(), &mut Transaction::Admin(&mut txn), &flow, OperatorId(3)).unwrap();
 
 	assert_eq!(time, JoinTime::Right);
 }

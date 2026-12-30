@@ -12,7 +12,8 @@ doctest = false
 
 [dependencies]
 reifydb-auth = { workspace = true, optional = true }
-reifydb-catalog = { workspace = true, optional = true }
+reifydb-catalog-api = { workspace = true, optional = true }
+reifydb-catalog-impl = { workspace = true, optional = true }
 reifydb-store-column = { workspace = true, optional = true }
 vortex-array = { workspace = true, optional = true }
 reifydb-codec = { workspace = true }
@@ -98,7 +99,8 @@ default = ["host"]
 
 host = [
     "dep:reifydb-auth",
-    "dep:reifydb-catalog",
+    "dep:reifydb-catalog-api",
+    "dep:reifydb-catalog-impl",
     "dep:reifydb-core",
     "dep:reifydb-derive",
     "dep:reifydb-engine",

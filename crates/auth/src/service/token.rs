@@ -3,7 +3,6 @@
 
 use std::collections::HashMap;
 
-use reifydb_catalog::{drop_expired_tokens, drop_token, drop_tokens_by_identity, find_token_by_value};
 use reifydb_core::{interface::auth::AuthStep, retry::RetryStrategy};
 use reifydb_model::interface::catalog::token::{Token, TokenId, TokenKind};
 use reifydb_transaction::transaction::Transaction;
@@ -18,7 +17,9 @@ impl AuthService {
 	pub fn validate_token(&self, token: &str) -> Result<Option<Token>, ValueError> {
 		let mut txn = self.engine.begin_query()?;
 
-		if let Some(def) = find_token_by_value(&mut Transaction::Query(&mut txn), token)? {
+		if let Some(def) =
+			self.engine.catalog().find_token_by_value(&mut Transaction::Query(&mut txn), token)?
+		{
 			if let Some(expires_at) = def.expires_at
 				&& expires_at < self.now()?
 			{
@@ -93,14 +94,14 @@ impl AuthService {
 	#[inline]
 	fn find_token(&self, token: &str) -> Result<Option<Token>, ValueError> {
 		let mut txn = self.engine.begin_query()?;
-		find_token_by_value(&mut Transaction::Query(&mut txn), token)
+		self.engine.catalog().find_token_by_value(&mut Transaction::Query(&mut txn), token)
 	}
 
 	#[inline]
 	fn drop_and_commit(&self, id: TokenId) -> Result<(), ValueError> {
 		RetryStrategy::default().retry(&self.rng, "auth::drop_token", || {
 			let mut admin = self.engine.begin_admin()?;
-			drop_token(&mut admin, id)?;
+			self.engine.catalog().drop_token(&mut admin, id)?;
 			admin.commit()?;
 			Ok(())
 		})
@@ -109,7 +110,7 @@ impl AuthService {
 	pub fn revoke_all(&self, identity: IdentityId) -> Result<(), ValueError> {
 		RetryStrategy::default().retry(&self.rng, "auth::revoke_all", || {
 			let mut admin = self.engine.begin_admin()?;
-			drop_tokens_by_identity(&mut admin, identity)?;
+			self.engine.catalog().drop_tokens_by_identity(&mut admin, identity)?;
 			admin.commit()?;
 			Ok(())
 		})
@@ -120,7 +121,7 @@ impl AuthService {
 
 		RetryStrategy::default().retry(&self.rng, "auth::cleanup_expired", || {
 			let mut admin = self.engine.begin_admin()?;
-			drop_expired_tokens(&mut admin, self.now()?)?;
+			self.engine.catalog().drop_expired_tokens(&mut admin, self.now()?)?;
 			admin.commit()?;
 			Ok(())
 		})

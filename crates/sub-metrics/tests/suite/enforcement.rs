@@ -4,10 +4,8 @@
 //! The gauge rule is enforced where tables are born: registration of a `current` table carrying a Counter
 //! column must fail at boot, not surface wrong numbers at query time.
 
-use reifydb_catalog::{
-	bootstrap::bootstrap_system_objects,
-	vtable::user::{UserVTable, UserVTableColumn},
-};
+use reifydb_catalog_api::vtable::user::{UserVTable, UserVTableColumn};
+use reifydb_catalog_impl::{bootstrap::bootstrap_system_objects, cache_of};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_core::event::EventBus;
 use reifydb_model::{interface::catalog::id::object::NamespaceId, metrics::sample::MetricKind};
@@ -49,7 +47,7 @@ fn the_same_columns_register_fine_under_any_other_name() {
 	bootstrap_system_objects(
 		engine.multi(),
 		engine.single(),
-		&services.catalog.cache().clone(),
+		&cache_of(&services.catalog).clone(),
 		&eventbus,
 		&services.runtime_context,
 	)

@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 
 use reifydb_auth::service::AuthConfigurator;
-use reifydb_catalog::cache::CatalogCache;
+use reifydb_catalog_impl::cache::CatalogCache;
 use reifydb_core::{
 	event::EventBus,
 	interface::auth::AuthenticationProvider,

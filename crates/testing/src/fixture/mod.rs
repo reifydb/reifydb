@@ -5,14 +5,11 @@
 pub mod column;
 pub mod identity;
 
-use reifydb_catalog::{
-	catalog::{
-		Catalog,
-		namespace::NamespaceToCreate,
-		table::{TableColumnToCreate, TableToCreate},
-		view::{ViewColumnToCreate, ViewToCreate},
-	},
-	store::view::create::ViewStorage,
+use reifydb_catalog_api::catalog::{
+	Catalog,
+	namespace::NamespaceToCreate,
+	table::{TableColumnToCreate, TableToCreate},
+	view::{ViewColumnToCreate, ViewStorage, ViewToCreate},
 };
 use reifydb_model::{
 	common::TimeSource,

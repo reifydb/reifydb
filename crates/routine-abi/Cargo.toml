@@ -14,7 +14,7 @@ doctest = false
 reifydb-build = { workspace = true }
 
 [dependencies]
-reifydb-catalog = { workspace = true }
+reifydb-catalog-api = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-model = { workspace = true }

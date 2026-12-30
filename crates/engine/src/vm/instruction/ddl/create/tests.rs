@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use reifydb_catalog::vtable::system::operator_libary::{OperatorLibrary, OperatorLibraryInfo};
+use reifydb_catalog_api::vtable::operator_library::{OperatorLibrary, OperatorLibraryInfo};
 use reifydb_core::event::operator::OperatorShim;
 use reifydb_model::{
 	common::{OperatorClass, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},

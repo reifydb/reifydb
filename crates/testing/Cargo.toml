@@ -21,7 +21,8 @@ operator = ["dep:reifydb-routine-abi"]
 sdk = [
     "operator",
     "engine",
-    "dep:reifydb-catalog",
+    "dep:reifydb-catalog-api",
+    "dep:reifydb-catalog-impl",
     "dep:reifydb-flow",
     "dep:reifydb-flow-async",
     "dep:reifydb-flow-host",
@@ -35,7 +36,8 @@ sdk = [
 ]
 engine = [
     "dep:reifydb-auth",
-    "dep:reifydb-catalog",
+    "dep:reifydb-catalog-api",
+    "dep:reifydb-catalog-impl",
     "dep:reifydb-engine",
     "dep:reifydb-extension",
     "dep:reifydb-routine",
@@ -92,7 +94,8 @@ uuid = { workspace = true }
 
 reifydb = { workspace = true, optional = true }
 reifydb-auth = { workspace = true, optional = true }
-reifydb-catalog = { workspace = true, optional = true }
+reifydb-catalog-api = { workspace = true, optional = true }
+reifydb-catalog-impl = { workspace = true, optional = true }
 reifydb-client = { workspace = true, optional = true }
 reifydb-engine = { workspace = true, optional = true }
 reifydb-extension = { workspace = true, optional = true }

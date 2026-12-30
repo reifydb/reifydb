@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, str::FromStr, sync::Arc};
 
-use reifydb_catalog::catalog::{
+use reifydb_catalog_api::catalog::{
 	dictionary::DictionaryToCreate,
 	namespace::NamespaceToCreate,
 	table::{TableColumnToCreate, TableToCreate},
