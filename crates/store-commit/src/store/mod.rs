@@ -18,6 +18,7 @@ use reifydb_value::{byte_size::ByteSize, count::Count, reifydb_assertions, util:
 use tracing::{Span, field, instrument};
 
 mod collect;
+mod remove;
 
 use crate::{
 	MultiVersionScope, RangeBatch, RangeCursor, RawEntry, TierBatch, VersionedGetResult,

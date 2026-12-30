@@ -59,6 +59,7 @@ use crate::{
 };
 
 pub mod multi;
+mod remove;
 pub mod router;
 
 use reifydb_value::error::ValueError;

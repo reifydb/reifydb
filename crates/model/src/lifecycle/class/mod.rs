@@ -142,6 +142,8 @@ pub enum LifecycleClass {
 	EpochLog,
 
 	CommitMerge,
+
+	DroppedStorage,
 }
 
 impl LifecycleClass {
@@ -154,6 +156,7 @@ impl LifecycleClass {
 			LifecycleClass::QueueDoneTtl,
 			LifecycleClass::EpochLog,
 			LifecycleClass::CommitMerge,
+			LifecycleClass::DroppedStorage,
 		]
 	}
 
@@ -166,6 +169,7 @@ impl LifecycleClass {
 			LifecycleClass::QueueDoneTtl => "queue-done-ttl",
 			LifecycleClass::EpochLog => "epoch-log",
 			LifecycleClass::CommitMerge => "commit-merge",
+			LifecycleClass::DroppedStorage => "dropped-storage",
 		}
 	}
 
@@ -175,7 +179,8 @@ impl LifecycleClass {
 			| LifecycleClass::BufferHistoricalGc
 			| LifecycleClass::PersistentFlush
 			| LifecycleClass::EpochLog
-			| LifecycleClass::QueueDoneTtl => true,
+			| LifecycleClass::QueueDoneTtl
+			| LifecycleClass::DroppedStorage => true,
 			LifecycleClass::QueueLeaseTimeout | LifecycleClass::CommitMerge => false,
 		}
 	}
@@ -186,7 +191,7 @@ impl LifecycleClass {
 			LifecycleClass::BufferHistoricalGc => {
 				&[FloorTerm::QueryDoneUntil, FloorTerm::LeaseMin, FloorTerm::ConsumerPosition]
 			}
-			LifecycleClass::PersistentFlush => {
+			LifecycleClass::PersistentFlush | LifecycleClass::DroppedStorage => {
 				&[FloorTerm::QueryDoneUntil, FloorTerm::LeaseMin, FloorTerm::ConsumerPosition]
 			}
 			LifecycleClass::QueueLeaseTimeout | LifecycleClass::CommitMerge => &[],

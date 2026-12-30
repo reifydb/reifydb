@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::interface::catalog::{
 	id::{
+		RESERVED_USER_ID_START,
 		buffer::{QueueId, RingBufferId, SeriesId},
 		durability::Durability,
 		object::{TableId, ViewId},
@@ -76,6 +77,10 @@ impl StorageId {
 			StorageId::Series(id) => id.durability(),
 			StorageId::View(_) | StorageId::Queue(_) => Durability::Persistent,
 		}
+	}
+
+	pub fn is_system(&self) -> bool {
+		self.as_u64() < RESERVED_USER_ID_START
 	}
 
 	pub fn as_u64(&self) -> u64 {

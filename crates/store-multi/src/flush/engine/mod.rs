@@ -11,7 +11,7 @@ use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::interface::store::EntryKind;
 use reifydb_core::interface::store::WalCheckpoint;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_model::interface::catalog::id::durability::Durability;
+use reifydb_model::interface::catalog::{id::durability::Durability, storage::StorageId};
 use reifydb_model::lifecycle::floor::FlushFloor;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_model::lifecycle::progress::Progress;
@@ -35,6 +35,8 @@ use reifydb_value::{reifydb_assertions, util::cowvec::CowVec};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use tracing::{debug, instrument};
 
+#[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
+use crate::store::StandardMultiStore;
 use crate::tier::{persistent::MultiPersistentTier, point::MultiPointTier, range::MultiRangeTier};
 
 #[derive(Default)]
@@ -165,6 +167,49 @@ impl FlushEngine {
 			.0
 			.is_yielded()
 		{}
+	}
+
+	#[instrument(name = "store::multi::flush::remove_storage", level = "debug", skip(self), fields(storage = ?storage, batch = batch))]
+	pub fn remove_storage(&self, storage: StorageId, batch: usize) -> Result<Progress, ValueError> {
+		let mut state = self.sweep_lock.lock();
+		match self.remove_persistent(storage, batch) {
+			Ok(Progress::Exhausted) => {}
+			Ok(Progress::Yielded) => return Ok(Progress::Yielded),
+			Err(_) if self.persistent.is_shut_down() => return Ok(Progress::Exhausted),
+			Err(e) => return Err(e),
+		}
+		for range in StandardMultiStore::helper_ranges(storage) {
+			if self.commit.remove_range(EntryKind::Multi, &range, batch).is_yielded() {
+				return Ok(Progress::Yielded);
+			}
+		}
+		for kind in self.commit.list_all_entry_kinds() {
+			if StandardMultiStore::storage_of(kind) == Some(storage) {
+				state.resume_keys.remove(&kind);
+				self.commit.remove_kind(kind);
+			}
+		}
+		Ok(Progress::Exhausted)
+	}
+
+	fn remove_persistent(&self, storage: StorageId, batch: usize) -> Result<Progress, ValueError> {
+		let sqlite = self.persistent.sqlite_storage();
+		let tables = sqlite.list_current_entries()?;
+		if tables.contains(&EntryKind::Multi) {
+			for range in StandardMultiStore::helper_ranges(storage) {
+				if sqlite.remove_range(EntryKind::Multi, &range, batch)?.is_yielded() {
+					return Ok(Progress::Yielded);
+				}
+			}
+		}
+		for table in tables {
+			if StandardMultiStore::storage_of(table) == Some(storage)
+				&& sqlite.remove_table(table, batch)?.is_yielded()
+			{
+				return Ok(Progress::Yielded);
+			}
+		}
+		Ok(Progress::Exhausted)
 	}
 
 	fn eviction_cutoff(&self) -> Option<CommitVersion> {

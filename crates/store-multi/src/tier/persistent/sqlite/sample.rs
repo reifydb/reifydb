@@ -235,6 +235,10 @@ impl<D: SampleDomain> Samples<D> {
 		}
 	}
 
+	pub fn forget(&mut self, key: &D::Key) {
+		self.samples.remove(key);
+	}
+
 	pub fn remove_where(&self, key: &D::Key, change: &mut SampleChange<D>, matches: impl Fn(&D::Entry) -> bool) {
 		for entry in change.entries.values_mut() {
 			if entry.as_ref().is_some_and(&matches) {

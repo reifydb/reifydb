@@ -48,6 +48,7 @@ use crate::{
 		watermark::{EventTimeHook, EventTimeWatermarks},
 	},
 	gc::{
+		dropped::DroppedStorageTask,
 		epoch::durable::{EpochLogTask, hydrate},
 		historical::actor::HistoricalGcTask,
 	},
@@ -228,7 +229,12 @@ impl SubsystemFactory for LifecycleSubsystemFactory {
 		)));
 
 		registry.register(Box::new(Measured::new(
-			HistoricalGcTask::new(store, plane.clone(), engine.clock().clone(), config),
+			HistoricalGcTask::new(store.clone(), plane.clone(), engine.clock().clone(), config.clone()),
+			plane.clone(),
+		)));
+
+		registry.register(Box::new(Measured::new(
+			DroppedStorageTask::new(engine.clone(), store, plane.clone(), config),
 			plane.clone(),
 		)));
 

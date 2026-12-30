@@ -6,6 +6,7 @@ mod key_params;
 mod range_chunk;
 mod range_row;
 mod range_series;
+mod remove;
 mod sample;
 mod scan;
 mod tier;
