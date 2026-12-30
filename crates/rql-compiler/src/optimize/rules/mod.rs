@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_expression::{
-	Expression,
-	constant::ConstantExpression,
-	name::{column_refs, display_label},
-};
+use reifydb_rql_expression::{Expression, constant::ConstantExpression, name::column_refs};
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_value::value::{Value, system_columns::SystemColumn};
 
 use crate::plan::logical::{ExtendNode, FilterNode, MapNode, tree::QueryTree};

@@ -14,7 +14,8 @@ use reifydb_rql_evaluate::{
 	stack::{SymbolTable, callee::Callee},
 	tree::row::overlay_row,
 };
-use reifydb_rql_expression::{AliasExpression, Expression, name::display_label, reference::IdentExpression};
+use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpression};
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

@@ -20,6 +20,7 @@ reifydb-codec = { workspace = true }
 reifydb-model = { workspace = true }
 reifydb-routine-abi = { workspace = true }
 reifydb-rql-expression = { workspace = true }
+reifydb-rql-syntax = { workspace = true }
 reifydb-rql-plan = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-value = { workspace = true }

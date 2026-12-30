@@ -22,7 +22,8 @@ use reifydb_rql_evaluate::{
 	expression::{context::EvalContext, eval::cast_value_for_write},
 	tree::row::{RowExpr, overlay_row},
 };
-use reifydb_rql_expression::{Expression, name::display_label};
+use reifydb_rql_expression::Expression;
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

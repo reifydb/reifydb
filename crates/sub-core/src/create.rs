@@ -5,8 +5,8 @@ use reifydb_model::interface::catalog::{
 	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows},
 	id::ephemeral_subscription::EphemeralSubscriptionId,
 };
-use reifydb_rql_syntax::print::map::SourceMap;
 use reifydb_value::{
+	fragment::map::SourceMap,
 	params::Params,
 	value::{duration::Duration, identity::IdentityId},
 };

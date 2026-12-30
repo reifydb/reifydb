@@ -12,9 +12,9 @@ use reifydb_rql_expression::{
 	Expression,
 	compound::PrefixOperator,
 	constant::AccessObjectExpression,
-	name::display_label,
 	reference::{ColumnExpression, ParameterExpression, VariableExpression},
 };
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_value::{
 	error,
 	error::{BinaryOp, ValueError},

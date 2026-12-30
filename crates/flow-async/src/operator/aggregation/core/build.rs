@@ -18,7 +18,8 @@ use reifydb_model::{
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::tree::row::RowExpr;
-use reifydb_rql_expression::{Expression, name::display_label};
+use reifydb_rql_expression::Expression;
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
 use reifydb_value::{
 	error::ValueError,

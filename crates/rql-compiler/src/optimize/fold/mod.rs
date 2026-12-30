@@ -7,9 +7,9 @@ use reifydb_rql_expression::{
 	AliasExpression, Expression,
 	compound::{IfExpression, PrefixExpression, PrefixOperator},
 	constant::ConstantExpression,
-	name::display_label,
 	reference::IdentExpression,
 };
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_value::{fragment::Fragment, value::Value};
 
 pub fn fold(expr: &mut Expression) {

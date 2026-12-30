@@ -9,9 +9,8 @@ use reifydb_routine_abi::{
 	Function, LiteralArgument, LiteralKind, context::FunctionContext, error::RoutineError,
 	literal_arguments::LiteralArguments, registry::Routines,
 };
-use reifydb_rql_expression::{
-	Expression, constant::ConstantExpression, name::display_label, reference::CallExpression,
-};
+use reifydb_rql_expression::{Expression, constant::ConstantExpression, reference::CallExpression};
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_value::{
 	error,
 	error::{FunctionErrorKind, TypeError, ValueError},

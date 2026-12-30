@@ -22,7 +22,6 @@ pub mod fragment;
 pub mod identifier;
 pub mod name;
 pub mod reference;
-pub mod syntax;
 mod tree_node;
 pub mod variables;
 

@@ -18,6 +18,7 @@ use serde::{
 };
 
 mod deserialize;
+pub mod map;
 mod merge;
 pub mod sources;
 const INTERN_CAP: usize = 4096;

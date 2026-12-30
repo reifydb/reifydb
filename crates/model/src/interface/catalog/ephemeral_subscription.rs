@@ -4,9 +4,9 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_rql_syntax::print::map::SourceMap;
 use reifydb_value::{
 	error::ValueError,
+	fragment::map::SourceMap,
 	value::{
 		duration::Duration,
 		ephemeral_subscription::{hydrate_rows::HydrateRows, rows_max::RowsMax},

@@ -4,7 +4,8 @@
 use std::collections::HashMap;
 
 use reifydb_model::interface::resolved::object::ResolvedObject;
-use reifydb_rql_expression::{Expression, constant::ConstantExpression, name::display_label};
+use reifydb_rql_expression::{Expression, constant::ConstantExpression};
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_value::value::constraint::Constraint;
 
 use crate::nodes::{

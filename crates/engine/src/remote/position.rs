@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::print::map::SourceMap;
-use reifydb_value::{error::Diagnostic, fragment::Fragment};
+use reifydb_value::{
+	error::Diagnostic,
+	fragment::{Fragment, map::SourceMap},
+};
 
 pub fn remap(diagnostic: &mut Diagnostic, map: &SourceMap) {
 	let Fragment::Statement {

@@ -2,8 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod error;
+pub mod expression;
 pub mod ident;
-pub mod map;
 pub mod precedence;
 pub mod printer;
 

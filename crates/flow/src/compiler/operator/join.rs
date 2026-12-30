@@ -6,11 +6,12 @@ use reifydb_model::{
 	common::JoinType, error::diagnostic::operation::natural_join_no_shared_column, flow::operator::OperatorDef,
 	interface::catalog::flow::OperatorId, operator_with::JoinWith,
 };
-use reifydb_rql_expression::{Expression, name::display_label};
+use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{
 	nodes::{JoinInnerNode, JoinLeftNode, JoinNaturalNode},
 	query::QueryPlan,
 };
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 

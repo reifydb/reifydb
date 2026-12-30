@@ -2,10 +2,9 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::error::diagnostic::query::empty_aggregate;
-use reifydb_rql_expression::syntax::to_syntax;
 use reifydb_rql_syntax::{
 	ast::ast::{Ast, query::AstAggregate},
-	print::error::PrintError,
+	print::{error::PrintError, expression::to_syntax},
 };
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 

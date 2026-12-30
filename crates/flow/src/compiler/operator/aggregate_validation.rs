@@ -15,7 +15,8 @@ use reifydb_model::{
 	interface::catalog::view::View,
 };
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql_expression::{Expression, name::display_label};
+use reifydb_rql_expression::Expression;
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	value::digest::DigestError,

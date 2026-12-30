@@ -7,7 +7,7 @@ mod step;
 
 use std::ops::Range;
 
-use reifydb_value::fragment::Fragment;
+use reifydb_value::fragment::{Fragment, map::SourceMap};
 
 use crate::{
 	ast::{
@@ -17,9 +17,7 @@ use crate::{
 			UnresolvedObjectIdentifier,
 		},
 	},
-	print::{
-		Side, error::PrintError, map::SourceMap, needs_parens, precedence::Precedence, quote_ident, quote_text,
-	},
+	print::{Side, error::PrintError, needs_parens, precedence::Precedence, quote_ident, quote_text},
 	token::{
 		identifier::{is_identifier_char, is_identifier_start},
 		keyword::is_keyword,
@@ -64,12 +62,7 @@ fn mapped(statement: &AstStatement, lifted: Option<&[Fragment]>) -> Result<(Stri
 	};
 	printer.statement(statement)?;
 	let spans = printer.spans.unwrap_or_default();
-	Ok((
-		printer.out,
-		SourceMap {
-			spans,
-		},
-	))
+	Ok((printer.out, SourceMap::new(spans)))
 }
 
 fn plain(node: &Ast, lifted: Option<&[Fragment]>) -> Result<String, PrintError> {

@@ -23,6 +23,7 @@ reifydb-flow = { workspace = true, features = ["runtime"] }
 reifydb-flow-window = { workspace = true }
 reifydb-routine-abi = { workspace = true }
 reifydb-rql-expression = { workspace = true }
+reifydb-rql-syntax = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-store-operator = { workspace = true }
 reifydb-transaction = { workspace = true }

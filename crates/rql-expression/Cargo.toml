@@ -14,7 +14,6 @@ doctest = false
 reifydb-build = { workspace = true }
 
 [dependencies]
-reifydb-rql-syntax = { workspace = true }
 reifydb-value = { workspace = true }
 serde = { workspace = true }
 

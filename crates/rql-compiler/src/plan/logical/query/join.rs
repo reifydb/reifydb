@@ -6,7 +6,6 @@ use reifydb_model::{common::JoinType, operator_with::JoinWith};
 use reifydb_rql_expression::{
 	Expression,
 	binary::{AndExpression, EqExpression, OrExpression},
-	syntax::to_syntax,
 };
 use reifydb_rql_syntax::{
 	ast::{
@@ -18,7 +17,7 @@ use reifydb_rql_syntax::{
 		},
 		identifier::UnresolvedObjectIdentifier,
 	},
-	print::{error::PrintError, printer::print_node_lifted},
+	print::{error::PrintError, expression::to_syntax, printer::print_node_lifted},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};

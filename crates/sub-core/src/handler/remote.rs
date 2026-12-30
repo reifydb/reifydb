@@ -13,14 +13,13 @@ use reifydb_engine::remote::position::remap;
 use reifydb_model::interface::catalog::{
 	ephemeral_subscription::EphemeralSubscriptionRows, id::ephemeral_subscription::EphemeralSubscriptionId,
 };
-use reifydb_rql_syntax::print::map::SourceMap;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_subscription::delivery::EphemeralSubscriptionDelivery;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::error::{Diagnostic, ValueError};
 #[cfg(reifydb_single_threaded)]
 use reifydb_value::reifydb_assertions;
-use reifydb_value::value::duration::Duration;
+use reifydb_value::{fragment::map::SourceMap, value::duration::Duration};
 #[cfg(not(reifydb_single_threaded))]
 use tokio::spawn;
 use tokio::{sync::watch::Receiver as WatchReceiver, task::JoinHandle};

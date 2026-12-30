@@ -3,13 +3,19 @@
 
 use std::ops::Range;
 
-use reifydb_value::fragment::Fragment;
+use crate::fragment::Fragment;
 
 pub struct SourceMap {
-	pub(crate) spans: Vec<(Range<u32>, Fragment)>,
+	spans: Vec<(Range<u32>, Fragment)>,
 }
 
 impl SourceMap {
+	pub fn new(spans: Vec<(Range<u32>, Fragment)>) -> Self {
+		Self {
+			spans,
+		}
+	}
+
 	pub fn find(&self, range: &Range<u32>) -> Option<&Fragment> {
 		self.spans
 			.iter()

@@ -6,8 +6,8 @@ use reifydb_rql_expression::{
 	Expression,
 	binary::{BetweenExpression, XorExpression},
 	compound::PrefixExpression,
-	name::display_label,
 };
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_value::{
 	error::{BinaryOp, LogicalOp, OperandCategory, TypeError, ValueError},
 	fragment::{Fragment, LazyFragment},

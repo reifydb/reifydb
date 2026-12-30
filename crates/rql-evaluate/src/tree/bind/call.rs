@@ -8,9 +8,9 @@ use reifydb_routine_abi::context::FunctionContext;
 use reifydb_rql_expression::{
 	Expression,
 	compound::IsVariantExpression,
-	name::display_label,
 	reference::{CallExpression, FieldAccessExpression},
 };
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

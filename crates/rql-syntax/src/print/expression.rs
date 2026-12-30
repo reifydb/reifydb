@@ -1,7 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_syntax::{
+use reifydb_rql_expression::{
+	Expression,
+	compound::PrefixOperator,
+	constant::{ConstantExpression, TypeExpression},
+	identifier::ColumnObject,
+	reference::ParameterExpression,
+};
+use reifydb_value::{
+	fragment::Fragment,
+	value::{
+		constraint::Constraint,
+		system_columns::SystemColumn,
+		value_type::{ValueType, scalar::ScalarType},
+	},
+};
+
+use crate::{
 	ast::{
 		ast::{
 			Ast, AstCallFunction, AstCast, AstInline, AstInlineKeyedValue, AstStatement,
@@ -16,30 +32,27 @@ use reifydb_rql_syntax::{
 		},
 		identifier::{MaybeQualifiedFunctionIdentifier, UnqualifiedIdentifier},
 	},
-	print::error::PrintError,
-};
-use reifydb_value::{
-	fragment::Fragment,
-	value::{
-		constraint::Constraint,
-		system_columns::SystemColumn,
-		value_type::{ValueType, scalar::ScalarType},
-	},
+	print::{error::PrintError, printer::print_label},
 };
 
-use crate::{
-	Expression,
-	compound::PrefixOperator,
-	constant::{ConstantExpression, TypeExpression},
-	identifier::ColumnObject,
-	reference::ParameterExpression,
-};
+pub fn display_label(expr: &Expression) -> Fragment {
+	match expr {
+		Expression::Alias(alias) => alias.alias.0.clone(),
+		Expression::Column(column) => column.0.label(),
+		_ => {
+			let label = to_label_syntax(expr)
+				.and_then(|tree| print_label(&tree))
+				.unwrap_or_else(|error| panic!("no label for {expr:?}: {error:?}"));
+			Fragment::internal(label)
+		}
+	}
+}
 
 pub fn to_syntax(expr: &Expression) -> Result<Ast, PrintError> {
 	build(expr, false)
 }
 
-pub(crate) fn to_label_syntax(expr: &Expression) -> Result<Ast, PrintError> {
+fn to_label_syntax(expr: &Expression) -> Result<Ast, PrintError> {
 	build(expr, true)
 }
 

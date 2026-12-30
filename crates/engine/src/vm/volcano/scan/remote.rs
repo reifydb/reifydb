@@ -12,9 +12,8 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::internal_error;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_rql_evaluate::stack::Variable;
-use reifydb_rql_syntax::print::map::SourceMap;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{error::ValueError, fragment::map::SourceMap};
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::{params::Params, value::Value};
 use tracing::instrument;

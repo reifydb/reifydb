@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_expression::syntax::to_syntax;
 use reifydb_rql_syntax::{
 	ast::ast::{Ast, query::AstExtend},
-	print::error::PrintError,
+	print::{error::PrintError, expression::to_syntax},
 };
 use reifydb_value::{error::ValueError, fragment::Fragment};
 

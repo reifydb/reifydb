@@ -13,7 +13,8 @@ use reifydb_model::{
 	internal_error,
 };
 use reifydb_rql_evaluate::tree::row::{RowExpr, overlay_row};
-use reifydb_rql_expression::{Expression, name::display_label};
+use reifydb_rql_expression::Expression;
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_type::field::FieldType};
 use tracing::instrument;

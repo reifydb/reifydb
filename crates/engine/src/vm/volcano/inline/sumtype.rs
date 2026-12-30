@@ -14,9 +14,9 @@ use reifydb_rql_compiler::expression::variant::{check_enum, declared_sumtype_id}
 use reifydb_rql_expression::{
 	AliasExpression, Expression,
 	constant::{CastExpression, ConstantExpression, TypeExpression},
-	name::display_label,
 	reference::IdentExpression,
 };
+use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{ValueError, diagnostic::query::duplicate_field},
