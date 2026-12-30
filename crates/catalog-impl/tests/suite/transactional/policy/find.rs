@@ -5,7 +5,7 @@
 // admin-transaction change log, so only `find_policy_by_name` sees uncommitted state.
 
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
 #[test]

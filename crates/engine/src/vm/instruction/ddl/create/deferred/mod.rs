@@ -11,7 +11,7 @@ use reifydb_model::{
 };
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::nodes::create::{CompiledViewStorageKind, CreateDeferredViewNode};
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, return_error, value::Value};
 
 use super::{extract_view_sort, flow::create_deferred_view_flow, sumtype::expand_sumtype_columns, view_storage};

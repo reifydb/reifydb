@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_transaction::staged::StagedBatch;
+use reifydb_transaction_api::staged::StagedBatch;
 use reifydb_value::value::Value;
 
 use crate::parity::common::{

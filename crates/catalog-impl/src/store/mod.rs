@@ -7,7 +7,7 @@ pub(crate) mod binding;
 pub mod column;
 pub mod column_block;
 pub(crate) mod column_property;
-pub(crate) mod config;
+pub mod config;
 pub mod definition;
 pub(crate) mod dictionary;
 pub(crate) mod durability;

@@ -19,13 +19,14 @@ use reifydb_model::{
 	row::row_shape_from_columns,
 };
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::interceptor::{
+use reifydb_transaction_api::interceptor::{
 	WithInterceptors,
 	ringbuffer_row::{
 		ringbuffer_row_post_delete, ringbuffer_row_post_insert, ringbuffer_row_post_update,
 		ringbuffer_row_pre_delete, ringbuffer_row_pre_insert, ringbuffer_row_pre_update,
 	},
 };
+use reifydb_transaction_impl::multi::transaction::write::api::MultiWriteStorage;
 
 use super::*;
 

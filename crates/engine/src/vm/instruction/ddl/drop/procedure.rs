@@ -4,7 +4,7 @@
 use reifydb_model::error::diagnostic::catalog::procedure_has_live_bindings;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::drop::DropProcedureNode;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, return_error, value::Value};
 
 use crate::vm::{instruction::result::result_rows, services::Services};

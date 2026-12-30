@@ -32,7 +32,7 @@ use reifydb_sub_lifecycle::{
 	queue::{expire::QueueExpireTask, lease_timeout::QueueLeaseTimeoutTask},
 };
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
-use reifydb_transaction::{queue::scheduling::remove_item_states, transaction::Transaction};
+use reifydb_transaction_api::{queue::scheduling::remove_item_states, transaction::Transaction};
 use reifydb_value::value::{Value, row_number::RowNumber, value_type::ValueType};
 
 const RETAINED: &str = r#"CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retention: { done: 1h } }"#;

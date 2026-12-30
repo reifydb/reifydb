@@ -8,7 +8,7 @@ use reifydb_model::{
 		namespace::{NamespaceKey, NamespaceTestKey},
 	},
 };
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{

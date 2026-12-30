@@ -29,8 +29,8 @@ use reifydb_model::{
 		timer::sweep_order,
 	},
 };
-use reifydb_store_operator::{api::StateRead, store::merge::Merge};
-use reifydb_transaction::multi::RangeScope;
+use reifydb_store_api::operator::store::merge::Merge;
+use reifydb_transaction_api::multi::RangeScope;
 use reifydb_value::error::ValueError;
 use tracing::{Span, field, instrument};
 

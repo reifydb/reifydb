@@ -36,7 +36,7 @@ use reifydb_runtime::actor::{
 	traits::{Actor, Directive},
 };
 use reifydb_testing::{engine::TestEngine, prelude::*};
-use reifydb_transaction::{error::TransactionError, multi::RangeScope};
+use reifydb_transaction_api::{error::TransactionError, multi::RangeScope};
 use reifydb_value::{
 	params,
 	value::{Value, duration::Duration as ValueDuration, partition::Partition, row_number::RowNumber},

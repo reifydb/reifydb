@@ -4,7 +4,7 @@
 use reifydb_catalog_api::catalog::identity::IdentityCatalog;
 use reifydb_model::interface::catalog::identity::{Identity, Role, RoleId};
 use reifydb_runtime::context::{clock::Clock, rng::Rng};
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{

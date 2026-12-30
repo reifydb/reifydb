@@ -20,7 +20,7 @@ use reifydb_model::{
 		row::{StorageRowKey, partitioned::StoragePartitionedRowKey},
 	},
 };
-use reifydb_transaction::{error::TransactionError, transaction::Transaction};
+use reifydb_transaction_api::{error::TransactionError, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{partition::PartitionSpan, system_columns::SystemColumn},

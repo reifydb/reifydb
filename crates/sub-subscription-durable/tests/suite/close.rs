@@ -8,7 +8,7 @@ use reifydb_model::interface::catalog::id::object::NamespaceId;
 use reifydb_runtime::sync::waiter::WaiterHandle;
 use reifydb_subscription::delivery::DurableConsumerId;
 use reifydb_testing::prelude::*;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{duration::Duration, identity::IdentityId};
 
 use crate::support::{FEED, FakeDelivery, LONG_LEASE, TIMEOUT, await_task_end, feed_ddl, harness, options};

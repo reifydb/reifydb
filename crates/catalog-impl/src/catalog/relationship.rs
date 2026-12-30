@@ -13,7 +13,7 @@ use reifydb_model::{
 	},
 	key::catalog::object::{TableKey, ViewKey},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::relationship::TransactionalRelationshipChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

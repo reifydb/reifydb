@@ -15,7 +15,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_transaction::{error::TransactionError, multi::transaction::read::MultiReadTransaction};
+use reifydb_transaction_api::{error::TransactionError, multi::transaction::read::MultiReadTransaction};
 use reifydb_value::error::ValueError;
 
 use super::{EphemeralSubscriptionFlowState, EphemeralSubscriptionWorkerActor, EphemeralSubscriptionWorkerState};

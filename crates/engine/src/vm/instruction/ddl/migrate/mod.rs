@@ -19,7 +19,7 @@ use reifydb_rql_plan::{
 	compile::{CompilationResult, Compiled, IncrementalCompilation},
 	instruction::Instruction,
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
 use crate::vm::{

@@ -10,7 +10,7 @@ use reifydb_model::common::CommitVersion;
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_testing::{db::TestDb, prelude::*};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{
 	Value, datetime::DateTime, duration::Duration, identity::IdentityId, row_number::RowNumber,
 	system_columns::SystemColumn,

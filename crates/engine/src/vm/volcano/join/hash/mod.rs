@@ -17,7 +17,7 @@ use reifydb_flow::{pick::BoundPick, time_domain::JoinTime};
 use reifydb_model::{error::diagnostic::query::column_not_found, internal_error};
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_rql_expression::Expression;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error,
 	error::ValueError,

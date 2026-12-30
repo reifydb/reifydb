@@ -14,7 +14,7 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::pod::EncodedPodRow,
 };
-use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_core::{interface::operator::FlowCheckpoint, wal::lsn::Lsn};
 use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::flow::{FlowId, OperatorId},
@@ -22,13 +22,15 @@ use reifydb_model::{
 	metrics::collect::MetricsCollector,
 };
 use reifydb_sqlite::SqliteTempPathGuard;
-use reifydb_wal::lsn::Lsn;
+use reifydb_store_api::operator::{
+	error::StoreOperatorError,
+	types::{OperatorBatch, Scan},
+};
 
 use crate::{
-	error::StoreOperatorError,
 	hooks::{Continue, NoFaults},
 	persistent::{Apply, Checkpoint, Enumerate, Fetch, Measure, Page, Persistent, PersistentTier},
-	types::{FlushBatch, OperatorBatch, Scan},
+	types::FlushBatch,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]

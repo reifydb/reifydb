@@ -7,7 +7,7 @@ use reifydb_model::interface::catalog::{
 	id::{object::NamespaceId, routine::TestId},
 	test::Test,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalTestChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

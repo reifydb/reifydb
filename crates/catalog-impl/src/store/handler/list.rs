@@ -6,7 +6,7 @@ use reifydb_model::{
 	interface::catalog::id::{object::NamespaceId, routine::HandlerId},
 	key::namespace::NamespaceHandlerKey,
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use crate::{CatalogStore, store::handler::shape::handler_namespace};

@@ -8,7 +8,7 @@ use reifydb_catalog_api::{
 	vtable::{BaseVTable, Batch, VTableContext},
 };
 use reifydb_model::interface::catalog::vtable::VTable;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::Value};
 use serde_json::to_string;
 

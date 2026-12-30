@@ -11,7 +11,7 @@ use reifydb_model::interface::{
 	change::{ChangeOrigin, Diff},
 };
 use reifydb_testing::{engine::TestEngine, flow::rows::row_values};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
 	value::{Value, identity::IdentityId},

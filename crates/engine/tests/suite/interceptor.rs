@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
 use reifydb_model::row::row_shape_from_columns;
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::interceptor::{
+use reifydb_transaction_api::interceptor::{
 	dictionary_row::dictionary_row_pre_insert,
 	interceptors::Interceptors,
 	ringbuffer_row::{ringbuffer_row_pre_insert, ringbuffer_row_pre_update},

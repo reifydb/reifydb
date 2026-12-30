@@ -21,7 +21,7 @@ reifydb-catalog-api = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-model = { workspace = true }
 reifydb-runtime = { workspace = true }
-reifydb-transaction = { workspace = true }
+reifydb-transaction-api = { workspace = true }
 reifydb-value = { workspace = true }
 argon2 = { workspace = true }
 ed25519-dalek = { workspace = true }

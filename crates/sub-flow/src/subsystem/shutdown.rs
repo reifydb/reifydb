@@ -7,7 +7,7 @@ use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::transaction::{output_watermark::Published, substrate::FlowSubstrate};
 use reifydb_model::key::output_watermark::OutputWatermarkKey;
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_transaction::watermark::store::sweep;
+use reifydb_transaction_api::watermark::store::sweep;
 
 pub struct FlowShutdownState {
 	engine: StandardEngine,

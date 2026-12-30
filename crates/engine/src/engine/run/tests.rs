@@ -9,7 +9,7 @@ use reifydb_core::event::EventBus;
 use reifydb_model::{common::CommitVersion, execution::ExecutionResult};
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_testing::engine::{TestAdminTransaction, create_test_admin_transaction};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	dictionary::DictionaryAllocatorRegistry,
 	interceptor::interceptors::Interceptors,
 	multi::transaction::MultiTransaction,

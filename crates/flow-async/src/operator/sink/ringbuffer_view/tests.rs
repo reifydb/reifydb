@@ -49,7 +49,7 @@ use reifydb_testing::{
 	engine::TestEngine,
 	flow::rows::{layout_of, row_values as values_of, rows_of as row_values},
 };
-use reifydb_transaction::multi::RangeScope;
+use reifydb_transaction_api::multi::RangeScope;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{

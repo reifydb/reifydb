@@ -13,7 +13,7 @@ use reifydb_model::{
 	partition::QueuePlacement,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::RangeScope,
 	queue::scheduling::{QueueAdmission, admit_ready_items},
 	single::SingleTransaction,

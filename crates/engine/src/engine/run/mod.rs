@@ -5,7 +5,7 @@ use std::{mem, sync::Arc};
 
 use reifydb_model::{execution::ExecutionResult, interface::catalog::policy::SessionOp};
 use reifydb_runtime::context::stop::StopSignal;
-use reifydb_transaction::transaction::{
+use reifydb_transaction_api::transaction::{
 	Transaction, admin::AdminTransaction, command::CommandTransaction, query::QueryTransaction,
 };
 use reifydb_value::{error::ValueError, params::Params, reifydb_assertions};

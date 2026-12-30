@@ -9,11 +9,11 @@ use reifydb_core::{
 		queue::{CommitPull, lsn_through},
 	},
 	interface::commit::{CommitEntry, Loaded},
+	wal::lsn::Lsn,
 };
 use reifydb_model::common::CommitVersion;
 use reifydb_runtime::actor::context::Context;
 use reifydb_value::{byte_size::ByteSize, error::ValueError};
-use reifydb_wal::lsn::Lsn;
 
 use crate::control::{
 	evictor::EvictorMessage,

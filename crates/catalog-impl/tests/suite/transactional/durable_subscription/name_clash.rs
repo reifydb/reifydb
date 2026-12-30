@@ -7,7 +7,7 @@ use reifydb_catalog_api::{
 };
 use reifydb_model::interface::catalog::id::object::{NamespaceId, ViewId};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
 
 #[test]

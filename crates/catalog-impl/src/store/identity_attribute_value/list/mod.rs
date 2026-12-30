@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::{interface::catalog::identity::IdentityAttributeValue, key::identity::IdentityAttributeValueKey};
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use crate::{CatalogStore, store::identity_attribute_value::convert_identity_attribute_value};

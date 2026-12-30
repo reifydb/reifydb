@@ -13,7 +13,7 @@ use reifydb_model::{
 	interface::catalog::{column::Column, id::object::NamespaceId},
 };
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,

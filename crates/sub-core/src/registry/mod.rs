@@ -7,7 +7,7 @@ use dashmap::DashMap;
 use reifydb_codec::{result_set::ResultSet, wire::RawChangePayload};
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_runtime::{context::clock::Clock, sync::mutex::Mutex};
-use reifydb_transaction::staged::{StagedBatch, StagedCommit};
+use reifydb_transaction_api::staged::{StagedBatch, StagedCommit};
 use reifydb_value::{
 	error::Diagnostic,
 	value::{duration::Duration, uuid::Uuid7},

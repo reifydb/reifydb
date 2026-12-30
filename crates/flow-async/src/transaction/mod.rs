@@ -36,8 +36,8 @@ use reifydb_model::{
 	},
 };
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
-use reifydb_store_operator::{operator_queue::map::OperatorQueue, store::OperatorStore};
-use reifydb_transaction::{
+use reifydb_store_api::operator::{operator_queue::map::OperatorQueue, store::OperatorStore};
+use reifydb_transaction_api::{
 	dictionary::DictionaryAllocatorRegistry,
 	interceptor::interceptors::Interceptors,
 	multi::{RangeScope, transaction::read::MultiReadTransaction},
@@ -58,7 +58,6 @@ pub mod state;
 pub mod substrate;
 
 use reifydb_flow_window::timer::Timer;
-use reifydb_store_operator::api::StateRead;
 use reifydb_value::error::ValueError;
 
 use crate::{

@@ -16,7 +16,7 @@ use reifydb_rql_plan::physical::{
 use reifydb_rql_syntax::ast::identifier::{
 	MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier, MaybeQualifiedTableIdentifier,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::plan::{logical::tree::QueryTree, physical::Compiler};

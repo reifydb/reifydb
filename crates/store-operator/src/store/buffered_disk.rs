@@ -7,10 +7,16 @@ use std::{
 	sync::{Arc, OnceLock},
 };
 
-use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::interface::{
-	operator::FlowCheckpoint,
-	store::{RowLimit, WalkStep},
+use reifydb_codec::{
+	key::encoded::{EncodedKey, EncodedKeyRange},
+	row::pod::EncodedPodRow,
+};
+use reifydb_core::{
+	interface::{
+		operator::FlowCheckpoint,
+		store::{RowLimit, WalkStep},
+	},
+	wal::lsn::Lsn,
 };
 use reifydb_model::{
 	common::CommitVersion,
@@ -22,12 +28,20 @@ use reifydb_model::{
 	metrics::{collect::MetricsCollector, page_cache::PageCacheMetrics},
 };
 use reifydb_runtime::{actor::mailbox::ActorRef, shutdown::Shutdown};
+use reifydb_store_api::operator::{
+	api::{Checkpoints, Flush, Metrics, StateRead, StateWrite},
+	error::StoreOperatorError,
+	flush::{CommitTracker, OperatorBufferMetrics, OperatorCommitGuard},
+	operator_queue::map::OperatorQueue,
+	store::{
+		merge::{Merge, MergePage, MergeSource},
+		pin::{CheckpointPin, CheckpointPins},
+	},
+	types::{DropMarker, OperatorBatch, OperatorWrite, Scan},
+};
 use reifydb_value::{error::ValueError, reifydb_assertions};
-use reifydb_wal::lsn::Lsn;
 use tracing::instrument;
 
-#[cfg(reifydb_assertions)]
-use crate::store::state::verify_group_scope;
 #[cfg(test)]
 use crate::store::tests::CheckpointSlot;
 use crate::{
@@ -36,24 +50,20 @@ use crate::{
 		filter::{KeyFilterActor, KeyFilterMessage},
 		flush::{FlushActor, FlushMessage},
 	},
-	api::{Checkpoints, Flush, Metrics, StateRead, StateWrite},
 	buffer::{Removal, WriteBuffer},
 	cache::metrics::PointCacheCollector,
 	config::{BufferedDiskConfig, BufferedDiskWiring},
-	error::StoreOperatorError,
 	filter::metrics::KeyFilterCollector,
-	flush::{FlushCoordinator, OperatorBufferMetrics, OperatorCommitGuard},
-	operator_queue::map::OperatorQueue,
+	flush::FlushCoordinator,
 	persistent::{Checkpoint, Persistent, PersistentTier},
 	store::{
-		OperatorStore, collectors,
+		OperatorStoreImpl, collectors,
 		layers::{Disk, StateLayers},
-		merge::Merge,
-		pin::{CheckpointPin, CheckpointPins},
 		state::write::{apply_operator_queue_writes, split_operator_queue_writes},
 	},
-	types::{DropMarker, OperatorBatch, OperatorWrite},
 };
+#[cfg(reifydb_assertions)]
+use crate::{store::merge::merge_page, store::state::verify_group_scope};
 
 #[derive(Clone)]
 pub struct BufferedDiskOperatorStore(Arc<BufferedDiskInner>);
@@ -108,6 +118,12 @@ impl BufferedDiskOperatorStore {
 		store
 	}
 
+	pub(crate) fn flush_once(&self) {
+		self.flush.flush_once(&self.buffer);
+	}
+}
+
+impl BufferedDiskInner {
 	pub(crate) fn layers(&self) -> StateLayers<'_> {
 		StateLayers {
 			buffer: &self.buffer,
@@ -118,9 +134,24 @@ impl BufferedDiskOperatorStore {
 			}),
 		}
 	}
+}
 
-	pub(crate) fn flush_once(&self) {
-		self.flush.flush_once(&self.buffer);
+impl MergeSource for BufferedDiskInner {
+	fn merge_page(
+		&self,
+		operator: OperatorId,
+		ranges: &[EncodedKeyRange],
+		after: Option<&EncodedKey>,
+		size: usize,
+		scan: Scan,
+	) -> Result<MergePage, StoreOperatorError> {
+		merge_page(self.layers(), operator, ranges, after, size, scan)
+	}
+}
+
+impl CommitTracker for BufferedDiskInner {
+	fn end_commit(&self, id: u64) {
+		self.flush.end_commit(id);
 	}
 }
 
@@ -138,15 +169,15 @@ impl StateRead for BufferedDiskOperatorStore {
 	}
 
 	fn pages(&self, range: TaggedKeyBoundRange, rows: RowLimit) -> Result<OperatorBatch, StoreOperatorError> {
-		Merge::page(OperatorStore::BufferedDisk(self.clone()), range, rows)
+		Merge::page(self.0.clone(), range, rows)
 	}
 
 	fn walk(&self, range: TaggedKeyBoundRange, step: WalkStep) -> Merge {
-		Merge::walk(OperatorStore::BufferedDisk(self.clone()), range, step)
+		Merge::walk(self.0.clone(), range, step)
 	}
 
 	fn state_last_iter(&self, range: TaggedKeyBoundRange) -> Merge {
-		Merge::last(OperatorStore::BufferedDisk(self.clone()), range)
+		Merge::last(self.0.clone(), range)
 	}
 
 	fn group_pages(
@@ -156,7 +187,7 @@ impl StateRead for BufferedDiskOperatorStore {
 		rows: RowLimit,
 		keyspaces: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError> {
-		Merge::group_page(OperatorStore::BufferedDisk(self.clone()), operator, groups, rows, keyspaces)
+		Merge::group_page(self.0.clone(), operator, groups, rows, keyspaces)
 	}
 
 	fn stored_operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
@@ -178,10 +209,7 @@ impl StateRead for BufferedDiskOperatorStore {
 
 impl StateWrite for BufferedDiskOperatorStore {
 	fn begin_commit(&self) -> OperatorCommitGuard {
-		OperatorCommitGuard::Tracked {
-			store: self.clone(),
-			id: self.flush.begin_commit(),
-		}
+		OperatorCommitGuard::tracked(self.0.clone(), self.flush.begin_commit())
 	}
 
 	#[instrument(name = "store::operator::apply_batch_with_checkpoints", level = "debug", skip(self, writes, checkpoints, checkpoint_deletes, forgets), fields(write_count = writes.len(), checkpoint_count = checkpoints.len(), forget_count = forgets.len()))]
@@ -316,7 +344,7 @@ impl Flush for BufferedDiskOperatorStore {
 impl Metrics for BufferedDiskOperatorStore {
 	fn metrics_collectors(&self) -> Vec<Arc<dyn MetricsCollector>> {
 		let mut all = Persistent::metrics_collectors(&self.persistent);
-		all.extend(collectors::of(OperatorStore::BufferedDisk(self.clone())));
+		all.extend(collectors::of(OperatorStoreImpl::BufferedDisk(self.clone())));
 		all.push(Arc::new(KeyFilterCollector(self.clone())));
 		all.push(Arc::new(PointCacheCollector(self.clone())));
 		all

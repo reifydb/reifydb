@@ -4,7 +4,7 @@
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_flow::writer::queue::QueueWriter;
 use reifydb_model::interface::catalog::queue::Queue;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::{QueueRowInsertion, RowChange},
 	transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction},
 };

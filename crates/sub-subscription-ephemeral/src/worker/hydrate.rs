@@ -22,7 +22,7 @@ use reifydb_model::{
 	internal_err,
 };
 use reifydb_runtime::context::{clock::Instant, transaction::TransactionContext};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::{lease::VersionLeaseGuard, transaction::read::MultiReadTransaction},
 	staged::StagedCommit,
 	transaction::Transaction,

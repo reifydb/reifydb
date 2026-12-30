@@ -17,7 +17,7 @@ use reifydb_runtime::{
 	context::{RuntimeContext, clock::Clock, transaction::TransactionContext},
 	version_epoch::VersionEpoch,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	single::SingleTransaction,
 	transaction::{command::CommandTransaction, query::QueryTransaction},
 };

@@ -20,7 +20,7 @@ use reifydb_rql_evaluate::{
 };
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::statement::StatementContext;
-use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault};
+use reifydb_transaction_api::transaction::{Transaction, deny_default::DenyDefault};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,

@@ -20,7 +20,7 @@ use reifydb_sdk::{
 		vtable::ExternCProcedureVTable,
 	},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	reifydb_assertions,

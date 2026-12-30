@@ -9,7 +9,7 @@ use reifydb_model::{
 	internal,
 	key::operator::key::OperatorKey,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::sources::WithSources};
 
 use crate::{CatalogStore, store::operator::shape::operator};

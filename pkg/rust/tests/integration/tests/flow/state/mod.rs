@@ -11,7 +11,6 @@ use reifydb::{
 	},
 	value::value::duration::Duration,
 };
-use reifydb_store_operator::api::StateRead;
 use reifydb_testing::{db::TestDb, prelude::*};
 
 mod join_inner;

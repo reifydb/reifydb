@@ -28,7 +28,7 @@ use reifydb_rql_plan::{
 	instruction::{CompiledClosure, CompiledFunction},
 };
 use reifydb_runtime::context::statement::StatementContext;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

@@ -7,7 +7,7 @@ use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::partition::partition_of_exact_values;
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_rql_plan::nodes::PartitionKey;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{

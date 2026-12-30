@@ -14,7 +14,7 @@ use reifydb_policy::cache::PolicyCache;
 use reifydb_routine_abi::{Procedure, registry::Routines};
 use reifydb_rql_plan::compile::RqlCompiler;
 use reifydb_runtime::{context::RuntimeContext, sleep::Sleeper};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::sumtype::VariantRef;
 
 #[cfg(not(reifydb_single_threaded))]

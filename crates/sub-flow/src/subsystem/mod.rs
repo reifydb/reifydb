@@ -47,7 +47,7 @@ use reifydb_runtime::{
 	sync::mutex::Mutex,
 };
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem};
-use reifydb_transaction::wal::flow_wal;
+use reifydb_transaction_api::wal::flow_wal;
 use reifydb_value::{byte_size::ByteSize, error::ValueError, value::duration::Duration};
 
 #[cfg(reifydb_target = "host")]
@@ -114,7 +114,7 @@ impl FlowSubsystem {
 		let object_tracker = ObjectVersionTracker::new();
 		let flow_tracker = FlowPositionTracker::new();
 		let flow_scope = spawner.scope();
-		let flow_wal = flow_wal(engine.multi().wal(), &flow_scope);
+		let flow_wal = flow_wal(engine.multi().commit_wal(), &flow_scope);
 
 		let polled_through = ReaderPosition::default();
 		let materialization = FlowMaterialization::new(polled_through.clone(), flow_tracker.clone());

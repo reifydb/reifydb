@@ -6,7 +6,7 @@ use reifydb_model::{
 	interface::catalog::{id::column::ColumnId, object::ObjectId},
 	key::column::{ColumnKey, ColumnsKey},
 };
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 
 use crate::{

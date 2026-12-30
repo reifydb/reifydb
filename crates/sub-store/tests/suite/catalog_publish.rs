@@ -9,7 +9,7 @@ use reifydb_model::{common::CommitVersion, interface::catalog::policy::PolicyId}
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_testing::{db::TestDb, prelude::*};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	interceptor::{
 		interceptors::Interceptors,
 		transaction::{PrePublishContext, PrePublishInterceptor},

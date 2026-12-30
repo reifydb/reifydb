@@ -18,7 +18,7 @@ use reifydb_model::{
 	internal,
 	operator_with::{WindowWith, Windows},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 fn declared_source_domain(

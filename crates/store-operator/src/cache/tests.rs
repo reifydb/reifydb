@@ -7,11 +7,12 @@ use reifydb_model::{
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId},
 };
 use reifydb_runtime::context::clock::Clock;
+use reifydb_store_api::operator::types::StagedWrite;
 use reifydb_testing_core::keyspace::state_key;
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128};
 
 use super::{PointCache, admit::ReadGate};
-use crate::types::{FlushBatch, StagedWrite};
+use crate::types::FlushBatch;
 
 const OP: OperatorId = OperatorId(7);
 const CACHED: KeyspaceId = KeyspaceId::GUEST_WINDOW_CELL;

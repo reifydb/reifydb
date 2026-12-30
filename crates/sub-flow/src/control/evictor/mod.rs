@@ -8,7 +8,7 @@ use reifydb_runtime::actor::{
 	system::{ActorConfig, ActorHandle},
 	traits::{Actor, Directive},
 };
-use reifydb_store_operator::{api::Checkpoints, store::OperatorStore};
+use reifydb_store_api::operator::store::OperatorStore;
 
 pub type FlowQueueEvictorHandle = ActorHandle<EvictorMessage>;
 

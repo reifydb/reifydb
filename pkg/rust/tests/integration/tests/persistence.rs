@@ -5,6 +5,7 @@ use std::{fs, path::Path};
 
 use reifydb::{
 	ConfigKey, SqliteConfig, Value, WalMode,
+	transaction_impl::multi::transaction::api::MultiStorage,
 	value::value::{datetime::DateTime, duration::Duration},
 };
 use reifydb_testing::{assert::ResultSetAssert, db::TestDb, prelude::*, tempdir::temp_dir};

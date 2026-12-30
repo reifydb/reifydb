@@ -18,7 +18,7 @@ use reifydb_rql_plan::{
 	nodes::{JoinInnerNode, JoinLeftNode, JoinNaturalNode},
 	query::QueryPlan,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_type::ValueType};
 
 use super::{Mode, compile_in, extract_source_name_from_query};

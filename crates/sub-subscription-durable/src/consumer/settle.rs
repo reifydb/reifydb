@@ -20,7 +20,7 @@ use reifydb_routine_abi::{
 	output::ProcedureOutput,
 };
 use reifydb_subscription::delivery::DurableConsumerId;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	fragment::Fragment,

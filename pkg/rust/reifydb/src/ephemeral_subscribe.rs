@@ -10,7 +10,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_subscription_ephemeral::store::{EphemeralSubscriptionStore, commits::Commits};
-use reifydb_transaction::staged::StagedBatch;
+use reifydb_transaction_api::staged::StagedBatch;
 use reifydb_value::error::Diagnostic;
 
 /// A handle obtained before `Database::stop()` is stale afterwards; re-attach to the same id with

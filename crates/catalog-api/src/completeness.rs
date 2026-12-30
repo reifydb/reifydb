@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_model::interface::catalog::object::ObjectId;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -5,7 +5,7 @@ use reifydb_catalog_api::{catalog::dictionary::DictionaryToCreate, error::kind::
 use reifydb_model::interface::catalog::{
 	change::CatalogTrackDictionaryChangeOperations, dictionary::Dictionary, id::object::NamespaceId,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalDictionaryChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

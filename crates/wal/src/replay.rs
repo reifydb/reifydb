@@ -4,13 +4,13 @@
 use std::{collections::VecDeque, marker::PhantomData};
 
 use reifydb_codec::log::record::Record;
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_value::value::datetime::DateTime;
 
 use crate::{
 	body::Body,
 	device::{ReadFrom, RecordCursor},
 	error::WalError,
-	lsn::Lsn,
 };
 
 const BATCH: usize = 1024;

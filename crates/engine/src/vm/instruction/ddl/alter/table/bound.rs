@@ -11,7 +11,7 @@ use reifydb_model::{
 	},
 	internal_error,
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

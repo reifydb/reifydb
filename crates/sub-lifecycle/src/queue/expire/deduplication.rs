@@ -7,7 +7,7 @@ use reifydb_model::{
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange, queue::QueueDeduplicationKey},
 	return_internal_error,
 };
-use reifydb_transaction::multi::RangeScope;
+use reifydb_transaction_api::multi::RangeScope;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, identity::IdentityId},

@@ -10,7 +10,7 @@ use reifydb_codec::row::{
 use reifydb_model::{error::diagnostic::query::condition_not_boolean, interface::resolved::object::ResolvedObject};
 use reifydb_rql_evaluate::tree::row::RowExpr;
 use reifydb_rql_expression::Expression;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment, value::Value};
 use tracing::instrument;
 

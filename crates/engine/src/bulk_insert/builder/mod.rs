@@ -11,7 +11,7 @@ use std::sync::Arc;
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::retry::RetryStrategy;
 use reifydb_runtime::context::clock::Instant;
-use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, identity::IdentityId},

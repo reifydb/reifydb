@@ -28,7 +28,7 @@ reifydb-routine-abi = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-sub-api = { workspace = true }
 reifydb-subscription = { workspace = true }
-reifydb-transaction = { workspace = true }
+reifydb-transaction-api = { workspace = true }
 reifydb-value = { workspace = true }
 
 tokio = { workspace = true }

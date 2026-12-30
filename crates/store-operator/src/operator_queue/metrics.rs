@@ -8,7 +8,7 @@ use reifydb_model::{
 };
 use reifydb_value::byte_size::ByteSize;
 
-use crate::store::OperatorStore;
+use crate::store::OperatorStoreImpl;
 
 const SCOPE: &str = "operator_queue";
 
@@ -22,7 +22,7 @@ pub struct OperatorQueueMetrics {
 	pub memory: usize,
 }
 
-pub(crate) struct OperatorQueueCollector(pub(crate) OperatorStore);
+pub(crate) struct OperatorQueueCollector(pub(crate) OperatorStoreImpl);
 
 impl MetricsCollector for OperatorQueueCollector {
 	fn collect(&self, out: &mut Vec<MetricsSample>) {

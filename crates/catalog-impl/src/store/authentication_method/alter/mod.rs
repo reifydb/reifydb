@@ -4,7 +4,7 @@
 use reifydb_model::{
 	interface::catalog::authentication_method::AuthenticationMethod, key::identity::AuthenticationMethodKey,
 };
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 
 use crate::{CatalogStore, store::authentication_method::encode_authentication_method};

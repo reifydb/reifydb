@@ -5,7 +5,7 @@ use reifydb_catalog_api::{catalog::sink::SinkToCreate, error::kind::NameKind};
 use reifydb_model::interface::catalog::{
 	change::CatalogTrackSinkChangeOperations, id::object::NamespaceId, sink::Sink,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalSinkChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

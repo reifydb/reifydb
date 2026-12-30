@@ -7,7 +7,8 @@ use reifydb_model::{
 	key::row::{RowKey, RowKeyRange},
 };
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
+use reifydb_transaction_impl::multi::transaction::write::api::MultiWriteStorage;
 use reifydb_value::{util::cowvec::CowVec, value::row_number::RowNumber};
 
 use super::*;

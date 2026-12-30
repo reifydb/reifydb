@@ -6,7 +6,7 @@ use std::{mem, sync::Arc};
 use reifydb_codec::result_set::ResultSet;
 use reifydb_model::internal_error;
 use reifydb_rql_plan::instruction::Instruction;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::vm::{

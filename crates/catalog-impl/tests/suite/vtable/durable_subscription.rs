@@ -5,7 +5,7 @@ use reifydb_catalog_api::catalog::durable_subscription::DurableSubscriptionToCre
 use reifydb_codec::result_set::ResultSet;
 use reifydb_model::interface::catalog::{durable_subscription::DurableSubscription, id::object::ViewId};
 use reifydb_testing::{engine::TestEngine, flow::rows::normalized_columns};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, identity::IdentityId},

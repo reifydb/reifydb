@@ -51,7 +51,7 @@ use reifydb_rql_syntax::{
 		tokenize,
 	},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, util::hash::xxh3_128, value::system_columns::SystemColumn};
 
 use crate::{

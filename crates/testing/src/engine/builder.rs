@@ -13,6 +13,7 @@ use reifydb_core::{
 	commit::queue::{CommitQueue, FlowQueuePosition},
 	event::{EventBus, transaction::PostCommitEvent},
 	util::ioc::IocContainer,
+	wal::{lsn::Lsn, sync::WalMode},
 };
 use reifydb_engine::{
 	engine::StandardEngine,
@@ -50,22 +51,24 @@ use reifydb_store_operator::{
 	config::{BufferLimits, BufferedDiskConfig, BufferedDiskWiring, OperatorPersistentConfig},
 	flush::FlushProbe,
 	persistent::PersistentTier,
-	store::OperatorStore,
+	store::buffered_disk_operator_store,
 };
 use reifydb_store_single::{
 	SingleStore,
 	config::{CommitBufferConfig, SingleStoreConfig},
 	tier::commit::buffer::SingleCommitBufferTier,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	interceptor::factory::InterceptorFactory,
-	multi::transaction::MultiTransaction,
-	single::SingleTransaction,
 	transaction::admin::AdminTransaction,
-	wal::{CheckpointedStore, WalConfigurator, flow_wal, memory_wal_with_mode, nop_wal, replay},
+	wal::{CheckpointedStore, WalConfigurator, flow_wal},
+};
+use reifydb_transaction_impl::{
+	multi::transaction::{api::MultiStorage, new_multi_transaction},
+	single::new_single_transaction,
+	wal::{memory_wal_with_mode, nop_wal, replay},
 };
 use reifydb_value::{byte_size::ByteSize, error::ValueError};
-use reifydb_wal::{lsn::Lsn, sync::WalMode};
 
 use crate::{
 	engine::{TestEngine, TestEngineBuilder},
@@ -118,7 +121,7 @@ impl TestEngineBuilder {
 			(MultiStore::testing_memory(), SingleStore::testing_memory())
 		};
 		let (operator_tier, operator_guard) = PersistentTier::sqlite_in_memory();
-		let operator_store = OperatorStore::buffered_disk(
+		let operator_store = buffered_disk_operator_store(
 			BufferedDiskConfig {
 				buffer: BufferLimits::default(),
 				flush_interval: default::store::OPERATOR_BUFFER_FLUSH_EVERY_TESTING,
@@ -140,7 +143,7 @@ impl TestEngineBuilder {
 			nop_wal(SEGMENT_BYTES)
 		}
 		.unwrap();
-		let single = SingleTransaction::new(single_store.clone(), eventbus.clone(), wal.clone(), clock.clone());
+		let single = new_single_transaction(single_store.clone(), eventbus.clone(), wal.clone(), clock.clone());
 		let catalog_cache = if self.without_threads {
 			CatalogCache::without_threads()
 		} else {
@@ -148,7 +151,7 @@ impl TestEngineBuilder {
 		};
 		let version_epoch = VersionEpoch::new();
 		let recovery = replay(&wal, multi_store.commit(), CommitVersion(0), CommitVersion(0));
-		let multi = MultiTransaction::new(
+		let multi = new_multi_transaction(
 			multi_store.clone(),
 			eventbus.clone(),
 			spawner.clone(),
@@ -165,6 +168,7 @@ impl TestEngineBuilder {
 		let mut ioc = IocContainer::new();
 		ioc = ioc.register(catalog_cache.clone());
 		ioc = ioc.register(spawner.clone()).register(clock.clone()).register(rng.clone());
+		ioc = ioc.register(multi_store.clone());
 		ioc = ioc.register(single_store.clone());
 		ioc = ioc.register(operator_store.clone());
 		ioc = ioc.register(eventbus.clone());
@@ -244,7 +248,7 @@ impl TestEngineBuilder {
 			};
 			ioc_for_queue.register_service(FlowQueuePosition(commit_queue.position("flow")));
 			ioc_for_queue.register_service(commit_queue.clone());
-			ioc_for_queue.register_service(flow_wal(engine.multi().wal(), &spawner));
+			ioc_for_queue.register_service(flow_wal(engine.multi().commit_wal(), &spawner));
 			eventbus.register::<PostCommitEvent, _>(commit_queue);
 		}
 

@@ -17,7 +17,7 @@ use reifydb_model::{
 };
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_rql_plan::nodes::RowKey as RqlRowKey;
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,

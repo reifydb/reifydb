@@ -19,7 +19,7 @@ use reifydb_routine_abi::{
 	value_call::assert_declared_columns,
 };
 use reifydb_rql_evaluate::{stack::SymbolTable, tree::row::overlay_row};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

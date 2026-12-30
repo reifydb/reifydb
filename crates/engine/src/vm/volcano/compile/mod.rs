@@ -16,7 +16,7 @@ use std::sync::Arc;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_model::internal_err;
 use reifydb_rql_plan::query::QueryPlan as RqlQueryPlan;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 use tracing::instrument;
 

@@ -11,7 +11,7 @@ use reifydb_model::{
 	},
 	key::identity::{GrantedRoleKey, IdentityKey, RoleKey},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::{TransactionalGrantedRoleChanges, TransactionalRoleChanges},
 	transaction::{Transaction, admin::AdminTransaction},
 };

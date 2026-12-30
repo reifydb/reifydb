@@ -15,7 +15,7 @@ use reifydb_rql_expression::{
 	reference::ColumnExpression,
 };
 use reifydb_rql_plan::{nodes::DistinctNode, query::QueryPlan};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::compiler::{CompileOperator, FlowCompiler};

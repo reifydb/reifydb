@@ -20,10 +20,11 @@ use reifydb_runtime::{
 	context::clock::Clock,
 	sync::atomic::AtomicU64 as EpochCounter,
 };
+use reifydb_store_api::operator::types::{DropMarker, StagedWrite};
 use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
 
 use self::admit::ReadGate;
-use crate::types::{DropMarker, FlushBatch, StagedWrite};
+use crate::types::FlushBatch;
 
 pub(crate) const CACHED_KEYSPACES: [KeyspaceId; 6] = [
 	KeyspaceId::GUEST_WINDOW_CELL,

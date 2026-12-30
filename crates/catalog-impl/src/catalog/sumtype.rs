@@ -5,7 +5,7 @@ use reifydb_catalog_api::{catalog::sumtype::SumTypeToCreate, error::kind::NameKi
 use reifydb_model::interface::catalog::{
 	change::CatalogTrackSumTypeChangeOperations, id::object::NamespaceId, sumtype::SumType,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalSumTypeChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

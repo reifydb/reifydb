@@ -13,7 +13,7 @@ use reifydb_codec::{
 };
 use reifydb_flow::{pick::BoundPick, time_domain::JoinTime};
 use reifydb_model::{common::JoinType, error::diagnostic::operation, internal_error};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 use tracing::instrument;
 

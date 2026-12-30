@@ -6,7 +6,7 @@
 use reifydb_model::interface::catalog::column_block::{ColumnBlock, ColumnBlockSource};
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_testing::{db::TestDb, prelude::*};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{datetime::DateTime, duration::Duration, identity::IdentityId};
 
 fn sealing_db() -> TestDb {

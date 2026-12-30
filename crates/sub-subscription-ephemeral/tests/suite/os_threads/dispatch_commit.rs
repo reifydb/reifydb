@@ -22,7 +22,7 @@ use reifydb_model::interface::catalog::{
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_subscription_ephemeral::{store::commits::Commits, subsystem::EphemeralSubscriptionSubsystem};
 use reifydb_testing::{db::TestDb, flow::rows::typed_columns, prelude::*};
-use reifydb_transaction::staged::StagedBatch;
+use reifydb_transaction_api::staged::StagedBatch;
 use reifydb_value::{
 	error::ValueError,
 	value::{

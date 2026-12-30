@@ -7,18 +7,17 @@ use std::sync::{
 };
 
 use reifydb_catalog_api::catalog::Catalog;
-use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_core::{commit::tracker::WriteTracker, wal::lsn::Lsn};
 use reifydb_flow_async::transaction::{
 	DeferredParams,
 	substrate::{FlowSubstrate, operator_section},
 };
 use reifydb_model::{actors::pending::Pending, common::CommitVersion};
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
-use reifydb_store_operator::{api::StateWrite, store::OperatorStore, types::classify_slice};
+use reifydb_store_api::operator::{store::OperatorStore, types::classify_slice};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::{interceptor::interceptors::Interceptors, transaction::admin::AdminTransaction};
+use reifydb_transaction_api::{interceptor::interceptors::Interceptors, transaction::admin::AdminTransaction};
 use reifydb_value::value::identity::IdentityId;
-use reifydb_wal::lsn::Lsn;
 
 pub fn create_test_transaction() -> (TestEngine, AdminTransaction, OperatorStore) {
 	let t = TestEngine::new();

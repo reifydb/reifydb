@@ -8,7 +8,7 @@ use reifydb_rql_plan::nodes::{
 	InlineDataNode as RqlInlineDataNode, ReturningNode as RqlReturningNode,
 	ReturningScanNode as RqlReturningScanNode, RunTestsNode as RqlRunTestsNode, VariableNode as RqlVariableNode,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use super::{Mode, compile_in};

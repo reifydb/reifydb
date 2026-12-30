@@ -9,7 +9,7 @@ use reifydb_model::interface::catalog::ringbuffer::EvictionVisibility;
 use reifydb_rql_expression_compile::convert::convert_data_type_with_constraints;
 use reifydb_rql_plan::logical::{LogicalPlan, create::CreateTableNode};
 use reifydb_rql_syntax::ast::ast::{column::AstType, create_object::AstCreateTable};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};
 
 use crate::plan::logical::{

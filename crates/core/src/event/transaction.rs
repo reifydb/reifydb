@@ -3,9 +3,8 @@
 
 use reifydb_model::{common::ChangeVersion, delta::Delta};
 use reifydb_value::{util::cowvec::CowVec, value::datetime::DateTime};
-use reifydb_wal::lsn::Lsn;
 
-use crate::wal::CommitLayer;
+use crate::wal::{CommitLayer, lsn::Lsn};
 
 define_event! {
 	pub struct PostCommitEvent {

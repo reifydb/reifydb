@@ -6,7 +6,7 @@ use reifydb_model::interface::catalog::policy::{PolicyOpToCreate, PolicyTargetTy
 use reifydb_policy::reject_body_scan;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::security::CreatePolicyNode;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
 use crate::vm::{instruction::result::result_rows, services::Services};

@@ -13,7 +13,7 @@ use reifydb_model::interface::catalog::{
 	relationship::{Relationship, RelationshipObject},
 };
 use reifydb_rql_syntax::print::quote_ident;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{constraint::Constraint, sumtype::SumTypeId, value_type::ValueType},

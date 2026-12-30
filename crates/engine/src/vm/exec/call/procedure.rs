@@ -15,7 +15,7 @@ use reifydb_rql_plan::{
 	instruction::Instruction,
 };
 use reifydb_runtime::context::{statement::StatementContext, transaction::TransactionContext};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::{FunctionErrorKind, ProcedureErrorKind, TypeError, ValueError},
 	fragment::Fragment,

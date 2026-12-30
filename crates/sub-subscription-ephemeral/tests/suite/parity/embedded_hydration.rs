@@ -8,7 +8,7 @@ use reifydb_codec::result_set::ResultSet;
 use reifydb_model::interface::catalog::ephemeral_subscription::EphemeralSubscriptionRows;
 use reifydb_runtime::context::clock::Clock;
 use reifydb_testing::db::TestDb;
-use reifydb_transaction::staged::StagedBatch;
+use reifydb_transaction_api::staged::StagedBatch;
 use reifydb_value::value::{
 	change_op::ChangeOp, duration::Duration, ephemeral_subscription::hydrate_rows::HydrateRows,
 };

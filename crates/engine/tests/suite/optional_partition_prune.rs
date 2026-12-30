@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::command::CommandTransaction;
+use reifydb_transaction_api::transaction::command::CommandTransaction;
 use reifydb_value::params::Params;
 
 fn engine() -> TestEngine {

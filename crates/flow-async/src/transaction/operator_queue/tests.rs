@@ -24,7 +24,6 @@ use reifydb_model::{
 		typed::SuffixBytes,
 	},
 };
-use reifydb_store_operator::api::StateRead;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::value::{datetime::DateTime, row_number::RowNumber};
 

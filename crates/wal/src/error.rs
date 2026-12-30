@@ -6,10 +6,9 @@ use std::{
 	fmt::{self, Display, Formatter},
 };
 
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_store_log::error::StoreLogError;
 use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
-
-use crate::lsn::Lsn;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WalError {

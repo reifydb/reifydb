@@ -12,7 +12,7 @@ use std::sync::{
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_core::interface::store::WalFloorCheckpoint;
+use reifydb_core::{interface::store::WalFloorCheckpoint, wal::lsn::Lsn};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_runtime::actor::{
 	context::Context,
@@ -24,7 +24,6 @@ use reifydb_runtime::{actor::timers::TimerHandle, sync::mutex::Mutex};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_value::util::cowvec::CowVec;
 use reifydb_value::value::{datetime::DateTime, duration::Duration};
-use reifydb_wal::lsn::Lsn;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use tracing::debug;
 

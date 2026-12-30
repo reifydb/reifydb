@@ -5,7 +5,7 @@ use reifydb_catalog_api::{
 	catalog::name::{NameAllowed, QualifiedName},
 	error::{CatalogError, kind::NameKind},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	interceptor::target::{HookKind, HookTarget},
 	transaction::Transaction,
 };

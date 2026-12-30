@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::command::CommandTransaction;
+use reifydb_transaction_api::transaction::command::CommandTransaction;
 use reifydb_value::{params::Params, value::Value};
 
 fn engine() -> TestEngine {

@@ -11,7 +11,7 @@ use reifydb_testing::{
 	db::TestDb,
 	prelude::*,
 };
-use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
+use reifydb_transaction_api::transaction::{Transaction, query::QueryTransaction};
 use reifydb_value::{
 	params::Params,
 	value::{Value, duration::Duration, identity::IdentityId},

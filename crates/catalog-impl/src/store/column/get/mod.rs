@@ -9,7 +9,7 @@ use reifydb_model::{
 	internal,
 	key::column::ColumnsKey,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{constraint::TypeConstraint, dictionary::DictionaryId},

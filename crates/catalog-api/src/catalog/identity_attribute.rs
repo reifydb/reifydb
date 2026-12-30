@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::interface::catalog::identity::{IdentityAttribute, IdentityAttributeId, IdentityAttributeValue};
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, identity::IdentityId, value_type::ValueType},

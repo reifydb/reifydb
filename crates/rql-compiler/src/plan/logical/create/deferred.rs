@@ -14,7 +14,7 @@ use reifydb_rql_syntax::ast::ast::{
 	column::AstColumnToCreate,
 	create_view::{AstCreateDeferredView, AstViewStorageKind},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

@@ -9,7 +9,7 @@ use reifydb_codec::row::{
 	view::{Row, value_heap_size},
 };
 use reifydb_engine::engine::StandardEngine;
-use reifydb_transaction::wal::commit_record_limit;
+use reifydb_transaction_api::wal::commit_record_limit;
 use reifydb_value::{error::ValueError, params::Params, value::Value};
 
 pub mod accumulator;
@@ -20,7 +20,7 @@ pub mod surfaces;
 const BATCHES_PER_COMMIT_RECORD: u64 = 8;
 
 pub(crate) fn split_for_commit(engine: &StandardEngine, rows: Vec<Params>) -> Vec<Vec<Params>> {
-	let limit = commit_record_limit(engine.multi().wal()).as_bytes() / BATCHES_PER_COMMIT_RECORD;
+	let limit = commit_record_limit(engine.multi().commit_wal()).as_bytes() / BATCHES_PER_COMMIT_RECORD;
 	split_by_bytes(rows, limit as usize)
 }
 

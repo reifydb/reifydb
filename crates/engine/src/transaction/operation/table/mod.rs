@@ -12,7 +12,7 @@ use reifydb_codec::row::{
 	view::Row,
 };
 use reifydb_model::{common::CommitVersion, interface::catalog::table::Table, internal_error, key::any::TaggedKey};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	interceptor::WithInterceptors,
 	transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction, read::Read, write::Write},
 };

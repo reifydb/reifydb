@@ -11,7 +11,7 @@ use reifydb_model::{
 		queue::{Queue, QueueDeduplicate, QueueDispatch, QueueDone, QueueRetry},
 	},
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

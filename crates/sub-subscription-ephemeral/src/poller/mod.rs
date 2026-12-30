@@ -10,7 +10,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
-use reifydb_transaction::staged::StagedCommit;
+use reifydb_transaction_api::staged::StagedCommit;
 use reifydb_value::{reifydb_assertions, value::duration::Duration};
 use tokio::{
 	pin, select,

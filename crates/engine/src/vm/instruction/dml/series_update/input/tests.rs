@@ -3,6 +3,7 @@
 
 use reifydb_model::{delta::Delta, interface::catalog::id::buffer::SeriesId, key::series::SeriesRowKey};
 use reifydb_testing::engine::create_test_admin_transaction;
+use reifydb_transaction_impl::multi::transaction::write::api::MultiWriteStorage;
 use reifydb_value::util::cowvec::CowVec;
 
 use super::*;

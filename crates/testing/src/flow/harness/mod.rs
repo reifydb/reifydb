@@ -12,7 +12,7 @@ use std::{
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_catalog_impl::testing_catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
-use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_core::{commit::tracker::WriteTracker, wal::lsn::Lsn};
 #[cfg(reifydb_target = "host")]
 use reifydb_flow_async::operator::apply::ApplyOperator;
 use reifydb_flow_async::{
@@ -45,8 +45,8 @@ use reifydb_runtime::context::{
 use reifydb_sdk::flow::operator::MountedOperator;
 #[cfg(reifydb_target = "host")]
 use reifydb_sdk::flow::operator::OperatorMetadata;
-use reifydb_store_operator::{api::StateWrite, store::OperatorStore, types::classify_slice};
-use reifydb_transaction::{
+use reifydb_store_api::operator::{store::OperatorStore, types::classify_slice};
+use reifydb_transaction_api::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	interceptor::interceptors::Interceptors,
 };
@@ -56,7 +56,6 @@ use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, identity::IdentityId},
 };
-use reifydb_wal::lsn::Lsn;
 
 #[cfg(reifydb_target = "host")]
 use crate::sdk::binding::Binding;

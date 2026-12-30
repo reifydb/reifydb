@@ -30,7 +30,7 @@ use reifydb_runtime::{
 };
 use reifydb_store_multi::{MultiStore, store::StandardMultiStore};
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
-use reifydb_transaction::interceptor::interceptors::Interceptors;
+use reifydb_transaction_api::interceptor::interceptors::Interceptors;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_value::byte_size::ByteSize;
 use reifydb_value::{error::ValueError, value::duration::Duration};
@@ -122,8 +122,8 @@ impl SubsystemFactory for LifecycleSubsystemFactory {
 		let registry = ioc.resolve::<LifecycleRegistry>()?;
 		let coverage = ioc.try_resolve::<LifecycleCoverage>().unwrap_or_default();
 
-		let store = match engine.multi_owned().store() {
-			MultiStore::Standard(s) => s.clone(),
+		let store = match ioc.resolve::<MultiStore>()? {
+			MultiStore::Standard(store) => store,
 		};
 		let catalog = engine.catalog();
 

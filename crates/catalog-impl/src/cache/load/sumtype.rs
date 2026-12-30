@@ -10,7 +10,7 @@ use reifydb_model::{
 	},
 	key::catalog::object::SumTypeKey,
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::sumtype::SumTypeId};
 use serde_json::from_str;
 use tracing::warn;

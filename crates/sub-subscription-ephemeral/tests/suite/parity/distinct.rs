@@ -4,7 +4,7 @@
 use reifydb::Params;
 use reifydb_model::interface::catalog::ephemeral_subscription::EphemeralSubscribeOptions;
 use reifydb_testing::{db::TestDb, prelude::*};
-use reifydb_transaction::staged::StagedBatch;
+use reifydb_transaction_api::staged::StagedBatch;
 use reifydb_value::value::{Value, change_op::ChangeOp, identity::IdentityId};
 
 use crate::parity::common::{

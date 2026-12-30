@@ -10,7 +10,7 @@ use reifydb_model::{
 	key::column::ColumnsKey,
 };
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::value::{
 	constraint::TypeConstraint,
 	value_type::{ValueType, scalar::ScalarType},

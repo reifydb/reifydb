@@ -11,7 +11,7 @@ use reifydb_model::{
 	},
 	key::{any::TaggedKey, ringbuffer::RingBufferKey},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use crate::{

@@ -22,7 +22,7 @@ reifydb-rql-expression-compile = { workspace = true }
 reifydb-rql-plan = { workspace = true }
 reifydb-rql-syntax = { workspace = true }
 reifydb-runtime = { workspace = true }
-reifydb-transaction = { workspace = true }
+reifydb-transaction-api = { workspace = true }
 reifydb-value = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }

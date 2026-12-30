@@ -10,7 +10,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_rql_plan::{error::RqlError, logical, nodes::create::CreateProcedureNode, physical::PhysicalPlan};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error, value::sumtype::VariantRef};
 
 use crate::plan::physical::Compiler;

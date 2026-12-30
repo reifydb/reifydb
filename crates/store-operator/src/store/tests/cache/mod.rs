@@ -13,14 +13,17 @@ use reifydb_model::{
 };
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock};
 use reifydb_sqlite::SqliteConfig;
+use reifydb_store_api::operator::{
+	api::{Flush, StateRead, StateWrite},
+	error::StoreOperatorError,
+	types::OperatorWrite,
+};
 use reifydb_testing_core::keyspace::state_key;
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128, value::duration::Duration};
 
 use crate::{
-	api::{Flush, StateRead, StateWrite},
 	cache::PointCacheMetrics,
 	config::{BufferedDiskConfig, BufferedDiskWiring, OperatorPersistentConfig},
-	error::StoreOperatorError,
 	flush::FlushProbe,
 	hooks::{Continue, FlushHooks},
 	persistent::{
@@ -28,7 +31,6 @@ use crate::{
 		testing::{PersistentHooks, ReadOutcome, TestingPersistent},
 	},
 	store::buffered_disk::BufferedDiskOperatorStore,
-	types::OperatorWrite,
 };
 
 mod os_threads;

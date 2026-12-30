@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_catalog_impl::cache::CatalogCache;
+use reifydb_core::wal::sync::WalMode;
 #[cfg(feature = "sub_metric_profiler")]
 use reifydb_profiler::{
 	event::{ProfilerScopeBatchEvent, ProfilerScopeClosedEvent},
@@ -42,9 +43,8 @@ use reifydb_sub_server::interceptor::RequestInterceptorChain;
 use reifydb_sub_server_otel::{config::OtelConfigurator, factory::OtelSubsystemFactory, subsystem::OtelSubsystem};
 #[cfg(all(feature = "sub_tracing", feature = "sub_metric_profiler"))]
 use reifydb_sub_tracing::builder::TracingConfigurator;
-use reifydb_transaction::wal::WalConfigurator;
+use reifydb_transaction_api::wal::WalConfigurator;
 use reifydb_value::error::ValueError;
-use reifydb_wal::sync::WalMode;
 #[cfg(all(feature = "sub_metric_profiler", feature = "sub_tracing"))]
 use tracing_subscriber::filter::LevelFilter;
 

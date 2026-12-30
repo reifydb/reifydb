@@ -6,14 +6,14 @@ use std::{
 	sync::{Arc, atomic::Ordering},
 };
 
+use reifydb_core::wal::lsn::Lsn;
+use reifydb_store_api::operator::{error::StoreOperatorError, flush::OperatorBufferMetrics};
 use reifydb_value::reifydb_assertions;
-use reifydb_wal::lsn::Lsn;
 use tracing::instrument;
 
 use crate::{
 	buffer::{Rows, WriteBuffer},
-	error::StoreOperatorError,
-	flush::{FlushCoordinator, OperatorBufferMetrics, taken::Taken},
+	flush::{FlushCoordinator, taken::Taken},
 	persistent::Apply,
 	types::FlushBatch,
 };

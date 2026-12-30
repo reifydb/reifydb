@@ -16,24 +16,6 @@ use crate::{
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WalMode {
-	Async {
-		interval: Duration,
-	},
-	Sync,
-	CheckpointSync,
-	Off,
-}
-
-impl Default for WalMode {
-	fn default() -> Self {
-		WalMode::Async {
-			interval: Duration::from_seconds_const(1),
-		}
-	}
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SyncMessage {
 	Tick,
 }

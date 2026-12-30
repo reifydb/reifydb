@@ -12,7 +12,7 @@ use reifydb_testing::{
 	engine::{TestEngine, create_test_admin_transaction},
 	flow::rows::typed_columns,
 };
-use reifydb_transaction::transaction::{TestTransaction, Transaction, deny_default::DenyDefault};
+use reifydb_transaction_api::transaction::{TestTransaction, Transaction, deny_default::DenyDefault};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,

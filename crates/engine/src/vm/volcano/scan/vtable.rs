@@ -5,7 +5,7 @@ use std::{collections::VecDeque, sync::Arc};
 
 use reifydb_catalog_api::vtable::{BaseVTable, VTableContext};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 use tracing::instrument;
 

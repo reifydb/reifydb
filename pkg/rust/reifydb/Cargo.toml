@@ -38,6 +38,7 @@ reifydb-rql-syntax = { workspace = true, optional = true }
 reifydb-runtime = { workspace = true, optional = true }
 reifydb-sdk = { workspace = true }
 reifydb-sqlite = { workspace = true, optional = true }
+reifydb-store-api = { workspace = true, optional = true }
 reifydb-store-commit = { workspace = true, optional = true }
 reifydb-store-multi = { workspace = true, optional = true }
 reifydb-store-operator = { workspace = true, optional = true }
@@ -45,7 +46,8 @@ reifydb-store-single = { workspace = true, optional = true }
 reifydb-sub-core = { workspace = true, optional = true }
 reifydb-sub-metrics = { workspace = true, optional = true }
 reifydb-subscription = { workspace = true, optional = true }
-reifydb-transaction = { workspace = true, optional = true }
+reifydb-transaction-api = { workspace = true, optional = true }
+reifydb-transaction-impl = { workspace = true, optional = true }
 reifydb-wal = { workspace = true, optional = true }
 reifydb-value = { workspace = true }
 
@@ -122,12 +124,14 @@ host = [
     "dep:reifydb-sqlite",
     "dep:reifydb-store-commit",
     "dep:reifydb-store-multi",
+    "dep:reifydb-store-api",
     "dep:reifydb-store-operator",
     "dep:reifydb-store-single",
     "dep:reifydb-sub-core",
     "dep:reifydb-sub-metrics",
     "dep:reifydb-subscription",
-    "dep:reifydb-transaction",
+    "dep:reifydb-transaction-api",
+    "dep:reifydb-transaction-impl",
     "dep:reifydb-wal",
     "dep:tracing",
     "dep:reifydb-sub-api",
@@ -156,7 +160,7 @@ sub_server_otel = ["dep:reifydb-sub-server-otel", "dep:opentelemetry", "dep:trac
 sub_server_ws = ["dep:reifydb-sub-server-ws", "sub_server"]
 sub_console = ["dep:reifydb-sub-console", "sub_server_ws"]
 server = ["sub_server_graphql", "sub_server_grpc", "sub_server_http", "sub_server_otel", "sub_server_ws", "sub_tracing"]
-testing = ["reifydb-model/testing", "reifydb-engine/testing", "reifydb-store-operator/testing", "reifydb-transaction/testing", "sub_flow"]
+testing = ["reifydb-model/testing", "reifydb-engine/testing", "reifydb-store-operator/testing", "reifydb-transaction-impl/testing", "sub_flow"]
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

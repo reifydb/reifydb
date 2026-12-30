@@ -13,7 +13,7 @@ use reifydb_routine_abi::{
 	value_call::assert_declared_columns,
 };
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,

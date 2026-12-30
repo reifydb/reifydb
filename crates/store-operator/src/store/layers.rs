@@ -4,13 +4,10 @@
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
 use reifydb_model::interface::catalog::flow::OperatorId;
 use reifydb_runtime::sync::rwlock::RwLockReadGuard;
+use reifydb_store_api::operator::types::{BufferedRange, BufferedState, Scan};
 
 use crate::{
-	buffer::WriteBuffer,
-	flush::FlushCoordinator,
-	operator_queue::OperatorQueueStore,
-	persistent::PersistentTier,
-	types::{BufferedRange, BufferedState, Scan},
+	buffer::WriteBuffer, flush::FlushCoordinator, operator_queue::OperatorQueueStore, persistent::PersistentTier,
 };
 
 #[derive(Clone, Copy)]

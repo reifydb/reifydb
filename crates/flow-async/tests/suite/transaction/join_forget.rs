@@ -33,12 +33,9 @@ use reifydb_runtime::context::{
 	clock::{Clock, MockClock},
 	transaction::TransactionContext,
 };
-use reifydb_store_operator::{
-	api::{StateRead, StateWrite},
-	types::{OperatorWrite, classify_slice},
-};
+use reifydb_store_api::operator::types::{OperatorWrite, classify_slice};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::interceptor::interceptors::Interceptors;
+use reifydb_transaction_api::interceptor::interceptors::Interceptors;
 use reifydb_value::{
 	factory::time::at_millis,
 	util::hash::Hash128,

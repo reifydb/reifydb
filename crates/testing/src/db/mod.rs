@@ -12,14 +12,14 @@ use reifydb::{Database, ResultSet, SqliteConfig};
 use reifydb_core::{
 	commit::queue::{CommitPull, CommitQueue, CommitQueuePosition},
 	interface::commit::{CommitEntry, CommitLog},
+	wal::lsn::Lsn,
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_model::common::CommitVersion;
 use reifydb_runtime::actor::system::ActorSpawner;
 use reifydb_sqlite::SqliteTempPathGuard;
-use reifydb_transaction::wal::WalCommitLog;
+use reifydb_transaction_impl::{multi::transaction::api::MultiStorage, wal::WalCommitLog};
 use reifydb_value::{byte_size::ByteSize, error::ValueError, value::duration::Duration};
-use reifydb_wal::lsn::Lsn;
 
 use self::{builder::TestDbBuilder, wait::Wait};
 use crate::{clock::AsSpawner, engine::AsEngine};

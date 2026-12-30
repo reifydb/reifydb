@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::{interface::catalog::dictionary::Dictionary, return_internal_error};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::dictionary::DictionaryId};
 
 use crate::CatalogStore;

@@ -7,7 +7,7 @@ use reifydb_model::interface::catalog::{
 	durable_subscription::DurableSubscription,
 	id::object::{DurableSubscriptionId, NamespaceId, ViewId},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalDurableSubscriptionChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

@@ -22,7 +22,7 @@ use reifydb_model::{
 	},
 	key::flow::FlowKey,
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
 
 pub(crate) struct Target<'a> {

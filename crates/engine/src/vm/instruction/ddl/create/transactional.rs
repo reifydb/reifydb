@@ -7,7 +7,7 @@ use reifydb_catalog_api::catalog::view::{ViewStorage, ViewToCreate};
 use reifydb_model::error::diagnostic::{catalog::view_already_exists, flow::flow_transactional_not_supported};
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::nodes::create::{CompiledViewStorageKind, CreateTransactionalViewNode};
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error, error::ValueError, return_error, value::Value};
 
 use super::{extract_view_sort, flow::create_transactional_view_flow, sumtype::expand_sumtype_columns};

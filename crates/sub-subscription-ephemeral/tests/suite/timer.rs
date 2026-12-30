@@ -38,7 +38,7 @@ use reifydb_model::{
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext};
 use reifydb_sub_subscription_ephemeral::transaction::EphemeralTransaction;
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	factory::time::at_millis,

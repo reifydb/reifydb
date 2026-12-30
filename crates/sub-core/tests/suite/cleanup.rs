@@ -16,7 +16,7 @@ use reifydb_sub_core::{
 };
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::staged::StagedCommit;
+use reifydb_transaction_api::staged::StagedCommit;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	params::Params,

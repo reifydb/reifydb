@@ -80,7 +80,7 @@ use reifydb_testing::{
 	engine::TestEngine,
 	flow::rows::{layout_of, row_values, rows_of},
 };
-use reifydb_transaction::multi::{RangeScope, transaction::read::MultiReadTransaction};
+use reifydb_transaction_api::multi::{RangeScope, transaction::read::MultiReadTransaction};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{

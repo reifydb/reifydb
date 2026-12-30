@@ -16,7 +16,7 @@ use reifydb_model::{
 		series::SeriesKey,
 	},
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::catalog::CatalogImpl;

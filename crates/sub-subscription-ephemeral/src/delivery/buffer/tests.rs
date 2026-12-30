@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_transaction::staged::{StagedBatch, StagedCommit};
+use reifydb_transaction_api::staged::{StagedBatch, StagedCommit};
 use reifydb_value::value::{
 	Value,
 	change_op::ChangeOp,

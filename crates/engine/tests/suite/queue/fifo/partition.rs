@@ -18,7 +18,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
-use reifydb_transaction::{queue::scheduling::counters::queue_partition_counters, transaction::Transaction};
+use reifydb_transaction_api::{queue::scheduling::counters::queue_partition_counters, transaction::Transaction};
 use reifydb_value::value::{Value, partition::Partition, row_number::RowNumber};
 
 const BY_REGION: &str =

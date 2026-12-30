@@ -21,13 +21,13 @@ use reifydb_runtime::{
 	sync::rwlock::RwLock,
 };
 use reifydb_value::byte_size::ByteSize;
-use reifydb_wal::lsn::Lsn;
 use tracing::trace_span;
 
 use crate::{
 	commit::tracker::WriteTracker,
 	event::{EventListener, transaction::PostCommitEvent},
 	interface::{commit::CommitEntry, store::classify_key_of},
+	wal::lsn::Lsn,
 };
 
 const FREE_INLINE_ENTRIES: usize = 1024;

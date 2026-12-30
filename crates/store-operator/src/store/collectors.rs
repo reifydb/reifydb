@@ -4,14 +4,15 @@
 use std::sync::Arc;
 
 use reifydb_model::metrics::{collect::MetricsCollector, sample::MetricsSample};
+use reifydb_store_api::operator::api::Checkpoints;
 
-use crate::{api::Checkpoints, operator_queue::metrics::OperatorQueueCollector, store::OperatorStore};
+use crate::{operator_queue::metrics::OperatorQueueCollector, store::OperatorStoreImpl};
 
-pub(crate) fn of(store: OperatorStore) -> Vec<Arc<dyn MetricsCollector>> {
+pub(crate) fn of(store: OperatorStoreImpl) -> Vec<Arc<dyn MetricsCollector>> {
 	vec![Arc::new(CheckpointCollector(store.clone())), Arc::new(OperatorQueueCollector(store))]
 }
 
-struct CheckpointCollector(OperatorStore);
+struct CheckpointCollector(OperatorStoreImpl);
 
 impl MetricsCollector for CheckpointCollector {
 	fn collect(&self, out: &mut Vec<MetricsSample>) {

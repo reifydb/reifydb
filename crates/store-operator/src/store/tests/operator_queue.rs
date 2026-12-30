@@ -7,7 +7,7 @@ use std::sync::{
 };
 
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::interface::store::WalFloorCheckpoint;
+use reifydb_core::{interface::store::WalFloorCheckpoint, wal::lsn::Lsn};
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::{
@@ -21,22 +21,23 @@ use reifydb_model::{
 };
 use reifydb_runtime::actor::system::testing::TestingSystem;
 use reifydb_sqlite::SqliteTempPathGuard;
+use reifydb_store_api::operator::{
+	api::{Flush, StateRead, StateWrite},
+	error::StoreOperatorError,
+	types::{BufferedState, OperatorWrite},
+};
 use reifydb_testing_core::keyspace::suffix_bytes;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, row_number::RowNumber},
 };
-use reifydb_wal::lsn::Lsn;
 
 use super::{OP, flush, group, hooked_store, key, next_lsn, row, store_fixture, stored_keys};
 use crate::{
-	api::{Flush, StateRead, StateWrite},
 	config::{BufferLimits, OperatorPersistentConfig},
-	error::StoreOperatorError,
 	flush::FlushProbe,
 	persistent::testing::PersistentHooks,
 	store::{buffered_disk::BufferedDiskOperatorStore, tests::buffered_disk::buffered_disk},
-	types::{BufferedState, OperatorWrite},
 };
 
 const OTHER: OperatorId = OperatorId(2);

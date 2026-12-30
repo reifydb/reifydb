@@ -10,7 +10,7 @@ use reifydb_model::interface::catalog::column_block::ColumnBlock;
 use reifydb_store_column::{block::BlockData, device::BlockFileKey, reader::BlockReader, store::ColumnStore};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_testing::{db::TestDb, prelude::*};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, duration::Duration, identity::IdentityId},

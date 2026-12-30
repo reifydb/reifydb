@@ -4,7 +4,7 @@
 use layout::NO_COLUMNS;
 use query::{QueryContext, QueryNode};
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::vm::volcano::query::Next;

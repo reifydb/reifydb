@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use reifydb_model::{interface::catalog::authentication::Authentication, key::identity::AuthenticationKey};
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	fragment::Fragment,

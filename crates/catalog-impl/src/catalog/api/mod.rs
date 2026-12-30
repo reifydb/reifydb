@@ -40,7 +40,7 @@ mod vtable;
 mod windowed_view_group;
 
 use reifydb_catalog_api::catalog::{CatalogApi, cache::CatalogCacheApi};
-use reifydb_transaction::interceptor::transaction::PrePublishContext;
+use reifydb_transaction_api::interceptor::transaction::PrePublishContext;
 use reifydb_value::error::ValueError;
 
 use crate::catalog::CatalogImpl;

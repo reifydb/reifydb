@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_value::reifydb_assertions;
 
-use crate::{device::Mark, error::WalError, lsn::Lsn, wal::Wal};
+use crate::{device::Mark, error::WalError, wal::Wal};
 
 pub struct LogFloor<T, L> {
 	wal: Wal<T, L>,

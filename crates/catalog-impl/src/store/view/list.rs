@@ -5,7 +5,7 @@ use reifydb_model::{
 	interface::catalog::view::View,
 	key::{any::TaggedKey, catalog::object::ViewKey},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use crate::CatalogStore;

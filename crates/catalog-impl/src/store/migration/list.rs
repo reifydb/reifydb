@@ -6,7 +6,7 @@ use reifydb_model::{
 	interface::catalog::migration::{Migration, MigrationEvent},
 	key::system::{MigrationEventKey, MigrationKey},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use super::{migration_event_from_row, migration_from_row};

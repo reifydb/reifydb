@@ -7,7 +7,7 @@ use std::{
 };
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_transaction::staged::{StagedBatch, StagedCommit};
+use reifydb_transaction_api::staged::{StagedBatch, StagedCommit};
 use reifydb_value::value::{
 	Value,
 	change_op::ChangeOp,

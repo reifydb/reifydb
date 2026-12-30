@@ -12,7 +12,7 @@ use reifydb_model::{
 	interface::catalog::{namespace::Namespace, policy::PolicyTargetType, table::Table},
 	internal_error,
 };
-use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{

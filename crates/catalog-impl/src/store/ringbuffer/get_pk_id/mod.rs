@@ -6,7 +6,7 @@ use reifydb_model::{
 	interface::catalog::id::{buffer::RingBufferId, index::PrimaryKeyId},
 	key::ringbuffer::RingBufferKey,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::{CatalogStore, store::ringbuffer::shape::ringbuffer};

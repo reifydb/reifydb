@@ -14,7 +14,7 @@ use reifydb_model::{
 	},
 	key::identity::{IdentityAttributeKey, IdentityKey},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::{TransactionalIdentityAttributeChanges, TransactionalIdentityAttributeValueChanges},
 	transaction::{Transaction, admin::AdminTransaction},
 };

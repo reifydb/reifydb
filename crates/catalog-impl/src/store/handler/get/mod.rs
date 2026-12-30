@@ -5,7 +5,7 @@ use reifydb_model::{
 	interface::catalog::{handler::Handler, id::routine::HandlerId},
 	return_internal_error,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::CatalogStore;

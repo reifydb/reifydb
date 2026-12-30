@@ -22,9 +22,11 @@ use reifydb_runtime::actor::{
 	traits::{Actor, Directive},
 };
 use reifydb_value::{byte_size::ByteSize, error::ValueError};
-use reifydb_wal::lsn::Lsn;
 
-use crate::interface::commit::{CommitLog, Loaded};
+use crate::{
+	interface::commit::{CommitLog, Loaded},
+	wal::lsn::Lsn,
+};
 
 const MEMO_DEPTH: usize = 4;
 

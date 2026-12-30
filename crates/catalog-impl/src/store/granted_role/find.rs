@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::{interface::catalog::identity::GrantedRole, key::identity::GrantedRoleKey};
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{CatalogStore, store::granted_role::convert_granted_role};

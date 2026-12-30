@@ -9,7 +9,7 @@ use reifydb_codec::row::{
 };
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_testing::{engine::create_test_admin_transaction, flow::rows::row_values};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,

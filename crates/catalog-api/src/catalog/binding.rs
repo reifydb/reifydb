@@ -5,7 +5,7 @@ use reifydb_model::interface::catalog::{
 	binding::{Binding, BindingFormat, BindingProtocol},
 	id::{connector::BindingId, object::NamespaceId, routine::ProcedureId},
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;
 
 pub struct BindingToCreate {

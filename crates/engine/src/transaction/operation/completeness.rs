@@ -23,7 +23,7 @@ use reifydb_model::{
 	value::index::encoded::EncodedIndexKey,
 };
 use reifydb_runtime::context::clock::Clock;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, datetime::DateTime, row_number::RowNumber},

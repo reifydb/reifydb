@@ -16,7 +16,7 @@ use reifydb_rql_evaluate::{
 };
 use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpression};
 use reifydb_rql_syntax::print::expression::display_label;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

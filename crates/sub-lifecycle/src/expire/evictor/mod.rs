@@ -23,7 +23,7 @@ use reifydb_model::{
 };
 use reifydb_store_commit::RangeCursor;
 use reifydb_store_multi::{MultiStore, store::StandardMultiStore};
-use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, duration::Duration, identity::IdentityId},
@@ -103,9 +103,12 @@ pub struct Evictor {
 
 impl Evictor {
 	pub fn with_plane(engine: StandardEngine, plane: LifecyclePlane, watermarks: EventTimeWatermarks) -> Self {
-		let store = match engine.multi_owned().store() {
-			MultiStore::Standard(store) => store.clone(),
-		};
+		let store =
+			match engine.ioc().resolve::<MultiStore>().unwrap_or_else(|err| {
+				panic!("the evictor found no multi store in the ioc container: {err}")
+			}) {
+				MultiStore::Standard(store) => store,
+			};
 		Self {
 			engine,
 			plane,

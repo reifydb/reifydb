@@ -15,7 +15,7 @@ use reifydb_model::{
 	internal_error,
 };
 use reifydb_rql_evaluate::tree::row::overlay_row;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,

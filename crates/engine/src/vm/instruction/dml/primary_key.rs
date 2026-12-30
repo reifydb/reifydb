@@ -22,7 +22,7 @@ use reifydb_model::{
 	sort::SortDirection,
 	value::index::{encoded::EncodedIndexKey, shape::IndexShape},
 };
-use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

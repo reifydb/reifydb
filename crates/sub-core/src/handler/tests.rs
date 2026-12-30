@@ -14,7 +14,7 @@ use reifydb_runtime::{
 	sync::mutex::Mutex,
 };
 use reifydb_subscription::delivery::DeliveryResult;
-use reifydb_transaction::staged::StagedCommit;
+use reifydb_transaction_api::staged::StagedCommit;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	value::{duration::Duration, uuid::Uuid7},

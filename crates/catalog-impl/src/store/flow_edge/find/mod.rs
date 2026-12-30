@@ -6,7 +6,7 @@ use reifydb_model::{
 	interface::catalog::flow::{FlowEdge, FlowEdgeId, FlowId, OperatorId},
 	key::flow::FlowEdgeKey,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::{CatalogStore, store::flow_edge::shape::flow_edge};

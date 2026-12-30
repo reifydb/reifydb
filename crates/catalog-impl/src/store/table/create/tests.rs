@@ -16,7 +16,7 @@ use reifydb_model::{
 	key::namespace::NamespaceTableKey,
 };
 use reifydb_testing::engine::{TestAdminTransaction, create_test_admin_transaction};
-use reifydb_transaction::multi::RangeScope;
+use reifydb_transaction_api::multi::RangeScope;
 use reifydb_value::fragment::Fragment;
 
 use crate::{
@@ -96,7 +96,7 @@ fn test_table_linked_to_namespace() {
 }
 
 use reifydb_model::common::TimeDomain;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 
 #[test]
 fn an_event_time_declaration_round_trips_through_the_catalog() {

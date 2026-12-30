@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
 const SETUP_V_A: &str = "CREATE DEFERRED VIEW fns_list_a::v { id: int32 } AS { FROM fns_list_a::src MAP { id: id } }";

@@ -11,7 +11,7 @@ use std::{
 };
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_core::{interface::operator::FlowCheckpoint, wal::lsn::Lsn};
 use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::flow::{FlowId, OperatorId},
@@ -34,17 +34,19 @@ use reifydb_runtime::{
 	shutdown::Shutdown,
 };
 use reifydb_sqlite::SqliteTempPathGuard;
+use reifydb_store_api::operator::{
+	api::{Flush, Metrics, StateRead, StateWrite},
+	types::{BufferedState, OperatorWrite, StagedWrite},
+};
 use reifydb_testing_core::prelude::*;
 use reifydb_value::{
 	byte_size::ByteSize,
 	util::hash::Hash128,
 	value::{duration::Duration, row_number::RowNumber},
 };
-use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	actor::flush::{FlushActor, FlushMessage},
-	api::{Flush, Metrics, StateRead, StateWrite},
 	config::{BufferLimits, OperatorPersistentConfig},
 	flush::FlushProbe,
 	persistent::{PersistentTier, sqlite::SqlitePersistent},
@@ -52,7 +54,7 @@ use crate::{
 		buffered_disk::BufferedDiskOperatorStore,
 		tests::{buffered_disk::buffered_disk_on, next_lsn},
 	},
-	types::{BufferedState, FlushBatch, OperatorWrite, StagedWrite},
+	types::FlushBatch,
 };
 
 mod os_threads;

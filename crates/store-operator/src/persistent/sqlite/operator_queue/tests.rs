@@ -26,11 +26,12 @@ use reifydb_model::{
 		typed::SuffixBytes,
 	},
 };
+use reifydb_store_api::operator::operator_queue::map::OperatorQueue;
 use reifydb_value::value::{datetime::DateTime, partition::Partition, row_number::RowNumber};
 use rusqlite::{Transaction, TransactionBehavior, params};
 
 use crate::{
-	operator_queue::{FrozenOperatorQueues, OperatorQueueFlush, OperatorQueueStore, map::OperatorQueue},
+	operator_queue::{FrozenOperatorQueues, OperatorQueueFlush, OperatorQueueStore},
 	persistent::{
 		PersistentTier,
 		sqlite::{

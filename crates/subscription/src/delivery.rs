@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
-use reifydb_transaction::staged::StagedCommit;
+use reifydb_transaction_api::staged::StagedCommit;
 use reifydb_value::{error::Diagnostic, value::duration::Duration};
 use tokio::sync::Notify;
 

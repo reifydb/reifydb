@@ -16,7 +16,7 @@ use reifydb_model::{
 	internal,
 	ring::RingChange,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalRingBufferChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

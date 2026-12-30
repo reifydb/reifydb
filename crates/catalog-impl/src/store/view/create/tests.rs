@@ -7,7 +7,7 @@ use reifydb_model::{
 	key::namespace::NamespaceViewKey,
 };
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::multi::RangeScope;
+use reifydb_transaction_api::multi::RangeScope;
 use reifydb_value::fragment::Fragment;
 
 use super::ViewStorage;

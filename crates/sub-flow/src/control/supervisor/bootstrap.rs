@@ -6,7 +6,7 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_core::{interface::operator::FlowCheckpoint, wal::lsn::Lsn};
 use reifydb_flow_async::transaction::output_watermark::Published;
 use reifydb_model::{
 	common::CommitVersion,
@@ -18,14 +18,12 @@ use reifydb_model::{
 	key::output_watermark::OutputWatermarkKey,
 };
 use reifydb_runtime::{actor::context::Context, context::transaction::TransactionContext};
-use reifydb_store_operator::api::Checkpoints;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::lease::VersionLeaseGuard,
 	transaction::Transaction,
 	watermark::store::{hydrate, sweep},
 };
 use reifydb_value::value::identity::IdentityId;
-use reifydb_wal::lsn::Lsn;
 use tracing::debug;
 
 use crate::{

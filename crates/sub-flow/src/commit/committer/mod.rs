@@ -19,12 +19,8 @@ use reifydb_model::{
 	key::operator::state::is_source_watermark,
 };
 use reifydb_runtime::{actor::system::ActorHandle, context::clock::Instant};
-use reifydb_store_operator::{
-	api::{Checkpoints, StateWrite},
-	store::OperatorStore,
-	types::classify_slice,
-};
-use reifydb_transaction::commit::{Committed, DeferredFlowCommit};
+use reifydb_store_api::operator::{store::OperatorStore, types::classify_slice};
+use reifydb_transaction_api::commit::{Committed, DeferredFlowCommit};
 use reifydb_value::error::ValueError;
 use tracing::instrument;
 

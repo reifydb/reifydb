@@ -11,7 +11,7 @@ use reifydb_core::event::{
 use reifydb_model::common::CommitVersion;
 use reifydb_rql_graphql::schema::{Schema, catalog::Visibility};
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
+use reifydb_transaction_api::transaction::{Transaction, query::QueryTransaction};
 use reifydb_value::error::ValueError;
 use tracing::warn;
 

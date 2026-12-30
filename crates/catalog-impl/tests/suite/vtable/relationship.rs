@@ -11,7 +11,7 @@ use reifydb_model::interface::catalog::{
 	relationship::{RelationshipCardinality, RelationshipJunction},
 };
 use reifydb_testing::{engine::TestEngine, flow::rows::normalized_columns};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, identity::IdentityId},

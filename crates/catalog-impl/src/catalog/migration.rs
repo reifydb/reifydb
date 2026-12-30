@@ -6,7 +6,7 @@ use reifydb_model::interface::catalog::{
 	change::{CatalogTrackMigrationChangeOperations, CatalogTrackMigrationEventChangeOperations},
 	migration::{Migration, MigrationAction, MigrationEvent, migration_hash},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalMigrationChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

@@ -12,7 +12,7 @@ use reifydb_model::{
 	key::namespace::NamespaceRingBufferKey,
 };
 use reifydb_testing::engine::{TestAdminTransaction, create_test_admin_transaction};
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{constraint::TypeConstraint, value_type::ValueType},

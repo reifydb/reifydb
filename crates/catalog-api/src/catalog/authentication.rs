@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use reifydb_model::interface::catalog::authentication::Authentication;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 pub trait AuthenticationCatalog {

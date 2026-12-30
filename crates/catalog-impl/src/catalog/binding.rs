@@ -17,7 +17,7 @@ use reifydb_model::{
 	},
 	key::procedure::ProcedureKey,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalBindingChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

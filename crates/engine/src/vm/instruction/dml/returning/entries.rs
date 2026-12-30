@@ -4,7 +4,7 @@
 use std::collections::{HashMap, HashSet};
 
 use reifydb_model::{interface::catalog::dictionary::Dictionary, internal_err};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::dictionary::DictionaryEntryId};
 
 use super::{Decoded, DictionaryField, Image, PreImage, layout::ImageField};

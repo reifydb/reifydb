@@ -12,7 +12,7 @@ use reifydb_model::{
 		procedure::{ProcedureKey, ProcedureParamKey},
 	},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{

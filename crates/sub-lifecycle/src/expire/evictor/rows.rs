@@ -19,7 +19,7 @@ use reifydb_model::{
 	},
 	lifecycle::class::{InstantFloor, LifecycleClass},
 };
-use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{identity::IdentityId, partition::Partition},

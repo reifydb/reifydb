@@ -21,7 +21,7 @@ use reifydb_runtime::{
 	actor::{context::Context, mailbox::ActorRef},
 	context::RuntimeContext,
 };
-use reifydb_transaction::{error::TransactionError, multi::lease::VersionLeaseGuard};
+use reifydb_transaction_api::{error::TransactionError, multi::lease::VersionLeaseGuard};
 use reifydb_value::{
 	error::ValueError,
 	value::{duration::Duration, identity::IdentityId},

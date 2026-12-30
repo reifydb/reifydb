@@ -8,7 +8,7 @@ use reifydb_model::{
 	interface::catalog::{authentication::Authentication, change::CatalogTrackAuthenticationChangeOperations},
 	key::identity::IdentityKey,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalAuthenticationChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

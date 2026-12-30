@@ -7,6 +7,7 @@ use std::sync::{
 };
 
 use reifydb_codec::log::{LogIndex, LogOffset, LogVersion, record::Record};
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_runtime::{
 	io::fs::{Create, Filesystem, Mkdir, Open, OpenMut, ReadDir, Rename, SyncDir, Unlink},
 	sync::Arc,
@@ -17,7 +18,6 @@ use reifydb_value::{byte_size::ByteSize, clock::ClockNow};
 use crate::{
 	device::{Append, Device, Flush, Mark, ReadFrom, Reclaim, Roll},
 	error::WalError,
-	lsn::Lsn,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -59,17 +59,17 @@ use reifydb_store_multi::{
 	MultiStore, MultiStoreVersion,
 	config::{CommitStoreConfig, MultiStoreConfig},
 };
-use reifydb_store_operator::{OperatorStoreVersion, config::MemoryOnlyConfig, store::OperatorStore};
+use reifydb_store_operator::{OperatorStoreVersion, config::MemoryOnlyConfig, store::memory_only_operator_store};
 use reifydb_store_single::{SingleStore, SingleStoreVersion};
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
 use reifydb_sub_flow::{builder::FlowConfig, subsystem::FlowSubsystem};
 use reifydb_sub_lifecycle::factory::LifecycleSubsystemFactory;
-use reifydb_transaction::{
+use reifydb_transaction_api::{interceptor::factory::InterceptorFactory, wal::CheckpointedStore};
+use reifydb_transaction_impl::{
 	TransactionVersion,
-	interceptor::factory::InterceptorFactory,
-	multi::transaction::MultiTransaction,
-	single::SingleTransaction,
-	wal::{CheckpointedStore, memory_wal, replay},
+	multi::transaction::new_multi_transaction,
+	single::new_single_transaction,
+	wal::{memory_wal, replay},
 };
 use reifydb_value::byte_size::ByteSize;
 use wasm_bindgen::prelude::*;
@@ -116,14 +116,14 @@ impl WasmDB {
 			clock: clock.clone(),
 		});
 		let single_store = SingleStore::testing_memory();
-		let operator_store = OperatorStore::memory_only(MemoryOnlyConfig {});
+		let operator_store = memory_only_operator_store(MemoryOnlyConfig {});
 
 		let wal = memory_wal(clock.clone()).map_err(|e| JsError::from_error(&e))?;
-		let single = SingleTransaction::new(single_store.clone(), eventbus.clone(), wal.clone(), clock.clone());
+		let single = new_single_transaction(single_store.clone(), eventbus.clone(), wal.clone(), clock.clone());
 		let catalog_cache = CatalogCache::new();
 		let version_epoch = VersionEpoch::new();
 		let recovery = replay(&wal, multi_store.commit(), CommitVersion(0), CommitVersion(0));
-		let multi = MultiTransaction::new(
+		let multi = new_multi_transaction(
 			multi_store.clone(),
 			eventbus.clone(),
 			spawner.clone(),
@@ -146,6 +146,8 @@ impl WasmDB {
 		ioc = ioc.register(spawner.clone()).register(clock.clone()).register(rng.clone());
 
 		ioc = ioc.register(MetricsRegistry::new());
+
+		ioc = ioc.register(multi_store.clone());
 
 		ioc = ioc.register(single_store.clone());
 

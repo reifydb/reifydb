@@ -11,16 +11,16 @@ description = "Query execution and processing engine for ReifyDB"
 doctest = false
 
 [features]
-default = ["tokio", "sqlite"]
+default = ["tokio"]
 tokio = []
-sqlite = ["reifydb-store-multi/sqlite", "reifydb-store-single/sqlite"]
-testing = ["reifydb-flow-sync/testing", "reifydb-flow/testing", "reifydb-transaction/testing"]
+testing = ["reifydb-flow-sync/testing", "reifydb-flow/testing"]
 column = ["dep:reifydb-store-column", "dep:vortex-array", "dep:vortex-buffer", "dep:vortex-session"]
 
 [build-dependencies]
 reifydb-build = { workspace = true }
 
 [dependencies]
+reifydb-store-api = { workspace = true }
 reifydb-auth = { workspace = true }
 reifydb-routine-abi = { workspace = true }
 reifydb-catalog-api = { workspace = true }
@@ -37,10 +37,7 @@ reifydb-rql-plan = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-rql-syntax = { workspace = true }
 reifydb-store-column = { workspace = true, optional = true }
-reifydb-store-multi = { workspace = true }
-reifydb-store-operator = { workspace = true }
-reifydb-store-single = { workspace = true }
-reifydb-transaction = { workspace = true }
+reifydb-transaction-api = { workspace = true }
 reifydb-value = { workspace = true }
 thiserror = { workspace = true }
 smallvec = { workspace = true }
@@ -51,6 +48,8 @@ vortex-buffer = { workspace = true, optional = true }
 vortex-session = { workspace = true, optional = true }
 
 [dev-dependencies]
+reifydb-store-operator = { workspace = true }
+reifydb-transaction-impl = { workspace = true }
 reifydb-catalog-impl = { workspace = true }
 reifydb-rql-compiler = { workspace = true }
 reifydb-flow = { workspace = true, features = ["runtime", "testing"] }

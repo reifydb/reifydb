@@ -15,7 +15,7 @@ use reifydb_model::{
 		series::{SeriesKey as SeriesStorageKey, SeriesPartitionMetadataKey},
 	},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{partition::Partition, sumtype::SumTypeId},

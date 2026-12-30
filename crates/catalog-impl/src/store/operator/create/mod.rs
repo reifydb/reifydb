@@ -8,7 +8,7 @@ use reifydb_model::{
 	internal,
 	key::operator::key::{OperatorByFlowKey, OperatorKey},
 };
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, fragment::sources::WithSources, value::blob::Blob};
 
 use crate::{

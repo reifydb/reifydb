@@ -14,7 +14,7 @@ use reifydb_flow::writer::series::SeriesInsertTally;
 use reifydb_model::interface::catalog::{
 	namespace::Namespace, object::ObjectId, policy::PolicyTargetType, series::Series, sumtype::SumType,
 };
-use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::partition::Partition};
 
 use crate::{

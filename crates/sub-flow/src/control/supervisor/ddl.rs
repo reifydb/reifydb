@@ -6,17 +6,15 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::{actors::flow::FlowActorMessage, interface::commit::CommitEntry};
+use reifydb_core::{actors::flow::FlowActorMessage, interface::commit::CommitEntry, wal::lsn::Lsn};
 use reifydb_model::{
 	common::CommitVersion,
 	flow::dag::FlowDag,
 	interface::catalog::{flow::FlowId, object::ObjectId},
 };
 use reifydb_runtime::actor::context::Context;
-use reifydb_store_operator::api::Checkpoints;
-use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
+use reifydb_transaction_api::{multi::lease::VersionLeaseGuard, transaction::Transaction};
 use reifydb_value::value::identity::IdentityId;
-use reifydb_wal::lsn::Lsn;
 use tracing::debug;
 
 use crate::{

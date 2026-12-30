@@ -6,7 +6,10 @@ use std::{
 	time::{Duration as StdDuration, Instant},
 };
 
-use reifydb::{ConfigKey, SqliteConfig, Value, value::value::duration::Duration};
+use reifydb::{
+	ConfigKey, SqliteConfig, Value, transaction_impl::multi::transaction::api::MultiStorage,
+	value::value::duration::Duration,
+};
 use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
 
 #[test]

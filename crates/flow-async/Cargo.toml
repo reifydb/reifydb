@@ -15,6 +15,7 @@ doctest = false
 reifydb-build = { workspace = true }
 
 [dependencies]
+reifydb-store-api = { workspace = true }
 reifydb-catalog-api = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
@@ -25,8 +26,7 @@ reifydb-routine-abi = { workspace = true }
 reifydb-rql-expression = { workspace = true }
 reifydb-rql-syntax = { workspace = true }
 reifydb-runtime = { workspace = true }
-reifydb-store-operator = { workspace = true }
-reifydb-transaction = { workspace = true }
+reifydb-transaction-api = { workspace = true }
 reifydb-value = { workspace = true }
 reifydb-macro = { workspace = true }
 reifydb-model = { workspace = true }
@@ -46,7 +46,6 @@ reifydb-routine = { workspace = true }
 reifydb-rql-expression-compile = { workspace = true }
 reifydb-testing = { workspace = true, features = ["sdk", "engine", "flow"] }
 reifydb-sdk = { workspace = true }
-reifydb-wal = { workspace = true }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
 reifydb-workspace-hack = { workspace = true }

@@ -2,7 +2,6 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::key::operator::{keyspace::KEYSPACES, state::KeyspaceId};
-use reifydb_store_operator::api::StateRead;
 use reifydb_testing::{db::TestDb, prelude::*};
 
 pub fn keyspace_keys(db: &TestDb, keyspace: &str) -> u64 {

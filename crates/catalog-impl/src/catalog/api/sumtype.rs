@@ -3,7 +3,7 @@
 
 use reifydb_catalog_api::catalog::sumtype::{SumTypeToCreate, SumtypeCatalog};
 use reifydb_model::interface::catalog::{id::object::NamespaceId, sumtype::SumType};
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::sumtype::SumTypeId};
 
 use crate::catalog::CatalogImpl;

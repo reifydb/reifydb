@@ -7,7 +7,7 @@ use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::interface::catalog::namespace::Namespace;
 use reifydb_rql_plan::logical::{LogicalPlan, PlanTarget};
 use reifydb_rql_syntax::ast::ast::AstStatement;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

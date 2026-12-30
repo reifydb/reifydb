@@ -25,7 +25,7 @@ use reifydb_model::{
 		windowed_view_group::WindowedViewGroup,
 	},
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{

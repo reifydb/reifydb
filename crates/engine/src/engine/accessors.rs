@@ -16,8 +16,8 @@ use reifydb_model::{
 	flow::{dag::FlowDag, operator::OperatorDef},
 };
 use reifydb_runtime::actor::{mailbox::ActorRef, system::ActorSpawner};
-use reifydb_store_operator::{api::Checkpoints, store::OperatorStore};
-use reifydb_transaction::{
+use reifydb_store_api::operator::store::OperatorStore;
+use reifydb_transaction_api::{
 	dictionary::DictionaryAllocatorRegistry,
 	error::TransactionError,
 	interceptor::interceptors::Interceptors,

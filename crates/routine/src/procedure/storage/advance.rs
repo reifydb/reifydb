@@ -14,7 +14,7 @@ use reifydb_routine_abi::{
 	error::{ArgumentType, RoutineError},
 	output::ProcedureOutput,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,

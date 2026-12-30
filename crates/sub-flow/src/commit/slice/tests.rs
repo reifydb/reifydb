@@ -223,6 +223,7 @@ use reifydb_core::{
 	interface::commit::FlowWal,
 	marker::{LatencyReader, Marker, MarkerEntry, MarkerSink},
 	util::ioc::IocContainer,
+	wal::sync::WalMode,
 };
 use reifydb_flow::txn::FlowGet;
 use reifydb_flow_async::{
@@ -259,14 +260,13 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::{RuntimeContext, clock::Instant, spawner::Spawner, transaction::TransactionContext};
 use reifydb_testing::{engine::TestEngine, prelude::*};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	byte_size::ByteSize,
 	error::ValueError,
 	factory::time::at_millis,
 	value::{duration::Duration, identity::IdentityId},
 };
-use reifydb_wal::sync::WalMode;
 use tracing::{
 	Event, Metadata, Subscriber,
 	field::{Field, Visit},
@@ -2260,7 +2260,7 @@ fn a_slice_that_wrote_no_view_reports_no_marker_span() {
 
 mod dictionary_ids {
 	use reifydb_model::interface::catalog::column::view_layout;
-	use reifydb_transaction::dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore};
+	use reifydb_transaction_api::dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore};
 	use reifydb_value::value::{
 		dictionary::{DictionaryEntryId, DictionaryId},
 		value_type::scalar::ScalarType,

@@ -6,7 +6,7 @@ use std::{collections::VecDeque, sync::Arc};
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_model::internal_error;
 use reifydb_rql_plan::query::QueryPlan as RqlQueryPlan;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::vm::volcano::{

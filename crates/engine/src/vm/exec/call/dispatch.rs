@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_catalog_api::catalog::procedure::ResolvedProcedure;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 #[cfg(reifydb_single_threaded)]
 use reifydb_value::error::{ProcedureErrorKind, TypeError};
 use reifydb_value::{error::ValueError, fragment::Fragment, reifydb_assertions, value::Value};

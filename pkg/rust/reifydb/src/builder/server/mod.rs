@@ -43,10 +43,11 @@ use reifydb_sub_server_otel::{config::OtelConfigurator, factory::OtelSubsystemFa
 use reifydb_sub_server_ws::factory::{WsConfigurator, WsSubsystemFactory};
 #[cfg(feature = "sub_tracing")]
 use reifydb_sub_tracing::builder::TracingConfigurator;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	interceptor::builder::InterceptorBuilder,
-	wal::{CommitWal, Recovery, WalConfig, WalConfigurator, replay},
+	wal::{WalConfig, WalConfigurator},
 };
+use reifydb_transaction_impl::wal::{CommitWalImpl, Recovery, replay};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, duration::Duration},
@@ -64,7 +65,7 @@ type PoolConfigSources = (
 	BufferLimits,
 	Duration,
 	Duration,
-	CommitWal,
+	CommitWalImpl,
 	Recovery,
 );
 

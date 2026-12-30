@@ -7,7 +7,7 @@ use reifydb_model::{
 	key::{any::TaggedKey, row::meta::RowSettingsKey},
 	row::RowSettings,
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use super::decode_row_settings;

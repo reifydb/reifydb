@@ -17,10 +17,10 @@ use reifydb_extension::block_encoding::registry::BlockEncodingsConfigurator;
 use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_routine_abi::registry::RoutinesConfigurator;
 use reifydb_runtime::{Runtime, version_epoch::VersionEpoch};
+use reifydb_store_api::operator::store::OperatorStore;
 #[cfg(feature = "column")]
 use reifydb_store_column::store::ColumnStore;
 use reifydb_store_multi::MultiStore;
-use reifydb_store_operator::store::OperatorStore;
 use reifydb_store_single::SingleStore;
 use reifydb_sub_api::subsystem::SubsystemFactory;
 #[cfg(feature = "sub_flow")]
@@ -35,7 +35,7 @@ use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_sub_tracing::builder::TracingConfigurator;
 #[cfg(feature = "sub_tracing")]
 use reifydb_sub_tracing::factory::TracingSubsystemFactory;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	interceptor::builder::InterceptorBuilder, multi::transaction::MultiTransaction, single::SingleTransaction,
 };
 use reifydb_value::value::Value;

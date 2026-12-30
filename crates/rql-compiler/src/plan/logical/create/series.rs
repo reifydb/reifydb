@@ -11,7 +11,7 @@ use reifydb_model::interface::catalog::{
 };
 use reifydb_rql_plan::logical::{LogicalPlan, create::CreateSeriesNode};
 use reifydb_rql_syntax::ast::ast::{create_object::AstCreateSeries, create_view::AstTimestampPrecision};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
 	fragment::Fragment,

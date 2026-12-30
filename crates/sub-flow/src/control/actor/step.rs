@@ -11,13 +11,13 @@ use reifydb_core::{
 	actors::flow::FlowActorMessage,
 	commit::loader::{CommitLoaderMessage, CommitLoaderReply},
 	interface::commit::{CommitEntry, Loaded},
+	wal::lsn::Lsn,
 };
 use reifydb_flow_async::engine::output_watermark_hold::OutputWatermarkHolds;
 use reifydb_model::{common::CommitVersion, error::diagnostic::flow::flow_step_panicked};
 use reifydb_runtime::{actor::context::Context, fatal::describe_payload};
-use reifydb_transaction::error::TransactionError;
+use reifydb_transaction_api::error::TransactionError;
 use reifydb_value::{error::ValueError, reifydb_assertions};
-use reifydb_wal::lsn::Lsn;
 use tracing::{debug, instrument, warn};
 
 use crate::{

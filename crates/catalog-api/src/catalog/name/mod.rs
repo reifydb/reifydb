@@ -5,7 +5,7 @@ use reifydb_model::interface::catalog::id::{
 	buffer::QueueId,
 	object::{NamespaceId, ViewId},
 };
-use reifydb_transaction::{interceptor::target::HookTarget, transaction::Transaction};
+use reifydb_transaction_api::{interceptor::target::HookTarget, transaction::Transaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::error::kind::NameKind;

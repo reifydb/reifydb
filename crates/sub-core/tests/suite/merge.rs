@@ -20,7 +20,7 @@ use reifydb_sub_core::{
 	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink},
 };
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::lease::VersionLeases,
 	staged::{StagedBatch, StagedCommit},
 };

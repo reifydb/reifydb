@@ -17,7 +17,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::QueueAckTransition,
 	queue::scheduling::{ExpiredLease, apply_timeout_transitions},
 	transaction::Transaction,

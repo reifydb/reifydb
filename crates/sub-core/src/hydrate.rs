@@ -3,7 +3,7 @@
 
 use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError};
 use reifydb_model::{common::CommitVersion, interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId};
-use reifydb_transaction::{multi::lease::VersionLeaseGuard, staged::StagedCommit};
+use reifydb_transaction_api::{multi::lease::VersionLeaseGuard, staged::StagedCommit};
 use reifydb_value::value::{duration::Duration, identity::IdentityId};
 #[cfg(not(reifydb_single_threaded))]
 use tokio::task::spawn_blocking;

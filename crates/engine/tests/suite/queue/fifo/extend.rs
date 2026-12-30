@@ -14,7 +14,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{Value, datetime::DateTime};
 
 const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }";

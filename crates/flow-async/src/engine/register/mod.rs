@@ -26,7 +26,7 @@ use reifydb_model::{
 	},
 	internal_err,
 };
-use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, reifydb_assertions};
 use tracing::{info, instrument};
 

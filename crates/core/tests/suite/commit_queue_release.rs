@@ -5,6 +5,7 @@ use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::{
 	commit::queue::CommitQueue,
 	event::{EventListener, transaction::PostCommitEvent},
+	wal::lsn::Lsn,
 };
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
@@ -19,7 +20,6 @@ use reifydb_value::{
 	util::cowvec::CowVec,
 	value::{datetime::DateTime, partition::Partition, row_number::RowNumber},
 };
-use reifydb_wal::lsn::Lsn;
 
 const COMMITS: u64 = 1100;
 

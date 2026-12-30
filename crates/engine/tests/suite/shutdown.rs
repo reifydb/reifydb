@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::error::TransactionError;
+use reifydb_transaction_api::error::TransactionError;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
 #[test]

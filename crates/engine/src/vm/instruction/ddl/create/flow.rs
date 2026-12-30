@@ -23,7 +23,7 @@ use reifydb_model::{
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_rql_plan::query::QueryPlan;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error, error::ValueError, fragment::Fragment, return_error};
 
 use crate::{

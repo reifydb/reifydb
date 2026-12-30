@@ -21,7 +21,7 @@ use reifydb_model::{
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_rql_plan::compile::CompilationResult;
-use reifydb_transaction::transaction::{RqlExecutor, Transaction, deny_default::DenyDefault};
+use reifydb_transaction_api::transaction::{RqlExecutor, Transaction, deny_default::DenyDefault};
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::error::Diagnostic;
 use reifydb_value::{error::ValueError, params::Params, value::duration::Duration};

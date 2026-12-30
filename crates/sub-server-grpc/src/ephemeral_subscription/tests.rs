@@ -13,7 +13,7 @@ use reifydb_runtime::context::{
 };
 use reifydb_sub_core::registry::PromoteResult;
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
-use reifydb_transaction::staged::StagedBatch;
+use reifydb_transaction_api::staged::StagedBatch;
 use reifydb_value::value::{
 	Value,
 	change_op::ChangeOp,

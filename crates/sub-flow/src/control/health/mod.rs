@@ -16,7 +16,7 @@ use reifydb_model::{
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, duration::Duration, identity::IdentityId},

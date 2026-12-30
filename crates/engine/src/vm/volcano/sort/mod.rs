@@ -15,7 +15,7 @@ use reifydb_model::{
 	internal_error,
 	sort::{SortDirection, SortKey},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error,
 	error::ValueError,

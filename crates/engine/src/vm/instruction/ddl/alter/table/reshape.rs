@@ -15,7 +15,7 @@ use reifydb_model::{
 		row::{RowKey, partitioned::PartitionedRowKey},
 	},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::RangeScope,
 	transaction::{Transaction, admin::AdminTransaction},
 };

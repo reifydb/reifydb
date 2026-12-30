@@ -18,11 +18,11 @@ use reifydb_runtime::{
 	},
 	context::clock::Instant,
 };
+use reifydb_store_api::operator::error::StoreOperatorError;
 use reifydb_value::value::duration::Duration;
 use tracing::debug;
 
 use crate::{
-	error::StoreOperatorError,
 	filter::{FILTER_HEADROOM, FILTER_KEYS_MIN, FILTER_SCAN_SLICE, OperatorFilter, key_hash},
 	persistent::Enumerate,
 	store::buffered_disk::BufferedDiskOperatorStore,

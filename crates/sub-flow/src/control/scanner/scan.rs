@@ -20,7 +20,7 @@ use reifydb_model::{
 	state::timer::sweep_order,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_store_operator::{api::StateRead, store::OperatorStore};
+use reifydb_store_api::operator::store::OperatorStore;
 use reifydb_value::error::ValueError;
 
 pub const FORGET_SCAN_ROWS: u64 = 4_096;

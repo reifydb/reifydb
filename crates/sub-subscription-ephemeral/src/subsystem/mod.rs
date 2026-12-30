@@ -25,6 +25,7 @@ use reifydb_core::{
 	interface::WithEventBus,
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,
+	wal::lsn::Lsn,
 };
 use reifydb_engine::{engine::StandardEngine, ephemeral_subscription::EphemeralSubscriptionServiceRef};
 use reifydb_flow_async::{
@@ -53,12 +54,8 @@ use reifydb_runtime::{
 	sync::{mutex::Mutex, rwlock::RwLock},
 };
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem, SubsystemFactory};
-use reifydb_transaction::{
-	interceptor::builder::InterceptorBuilder,
-	wal::{CommitWal, WalCommitLog},
-};
+use reifydb_transaction_api::{interceptor::builder::InterceptorBuilder, wal::CommitWal};
 use reifydb_value::error::ValueError;
-use reifydb_wal::lsn::Lsn;
 
 use self::{
 	inspect::EphemeralSubscriptionInspectorImpl,
@@ -144,14 +141,11 @@ impl EphemeralSubscriptionSubsystem {
 
 		let EphemeralSubscriptionQueuePosition(queue_position) = queue_position;
 		let start = engine.current_version()?;
-		let wal = engine.multi().wal().clone();
+		let wal = engine.multi().commit_wal().clone();
 		let start_lsn = released_lsn(&wal);
 		let loader_handle = spawner.spawn_subscription(
 			"sub-subscription-ephemeral-loader",
-			CommitLoader::new(
-				Arc::new(WalCommitLog::new(wal, EPHEMERAL_SUBSCRIPTION_READER)),
-				loader_metrics,
-			),
+			CommitLoader::new(wal.commit_log(EPHEMERAL_SUBSCRIPTION_READER), loader_metrics),
 		);
 		let reader_ref = Arc::new(OnceLock::<ActorRef<EphemeralSubscriptionReaderMessage>>::new());
 		let wake_ref = reader_ref.clone();

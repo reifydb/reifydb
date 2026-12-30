@@ -36,12 +36,12 @@ use reifydb_model::{
 	},
 };
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner, transaction::TransactionContext};
-use reifydb_store_operator::{config::MemoryOnlyConfig, store::OperatorStore};
-use reifydb_transaction::{
+use reifydb_store_operator::{config::MemoryOnlyConfig, store::memory_only_operator_store};
+use reifydb_transaction_api::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	multi::{RangeScope, transaction::read::MultiReadTransaction},
-	single::SingleTransaction,
 };
+use reifydb_transaction_impl::single::testing_single_transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{
@@ -72,7 +72,7 @@ impl TestFlowTransaction {
 		));
 		let dictionary = DictionaryAllocatorRegistry::new(Arc::new(SingleDictionaryStore::new(
 			ctx.clone(),
-			SingleTransaction::testing(),
+			testing_single_transaction(),
 		)));
 		Self {
 			ctx,
@@ -81,7 +81,7 @@ impl TestFlowTransaction {
 			catalog: testing_catalog(),
 			substrate: FlowSubstrate::with_dictionary(
 				dictionary,
-				OperatorStore::memory_only(MemoryOnlyConfig {}),
+				memory_only_operator_store(MemoryOnlyConfig {}),
 				WriteTracker::detached(),
 			),
 			pending: Pending::new(),

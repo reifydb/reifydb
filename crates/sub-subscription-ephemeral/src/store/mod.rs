@@ -21,7 +21,7 @@ use reifydb_runtime::sync::{
 	mutex::{Mutex, MutexGuard},
 	rwlock::{RwLock, RwLockReadGuard},
 };
-use reifydb_transaction::staged::StagedCommit;
+use reifydb_transaction_api::staged::StagedCommit;
 use reifydb_value::{error::Diagnostic, reifydb_assertions};
 use store_capacity::StoreCapacity;
 use tokio::sync::Notify;

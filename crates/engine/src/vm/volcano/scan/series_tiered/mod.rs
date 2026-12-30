@@ -16,7 +16,7 @@ use reifydb_model::interface::catalog::column_block::{ColumnBlock, ColumnBlockSo
 use reifydb_model::{internal_err, key::any::TaggedKey};
 #[cfg(feature = "column")]
 use reifydb_store_column::store::ColumnStore;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 #[cfg(feature = "column")]
 use reifydb_value::value::partition::PartitionSpan;
 use reifydb_value::{error::ValueError, reifydb_assertions, value::partition::Partition};

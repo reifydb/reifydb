@@ -3,9 +3,9 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_model::actors::pending::Pending;
-use reifydb_store_operator::{api::StateWrite, store::OperatorStore, types::classify_slice};
-use reifydb_wal::lsn::Lsn;
+use reifydb_store_api::operator::{store::OperatorStore, types::classify_slice};
 
 use super::operator_section;
 

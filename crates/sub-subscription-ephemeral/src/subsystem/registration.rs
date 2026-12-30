@@ -13,7 +13,7 @@ use reifydb_model::{
 	operator_with::ApplyWith,
 };
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::delivery::{

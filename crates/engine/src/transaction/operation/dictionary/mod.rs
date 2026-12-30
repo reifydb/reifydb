@@ -12,7 +12,7 @@ use reifydb_model::{
 	},
 	internal_err, internal_error,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	dictionary::DictionaryAllocatorRegistry,
 	interceptor::{WithInterceptors, dictionary_row::DictionaryRowInterceptor},
 	transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction, query::QueryTransaction},

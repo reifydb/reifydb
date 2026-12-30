@@ -8,7 +8,7 @@ use reifydb_model::{
 	interface::{catalog::storage::StorageId, resolved::object::ResolvedObject},
 	key::row::RowKey,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{row_number::RowNumber, system_columns::SystemColumn},

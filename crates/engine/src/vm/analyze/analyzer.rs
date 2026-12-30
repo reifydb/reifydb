@@ -17,7 +17,7 @@ use reifydb_rql_plan::{
 	instruction::Instruction,
 	query::QueryPlan,
 };
-use reifydb_transaction::{counting::Counters, transaction::Transaction};
+use reifydb_transaction_api::{counting::Counters, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

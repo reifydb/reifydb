@@ -18,7 +18,6 @@ use reifydb_runtime::actor::{
 	system::ActorConfig,
 	traits::{Actor, Directive},
 };
-use reifydb_store_operator::api::StateWrite;
 use tracing::instrument;
 
 use crate::commit::committer::{

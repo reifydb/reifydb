@@ -12,7 +12,7 @@ use reifydb_model::{
 	partition::partition_of_exact_values,
 };
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, constraint::TypeConstraint, value_type::ValueType},

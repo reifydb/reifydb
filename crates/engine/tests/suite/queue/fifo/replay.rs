@@ -26,7 +26,7 @@ use reifydb_testing::{
 	engine::TestEngine,
 	flow::rows::{row_values, typed_columns},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{Value, partition::Partition, row_number::RowNumber, system_columns::SystemColumn};
 
 const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {} }";
@@ -94,7 +94,7 @@ fn attempts(t: &TestEngine, queue: QueueId) -> Vec<(QueueAttemptKey, QueueAttemp
 	let mut query_txn = t.inner().begin_query(TestEngine::identity()).unwrap();
 	let mut txn = Transaction::Query(&mut query_txn);
 	let stream = txn
-		.range(QueueAttemptKey::queue_scan(queue), reifydb_transaction::multi::RangeScope::All, 1024)
+		.range(QueueAttemptKey::queue_scan(queue), reifydb_transaction_api::multi::RangeScope::All, 1024)
 		.unwrap();
 
 	let mut out = Vec::new();

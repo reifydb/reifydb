@@ -6,7 +6,7 @@ use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{id::object::ViewId, object::ObjectId},
 };
-use reifydb_transaction::watermark::WatermarkValue;
+use reifydb_transaction_api::watermark::WatermarkValue;
 use reifydb_value::factory::time::at_millis;
 
 const OUTPUT: ObjectId = ObjectId::View(ViewId(42));

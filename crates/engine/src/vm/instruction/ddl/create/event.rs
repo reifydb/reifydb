@@ -5,7 +5,7 @@ use reifydb_catalog_api::{catalog::sumtype::SumTypeToCreate, error::kind::Catalo
 use reifydb_model::interface::catalog::sumtype::SumTypeKind;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateEventNode;
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
 use super::sumtype::number_variants;

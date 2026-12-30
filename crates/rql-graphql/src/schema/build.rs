@@ -9,7 +9,7 @@ use reifydb_model::interface::catalog::{
 	relationship::RelationshipObject,
 };
 use reifydb_policy::visible::ReadPolicies;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::schema::{

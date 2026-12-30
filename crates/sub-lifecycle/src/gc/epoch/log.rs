@@ -11,7 +11,7 @@ use reifydb_model::{
 	key::{any::TaggedKey, system::VersionEpochKey},
 	return_internal_error,
 };
-use reifydb_transaction::multi::RangeScope;
+use reifydb_transaction_api::multi::RangeScope;
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::engine::LifecycleEngine;

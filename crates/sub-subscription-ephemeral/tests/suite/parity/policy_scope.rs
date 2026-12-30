@@ -11,7 +11,7 @@ use reifydb::Params;
 use reifydb_codec::result_set::ResultSet;
 use reifydb_model::interface::catalog::ephemeral_subscription::EphemeralSubscribeOptions;
 use reifydb_testing::{db::TestDb, prelude::*};
-use reifydb_transaction::staged::StagedBatch;
+use reifydb_transaction_api::staged::StagedBatch;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, identity::IdentityId},

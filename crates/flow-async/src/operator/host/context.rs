@@ -31,7 +31,7 @@ use reifydb_model::{
 	},
 	state::timer::TimerKind,
 };
-use reifydb_transaction::multi::RangeScope;
+use reifydb_transaction_api::multi::RangeScope;
 use reifydb_value::{
 	error::ValueError,
 	value::{

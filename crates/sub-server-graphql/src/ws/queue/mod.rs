@@ -8,7 +8,7 @@ use reifydb_runtime::{
 	sync::mutex::Mutex,
 };
 use reifydb_sub_core::registry::merge::MergedCommit;
-use reifydb_transaction::staged::StagedCommit;
+use reifydb_transaction_api::staged::StagedCommit;
 use reifydb_value::{error::Diagnostic, value::duration::Duration};
 use tokio::sync::Notify;
 

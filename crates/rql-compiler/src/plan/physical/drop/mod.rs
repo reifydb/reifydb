@@ -14,7 +14,7 @@ use reifydb_model::{
 	interface::catalog::view::ViewStorageKind,
 };
 use reifydb_rql_plan::{logical, nodes, physical::PhysicalPlan};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::plan::physical::Compiler;

@@ -42,9 +42,9 @@ use reifydb_store_column::{
 	stats::build_column_stats,
 	store::ColumnStore,
 };
-use reifydb_store_operator::{config::MemoryOnlyConfig, store::OperatorStore};
+use reifydb_store_operator::{config::MemoryOnlyConfig, store::memory_only_operator_store};
 use reifydb_testing::engine::{TestAdminTransaction, create_test_admin_transaction};
-use reifydb_transaction::{interceptor::factory::InterceptorFactory, transaction::Transaction};
+use reifydb_transaction_api::{interceptor::factory::InterceptorFactory, transaction::Transaction};
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,
@@ -100,7 +100,7 @@ fn engine(store: ColumnStore) -> (StandardEngine, TestAdminTransaction) {
 			routines,
 			block_encodings: BlockEncodings::empty(),
 			ioc: IocContainer::new()
-				.register(OperatorStore::memory_only(MemoryOnlyConfig {}))
+				.register(memory_only_operator_store(MemoryOnlyConfig {}))
 				.register(Arc::new(store)),
 			auth_registry: Arc::new(AuthenticationRegistry::default()),
 			sleeper: Arc::new(ClockSleeper::new(Clock::Real)),

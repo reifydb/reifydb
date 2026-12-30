@@ -12,7 +12,6 @@ use reifydb_model::{
 	},
 	key::operator::state::{GroupStateKey, OperatorStateKey},
 };
-use reifydb_store_operator::api::StateRead;
 use reifydb_testing::{db::TestDb, prelude::*};
 use reifydb_value::value::{duration::Duration, identity::IdentityId};
 

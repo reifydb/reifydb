@@ -3,7 +3,7 @@
 
 use reifydb_catalog_api::catalog::dictionary::{DictionaryCatalog, DictionaryToCreate};
 use reifydb_model::interface::catalog::{dictionary::Dictionary, id::object::NamespaceId};
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::dictionary::DictionaryId};
 
 use crate::catalog::CatalogImpl;

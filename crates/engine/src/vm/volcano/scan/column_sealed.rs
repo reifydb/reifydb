@@ -18,7 +18,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_store_column::{block::BlockData, reader::BlockReader, store::ColumnStore};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, partition::Partition, system_columns::SystemColumn},

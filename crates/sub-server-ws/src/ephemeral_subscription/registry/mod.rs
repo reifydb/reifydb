@@ -16,7 +16,7 @@ use reifydb_sub_server::{
 	response::{CONTENT_TYPE_JSON, CONTENT_TYPE_RESULT_SETS, resolve_change_json},
 };
 use reifydb_subscription::delivery::DeliveryResult;
-use reifydb_transaction::staged::StagedCommit;
+use reifydb_transaction_api::staged::StagedCommit;
 use reifydb_value::{error::Diagnostic, value::uuid::Uuid7};
 use serde_json::{Value as JsonValue, from_str, json};
 use tokio::sync::mpsc;

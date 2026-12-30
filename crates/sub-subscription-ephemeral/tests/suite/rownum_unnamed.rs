@@ -16,7 +16,7 @@ use reifydb_testing::{
 	flow::rows::{row_values, typed_columns},
 	prelude::*,
 };
-use reifydb_transaction::staged::StagedBatch;
+use reifydb_transaction_api::staged::StagedBatch;
 use reifydb_value::{
 	error::ValueError,
 	value::{

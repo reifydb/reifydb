@@ -5,7 +5,7 @@ use reifydb_model::{
 	interface::catalog::id::buffer::RingBufferId,
 	key::{namespace::NamespaceRingBufferKey, ringbuffer::RingBufferKey},
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;
 
 use crate::{

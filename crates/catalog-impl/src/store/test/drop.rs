@@ -5,7 +5,7 @@ use reifydb_model::{
 	interface::catalog::test::Test,
 	key::{catalog::handler::TestKey, namespace::NamespaceTestKey},
 };
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 
 use crate::CatalogStore;

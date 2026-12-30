@@ -19,7 +19,7 @@ use reifydb_model::{
 	ring::Evicted,
 	row::row_shape_from_columns,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::{EventTimeAdvance, RowChange},
 	interceptor::ringbuffer_row::RingBufferRowInterceptor,
 };

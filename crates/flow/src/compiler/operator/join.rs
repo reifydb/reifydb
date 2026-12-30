@@ -12,7 +12,7 @@ use reifydb_rql_plan::{
 	query::QueryPlan,
 };
 use reifydb_rql_syntax::print::expression::display_label;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 
 use crate::compiler::{CompileOperator, FlowCompiler};

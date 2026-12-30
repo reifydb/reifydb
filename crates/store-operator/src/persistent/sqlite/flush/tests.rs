@@ -8,6 +8,7 @@ use reifydb_codec::{
 	row::{bytes::EncodedBytes, pod::EncodedPodRow},
 };
 use reifydb_model::key::operator::state::GroupStateKey;
+use reifydb_store_api::operator::types::{DropMarker, StagedWrite};
 use reifydb_value::util::cowvec::CowVec;
 
 use crate::{
@@ -18,7 +19,7 @@ use crate::{
 			set, with_conn,
 		},
 	},
-	types::{DropMarker, FlushBatch, StagedWrite},
+	types::FlushBatch,
 };
 
 fn encoded(keys: impl IntoIterator<Item = GroupStateKey>) -> Vec<EncodedKey> {

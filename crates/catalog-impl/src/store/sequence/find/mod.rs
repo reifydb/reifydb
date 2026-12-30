@@ -10,7 +10,7 @@ use reifydb_model::{
 	key::system::SystemSequenceKey,
 	return_internal_error,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::{CatalogStore, store::sequence::generator::u64::decode, system::ids::sequences::ALL};

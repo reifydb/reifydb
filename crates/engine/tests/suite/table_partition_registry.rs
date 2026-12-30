@@ -6,7 +6,7 @@ use reifydb_model::{
 	interface::catalog::object::ObjectId, key::partition::PartitionKey, partition::partition_of_exact_values,
 };
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{params, value::Value};
 
 fn engine() -> TestEngine {

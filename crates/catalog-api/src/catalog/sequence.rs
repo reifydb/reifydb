@@ -14,7 +14,7 @@ use reifydb_model::interface::catalog::{
 	storage::StorageId,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_transaction::{single::SingleTransaction, transaction::Transaction};
+use reifydb_transaction_api::{single::SingleTransaction, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, row_number::RowNumber},

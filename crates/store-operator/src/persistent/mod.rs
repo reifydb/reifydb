@@ -13,7 +13,7 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::pod::EncodedPodRow,
 };
-use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_core::{interface::operator::FlowCheckpoint, wal::lsn::Lsn};
 use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::flow::{FlowId, OperatorId},
@@ -23,17 +23,17 @@ use reifydb_model::{
 use reifydb_runtime::shutdown::Shutdown;
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
+use reifydb_store_api::operator::{
+	error::StoreOperatorError,
+	types::{OperatorBatch, Scan},
+};
 use reifydb_value::error::ValueError;
-use reifydb_wal::lsn::Lsn;
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use crate::persistent::sqlite::SqlitePersistent;
 #[cfg(all(any(test, feature = "testing"), feature = "sqlite", not(target_arch = "wasm32")))]
 use crate::persistent::testing::{PersistentHooks, TestingPersistent};
-use crate::{
-	error::StoreOperatorError,
-	types::{FlushBatch, OperatorBatch, Scan},
-};
+use crate::types::FlushBatch;
 
 #[derive(Clone)]
 pub enum PersistentTier {

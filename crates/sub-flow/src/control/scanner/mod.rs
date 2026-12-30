@@ -10,7 +10,7 @@ use reifydb_runtime::actor::{
 	system::{ActorConfig, ActorHandle},
 	traits::{Actor, Directive},
 };
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_api::operator::store::OperatorStore;
 use reifydb_value::error::ValueError;
 
 use crate::control::scanner::scan::{CELL_SCAN_ROWS, FORGET_SCAN_ROWS, scan_cells, scan_groups, scan_rows};

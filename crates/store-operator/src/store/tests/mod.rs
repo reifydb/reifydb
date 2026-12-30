@@ -28,9 +28,12 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::pod::EncodedPodRow,
 };
-use reifydb_core::interface::{
-	operator::FlowCheckpoint,
-	store::{RowLimit, WalkStep},
+use reifydb_core::{
+	interface::{
+		operator::FlowCheckpoint,
+		store::{RowLimit, WalkStep},
+	},
+	wal::lsn::Lsn,
 };
 use reifydb_model::{
 	common::CommitVersion,
@@ -48,12 +51,14 @@ use reifydb_model::{
 };
 use reifydb_runtime::actor::system::testing::TestingSystem;
 use reifydb_sqlite::SqliteTempPathGuard;
+use reifydb_store_api::operator::{
+	api::{Checkpoints, Flush, StateRead, StateWrite},
+	types::{OperatorWrite, Scan},
+};
 use reifydb_testing_core::keyspace::state_key;
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128};
-use reifydb_wal::lsn::Lsn;
 
 use crate::{
-	api::{Checkpoints, Flush, StateRead, StateWrite},
 	config::{BufferLimits, OperatorPersistentConfig},
 	flush::FlushProbe,
 	persistent::{
@@ -61,7 +66,6 @@ use crate::{
 		testing::{PersistentHooks, ReadOutcome},
 	},
 	store::{buffered_disk::BufferedDiskOperatorStore, tests::buffered_disk::buffered_disk},
-	types::{OperatorWrite, Scan},
 };
 
 const FLOW_A: FlowId = FlowId(1);

@@ -10,7 +10,7 @@ use reifydb_model::{
 	interface::{catalog::id::object::NamespaceId, resolved::table::ResolvedTableVirtual},
 };
 use reifydb_rql_plan::nodes::{TableVirtualPushdownContext, TableVirtualScanNode};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, return_error, value::value_type::field::FieldType};
 
 use super::{

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
 const CREATE_A: &str = "CREATE SERIES sens_create_a::s { ts: datetime, val: float64 } WITH { key: ts }";

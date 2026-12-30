@@ -17,7 +17,7 @@ use reifydb_rql_plan::{
 };
 use reifydb_rql_syntax::{print::printer::print, token::masked::lex_masked};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use super::{

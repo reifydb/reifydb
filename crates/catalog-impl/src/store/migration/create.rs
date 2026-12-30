@@ -5,7 +5,7 @@ use reifydb_model::{
 	interface::catalog::migration::{Migration, MigrationAction, MigrationEvent},
 	key::system::{MigrationEventKey, MigrationKey},
 };
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, util::hash::Hash128};
 
 use crate::{

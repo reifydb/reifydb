@@ -9,7 +9,7 @@ use reifydb_model::{
 		namespace::NamespaceHandlerKey,
 	},
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::VariantRef};
 
 use crate::{

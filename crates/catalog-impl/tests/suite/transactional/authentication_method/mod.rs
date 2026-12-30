@@ -7,7 +7,7 @@ mod drop;
 
 use reifydb_model::interface::catalog::authentication_method::AuthenticationMethod;
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::identity::IdentityId;
 
 const GITHUB: &str = "CREATE AUTHENTICATION METHOD github WITH { ttl: 30d, promote_guest: true, client_id: 'abc', redirect_uri: 'https://app/cb' }";

@@ -5,7 +5,7 @@ use reifydb_model::{
 	interface::catalog::token::{Token, TokenId, TokenKind},
 	key::identity::{TokenByValueKey, TokenKey},
 };
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, identity::IdentityId},

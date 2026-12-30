@@ -1,14 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod lsn;
 mod reader;
+pub mod sync;
+
+use std::{
+	error::Error,
+	fmt::{self, Display, Formatter},
+};
 
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	delta::{Delta, RemoveAnnounce, SetPre},
 	interface::catalog::flow::FlowId,
 };
-use reifydb_wal::{body::Body, error::WalError};
 
 use crate::{
 	interface::operator::{OperatorSection, OperatorStateWrite},
@@ -30,6 +36,27 @@ const WRITE_REMOVE: u8 = 1;
 
 const HEAD_NONE: u8 = 0;
 const HEAD_SOME: u8 = 1;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordError {
+	pub reason: String,
+}
+
+impl RecordError {
+	pub fn new(reason: String) -> Self {
+		Self {
+			reason,
+		}
+	}
+}
+
+impl Display for RecordError {
+	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {
+		write!(f, "{}", self.reason)
+	}
+}
+
+impl Error for RecordError {}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommitRecord {
@@ -129,12 +156,12 @@ impl CommitRecord {
 	}
 }
 
-impl Body for CommitRecord {
-	fn kind(&self) -> u32 {
+impl CommitRecord {
+	pub fn record_kind(&self) -> u32 {
 		Self::KIND
 	}
 
-	fn encode(&self, out: &mut Vec<u8>) {
+	pub fn encode_record(&self, out: &mut Vec<u8>) {
 		Self::encode_refs(
 			self.version,
 			self.source,
@@ -145,9 +172,9 @@ impl Body for CommitRecord {
 		);
 	}
 
-	fn decode(kind: u32, bytes: &[u8]) -> Result<Self, WalError> {
+	pub fn decode_record(kind: u32, bytes: &[u8]) -> Result<Self, RecordError> {
 		if kind != Self::KIND {
-			return Err(WalError::Body(format!("unknown commit record kind {kind}")));
+			return Err(RecordError::new(format!("unknown commit record kind {kind}")));
 		}
 		let mut reader = Reader {
 			bytes,
@@ -181,7 +208,7 @@ impl Body for CommitRecord {
 			});
 		}
 		if reader.at != bytes.len() {
-			return Err(WalError::Body(format!(
+			return Err(RecordError::new(format!(
 				"{} trailing bytes after delta {count}",
 				bytes.len() - reader.at
 			)));
@@ -229,18 +256,18 @@ impl SingleRecord {
 	}
 }
 
-impl Body for SingleRecord {
-	fn kind(&self) -> u32 {
+impl SingleRecord {
+	pub fn record_kind(&self) -> u32 {
 		Self::KIND
 	}
 
-	fn encode(&self, out: &mut Vec<u8>) {
+	pub fn encode_record(&self, out: &mut Vec<u8>) {
 		Self::encode_deltas(&self.deltas, out);
 	}
 
-	fn decode(kind: u32, bytes: &[u8]) -> Result<Self, WalError> {
+	pub fn decode_record(kind: u32, bytes: &[u8]) -> Result<Self, RecordError> {
 		if kind != Self::KIND {
-			return Err(WalError::Body(format!("unknown single record kind {kind}")));
+			return Err(RecordError::new(format!("unknown single record kind {kind}")));
 		}
 		let mut reader = Reader {
 			bytes,
@@ -252,7 +279,7 @@ impl Body for SingleRecord {
 			deltas.push(reader.single_delta()?);
 		}
 		if reader.at != bytes.len() {
-			return Err(WalError::Body(format!(
+			return Err(RecordError::new(format!(
 				"{} trailing bytes after single delta {count}",
 				bytes.len() - reader.at
 			)));
@@ -269,26 +296,26 @@ pub enum WalRecord {
 	Single(SingleRecord),
 }
 
-impl Body for WalRecord {
-	fn kind(&self) -> u32 {
+impl WalRecord {
+	pub fn record_kind(&self) -> u32 {
 		match self {
-			WalRecord::Multi(record) => record.kind(),
-			WalRecord::Single(record) => record.kind(),
+			WalRecord::Multi(record) => record.record_kind(),
+			WalRecord::Single(record) => record.record_kind(),
 		}
 	}
 
-	fn encode(&self, out: &mut Vec<u8>) {
+	pub fn encode_record(&self, out: &mut Vec<u8>) {
 		match self {
-			WalRecord::Multi(record) => record.encode(out),
-			WalRecord::Single(record) => record.encode(out),
+			WalRecord::Multi(record) => record.encode_record(out),
+			WalRecord::Single(record) => record.encode_record(out),
 		}
 	}
 
-	fn decode(kind: u32, bytes: &[u8]) -> Result<Self, WalError> {
+	pub fn decode_record(kind: u32, bytes: &[u8]) -> Result<Self, RecordError> {
 		match kind {
-			CommitRecord::KIND => Ok(WalRecord::Multi(CommitRecord::decode(kind, bytes)?)),
-			SingleRecord::KIND => Ok(WalRecord::Single(SingleRecord::decode(kind, bytes)?)),
-			kind => Err(WalError::Body(format!("unknown wal record kind {kind}"))),
+			CommitRecord::KIND => Ok(WalRecord::Multi(CommitRecord::decode_record(kind, bytes)?)),
+			SingleRecord::KIND => Ok(WalRecord::Single(SingleRecord::decode_record(kind, bytes)?)),
+			kind => Err(RecordError::new(format!("unknown wal record kind {kind}"))),
 		}
 	}
 }

@@ -7,7 +7,7 @@ use reifydb_model::{
 	interface::catalog::{dictionary::Dictionary, id::object::NamespaceId},
 	key::catalog::dictionary::DictionaryKey,
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::dictionary::DictionaryId};
 
 use super::CatalogCache;

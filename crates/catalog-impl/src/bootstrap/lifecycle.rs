@@ -3,7 +3,7 @@
 
 use reifydb_catalog_api::catalog::series::SeriesColumnToCreate;
 use reifydb_model::interface::catalog::id::{buffer::SeriesId, column::ColumnId, object::NamespaceId};
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 use super::{ensure_namespace, metric::ensure_snapshot_series, series_col, series_col_optional};

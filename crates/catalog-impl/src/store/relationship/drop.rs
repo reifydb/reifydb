@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::{interface::catalog::id::object::RelationshipId, key::catalog::object::RelationshipKey};
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 
 use crate::CatalogStore;

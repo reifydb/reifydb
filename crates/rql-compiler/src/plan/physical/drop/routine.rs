@@ -5,7 +5,7 @@ use reifydb_model::error::diagnostic::catalog::{
 	handler_not_found, namespace_not_found, procedure_not_found, test_not_found,
 };
 use reifydb_rql_plan::{logical, nodes, physical::PhysicalPlan};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::plan::physical::Compiler;

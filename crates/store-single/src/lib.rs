@@ -23,14 +23,16 @@ pub mod tier;
 
 use config::SingleStoreConfig;
 use reifydb_codec::key::encoded::{EncodedKey, EncodedKeyRange};
-use reifydb_core::interface::store::{
-	SingleVersionBatch, SingleVersionCommit, SingleVersionGet, SingleVersionRange, SingleVersionRangeRev,
-	SingleVersionRow, SingleVersionStore,
+use reifydb_core::{
+	interface::store::{
+		SingleVersionBatch, SingleVersionCommit, SingleVersionGet, SingleVersionRange, SingleVersionRangeRev,
+		SingleVersionRow, SingleVersionStore,
+	},
+	wal::lsn::Lsn,
 };
 use reifydb_model::delta::Delta;
 use reifydb_runtime::{context::transaction::TransactionContext, shutdown::Shutdown};
 use reifydb_value::{error::ValueError, util::cowvec::CowVec};
-use reifydb_wal::lsn::Lsn;
 use store::{SingleCommitGuard, SinglePersistentProbeMetrics, StandardSingleStore};
 use tier::{commit::buffer::SingleCommitMetrics, persistent::SinglePageCacheMetrics};
 

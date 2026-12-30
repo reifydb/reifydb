@@ -3,7 +3,7 @@
 
 use reifydb_catalog_api::catalog::config::ConfigCatalog;
 use reifydb_model::interface::catalog::config::ConfigKey;
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
 use crate::catalog::CatalogImpl;

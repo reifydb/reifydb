@@ -16,7 +16,7 @@ use reifydb_model::{
 		ringbuffer::{RingBufferKey, RingBufferMetadataKey},
 	},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::partition::Partition};
 
 use crate::{

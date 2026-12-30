@@ -9,7 +9,7 @@ use reifydb_model::{
 	lifecycle::event_time::EventTimeReader,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::{
 		RowChange, TransactionalCatalogChanges,
 		entry::{Change, OperationType},

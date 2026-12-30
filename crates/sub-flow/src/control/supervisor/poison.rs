@@ -3,16 +3,14 @@
 
 use std::{collections::BTreeMap, mem::take};
 
-use reifydb_core::{actors::flow::FlowActorMessage, retry::RetryStrategy};
+use reifydb_core::{actors::flow::FlowActorMessage, retry::RetryStrategy, wal::lsn::Lsn};
 use reifydb_model::interface::catalog::{
 	flow::{FlowId, FlowStatus, OperatorId},
 	id::object::ViewId,
 };
 use reifydb_runtime::actor::{context::Context, mailbox::SendError};
-use reifydb_store_operator::api::{Checkpoints, StateWrite};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{duration::Duration, identity::IdentityId};
-use reifydb_wal::lsn::Lsn;
 use tracing::error;
 
 use crate::control::{

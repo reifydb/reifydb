@@ -9,7 +9,7 @@ use std::time::Duration;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::internal_error;
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	counting::{Counters, CountersSnapshot},
 	transaction::Transaction,
 };

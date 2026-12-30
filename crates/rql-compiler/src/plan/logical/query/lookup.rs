@@ -4,7 +4,7 @@
 use reifydb_model::error::diagnostic::operation::{lookup_block_not_bare_from, lookup_using_not_partition};
 use reifydb_rql_plan::logical::{LogicalPlan, LookupNode, ObjectScanNode, RemoteScanNode};
 use reifydb_rql_syntax::ast::ast::query::{AstLookup, JoinConnector};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error, error::ValueError};
 
 use crate::plan::logical::{Compiler, query::join::build_join_expressions, syntax};

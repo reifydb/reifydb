@@ -8,6 +8,7 @@ use reifydb_model::{
 	key::operator::state::{GroupStateKey, group::GroupId, range::group_inner_range},
 };
 use reifydb_sqlite::batch::values_placeholders;
+use reifydb_store_api::operator::types::{DropMarker, StagedWrite};
 use rusqlite::{Transaction, TransactionBehavior, params, params_from_iter, types::Value};
 use tracing::instrument;
 
@@ -16,7 +17,7 @@ use crate::{
 		SqlitePersistent, operator_queue,
 		sql::{CHECKPOINT_REMOVE_SQL, CHECKPOINT_SET_SQL, SAVED_LSN_SET_SQL, STATE_DROP_SQL, key_bound},
 	},
-	types::{DropMarker, FlushBatch, StagedWrite},
+	types::FlushBatch,
 };
 
 const WRITE_CHUNK: usize = 100;

@@ -4,7 +4,7 @@
 use reifydb_catalog_api::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::security::AlterIdentityNode;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, params::Params, value::Value};
 
 use crate::vm::{

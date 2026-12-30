@@ -7,7 +7,7 @@ use std::{num::NonZeroU64, ops::RangeInclusive, slice::from_ref};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_model::{error::CoreError, key::any::TaggedKey, return_internal_error};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	single::write::SingleWriteTransaction,
 	transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction},
 };

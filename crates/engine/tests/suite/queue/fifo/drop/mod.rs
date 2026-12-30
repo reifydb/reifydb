@@ -12,7 +12,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, transaction::TransactionContext};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{duration::Duration, identity::IdentityId, queue::claim_count::ClaimCount};
 
 mod os_threads;

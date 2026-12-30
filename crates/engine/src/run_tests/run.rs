@@ -20,7 +20,7 @@ use reifydb_rql_plan::{
 	nodes::{RunTestsNode, RunTestsScope},
 };
 use reifydb_runtime::context::clock::Instant;
-use reifydb_transaction::transaction::{
+use reifydb_transaction_api::transaction::{
 	TestTransaction, Transaction, admin::AdminTransaction, deny_default::DenyDefault,
 };
 use reifydb_value::{

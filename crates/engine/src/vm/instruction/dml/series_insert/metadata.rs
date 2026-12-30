@@ -17,7 +17,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_rql_evaluate::stack::Variable;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, datetime::DateTime, partition::Partition, row_number::RowNumber},

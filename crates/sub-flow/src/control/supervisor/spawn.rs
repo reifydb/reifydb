@@ -20,7 +20,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_runtime::actor::context::Context;
-use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
+use reifydb_transaction_api::{multi::lease::VersionLeaseGuard, transaction::Transaction};
 use reifydb_value::value::{duration::Duration, identity::IdentityId};
 
 use crate::{

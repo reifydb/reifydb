@@ -18,6 +18,7 @@ use std::{
 use reifydb_core::{
 	commit::{loader::CommitLoaderMessage, queue::CommitQueue},
 	interface::commit::CommitEntry,
+	wal::lsn::Lsn,
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_flow_async::{
@@ -37,13 +38,12 @@ use reifydb_model::{
 	operator_with::Emit,
 };
 use reifydb_runtime::{actor::mailbox::ActorRef, context::clock::Clock, sync::mutex::Mutex};
-use reifydb_store_operator::store::pin::CheckpointPin;
-use reifydb_transaction::multi::lease::VersionLeaseGuard;
+use reifydb_store_api::operator::store::pin::CheckpointPin;
+use reifydb_transaction_api::multi::lease::VersionLeaseGuard;
 use reifydb_value::{
 	byte_size::ByteSize,
 	value::{datetime::DateTime, duration::Duration},
 };
-use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	commit::{

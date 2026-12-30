@@ -23,6 +23,7 @@ use reifydb_core::{
 	event::{EventBus, transaction::PostCommitEvent},
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,
+	wal::sync::WalMode,
 };
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_engine::remote::RemoteRegistry;
@@ -52,7 +53,7 @@ use reifydb_rql_syntax::{
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_store_multi::MultiStoreVersion;
-use reifydb_store_operator::{OperatorStoreVersion, api::Metrics};
+use reifydb_store_operator::OperatorStoreVersion;
 use reifydb_store_single::SingleStoreVersion;
 use reifydb_sub_api::subsystem::SubsystemFactory;
 use reifydb_sub_lifecycle::factory::LifecycleSubsystemFactory;
@@ -65,12 +66,12 @@ use reifydb_sub_subscription_durable::subsystem::DurableSubscriptionSubsystemFac
 use reifydb_sub_subscription_ephemeral::subsystem::EphemeralSubscriptionSubsystemFactory;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_sub_task::factory::{TaskConfig, TaskSubsystemFactory};
-use reifydb_transaction::{
-	TransactionVersion, multi::transaction::MultiTransaction, single::SingleTransaction, transaction::Transaction,
-	wal::CommitLogMetrics,
+use reifydb_transaction_api::{
+	multi::transaction::MultiTransaction, single::SingleTransaction, transaction::Transaction,
 };
+use reifydb_transaction_impl::{TransactionVersion, multi::transaction::api::MultiStorage, wal::CommitLogMetrics};
 use reifydb_value::{byte_size::ByteSize, error::ValueError, value::identity::IdentityId};
-use reifydb_wal::{device::Roll, sync::WalMode};
+use reifydb_wal::device::Roll;
 
 #[cfg(not(reifydb_single_threaded))]
 use crate::system::tasks::create_system_tasks;

@@ -51,7 +51,7 @@ use policy::load_policies;
 use primary_key::load_primary_keys;
 use procedure::load_procedures;
 use queue::load_queues;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 use relationship::load_relationships;
 use ringbuffer::load_ringbuffers;

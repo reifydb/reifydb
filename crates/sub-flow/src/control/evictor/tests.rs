@@ -11,6 +11,7 @@ use reifydb_core::{
 	commit::queue::{CommitPull, CommitQueue, CommitQueuePosition},
 	event::{EventListener, transaction::PostCommitEvent},
 	interface::operator::FlowCheckpoint,
+	wal::lsn::Lsn,
 };
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
@@ -20,13 +21,13 @@ use reifydb_model::{
 	key::{any::TaggedKey, row::RowKey},
 };
 use reifydb_runtime::{actor::system::ActorSystem, context::clock::Clock, shutdown::Shutdown};
-use reifydb_store_operator::{api::Checkpoints, config::MemoryOnlyConfig, store::OperatorStore};
+use reifydb_store_api::operator::store::OperatorStore;
+use reifydb_store_operator::{config::MemoryOnlyConfig, store::memory_only_operator_store};
 use reifydb_value::{
 	byte_size::ByteSize,
 	util::cowvec::CowVec,
 	value::{datetime::DateTime, row_number::RowNumber},
 };
-use reifydb_wal::lsn::Lsn;
 
 use super::{EvictorMessage, FlowQueueEvictor, evict_position};
 use crate::commit::tests::sqlite_store;
@@ -44,7 +45,7 @@ fn checkpoint_at(version: u64) -> FlowCheckpoint {
 }
 
 fn store_with_checkpoints(checkpoints: &[(u64, u64)]) -> OperatorStore {
-	let store = OperatorStore::memory_only(MemoryOnlyConfig {});
+	let store = memory_only_operator_store(MemoryOnlyConfig {});
 	for (flow, version) in checkpoints {
 		store.checkpoint_set(FlowId(*flow), checkpoint_at(*version)).unwrap();
 	}

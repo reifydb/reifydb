@@ -7,19 +7,21 @@ use std::{
 	sync::Arc,
 };
 
-use reifydb_core::interface::store::WalFloorCheckpoint;
+use reifydb_core::{interface::store::WalFloorCheckpoint, wal::lsn::Lsn};
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupStateKey, group::GroupId},
 };
 use reifydb_runtime::{actor::system::testing::TestingSystem, sync::mutex::Mutex};
 use reifydb_sqlite::SqliteTempPathGuard;
+use reifydb_store_api::operator::{
+	api::{Flush, StateRead, StateWrite},
+	types::OperatorWrite,
+};
 use reifydb_value::{byte_size::ByteSize, error::ValueError};
-use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	actor::{Waker, flush::FlushMessage},
-	api::{Flush, StateRead, StateWrite},
 	config::{BufferLimits, OperatorPersistentConfig},
 	flush::FlushProbe,
 	hooks::{Continue, FlushHooks, NoFaults},
@@ -31,7 +33,6 @@ use crate::{
 		buffered_disk::BufferedDiskOperatorStore,
 		tests::buffered_disk::{buffered_disk, insert, row, state},
 	},
-	types::OperatorWrite,
 };
 
 const OP: OperatorId = OperatorId(31);

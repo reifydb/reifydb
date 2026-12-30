@@ -16,14 +16,16 @@ use std::{
 	},
 };
 
-use reifydb_core::interface::{operator::FlowCheckpoint, store::WalFloorCheckpoint};
+use reifydb_core::{
+	interface::{operator::FlowCheckpoint, store::WalFloorCheckpoint},
+	wal::lsn::Lsn,
+};
 use reifydb_model::{
 	interface::catalog::flow::{FlowId, OperatorId},
 	key::operator::state::group::GroupId,
 };
 use reifydb_runtime::sync::{mutex::Mutex, rwlock::RwLock};
-use reifydb_value::byte_size::ByteSize;
-use reifydb_wal::lsn::Lsn;
+use reifydb_store_api::operator::{flush::OperatorBufferMetrics, types::DropMarker};
 
 #[cfg(any(test, feature = "testing"))]
 use crate::hooks::FlushHooks;
@@ -34,8 +36,6 @@ use crate::{
 	filter::KeyFilters,
 	operator_queue::OperatorQueueStore,
 	persistent::PersistentTier,
-	store::buffered_disk::BufferedDiskOperatorStore,
-	types::DropMarker,
 };
 
 #[derive(Clone, Default)]
@@ -44,24 +44,6 @@ pub enum FlushProbe {
 	Off,
 	#[cfg(any(test, feature = "testing"))]
 	Testing(Arc<dyn FlushHooks>),
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct OperatorBufferMetrics {
-	pub wakes: u64,
-	pub tick_wakes: u64,
-	pub slices: u64,
-	pub persisted: u64,
-	pub released: ByteSize,
-	pub backlog: ByteSize,
-}
-
-pub enum OperatorCommitGuard {
-	Tracked {
-		store: BufferedDiskOperatorStore,
-		id: u64,
-	},
-	Untracked,
 }
 
 #[derive(Default)]

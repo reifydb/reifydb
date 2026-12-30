@@ -18,6 +18,11 @@ use reifydb_model::{
 };
 use reifydb_runtime::actor::system::testing::TestingSystem;
 use reifydb_sqlite::SqliteTempPathGuard;
+use reifydb_store_api::operator::{
+	api::{StateRead, StateWrite},
+	error::StoreOperatorError,
+	types::OperatorWrite,
+};
 use reifydb_value::byte_size::ByteSize;
 
 use super::{
@@ -26,12 +31,9 @@ use super::{
 	tombstone_wall,
 };
 use crate::{
-	api::{StateRead, StateWrite},
 	config::BufferLimits,
-	error::StoreOperatorError,
 	persistent::testing::{PersistentHooks, ReadOutcome},
 	store::{buffered_disk::BufferedDiskOperatorStore, tests::next_lsn},
-	types::OperatorWrite,
 };
 
 mod os_threads;

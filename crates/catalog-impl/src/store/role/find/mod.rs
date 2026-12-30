@@ -6,7 +6,7 @@ use reifydb_model::{
 	interface::catalog::identity::{Role, RoleId},
 	key::identity::RoleKey,
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use crate::{

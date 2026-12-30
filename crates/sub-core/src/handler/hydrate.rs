@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease};
 use reifydb_model::{common::CommitVersion, interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId};
 use reifydb_subscription::delivery::EphemeralSubscriptionDelivery;
-use reifydb_transaction::{multi::lease::VersionLeaseGuard, staged::StagedCommit};
+use reifydb_transaction_api::{multi::lease::VersionLeaseGuard, staged::StagedCommit};
 use reifydb_value::{
 	error::ValueError,
 	value::{duration::Duration, identity::IdentityId},

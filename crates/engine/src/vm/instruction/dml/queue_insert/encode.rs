@@ -31,7 +31,7 @@ use reifydb_model::{
 };
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_rql_plan::nodes::{QUEUE_DEDUPLICATION_KEY_FIELD, QUEUE_NOT_BEFORE_FIELD};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

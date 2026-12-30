@@ -11,7 +11,7 @@ use reifydb_model::{
 };
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::{counting::Counters, transaction::Transaction};
+use reifydb_transaction_api::{counting::Counters, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,

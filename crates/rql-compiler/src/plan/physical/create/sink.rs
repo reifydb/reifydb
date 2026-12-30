@@ -7,7 +7,7 @@ use reifydb_rql_plan::{
 	nodes::create::{ConfigPair, CreateSinkNode},
 	physical::PhysicalPlan,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::plan::physical::Compiler;

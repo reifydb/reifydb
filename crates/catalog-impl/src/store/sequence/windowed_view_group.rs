@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::{interface::catalog::id::object::WindowedViewGroupId, key::system::SystemSequenceKey};
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 
 use crate::{store::sequence::generator::u64::GeneratorU64, system::ids::sequences::WINDOWED_VIEW_GROUP};

@@ -9,7 +9,7 @@ use reifydb_rql_graphql::{
 };
 use reifydb_rql_plan::fingerprint::request::fingerprint_request;
 use reifydb_runtime::context::clock::Instant;
-use reifydb_transaction::{error::TransactionError, transaction::query::QueryTransaction};
+use reifydb_transaction_api::{error::TransactionError, transaction::query::QueryTransaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, duration::Duration},

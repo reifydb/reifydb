@@ -15,7 +15,7 @@ use reifydb_model::{
 	partition::{partition_col_indices, stored_partitions_of_rows},
 	ring::{Evicted, Placement, Ring},
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{partition::Partition, row_number::RowNumber},

@@ -8,7 +8,7 @@ use reifydb_model::interface::catalog::policy::{Policy, PolicyOperation, PolicyT
 use reifydb_rql_expression::Expression;
 use reifydb_rql_expression_compile::expression::ExpressionCompiler;
 use reifydb_rql_syntax::ast::{ast::Ast, parse};
-use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault};
+use reifydb_transaction_api::transaction::{Transaction, deny_default::DenyDefault};
 use reifydb_value::{error::ValueError, reifydb_assertions, value::identity::IdentityId};
 use tracing::instrument;
 

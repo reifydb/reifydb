@@ -6,7 +6,7 @@ use reifydb_rql_plan::{
 	logical::alter::{AlterTableAction as LogicalAlterTableAction, AlterTableNode as LogicalAlterTableNode},
 	physical::{AlterTableAction, AlterTableNode, PhysicalPlan},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::plan::physical::Compiler;

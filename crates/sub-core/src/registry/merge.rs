@@ -8,7 +8,7 @@ use std::{
 };
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::lease::VersionLeaseGuard,
 	staged::{StagedBatch, StagedCommit},
 };

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_model::interface::catalog::queue::Queue;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::RowChange,
 	interceptor::{interceptors::Interceptors, transaction::post_commit},
 };
@@ -28,7 +28,7 @@ impl RecordedChanges {
 		}));
 	}
 
-	fn queue_inserts(&self) -> Vec<reifydb_transaction::change::QueueRowInsertion> {
+	fn queue_inserts(&self) -> Vec<reifydb_transaction_api::change::QueueRowInsertion> {
 		self.0.lock()
 			.iter()
 			.filter_map(|change| match change {

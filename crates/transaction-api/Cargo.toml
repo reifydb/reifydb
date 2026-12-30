@@ -1,0 +1,47 @@
+[package]
+name = "reifydb-transaction-api"
+authors.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Transaction interface, handles and change tracking for ReifyDB"
+
+[lib]
+doctest = false
+
+[build-dependencies]
+reifydb-build = { workspace = true }
+
+[dependencies]
+reifydb-codec = { workspace = true }
+reifydb-core = { workspace = true }
+reifydb-model = { workspace = true }
+reifydb-value = { workspace = true }
+reifydb-runtime = { workspace = true }
+dashmap = { workspace = true }
+
+thiserror = { workspace = true }
+crossbeam-skiplist = { workspace = true }
+indexmap = { workspace = true }
+postcard = { workspace = true }
+rustc-hash = { workspace = true }
+smallvec = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+reifydb-model = { workspace = true, features = ["testing"] }
+reifydb-testing-core = { workspace = true }
+reifydb-testing-macro = { workspace = true }
+test_each_file = { workspace = true }
+rand = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
+reifydb-workspace-hack = { workspace = true }
+
+[target.'cfg(reifydb_test_dylib)'.dev-dependencies]
+reifydb-test-dylib = { path = "../../pkg/rust/reifydb-test-dylib" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(reifydb_test_dylib)'] }

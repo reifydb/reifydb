@@ -15,7 +15,7 @@ use reifydb_model::{
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::{QueueAckTransition, QueueRowAck, RowChange},
 	transaction::Transaction,
 };

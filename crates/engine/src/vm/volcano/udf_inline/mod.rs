@@ -12,7 +12,7 @@ use reifydb_rql_plan::{
 	instruction::{CompiledFunction, Instruction},
 	nodes::{FunctionParameter, ScalarNode},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::vm::volcano::{

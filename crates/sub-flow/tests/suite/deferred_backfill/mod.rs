@@ -47,9 +47,8 @@ use reifydb_sdk::{
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 };
-use reifydb_store_operator::api::{Checkpoints, StateWrite};
 use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{
 	config::ExtensionParams,
 	error::{Diagnostic, ValueError},

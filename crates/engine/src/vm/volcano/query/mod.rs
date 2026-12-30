@@ -16,7 +16,7 @@ use reifydb_model::{
 };
 use reifydb_rql_evaluate::{expression::context::EvalContext, memory::HeldMemory, stack::SymbolTable};
 use reifydb_runtime::context::statement::StatementContext;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 #[cfg(reifydb_assertions)]
 use reifydb_value::value::{ordered_f32::OrderedF32, ordered_f64::OrderedF64, value_type::ValueType};
 use reifydb_value::{

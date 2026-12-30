@@ -4,7 +4,7 @@
 use std::{path::Path, sync::Arc};
 
 use common::Runner;
-use reifydb_core::interface::store::WalFloorCheckpoint;
+use reifydb_core::{interface::store::WalFloorCheckpoint, wal::lsn::Lsn};
 use reifydb_runtime::{
 	actor::system::ActorSystem,
 	context::clock::Clock,
@@ -17,7 +17,6 @@ use reifydb_store_single::{
 };
 use reifydb_testing_core::{tempdir::temp_dir, testscript::runner::run_path};
 use reifydb_value::error::ValueError;
-use reifydb_wal::lsn::Lsn;
 
 use super::common;
 

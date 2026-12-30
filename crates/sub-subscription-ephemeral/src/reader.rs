@@ -15,6 +15,7 @@ use reifydb_core::{
 		queue::{CommitPull, CommitQueue, CommitQueuePosition, lsn_through},
 	},
 	interface::commit::{CommitEntry, Loaded},
+	wal::lsn::Lsn,
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_model::{
@@ -36,9 +37,8 @@ use reifydb_runtime::{
 		report::{FatalKind, FatalReport},
 	},
 };
-use reifydb_transaction::error::TransactionError;
+use reifydb_transaction_api::error::TransactionError;
 use reifydb_value::{byte_size::ByteSize, error::ValueError, value::duration::Duration};
-use reifydb_wal::lsn::Lsn;
 
 use crate::consumer::EphemeralSubscriptionCommitLogConsumer;
 

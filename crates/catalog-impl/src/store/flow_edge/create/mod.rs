@@ -5,7 +5,7 @@ use reifydb_model::{
 	interface::catalog::flow::FlowEdge,
 	key::flow::{FlowEdgeByFlowKey, FlowEdgeKey},
 };
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 
 use crate::{

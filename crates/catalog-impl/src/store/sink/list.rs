@@ -10,7 +10,7 @@ use reifydb_model::{
 	},
 	key::catalog::object::SinkKey,
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 use serde_json::from_str;
 

@@ -28,13 +28,11 @@ use reifydb_model::{
 	},
 };
 use reifydb_runtime::sync::mutex::Mutex;
+use reifydb_store_api::operator::types::{BufferedState, OperatorWrite, Scan, StagedWrite};
 use reifydb_value::byte_size::ByteSize;
 use seen::{Seen, seen_hash};
 
-use crate::{
-	cache::in_forgotten,
-	types::{BufferedState, OperatorWrite, Scan, StagedWrite},
-};
+use crate::cache::in_forgotten;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Pending {

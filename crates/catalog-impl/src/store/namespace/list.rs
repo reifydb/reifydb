@@ -5,7 +5,7 @@ use reifydb_model::{
 	interface::catalog::namespace::Namespace,
 	key::{any::TaggedKey, namespace::NamespaceKey},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use crate::{CatalogStore, store::namespace::convert_namespace};

@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_model::interface::catalog::migration::{Migration, MigrationAction};
 use reifydb_rql_plan::nodes::MigrateNode;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;
 
 use crate::vm::{

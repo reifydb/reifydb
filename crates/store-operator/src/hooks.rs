@@ -4,8 +4,8 @@
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use std::sync::Arc;
 
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_model::interface::catalog::flow::OperatorId;
-use reifydb_wal::lsn::Lsn;
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use crate::persistent::testing::PersistentHooks;

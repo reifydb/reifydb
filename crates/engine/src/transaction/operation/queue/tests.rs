@@ -15,7 +15,8 @@ use reifydb_model::{
 	key::{any::TaggedKey, row::RowKey},
 };
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::interceptor::{WithInterceptors, transaction::post_commit};
+use reifydb_transaction_api::interceptor::{WithInterceptors, transaction::post_commit};
+use reifydb_transaction_impl::multi::transaction::write::api::MultiWriteStorage;
 use reifydb_value::util::cowvec::CowVec;
 
 use super::*;

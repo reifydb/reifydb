@@ -15,7 +15,7 @@ use reifydb_model::{
 	key::row::{RowKey, partitioned::PartitionedRowKey},
 	state::timer::TimerKind,
 };
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_api::operator::store::OperatorStore;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	util::cowvec::CowVec,

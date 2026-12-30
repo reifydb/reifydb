@@ -7,7 +7,7 @@ use reifydb_rql_syntax::ast::{
 	ast::column::{AstColumnProperty, AstColumnToCreate, AstType},
 	identifier::MaybeQualifiedDictionaryIdentifier,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
 	fragment::Fragment,

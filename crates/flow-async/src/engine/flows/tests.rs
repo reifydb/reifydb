@@ -21,9 +21,9 @@ use reifydb_model::{
 	state::{timer::StateStore, typed::SuffixBytes},
 };
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
-use reifydb_store_operator::{api::StateRead, store::OperatorStore, types::OperatorWrite};
+use reifydb_store_api::operator::{store::OperatorStore, types::OperatorWrite};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	util::hash::Hash128,
 	value::{datetime::DateTime, duration::Duration, identity::IdentityId, row_number::RowNumber},

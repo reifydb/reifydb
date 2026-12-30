@@ -15,7 +15,7 @@ use reifydb_model::{
 	interface::resolved::column::ResolvedColumn,
 	value::key::extend_key,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment, value::value_type::ValueType};
 use tracing::instrument;
 

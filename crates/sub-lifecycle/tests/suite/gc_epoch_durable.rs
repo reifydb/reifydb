@@ -22,7 +22,7 @@ use reifydb_sub_lifecycle::gc::epoch::{
 	log::EpochLog,
 };
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	params::Params,
 	value::{duration::Duration, identity::IdentityId},

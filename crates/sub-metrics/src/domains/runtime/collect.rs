@@ -8,7 +8,7 @@ use reifydb_engine::engine::StandardEngine;
 use reifydb_model::metrics::sample::MetricsSample;
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_sqlite::memory::global_memory_used;
-use reifydb_store_operator::{api::Metrics, store::OperatorStore};
+use reifydb_store_api::operator::store::OperatorStore;
 use reifydb_value::byte_size::ByteSize;
 
 use crate::domains::proc::{process_status, read::ProcessStatus};

@@ -37,7 +37,7 @@ use reifydb_testing::{
 	engine::{TestAdminTransaction, create_test_admin_transaction},
 	flow::rows::row_values,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	dictionary::DictionaryAllocatorRegistry,
 	interceptor::interceptors::Interceptors,
 	multi::transaction::MultiTransaction,

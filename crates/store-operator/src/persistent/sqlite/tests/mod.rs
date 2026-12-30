@@ -31,13 +31,16 @@ use reifydb_model::{
 };
 use reifydb_runtime::shutdown::Shutdown;
 use reifydb_sqlite::{SqliteConfig, pool::ReadPool};
+use reifydb_store_api::operator::{
+	error::StoreOperatorError,
+	types::{OperatorBatch, Scan, StagedWrite},
+};
 use reifydb_value::{util::hash::Hash128, value::row_number::RowNumber};
 use rusqlite::{Connection, params};
 
 use crate::{
-	error::StoreOperatorError,
 	persistent::sqlite::{SqlitePersistent, operator_queue::table},
-	types::{FlushBatch, OperatorBatch, Scan, StagedWrite},
+	types::FlushBatch,
 };
 
 pub(crate) const OP: OperatorId = OperatorId(1);

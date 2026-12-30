@@ -16,7 +16,7 @@ use reifydb_rql_syntax::{
 	},
 	diagnostic::AstError,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::plan::logical::{Compiler, reserved::reject_reserved_column_name};

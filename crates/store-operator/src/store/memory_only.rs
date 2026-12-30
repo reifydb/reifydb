@@ -3,10 +3,16 @@
 
 use std::{collections::BTreeMap, ops::Deref, sync::Arc};
 
-use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_core::interface::{
-	operator::FlowCheckpoint,
-	store::{RowLimit, WalkStep},
+use reifydb_codec::{
+	key::encoded::{EncodedKey, EncodedKeyRange},
+	row::pod::EncodedPodRow,
+};
+use reifydb_core::{
+	interface::{
+		operator::FlowCheckpoint,
+		store::{RowLimit, WalkStep},
+	},
+	wal::lsn::Lsn,
 };
 use reifydb_model::{
 	common::CommitVersion,
@@ -18,27 +24,31 @@ use reifydb_model::{
 	metrics::{collect::MetricsCollector, page_cache::PageCacheMetrics},
 };
 use reifydb_runtime::{shutdown::Shutdown, sync::mutex::Mutex};
-use reifydb_value::{error::ValueError, reifydb_assertions};
-use reifydb_wal::lsn::Lsn;
-
-#[cfg(reifydb_assertions)]
-use crate::store::state::verify_group_scope;
-use crate::{
+use reifydb_store_api::operator::{
 	api::{Checkpoints, Flush, Metrics, StateRead, StateWrite},
-	buffer::{Removal, WriteBuffer},
-	config::MemoryOnlyConfig,
 	error::StoreOperatorError,
 	flush::{OperatorBufferMetrics, OperatorCommitGuard},
-	operator_queue::{OperatorQueueStore, map::OperatorQueue},
+	operator_queue::map::OperatorQueue,
 	store::{
-		OperatorStore, collectors,
-		layers::StateLayers,
-		merge::Merge,
+		merge::{Merge, MergePage, MergeSource},
 		pin::{CheckpointPin, CheckpointPins},
+	},
+	types::{OperatorBatch, OperatorWrite, Scan},
+};
+use reifydb_value::{error::ValueError, reifydb_assertions};
+
+use crate::{
+	buffer::{Removal, WriteBuffer},
+	config::MemoryOnlyConfig,
+	operator_queue::OperatorQueueStore,
+	store::{
+		OperatorStoreImpl, collectors,
+		layers::StateLayers,
 		state::write::{apply_operator_queue_writes, split_operator_queue_writes},
 	},
-	types::{OperatorBatch, OperatorWrite},
 };
+#[cfg(reifydb_assertions)]
+use crate::{store::merge::merge_page, store::state::verify_group_scope};
 
 #[derive(Clone)]
 pub struct MemoryOnlyOperatorStore(Arc<MemoryOnlyInner>);
@@ -67,13 +77,28 @@ impl MemoryOnlyOperatorStore {
 			pins: CheckpointPins::new(),
 		}))
 	}
+}
 
+impl MemoryOnlyInner {
 	pub(crate) fn layers(&self) -> StateLayers<'_> {
 		StateLayers {
 			buffer: &self.buffer,
 			queues: &self.operator_queues,
 			disk: None,
 		}
+	}
+}
+
+impl MergeSource for MemoryOnlyInner {
+	fn merge_page(
+		&self,
+		operator: OperatorId,
+		ranges: &[EncodedKeyRange],
+		after: Option<&EncodedKey>,
+		size: usize,
+		scan: Scan,
+	) -> Result<MergePage, StoreOperatorError> {
+		merge_page(self.layers(), operator, ranges, after, size, scan)
 	}
 }
 
@@ -91,15 +116,15 @@ impl StateRead for MemoryOnlyOperatorStore {
 	}
 
 	fn pages(&self, range: TaggedKeyBoundRange, rows: RowLimit) -> Result<OperatorBatch, StoreOperatorError> {
-		Merge::page(OperatorStore::MemoryOnly(self.clone()), range, rows)
+		Merge::page(self.0.clone(), range, rows)
 	}
 
 	fn walk(&self, range: TaggedKeyBoundRange, step: WalkStep) -> Merge {
-		Merge::walk(OperatorStore::MemoryOnly(self.clone()), range, step)
+		Merge::walk(self.0.clone(), range, step)
 	}
 
 	fn state_last_iter(&self, range: TaggedKeyBoundRange) -> Merge {
-		Merge::last(OperatorStore::MemoryOnly(self.clone()), range)
+		Merge::last(self.0.clone(), range)
 	}
 
 	fn group_pages(
@@ -109,7 +134,7 @@ impl StateRead for MemoryOnlyOperatorStore {
 		rows: RowLimit,
 		keyspaces: KeyspaceMask,
 	) -> Result<OperatorBatch, StoreOperatorError> {
-		Merge::group_page(OperatorStore::MemoryOnly(self.clone()), operator, groups, rows, keyspaces)
+		Merge::group_page(self.0.clone(), operator, groups, rows, keyspaces)
 	}
 
 	fn stored_operators(&self) -> Result<Vec<OperatorId>, StoreOperatorError> {
@@ -131,7 +156,7 @@ impl StateRead for MemoryOnlyOperatorStore {
 
 impl StateWrite for MemoryOnlyOperatorStore {
 	fn begin_commit(&self) -> OperatorCommitGuard {
-		OperatorCommitGuard::Untracked
+		OperatorCommitGuard::untracked()
 	}
 
 	fn apply_batch_with_checkpoints(
@@ -228,7 +253,7 @@ impl Flush for MemoryOnlyOperatorStore {
 
 impl Metrics for MemoryOnlyOperatorStore {
 	fn metrics_collectors(&self) -> Vec<Arc<dyn MetricsCollector>> {
-		collectors::of(OperatorStore::MemoryOnly(self.clone()))
+		collectors::of(OperatorStoreImpl::MemoryOnly(self.clone()))
 	}
 
 	fn persistent_page_cache_metrics(&self) -> Option<PageCacheMetrics> {

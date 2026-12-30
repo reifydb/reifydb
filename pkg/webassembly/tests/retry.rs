@@ -6,7 +6,7 @@ extern crate reifydb_test_dylib;
 
 use reifydb_core::retry::RetryStrategy;
 use reifydb_runtime::context::rng::Rng;
-use reifydb_transaction::error::TransactionError;
+use reifydb_transaction_api::error::TransactionError;
 use wasm_bindgen_test::*;
 
 #[wasm_bindgen_test]

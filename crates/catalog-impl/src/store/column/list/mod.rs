@@ -13,7 +13,7 @@ use reifydb_model::{
 		column::{ColumnKey, ColumnsKey},
 	},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use crate::{

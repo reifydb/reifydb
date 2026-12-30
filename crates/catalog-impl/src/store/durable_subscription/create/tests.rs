@@ -7,7 +7,7 @@ use reifydb_model::{
 	key::namespace::NamespaceDurableSubscriptionKey,
 };
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{fragment::Fragment, value::identity::IdentityId};
 
 use crate::{

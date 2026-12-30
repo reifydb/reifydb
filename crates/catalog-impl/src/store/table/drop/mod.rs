@@ -5,7 +5,7 @@ use reifydb_model::{
 	interface::catalog::{id::object::TableId, storage::StorageId},
 	key::{catalog::object::TableKey, namespace::NamespaceTableKey},
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;
 
 use crate::{

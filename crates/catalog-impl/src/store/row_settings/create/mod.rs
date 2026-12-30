@@ -6,7 +6,7 @@ use reifydb_model::{
 	key::row::meta::RowSettingsKey,
 	row::RowSettings,
 };
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 
 use super::encode_row_settings;

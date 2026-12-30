@@ -8,8 +8,7 @@ use reifydb_model::{
 	key::operator::state::{KeyspaceId, range::node_range},
 };
 use reifydb_runtime::actor::system::ActorSpawner;
-use reifydb_store_operator::api::StateRead;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{Value, identity::IdentityId};
 
 use super::{AsEngine, TestEngine};

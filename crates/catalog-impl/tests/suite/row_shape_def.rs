@@ -5,7 +5,7 @@ use reifydb_catalog_impl::{cache::CatalogCache, catalog::CatalogImpl};
 use reifydb_codec::row::shape::{RowFamily, RowShapeField, id::RowShapeId};
 use reifydb_model::interface::catalog::{id::object::TableId, table::Table};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
 	value::{identity::IdentityId, value_type::ValueType},

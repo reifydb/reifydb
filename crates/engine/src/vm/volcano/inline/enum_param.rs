@@ -17,7 +17,7 @@ use reifydb_rql_expression::{
 	reference::{FieldAccessExpression, ParameterExpression},
 };
 use reifydb_rql_plan::variant::{EnumOperand, check_enum, declared_sumtype_id, variant_by_name};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

@@ -4,7 +4,7 @@
 use reifydb_model::{flow::operator::OperatorDef, interface::catalog::flow::OperatorId, operator_with::AggregateWith};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{nodes::AggregateNode, query::QueryPlan};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::{

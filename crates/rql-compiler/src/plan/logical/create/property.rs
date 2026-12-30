@@ -3,7 +3,7 @@
 
 use reifydb_rql_plan::logical::{CreateColumnPropertyNode, LogicalPlan};
 use reifydb_rql_syntax::ast::ast::column::{AstColumnPropertyKind, AstCreateColumnProperty};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::plan::logical::{

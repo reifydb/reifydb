@@ -24,7 +24,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	interceptor::interceptors::Interceptors,
 	transaction::{Transaction, admin::AdminTransaction},
 };

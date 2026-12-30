@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_core::event::EventBus;
 use reifydb_model::interface::catalog::policy::{CallableOp, PolicyOpToCreate, PolicyTargetType, PolicyToCreate};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	interceptor::interceptors::Interceptors,
 	multi::transaction::MultiTransaction,
 	single::SingleTransaction,

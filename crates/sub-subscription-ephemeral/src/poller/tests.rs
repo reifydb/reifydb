@@ -16,7 +16,7 @@ use reifydb_engine::ephemeral_subscription::{
 	EphemeralSubscriptionContext, EphemeralSubscriptionService, HydrateError, HydrateOutcome,
 };
 use reifydb_model::flow::dag::FlowDag;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::lease::VersionLeaseGuard,
 	staged::{StagedBatch, StagedCommit},
 	transaction::Transaction,

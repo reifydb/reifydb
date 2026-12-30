@@ -7,7 +7,7 @@ use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_model::{
 	interface::catalog::flow::OperatorId, key::operator::state::KeyspaceId, state::row_ttl::block::Block,
 };
-use reifydb_store_operator::{api::StateRead, store::OperatorStore};
+use reifydb_store_api::operator::store::OperatorStore;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
 
 use crate::operator::sink::row_ttl::{CUT_PAGE, blocks::entry_key, source::KeySource};

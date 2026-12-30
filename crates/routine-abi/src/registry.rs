@@ -10,7 +10,7 @@ use std::{
 
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_runtime::sync::rwlock::RwLock;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::sumtype::VariantRef;
 
 use super::{Function, FunctionKind, Generator, Procedure};

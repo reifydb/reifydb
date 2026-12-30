@@ -7,7 +7,7 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::{error::diagnostic::engine::command_session_required, internal_error};
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::instruction::Instruction;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, params::Params, return_error, value::identity::IdentityId};
 
 use crate::{

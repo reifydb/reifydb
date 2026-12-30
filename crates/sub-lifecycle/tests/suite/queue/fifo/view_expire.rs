@@ -36,7 +36,7 @@ use reifydb_runtime::{
 };
 use reifydb_sub_lifecycle::{plane::LifecyclePlane, queue::expire::QueueExpireTask};
 use reifydb_testing::{engine::TestEngine, flow::rows::row_values, prelude::*};
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::value::{
 	Value, datetime::DateTime, identity::IdentityId, partition::Partition, row_number::RowNumber,
 };

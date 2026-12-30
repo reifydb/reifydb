@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_model::interface::catalog::object::ObjectId;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::{EventTimeAdvance, RowChange},
 	interceptor::{interceptors::Interceptors, transaction::post_commit},
 };

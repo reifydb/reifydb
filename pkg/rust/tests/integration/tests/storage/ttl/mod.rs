@@ -5,7 +5,10 @@ mod ring_buffer;
 mod series;
 mod table;
 
-use reifydb::{ConfigKey, SqliteConfig, Value, value::value::duration::Duration};
+use reifydb::{
+	ConfigKey, SqliteConfig, Value, transaction_impl::multi::transaction::api::MultiStorage,
+	value::value::duration::Duration,
+};
 use reifydb_testing::{db::TestDb, prelude::*};
 
 pub const TTL_SECS: u64 = 1;

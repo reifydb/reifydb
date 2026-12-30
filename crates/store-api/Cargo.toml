@@ -1,0 +1,43 @@
+[package]
+name = "reifydb-store-api"
+authors.workspace = true
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Store interface, handles and shared types for ReifyDB"
+
+[lib]
+doctest = false
+
+[features]
+default = []
+sqlite = ["rusqlite"]
+
+[build-dependencies]
+reifydb-build = { workspace = true }
+
+[dependencies]
+reifydb-codec = { workspace = true }
+reifydb-core = { workspace = true }
+reifydb-model = { workspace = true }
+reifydb-runtime = { workspace = true }
+reifydb-value = { workspace = true }
+imbl = { workspace = true }
+tracing = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+rusqlite = { workspace = true, features = ["bundled"], optional = true }
+
+[dev-dependencies]
+reifydb-model = { workspace = true, features = ["testing"] }
+reifydb-testing-core = { workspace = true }
+
+[target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]
+reifydb-workspace-hack = { workspace = true }
+
+[target.'cfg(reifydb_test_dylib)'.dev-dependencies]
+reifydb-test-dylib = { path = "../../pkg/rust/reifydb-test-dylib" }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(reifydb_test_dylib)'] }

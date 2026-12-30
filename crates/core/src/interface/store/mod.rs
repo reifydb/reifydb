@@ -36,12 +36,12 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_value::{error::ValueError, util::cowvec::CowVec};
-use reifydb_wal::lsn::Lsn;
 
 use self::entry::{
 	partitioned_row_storage_key, partitioned_series_storage_key, partitioned_source_entry, row_storage_key,
 	series_storage_key, source_entry, state_entry,
 };
+use crate::wal::lsn::Lsn;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Tier {

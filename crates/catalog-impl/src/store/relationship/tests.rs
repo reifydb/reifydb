@@ -9,7 +9,7 @@ use reifydb_model::interface::catalog::{
 	relationship::{RelationshipCardinality, RelationshipJunction},
 };
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::fragment::Fragment;
 
 use crate::{CatalogStore, store::relationship::create::RelationshipToCreate};

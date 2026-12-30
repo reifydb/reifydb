@@ -22,7 +22,7 @@ use reifydb_model::{
 		series::{SeriesRowKeyRange, partitioned::PartitionedSeriesRowKeyRange},
 	},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::{RangeScope, lease::VersionLeaseGuard},
 	transaction::Transaction,
 };

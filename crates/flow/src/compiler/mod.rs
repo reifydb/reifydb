@@ -29,7 +29,7 @@ pub mod operator;
 pub mod source;
 mod validate;
 
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 
 use crate::{
 	compiler::{

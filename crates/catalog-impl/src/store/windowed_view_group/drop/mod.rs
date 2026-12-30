@@ -5,7 +5,7 @@ use reifydb_model::{
 	interface::catalog::id::object::WindowedViewGroupId,
 	key::{catalog::object::WindowedViewGroupKey, namespace::NamespaceWindowedViewGroupKey},
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;
 
 use crate::CatalogStore;

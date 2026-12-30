@@ -6,7 +6,7 @@ use reifydb_model::interface::catalog::{
 	authentication_method::{AuthenticationMethod, AuthenticationMethodId, AuthenticationMethodToCreate},
 	change::CatalogTrackAuthenticationMethodChangeOperations,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalAuthenticationMethodChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

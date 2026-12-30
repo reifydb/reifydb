@@ -11,7 +11,7 @@ use reifydb_rql_evaluate::{
 };
 use reifydb_rql_plan::{compile::Compiled, instruction::Instruction};
 use reifydb_runtime::context::{statement::StatementContext, transaction::TransactionContext};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};
 
 use crate::{

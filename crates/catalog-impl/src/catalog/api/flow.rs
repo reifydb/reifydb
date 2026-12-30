@@ -11,7 +11,7 @@ use reifydb_model::{
 		id::object::NamespaceId,
 	},
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;
 
 use crate::catalog::CatalogImpl;

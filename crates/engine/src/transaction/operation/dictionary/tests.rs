@@ -11,7 +11,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
+use reifydb_transaction_api::transaction::{Transaction, query::QueryTransaction};
 use reifydb_value::{
 	util::hash::xxh3_128,
 	value::{

@@ -7,7 +7,8 @@ use reifydb_model::{
 	interface::catalog::flow::{FlowId, OperatorId},
 	key::operator::state::{GroupStateKey, group::GroupId},
 };
-use reifydb_wal::lsn::Lsn;
+
+use crate::wal::lsn::Lsn;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FlowCheckpoint {

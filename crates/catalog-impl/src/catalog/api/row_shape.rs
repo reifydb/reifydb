@@ -4,7 +4,7 @@
 use reifydb_catalog_api::catalog::row_shape::RowShapeCatalog;
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape};
 use reifydb_model::interface::catalog::table::Table;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::catalog::CatalogImpl;

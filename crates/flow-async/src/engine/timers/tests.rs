@@ -31,7 +31,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	factory::time::at_millis,

@@ -20,8 +20,8 @@ use reifydb_catalog_api::{
 };
 use reifydb_core::{actors::flow::FlowWriterRegistry, event::EventBus, interface::WithEventBus};
 use reifydb_runtime::{context::transaction::TransactionContext, shutdown::Shutdown};
-use reifydb_store_operator::store::OperatorStore;
-use reifydb_transaction::{
+use reifydb_store_api::operator::store::OperatorStore;
+use reifydb_transaction_api::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	interceptor::{factory::InterceptorFactory, interceptors::Interceptors},
 	multi::transaction::MultiTransaction,
@@ -187,7 +187,7 @@ impl Shutdown for StandardEngine {
 		self.interceptors.clear_late();
 		self.executor.ioc.clear();
 		self.executor.virtual_table_registry.clear();
-		self.multi().store().clear_flush_floor();
+		self.multi().clear_flush_floor();
 		#[cfg(not(reifydb_single_threaded))]
 		if let Some(registry) = self.executor.remote_registry.as_ref() {
 			registry.shutdown();

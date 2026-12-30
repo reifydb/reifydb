@@ -12,7 +12,7 @@ use reifydb_rql_evaluate::{
 	stack::{SymbolTable, Variable},
 };
 use reifydb_rql_plan::nodes::create::AlterSequenceNode;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, params::Params, return_error, value::Value};
 
 use crate::vm::{exec::constant::evaluate_for_write, instruction::result::result_rows, services::Services};

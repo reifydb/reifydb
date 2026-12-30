@@ -14,7 +14,7 @@ use reifydb_model::{
 	internal_err,
 	key::{any::TaggedKey, series::SeriesKey as SeriesStorageKey},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::sumtype::SumTypeId};
 
 use super::CatalogCache;

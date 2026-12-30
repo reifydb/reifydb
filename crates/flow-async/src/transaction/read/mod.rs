@@ -17,10 +17,7 @@ use reifydb_model::{
 		tag::KeyTag,
 	},
 };
-use reifydb_store_operator::{
-	api::StateRead,
-	store::{OperatorStore, merge::Merge},
-};
+use reifydb_store_api::operator::store::{OperatorStore, merge::Merge};
 use reifydb_value::error::ValueError;
 use vec::IntoIter;
 

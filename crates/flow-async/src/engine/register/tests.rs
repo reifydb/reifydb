@@ -28,7 +28,7 @@ use reifydb_model::{
 use reifydb_rql_expression_compile::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{
 	config::ExtensionParams,
 	error::ValueError,

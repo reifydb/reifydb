@@ -5,7 +5,7 @@ use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::view::Row;
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_runtime::context::{RuntimeContext, statement::StatementContext};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	params::Params,

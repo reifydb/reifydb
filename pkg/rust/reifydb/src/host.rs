@@ -99,9 +99,9 @@ pub use reifydb_runtime::{
 pub use reifydb_sdk::error::SdkError;
 pub use reifydb_sqlite as sqlite;
 pub use reifydb_sqlite::{SqliteConfig, error::SqliteError};
+pub use reifydb_store_api::operator::error::StoreOperatorError;
 pub use reifydb_store_commit::store::CommitStore;
 pub use reifydb_store_multi as multi_storage;
-pub use reifydb_store_operator::error::StoreOperatorError;
 pub use reifydb_store_single as single_storage;
 pub mod store {
 	pub mod operator {
@@ -113,6 +113,7 @@ pub mod sub {
 	pub use reifydb_flow as flow;
 	pub use reifydb_sub_api as api;
 }
+pub use reifydb_core::wal::sync::WalMode;
 #[cfg(feature = "sub_console")]
 pub use reifydb_sub_console as sub_console;
 pub use reifydb_sub_core as sub_core;
@@ -154,10 +155,11 @@ pub use reifydb_sub_task as sub_task;
 #[cfg(feature = "sub_tracing")]
 pub use reifydb_sub_tracing as sub_tracing;
 pub use reifydb_subscription as subscription;
-pub use reifydb_transaction as transaction;
-pub use reifydb_transaction::{
+pub use reifydb_transaction_api as transaction;
+pub use reifydb_transaction_api::{
 	error::TransactionError, multi::transaction::MultiTransaction, single::SingleTransaction,
 };
+pub use reifydb_transaction_impl as transaction_impl;
 pub use reifydb_value::{
 	error::ValueError,
 	params::Params,
@@ -173,7 +175,7 @@ pub use reifydb_value::{
 	},
 };
 pub use reifydb_wal as wal;
-pub use reifydb_wal::{error::WalError, sync::WalMode};
+pub use reifydb_wal::error::WalError;
 
 #[cfg(feature = "testing")]
 pub use crate::builder::{DatabaseOptions, build_database, database_builder};

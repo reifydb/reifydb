@@ -11,7 +11,7 @@ use reifydb_model::{
 };
 use reifydb_store_commit::{MultiVersionScope, RangeCursor, store::CommitStore};
 use reifydb_store_multi::tier::persistent::MultiPersistentTier;
-use reifydb_transaction::{multi::RangeScope, transaction::command::CommandTransaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::command::CommandTransaction};
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
 
 pub struct ExpiredScan {

@@ -4,6 +4,7 @@
 use std::{mem, path::PathBuf, sync::Arc};
 
 use reifydb_catalog_impl::cache::CatalogCache;
+use reifydb_core::wal::sync::WalMode;
 use reifydb_model::{common::CommitVersion, interface::catalog::config::ConfigKey};
 #[cfg(not(target_arch = "wasm32"))]
 use reifydb_runtime::tls::install as install_tls;
@@ -19,15 +20,15 @@ use reifydb_runtime::{
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig};
 use reifydb_store_operator::config::BufferLimits;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	interceptor::builder::InterceptorBuilder,
-	wal::{CommitWal, Recovery, WalConfig, WalConfigurator, replay},
+	wal::{WalConfig, WalConfigurator},
 };
+use reifydb_transaction_impl::wal::{CommitWalImpl, Recovery, replay};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, duration::Duration},
 };
-use reifydb_wal::sync::WalMode;
 
 use super::{DatabaseBuilder, Engine, options::DatabaseOptions, startup::resolve_startup_configs};
 use crate::{
@@ -45,7 +46,7 @@ type PoolConfigSources = (
 	BufferLimits,
 	Duration,
 	Duration,
-	CommitWal,
+	CommitWalImpl,
 	Recovery,
 );
 

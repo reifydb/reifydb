@@ -14,7 +14,6 @@ use reifydb_model::{
 	interface::catalog::flow::OperatorId, key::operator::state::group::GroupId, metrics::scan::PageRequests,
 	state::timer::TimerKind,
 };
-use reifydb_store_operator::api::Flush;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{
 	factory::time::{at_millis, millis},

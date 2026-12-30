@@ -30,8 +30,10 @@ sdk = [
     "dep:reifydb-macro",
     "dep:reifydb-sdk",
     "reifydb-sdk/testing",
+    "dep:reifydb-store-api",
     "dep:reifydb-store-operator",
-    "dep:reifydb-transaction",
+    "dep:reifydb-transaction-api",
+    "dep:reifydb-transaction-impl",
     "reifydb-model/testing",
 ]
 engine = [
@@ -45,9 +47,11 @@ engine = [
     "dep:reifydb-rql-compiler",
     "dep:reifydb-sqlite",
     "dep:reifydb-store-multi",
+    "dep:reifydb-store-api",
     "dep:reifydb-store-operator",
     "dep:reifydb-store-single",
-    "dep:reifydb-transaction",
+    "dep:reifydb-transaction-api",
+    "dep:reifydb-transaction-impl",
     "dep:reifydb-wal",
 ]
 column = [
@@ -112,12 +116,14 @@ reifydb-rql-evaluate = { workspace = true, optional = true }
 reifydb-sdk = { workspace = true, optional = true }
 reifydb-sqlite = { workspace = true, optional = true }
 reifydb-store-column = { workspace = true, optional = true }
+reifydb-store-api = { workspace = true, optional = true }
 reifydb-store-commit = { workspace = true, optional = true }
 reifydb-store-log = { workspace = true, optional = true }
 reifydb-store-multi = { workspace = true, optional = true }
 reifydb-store-operator = { workspace = true, optional = true }
 reifydb-store-single = { workspace = true, optional = true }
-reifydb-transaction = { workspace = true, optional = true }
+reifydb-transaction-api = { workspace = true, optional = true }
+reifydb-transaction-impl = { workspace = true, optional = true }
 reifydb-wal = { workspace = true, optional = true }
 smallvec = { workspace = true, optional = true }
 vortex-array = { workspace = true, optional = true }

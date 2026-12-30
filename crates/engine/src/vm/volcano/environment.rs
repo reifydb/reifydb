@@ -4,7 +4,7 @@
 use std::vec::IntoIter;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 use tracing::instrument;
 

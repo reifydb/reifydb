@@ -8,7 +8,7 @@ use reifydb_model::{
 		identity::{IdentityAttributeKey, IdentityAttributeValueKey},
 	},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::admin::AdminTransaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::admin::AdminTransaction};
 use reifydb_value::error::ValueError;
 
 use crate::CatalogStore;

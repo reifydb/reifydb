@@ -6,7 +6,7 @@ use reifydb_model::{
 	interface::catalog::flow::Flow,
 	key::{any::TaggedKey, flow::FlowKey},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use crate::{CatalogStore, store::flow::decode_flow};

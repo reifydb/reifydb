@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_flow::analyzer::FlowSummary;
 use reifydb_model::{
 	common::CommitVersion,
@@ -11,7 +12,6 @@ use reifydb_model::{
 		object::TableId,
 	},
 };
-use reifydb_wal::lsn::Lsn;
 
 use super::*;
 use crate::progress::tracker::FlowPositionTracker;

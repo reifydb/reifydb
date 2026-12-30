@@ -26,7 +26,7 @@ use reifydb_model::{
 		typed::SuffixBytes,
 	},
 };
-use reifydb_store_operator::operator_queue::map::OperatorQueue;
+use reifydb_store_api::operator::operator_queue::map::OperatorQueue;
 use reifydb_testing_core::per_key;
 use reifydb_value::{
 	count::Count,

@@ -12,7 +12,7 @@ use reifydb_model::{
 	key::{any::TaggedKey, row::RowKey},
 };
 use reifydb_routine_abi::{error::RoutineError, output::ProcedureOutput};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

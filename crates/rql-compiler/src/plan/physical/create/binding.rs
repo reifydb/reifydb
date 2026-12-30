@@ -8,7 +8,7 @@ use reifydb_model::interface::catalog::{
 };
 use reifydb_rql_plan::{logical, nodes::create::CreateBindingNode, physical::PhysicalPlan};
 use reifydb_rql_syntax::ast::ast::create::AstBindingProtocolKind;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::plan::physical::Compiler;

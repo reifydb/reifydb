@@ -5,7 +5,7 @@ use reifydb_catalog_api::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_rql_expression_compile::convert::convert_data_type_with_constraints;
 use reifydb_rql_plan::{logical, physical::PhysicalPlan};
 use reifydb_rql_syntax::ast::ast::column::AstType;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

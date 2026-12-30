@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_store_api::operator::store::OperatorStore;
 use reifydb_store_multi::{
 	MultiStore,
 	store::MultiObjectSize,
 	tier::{point::MultiPointShardMetrics, range::MultiRangeShardMetrics},
 };
-use reifydb_store_operator::{api::Metrics, store::OperatorStore};
 use reifydb_store_single::SingleStore;
 use reifydb_value::value::{Value, value_type::ValueType};
 

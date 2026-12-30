@@ -6,7 +6,7 @@ use reifydb_model::interface::catalog::{
 	change::CatalogTrackConfigChangeOperations,
 	config::{Config, ConfigKey},
 };
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
 use super::CatalogImpl;

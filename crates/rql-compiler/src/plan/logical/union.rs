@@ -3,7 +3,7 @@
 
 use reifydb_rql_plan::logical::{LogicalPlan, UnionNode};
 use reifydb_rql_syntax::ast::ast::dml::AstUnion;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::plan::logical::Compiler;

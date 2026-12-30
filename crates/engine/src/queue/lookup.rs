@@ -3,7 +3,7 @@
 
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::interface::catalog::id::buffer::QueueId;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::identity::IdentityId;
 
 use crate::engine::StandardEngine;

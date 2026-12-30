@@ -22,7 +22,7 @@ use reifydb_model::{
 		typed::SuffixBytes,
 	},
 };
-use reifydb_store_operator::{api::StateRead, store::OperatorStore};
+use reifydb_store_api::operator::store::OperatorStore;
 use reifydb_value::error::ValueError;
 
 use crate::{

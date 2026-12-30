@@ -7,7 +7,7 @@ use reifydb_model::interface::catalog::{
 	handler::Handler,
 	id::{object::NamespaceId, routine::HandlerId},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalHandlerChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

@@ -4,7 +4,7 @@
 use std::array;
 
 use reifydb_model::{common::CommitVersion, interface::catalog::object::ObjectId};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	error::TransactionError,
 	watermark::{
 		HydrateRule, WatermarkValue,

@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::log::{LogIndex, LogOffset, LogVersion, record::Record};
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_runtime::io::fs::{Create, Filesystem, Mkdir, Open, OpenMut, ReadDir, Rename, SyncDir, Unlink};
 use reifydb_store_log::{cursor::Cursor, log::Log, partition::Partition};
 use reifydb_value::{byte_size::ByteSize, clock::ClockNow};
@@ -9,7 +10,6 @@ use reifydb_value::{byte_size::ByteSize, clock::ClockNow};
 use crate::{
 	device::{Append, Device, Flush, Mark, ReadFrom, Reclaim, RecordCursor, Roll},
 	error::WalError,
-	lsn::Lsn,
 };
 
 impl<F, C> Device for Log<F, C>

@@ -14,7 +14,7 @@ use reifydb_rql_syntax::{
 	ast::ast::create_object::{AstCreateQueue, AstQueueDeduplicate, AstQueueDispatch, AstQueueDone, AstQueueRetry},
 	token::keyword::FOREVER,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Duration};
 
 use crate::{

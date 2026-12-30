@@ -18,7 +18,6 @@ reifydb-model = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-value = { workspace = true }
-reifydb-wal = { workspace = true }
 crossbeam-skiplist = { workspace = true }
 serde = { workspace = true }
 paste = { workspace = true }

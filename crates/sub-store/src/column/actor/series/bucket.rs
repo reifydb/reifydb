@@ -34,7 +34,7 @@ use reifydb_store_column::{
 	native::{ColumnWriter, NativeColumn, nullable, with_nullable},
 	stats::build_column_stats,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::RangeScope,
 	transaction::{Transaction, admin::AdminTransaction, query::QueryTransaction},
 };

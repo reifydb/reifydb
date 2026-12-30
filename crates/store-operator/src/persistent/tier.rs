@@ -7,21 +7,23 @@ use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
 	row::pod::EncodedPodRow,
 };
-use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_core::{interface::operator::FlowCheckpoint, wal::lsn::Lsn};
 use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::flow::{FlowId, OperatorId},
 	key::operator::state::GroupStateKey,
 	metrics::collect::MetricsCollector,
 };
-use reifydb_wal::lsn::Lsn;
-
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use crate::types::DropMarker;
-use crate::{
+use reifydb_store_api::operator::types::DropMarker;
+use reifydb_store_api::operator::{
 	error::StoreOperatorError,
+	types::{OperatorBatch, Scan},
+};
+
+use crate::{
 	persistent::{Apply, Checkpoint, Enumerate, Fetch, Measure, Page, Persistent, PersistentTier},
-	types::{FlushBatch, OperatorBatch, Scan},
+	types::FlushBatch,
 };
 
 impl Persistent for PersistentTier {

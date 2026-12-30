@@ -4,7 +4,7 @@
 use std::ptr;
 
 use reifydb_codec::row::bytes::EncodedBytes;
-use reifydb_core::wal::CommitLayer;
+use reifydb_core::wal::{CommitLayer, lsn::Lsn};
 use reifydb_model::{
 	common::{ChangeVersion, SourceVersion},
 	delta::{Delta, SetPre},
@@ -18,7 +18,6 @@ use reifydb_value::{
 	util::cowvec::CowVec,
 	value::{datetime::DateTime, row_number::RowNumber},
 };
-use reifydb_wal::lsn::Lsn;
 
 use super::*;
 

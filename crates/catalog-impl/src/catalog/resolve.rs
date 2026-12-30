@@ -8,7 +8,7 @@ use reifydb_model::interface::{
 	},
 	resolved::{ResolvedNamespace, buffer::ResolvedRingBuffer, table::ResolvedTable, view::ResolvedView},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 use tracing::instrument;
 

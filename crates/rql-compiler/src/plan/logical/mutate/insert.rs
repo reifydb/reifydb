@@ -23,7 +23,7 @@ use reifydb_rql_syntax::ast::{
 		MaybeQualifiedSeriesIdentifier, MaybeQualifiedTableIdentifier, UnresolvedObjectIdentifier,
 	},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::plan::{

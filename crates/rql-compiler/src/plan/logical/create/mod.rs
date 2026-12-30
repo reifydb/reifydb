@@ -52,7 +52,7 @@ use reifydb_rql_syntax::ast::ast::{
 	create_view::AstViewStorageKind,
 	query::AstLiteral,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::{AstErrorKind, TypeError, ValueError},
 	fragment::Fragment,

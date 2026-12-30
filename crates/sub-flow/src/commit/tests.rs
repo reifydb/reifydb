@@ -3,19 +3,18 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_flow_async::transaction::substrate::operator_section;
 use reifydb_model::actors::pending::Pending;
 use reifydb_runtime::actor::system::ActorSpawner;
+use reifydb_store_api::operator::{store::OperatorStore, types::classify_slice};
 use reifydb_store_operator::{
-	api::StateWrite,
 	config::{BufferLimits, BufferedDiskConfig, BufferedDiskWiring, OperatorPersistentConfig},
 	flush::FlushProbe,
 	persistent::PersistentTier,
-	store::OperatorStore,
-	types::classify_slice,
+	store::buffered_disk_operator_store,
 };
 use reifydb_value::value::duration::Duration;
-use reifydb_wal::lsn::Lsn;
 
 static LSN: AtomicU64 = AtomicU64::new(0);
 
@@ -24,7 +23,7 @@ pub(crate) fn next_lsn() -> Lsn {
 }
 
 pub(crate) fn buffered_store(spawner: &ActorSpawner, persistent: OperatorPersistentConfig) -> OperatorStore {
-	OperatorStore::buffered_disk(
+	buffered_disk_operator_store(
 		BufferedDiskConfig {
 			buffer: BufferLimits::default(),
 			flush_interval: Duration::from_seconds_const(300),

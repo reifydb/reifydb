@@ -14,7 +14,7 @@ use reifydb_model::{
 	},
 	key::{namespace::NamespaceQueueKey, queue::QueueKey},
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{constraint::TypeConstraint, dictionary::DictionaryId},

@@ -5,7 +5,7 @@ use reifydb_model::{
 	interface::catalog::{durable_subscription::DurableSubscription, id::object::DurableSubscriptionId},
 	internal,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::CatalogStore;

@@ -16,7 +16,8 @@ use reifydb_runtime::{
 	context::clock::Clock,
 	io::fs::{Fs, host::HostFs},
 };
-use reifydb_transaction::wal::{CommitDevice, CommitWal, WalConfigurator, open_wal};
+use reifydb_transaction_api::wal::WalConfigurator;
+use reifydb_transaction_impl::wal::{CommitDevice, CommitWalImpl, open_wal};
 use reifydb_value::byte_size::ByteSize;
 
 const SEGMENT_MIB: u64 = 8;
@@ -27,18 +28,18 @@ const CLOSED_DEFAULT: [usize; 3] = [1, 10, 100];
 const APPENDS_DEFAULT: u64 = 5_000;
 const READS_DEFAULT: u64 = 2_000;
 
-fn append(wal: &CommitWal, payload: Vec<u8>) {
+fn append(wal: &CommitWalImpl, payload: Vec<u8>) {
 	wal.append_encoded(Clock::Real.now(), BENCH_KIND, payload).expect("bench append must succeed");
 }
 
-fn closed_segments(wal: &CommitWal) -> usize {
+fn closed_segments(wal: &CommitWalImpl) -> usize {
 	let CommitDevice::Log(log) = wal.device() else {
 		panic!("the bench wal must write real segments");
 	};
 	log.bases(0).expect("bench log has one partition").len() - 1
 }
 
-fn build_wal(dir: &Path, closed: usize) -> CommitWal {
+fn build_wal(dir: &Path, closed: usize) -> CommitWalImpl {
 	let config = WalConfigurator::new().segment_bytes(ByteSize::from_mib(SEGMENT_MIB)).configure();
 	let wal = open_wal(Fs::Host(HostFs), Clock::Real, dir, config).expect("bench wal must open");
 	for _ in 0..=closed {
@@ -48,7 +49,7 @@ fn build_wal(dir: &Path, closed: usize) -> CommitWal {
 	wal
 }
 
-fn measure_size_read(report: &mut BenchReport, wal: &CommitWal, closed: usize, reads: u64) {
+fn measure_size_read(report: &mut BenchReport, wal: &CommitWalImpl, closed: usize, reads: u64) {
 	let CommitDevice::Log(log) = wal.device() else {
 		panic!("the bench wal must write real segments");
 	};
@@ -62,7 +63,7 @@ fn measure_size_read(report: &mut BenchReport, wal: &CommitWal, closed: usize, r
 	report.record(&format!("wal phase=size_read closed={closed}"), reads, started.elapsed(), &histogram);
 }
 
-fn measure_cursors(report: &mut BenchReport, wal: &CommitWal, closed: usize, reads: u64) {
+fn measure_cursors(report: &mut BenchReport, wal: &CommitWalImpl, closed: usize, reads: u64) {
 	let mut histogram = latency_histogram();
 	let started = Clock::Real.instant();
 	for _ in 0..reads {
@@ -73,7 +74,7 @@ fn measure_cursors(report: &mut BenchReport, wal: &CommitWal, closed: usize, rea
 	report.record(&format!("wal phase=cursors closed={closed}"), reads, started.elapsed(), &histogram);
 }
 
-fn measure_append(report: &mut BenchReport, wal: &CommitWal, phase: &str, closed: usize, appends: u64) {
+fn measure_append(report: &mut BenchReport, wal: &CommitWalImpl, phase: &str, closed: usize, appends: u64) {
 	let mut histogram = latency_histogram();
 	let started = Clock::Real.instant();
 	for _ in 0..appends {
@@ -85,7 +86,7 @@ fn measure_append(report: &mut BenchReport, wal: &CommitWal, phase: &str, closed
 	report.record(&format!("wal phase={phase} closed={closed}"), appends, started.elapsed(), &histogram);
 }
 
-fn measure_append_with_cursors(report: &mut BenchReport, wal: &CommitWal, closed: usize, appends: u64) {
+fn measure_append_with_cursors(report: &mut BenchReport, wal: &CommitWalImpl, closed: usize, appends: u64) {
 	let running = Arc::new(AtomicBool::new(true));
 	let reader = {
 		let wal = wal.clone();

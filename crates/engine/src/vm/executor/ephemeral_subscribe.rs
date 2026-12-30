@@ -17,7 +17,7 @@ use reifydb_model::{
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_plan::query::QueryPlan;
 use reifydb_rql_syntax::{ast::parse, print::printer::print_mapped};
-use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault, query::QueryTransaction};
+use reifydb_transaction_api::transaction::{Transaction, deny_default::DenyDefault, query::QueryTransaction};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,

@@ -22,7 +22,7 @@ use reifydb_model::{
 };
 use reifydb_rql_expression::Expression;
 use reifydb_runtime::context::statement::StatementContext;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{config::ExtensionParams, error::ValueError, fragment::Fragment};
 
 use crate::{

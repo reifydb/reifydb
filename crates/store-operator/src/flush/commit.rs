@@ -3,32 +3,15 @@
 
 use std::sync::atomic::Ordering;
 
-use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_core::{interface::operator::FlowCheckpoint, wal::lsn::Lsn};
 use reifydb_model::{
 	interface::catalog::flow::{FlowId, OperatorId},
 	key::operator::state::group::GroupId,
 };
 use reifydb_runtime::sync::rwlock::{RwLockReadGuard, RwLockWriteGuard};
-use reifydb_wal::lsn::Lsn;
 use tracing::instrument;
 
-use crate::{
-	actor::flush::FlushMessage,
-	buffer::WriteBuffer,
-	flush::{FlushCoordinator, OperatorCommitGuard},
-};
-
-impl Drop for OperatorCommitGuard {
-	fn drop(&mut self) {
-		if let OperatorCommitGuard::Tracked {
-			store,
-			id,
-		} = self
-		{
-			store.flush.end_commit(*id);
-		}
-	}
-}
+use crate::{actor::flush::FlushMessage, buffer::WriteBuffer, flush::FlushCoordinator};
 
 impl FlushCoordinator {
 	pub(crate) fn begin_commit(&self) -> u64 {

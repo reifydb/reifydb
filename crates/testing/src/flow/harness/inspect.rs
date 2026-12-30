@@ -19,8 +19,7 @@ use reifydb_model::key::{
 };
 #[cfg(reifydb_target = "host")]
 use reifydb_model::state::typed::SuffixBytes;
-use reifydb_store_operator::api::Flush;
-use reifydb_transaction::multi::RangeScope;
+use reifydb_transaction_api::multi::RangeScope;
 use reifydb_value::{error::ValueError, value::datetime::DateTime};
 
 #[cfg(reifydb_target = "host")]

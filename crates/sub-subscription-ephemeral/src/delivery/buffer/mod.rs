@@ -12,7 +12,7 @@ use reifydb_model::interface::{
 	catalog::ephemeral_subscription::EphemeralSubscriptionRows,
 	change::{Change, Diff},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::lease::VersionLeaseGuard,
 	staged::{StagedBatch, StagedCommit},
 };

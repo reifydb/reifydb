@@ -17,7 +17,7 @@ use reifydb_model::{
 		row::meta::{RowShapeFieldKey, RowShapeKey},
 	},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 use tracing::{Span, field, instrument};
 

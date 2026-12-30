@@ -4,7 +4,7 @@
 use std::sync::{Arc, Barrier};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-use reifydb_core::interface::store::RowLimit;
+use reifydb_core::{interface::store::RowLimit, wal::lsn::Lsn};
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, range::keyspace_range},
@@ -14,18 +14,19 @@ use reifydb_runtime::{
 	context::clock::Clock,
 };
 use reifydb_sqlite::SqliteTempPathGuard;
+use reifydb_store_api::operator::{
+	api::{Flush, StateRead, StateWrite},
+	types::{BufferedState, OperatorWrite},
+};
 use reifydb_testing_core::keyspace::state_key;
 use reifydb_value::{byte_size::ByteSize, util::hash::Hash128, value::duration::Duration};
-use reifydb_wal::lsn::Lsn;
 
 use crate::{
-	api::{Flush, StateRead, StateWrite},
 	config::{BufferLimits, BufferedDiskConfig, BufferedDiskWiring, OperatorPersistentConfig},
 	flush::FlushProbe,
 	hooks::{Continue, FlushHooks},
 	persistent::{Fetch, PersistentTier},
 	store::buffered_disk::BufferedDiskOperatorStore,
-	types::{BufferedState, OperatorWrite},
 };
 
 mod os_threads;

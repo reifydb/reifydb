@@ -10,7 +10,7 @@ use reifydb_rql_plan::{
 	compile::{CompilationResult, Compiled},
 	nodes::{AssertBlockNode, DispatchNode, MigrateNode, RollbackMigrationNode},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	fragment::Fragment,

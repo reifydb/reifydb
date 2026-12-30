@@ -3,13 +3,13 @@
 
 use reifydb_filter::adaptive::FilterMetrics;
 use reifydb_model::metrics::page_cache::PageCacheMetrics;
+use reifydb_store_api::operator::{flush::OperatorBufferMetrics, store::OperatorStore};
 use reifydb_store_commit::store::MultiCommitMetrics;
 use reifydb_store_multi::{
 	MultiStore,
 	store::MultiPersistentProbeMetrics,
 	tier::{point::MultiPointShardMetrics, range::MultiRangeShardMetrics},
 };
-use reifydb_store_operator::{api::Metrics, flush::OperatorBufferMetrics, store::OperatorStore};
 use reifydb_store_single::{
 	SingleStore,
 	store::SinglePersistentProbeMetrics,

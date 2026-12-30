@@ -17,7 +17,7 @@ use reifydb_model::{
 		},
 	},
 };
-use reifydb_transaction::multi::RangeScope;
+use reifydb_transaction_api::multi::RangeScope;
 use reifydb_value::error::ValueError;
 
 use crate::transaction::FlowTransaction;

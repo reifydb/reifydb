@@ -37,7 +37,7 @@ use reifydb_testing::{
 	engine::TestEngine,
 	flow::rows::{layout_of, rows_of},
 };
-use reifydb_transaction::{interceptor::interceptors::Interceptors, transaction::Transaction};
+use reifydb_transaction_api::{interceptor::interceptors::Interceptors, transaction::Transaction};
 use reifydb_value::{
 	factory::time::at_millis,
 	value::{

@@ -17,7 +17,7 @@ use reifydb_model::{
 	internal_error,
 };
 use reifydb_rql_evaluate::{stack::SymbolTable, tree::row::overlay_row};
-use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

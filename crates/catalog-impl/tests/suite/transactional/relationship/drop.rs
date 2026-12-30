@@ -5,7 +5,7 @@ use reifydb_catalog_api::catalog::relationship::RelationshipToCreate;
 use reifydb_catalog_impl::cache_of;
 use reifydb_model::{common::CommitVersion, interface::catalog::relationship::RelationshipCardinality};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::relationship::TransactionalRelationshipChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

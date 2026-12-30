@@ -8,7 +8,7 @@ use reifydb_core::{
 	retry::RetryStrategy,
 };
 use reifydb_model::interface::catalog::{authentication_method::AuthenticationMethod, identity::Identity};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,

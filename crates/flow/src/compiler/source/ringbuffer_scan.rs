@@ -3,7 +3,7 @@
 
 use reifydb_model::{flow::operator::OperatorDef, interface::catalog::flow::OperatorId};
 use reifydb_rql_plan::nodes::RingBufferScanNode;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::compiler::{CompileOperator, FlowCompiler};

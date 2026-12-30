@@ -14,7 +14,7 @@ use reifydb_model::{
 	},
 	key::any::TaggedKey,
 };
-use reifydb_transaction::interceptor::table_row::TableRowInterceptor;
+use reifydb_transaction_api::interceptor::table_row::TableRowInterceptor;
 use reifydb_value::{
 	error::ValueError,
 	value::{partition::Partition, row_number::RowNumber},

@@ -18,7 +18,7 @@ use reifydb_model::{
 	interface::catalog::{flow::FlowId, id::object::ViewId, object::ObjectId},
 };
 use reifydb_runtime::actor::context::Context;
-use reifydb_store_operator::{api::Checkpoints, store::OperatorStore};
+use reifydb_store_api::operator::store::OperatorStore;
 use reifydb_value::byte_size::ByteSize;
 use tracing::debug;
 

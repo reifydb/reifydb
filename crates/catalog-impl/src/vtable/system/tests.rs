@@ -8,7 +8,7 @@ use reifydb_catalog_api::vtable::{
 };
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
 	value::{Value, constraint::arg_count::ArgCount},

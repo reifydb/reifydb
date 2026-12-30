@@ -6,7 +6,7 @@ use reifydb_testing::{
 	engine::{TestAdminTransaction, create_test_admin_transaction},
 	flow::rows::row_values,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{params::Params, value::Value};
 
 use crate::vm::executor::Executor;

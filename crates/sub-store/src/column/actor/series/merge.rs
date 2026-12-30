@@ -20,7 +20,7 @@ use reifydb_store_column::{
 	native::{ColumnWriter, NativeColumn, nullable, with_nullable},
 	reader::BlockReader,
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,

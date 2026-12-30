@@ -5,7 +5,7 @@ use reifydb_model::interface::catalog::{
 	change::CatalogTrackPolicyChangeOperations,
 	policy::{Policy, PolicyId, PolicyOperation, PolicyToCreate},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalPolicyChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

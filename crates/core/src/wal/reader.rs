@@ -15,13 +15,15 @@ use reifydb_model::{
 	},
 };
 use reifydb_value::util::cowvec::CowVec;
-use reifydb_wal::{error::WalError, lsn::Lsn};
 
 use super::{
 	ANNOUNCE_ANNOUNCED, ANNOUNCE_SILENT, ANNOUNCE_UNOBSERVED, HEAD_NONE, HEAD_SOME, OP_REMOVE, OP_SET, PRE_ABSENT,
-	PRE_PRESENT, WRITE_REMOVE, WRITE_SET,
+	PRE_PRESENT, RecordError, WRITE_REMOVE, WRITE_SET,
 };
-use crate::interface::operator::{FlowCheckpoint, OperatorSection, OperatorSlice, OperatorStateWrite};
+use crate::{
+	interface::operator::{FlowCheckpoint, OperatorSection, OperatorSlice, OperatorStateWrite},
+	wal::lsn::Lsn,
+};
 
 pub(crate) struct Reader<'a> {
 	pub(crate) bytes: &'a [u8],
@@ -29,9 +31,9 @@ pub(crate) struct Reader<'a> {
 }
 
 impl<'a> Reader<'a> {
-	fn take(&mut self, len: usize) -> Result<&'a [u8], WalError> {
+	fn take(&mut self, len: usize) -> Result<&'a [u8], RecordError> {
 		let end = self.at.checked_add(len).filter(|end| *end <= self.bytes.len()).ok_or_else(|| {
-			WalError::Body(format!(
+			RecordError::new(format!(
 				"truncated at byte {}: needs {len} of {} remaining",
 				self.at,
 				self.bytes.len() - self.at
@@ -42,44 +44,44 @@ impl<'a> Reader<'a> {
 		Ok(slice)
 	}
 
-	fn u8(&mut self) -> Result<u8, WalError> {
+	fn u8(&mut self) -> Result<u8, RecordError> {
 		Ok(self.take(1)?[0])
 	}
 
-	pub(crate) fn u32(&mut self) -> Result<u32, WalError> {
+	pub(crate) fn u32(&mut self) -> Result<u32, RecordError> {
 		let mut buf = [0u8; 4];
 		buf.copy_from_slice(self.take(4)?);
 		Ok(u32::from_le_bytes(buf))
 	}
 
-	pub(crate) fn u64(&mut self) -> Result<u64, WalError> {
+	pub(crate) fn u64(&mut self) -> Result<u64, RecordError> {
 		let mut buf = [0u8; 8];
 		buf.copy_from_slice(self.take(8)?);
 		Ok(u64::from_le_bytes(buf))
 	}
 
-	fn group(&mut self) -> Result<GroupId, WalError> {
+	fn group(&mut self) -> Result<GroupId, RecordError> {
 		let mut buf = [0u8; GroupId::WIDTH];
 		buf.copy_from_slice(self.take(GroupId::WIDTH)?);
 		Ok(GroupId::from_bytes(buf))
 	}
 
-	fn bytes(&mut self) -> Result<&'a [u8], WalError> {
+	fn bytes(&mut self) -> Result<&'a [u8], RecordError> {
 		let len = self.u32()? as usize;
 		self.take(len)
 	}
 
-	fn encoded(&mut self) -> Result<EncodedBytes, WalError> {
+	fn encoded(&mut self) -> Result<EncodedBytes, RecordError> {
 		Ok(EncodedBytes(CowVec::new(self.bytes()?.to_vec())))
 	}
 
-	fn key(&mut self) -> Result<TaggedKey, WalError> {
+	fn key(&mut self) -> Result<TaggedKey, RecordError> {
 		let at = self.at;
 		let key = EncodedKey::new(self.bytes()?);
-		TaggedKey::decode(&key).ok_or_else(|| WalError::Body(format!("undecodable key at byte {at}")))
+		TaggedKey::decode(&key).ok_or_else(|| RecordError::new(format!("undecodable key at byte {at}")))
 	}
 
-	pub(crate) fn delta(&mut self) -> Result<Delta, WalError> {
+	pub(crate) fn delta(&mut self) -> Result<Delta, RecordError> {
 		let at = self.at;
 		match self.u8()? {
 			OP_SET => {
@@ -90,7 +92,7 @@ impl<'a> Reader<'a> {
 					PRE_ABSENT => SetPre::Absent,
 					PRE_PRESENT => SetPre::Present(self.encoded()?),
 					tag => {
-						return Err(WalError::Body(format!(
+						return Err(RecordError::new(format!(
 							"unknown pre tag {tag} at byte {pre_at}"
 						)));
 					}
@@ -113,7 +115,7 @@ impl<'a> Reader<'a> {
 						pre: self.encoded()?,
 					},
 					tag => {
-						return Err(WalError::Body(format!(
+						return Err(RecordError::new(format!(
 							"unknown announce tag {tag} at byte {announce_at}"
 						)));
 					}
@@ -123,11 +125,11 @@ impl<'a> Reader<'a> {
 					announce,
 				})
 			}
-			op => Err(WalError::Body(format!("unknown delta op {op} at byte {at}"))),
+			op => Err(RecordError::new(format!("unknown delta op {op} at byte {at}"))),
 		}
 	}
 
-	pub(crate) fn section(&mut self) -> Result<OperatorSection, WalError> {
+	pub(crate) fn section(&mut self) -> Result<OperatorSection, RecordError> {
 		let count = self.u32()?;
 		let mut slices = Vec::new();
 		for _ in 0..count {
@@ -138,7 +140,7 @@ impl<'a> Reader<'a> {
 		})
 	}
 
-	fn slice(&mut self) -> Result<OperatorSlice, WalError> {
+	fn slice(&mut self) -> Result<OperatorSlice, RecordError> {
 		let count = self.u32()?;
 		let mut writes = Vec::new();
 		for _ in 0..count {
@@ -177,28 +179,28 @@ impl<'a> Reader<'a> {
 		})
 	}
 
-	fn head(&mut self) -> Result<Option<FlowId>, WalError> {
+	fn head(&mut self) -> Result<Option<FlowId>, RecordError> {
 		let at = self.at;
 		match self.u8()? {
 			HEAD_NONE => Ok(None),
 			HEAD_SOME => Ok(Some(FlowId(self.u64()?))),
-			tag => Err(WalError::Body(format!("unknown checkpoint head tag {tag} at byte {at}"))),
+			tag => Err(RecordError::new(format!("unknown checkpoint head tag {tag} at byte {at}"))),
 		}
 	}
 
-	fn state_write(&mut self) -> Result<(OperatorId, GroupStateKey, OperatorStateWrite), WalError> {
+	fn state_write(&mut self) -> Result<(OperatorId, GroupStateKey, OperatorStateWrite), RecordError> {
 		let operator = OperatorId(self.u64()?);
 		let key = GroupStateKey::bound_unchecked(EncodedKey::new(self.bytes()?));
 		let at = self.at;
 		let write = match self.u8()? {
 			WRITE_SET => OperatorStateWrite::Set(EncodedPodRow::from(self.encoded()?)),
 			WRITE_REMOVE => OperatorStateWrite::Remove,
-			tag => return Err(WalError::Body(format!("unknown operator write tag {tag} at byte {at}"))),
+			tag => return Err(RecordError::new(format!("unknown operator write tag {tag} at byte {at}"))),
 		};
 		Ok((operator, key, write))
 	}
 
-	pub(crate) fn single_delta(&mut self) -> Result<Delta, WalError> {
+	pub(crate) fn single_delta(&mut self) -> Result<Delta, RecordError> {
 		let at = self.at;
 		match self.u8()? {
 			OP_SET => {
@@ -211,7 +213,7 @@ impl<'a> Reader<'a> {
 				})
 			}
 			OP_REMOVE => Ok(Delta::remove_silent(self.key()?)),
-			op => Err(WalError::Body(format!("unknown single delta op {op} at byte {at}"))),
+			op => Err(RecordError::new(format!("unknown single delta op {op} at byte {at}"))),
 		}
 	}
 }

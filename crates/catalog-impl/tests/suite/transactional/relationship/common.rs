@@ -6,7 +6,7 @@ use reifydb_model::interface::catalog::id::{
 	object::{NamespaceId, TableId},
 };
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::identity::IdentityId;
 
 /// Creates a namespace `<prefix>` with two tables `parent(id)` and `child(parent_id)`,

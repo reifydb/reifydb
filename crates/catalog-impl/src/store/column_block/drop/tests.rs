@@ -10,7 +10,7 @@ use reifydb_model::{
 	key::column::SeriesColumnBlockKey,
 };
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{datetime::DateTime, partition::Partition};
 
 use crate::CatalogStore;

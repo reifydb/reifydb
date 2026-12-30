@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::catalog::EncodedCatalogRow;
 use reifydb_model::{interface::catalog::storage::StorageId, key::row::meta::RowSettingsKey, row::RowSettings};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use super::decode_row_settings;

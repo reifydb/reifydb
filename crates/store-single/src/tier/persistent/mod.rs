@@ -4,11 +4,11 @@
 use std::ops::Bound;
 
 use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_runtime::{context::transaction::TransactionContext, shutdown::Shutdown};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_sqlite::{SqliteConfig, SqliteTempPathGuard};
 use reifydb_value::{byte_size::ByteSize, count::Count, util::cowvec::CowVec};
-use reifydb_wal::lsn::Lsn;
 
 use crate::tier::{RangeBatch, RangeCursor, TierBackend, TierStorage};
 

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_rql_plan::{logical, nodes::create::CreateRemoteNamespaceNode, physical::PhysicalPlan};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::plan::physical::{Compiler, CreateNamespaceNode};

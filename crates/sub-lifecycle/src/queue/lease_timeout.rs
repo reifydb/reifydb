@@ -27,7 +27,7 @@ use reifydb_model::{
 	return_internal_error,
 };
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::QueueAckTransition,
 	queue::scheduling::{ExpiredLease, apply_timeout_transitions, counters::queue_partition_counters},
 	transaction::Transaction,

@@ -15,7 +15,7 @@ use reifydb_model::{
 	internal,
 	key::catalog::object::SumTypeKey,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalSeriesChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

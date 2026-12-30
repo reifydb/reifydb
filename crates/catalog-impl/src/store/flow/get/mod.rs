@@ -5,7 +5,7 @@ use reifydb_model::{
 	interface::catalog::flow::{Flow, FlowId},
 	internal,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::CatalogStore;

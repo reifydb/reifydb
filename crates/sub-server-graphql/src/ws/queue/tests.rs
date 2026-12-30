@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::common::CommitVersion;
 use reifydb_runtime::context::clock::MockClock;
-use reifydb_transaction::{multi::lease::VersionLeases, staged::StagedBatch};
+use reifydb_transaction_api::{multi::lease::VersionLeases, staged::StagedBatch};
 use reifydb_value::value::{change_op::ChangeOp, row_number::RowNumber};
 use tokio::runtime::Builder;
 

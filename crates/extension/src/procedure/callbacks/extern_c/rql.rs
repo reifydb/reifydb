@@ -14,7 +14,7 @@ use reifydb_sdk::{
 	},
 	procedure::extern_c::wire::context::ExternCContextRaw,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::params::Params;
 use tracing::error;
 

@@ -10,6 +10,7 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_model::internal_error;
 use reifydb_runtime::{
 	context::transaction::TransactionContext,
@@ -25,7 +26,6 @@ use reifydb_sqlite::{
 use reifydb_value::{
 	byte_size::ByteSize, count::Count, error::ValueError, util::cowvec::CowVec, value::duration::Duration,
 };
-use reifydb_wal::lsn::Lsn;
 use rusqlite::{Connection, Error, params};
 use tracing::{instrument, warn};
 

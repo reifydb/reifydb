@@ -33,7 +33,7 @@ use reifydb_model::{
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sub_lifecycle::{plane::LifecyclePlane, queue::lease_timeout::QueueLeaseTimeoutTask};
 use reifydb_testing::{engine::TestEngine, flow::rows::row_values};
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::value::{Value, identity::IdentityId, row_number::RowNumber};
 
 const ONE_PARTITION: &str = "CREATE QUEUE test::jobs { id: int32 } WITH { fifo: {}, retry: { attempts: 2 } }";

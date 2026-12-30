@@ -20,7 +20,7 @@ use reifydb_model::{
 	row::JoinSpans,
 };
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{fragment::Fragment, value::duration::Duration};
 
 use super::*;

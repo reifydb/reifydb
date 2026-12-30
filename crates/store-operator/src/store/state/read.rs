@@ -5,17 +5,16 @@ use std::collections::HashMap;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
 use reifydb_model::{interface::catalog::flow::OperatorId, key::operator::state::GroupStateKey};
+use reifydb_store_api::operator::{error::StoreOperatorError, types::BufferedState};
 use tracing::instrument;
 
 use crate::{
-	error::StoreOperatorError,
 	filter::Screen,
 	persistent::{Enumerate, Fetch, Measure},
 	store::{
 		layers::{Disk, StateLayers},
 		state::{PresenceProbe, operator_queue_target},
 	},
-	types::BufferedState,
 };
 
 impl StateLayers<'_> {

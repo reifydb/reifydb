@@ -5,9 +5,10 @@
 extern crate reifydb_test_dylib;
 
 use reifydb_codec::log::LogOffset;
+use reifydb_core::wal::{lsn::Lsn, sync::WalMode};
 use reifydb_store_log::segment::{Scan, Stop};
 use reifydb_value::value::datetime::DateTime;
-use reifydb_wal::{body::Body, error::WalError, lsn::Lsn, nop::NopDevice, sync::WalMode, wal::Wal};
+use reifydb_wal::{body::Body, error::WalError, nop::NopDevice, wal::Wal};
 
 #[derive(Debug, PartialEq)]
 struct Ping(u64);

@@ -5,7 +5,7 @@ use std::{collections::BTreeSet, sync::Arc};
 
 use reifydb_model::interface::catalog::id::buffer::QueueId;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	dictionary::store::{remove_dictionary_entries, stored_dictionaries},
 	multi::transaction::MultiTransaction,
 	queue::scheduling::{remove_queue_scheduling_state, stored_queues},

@@ -5,7 +5,7 @@ use reifydb_model::{
 	interface::catalog::identity::{IdentityAttributeId, IdentityAttributeValue},
 	key::identity::IdentityAttributeValueKey,
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
 
 use crate::{CatalogStore, store::identity_attribute_value::convert_identity_attribute_value};

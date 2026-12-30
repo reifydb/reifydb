@@ -4,7 +4,7 @@
 use reifydb_catalog_api::catalog::view::ViewStorage;
 use reifydb_model::interface::catalog::{id::object::ViewId, object::ObjectId};
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{constraint::TypeConstraint, value_type::ValueType},

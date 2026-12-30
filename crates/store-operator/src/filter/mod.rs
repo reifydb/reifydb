@@ -19,12 +19,10 @@ use reifydb_model::{
 	interface::catalog::flow::OperatorId, key::operator::state::GroupStateKey, util::bloom::hash_item,
 };
 use reifydb_runtime::sync::mutex::Mutex;
+use reifydb_store_api::operator::types::StagedWrite;
 use reifydb_value::{byte_size::ByteSize, value::duration::Duration};
 
-use crate::{
-	actor::{Waker, filter::KeyFilterMessage},
-	types::StagedWrite,
-};
+use crate::actor::{Waker, filter::KeyFilterMessage};
 
 pub(crate) const FILTER_KEYS_MIN: u64 = 1024;
 

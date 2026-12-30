@@ -6,7 +6,7 @@ use reifydb_catalog_api::{
 	error::kind::NameKind,
 };
 use reifydb_model::interface::catalog::id::object::NamespaceId;
-use reifydb_transaction::{interceptor::target::HookTarget, transaction::Transaction};
+use reifydb_transaction_api::{interceptor::target::HookTarget, transaction::Transaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::catalog::CatalogImpl;

@@ -5,7 +5,7 @@ use reifydb_model::interface::catalog::{
 	column_block::{ColumnBlock, ColumnBlockSource, ColumnStats},
 	id::{buffer::SeriesId, column::ColumnBlockId, object::NamespaceId},
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, datetime::DateTime, partition::Partition},

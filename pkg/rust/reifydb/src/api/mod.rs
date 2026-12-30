@@ -3,7 +3,7 @@
 
 use std::{path::PathBuf, sync::Arc};
 
-use reifydb_core::event::EventBus;
+use reifydb_core::{event::EventBus, wal::sync::WalMode};
 use reifydb_model::{default::store::operator_page_size, interface::catalog::config::GetConfig};
 use reifydb_runtime::{
 	actor::system::ActorSpawner,
@@ -12,6 +12,7 @@ use reifydb_runtime::{
 	version_epoch::VersionEpoch,
 };
 use reifydb_sqlite::{DbPath, SqliteConfig, SynchronousMode};
+use reifydb_store_api::operator::store::OperatorStore;
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::{
 	MultiStore,
@@ -22,11 +23,10 @@ use reifydb_store_multi::{
 	tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig},
 };
 use reifydb_store_operator::{
-	api::Flush,
 	config::{BufferLimits, BufferedDiskConfig, BufferedDiskWiring, MemoryOnlyConfig, OperatorPersistentConfig},
 	flush::FlushProbe,
 	persistent::PersistentTier,
-	store::OperatorStore,
+	store::{buffered_disk_operator_store, memory_only_operator_store},
 };
 #[cfg(feature = "testing")]
 use reifydb_store_operator::{hooks::OperatorHooks, persistent::testing::TestingPersistent};
@@ -38,16 +38,17 @@ use reifydb_store_single::{
 	},
 	tier::commit::buffer::SingleCommitBufferTier,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::transaction::MultiTransaction,
 	single::SingleTransaction,
-	wal::{
-		CheckpointedStore, CommitWal, Recovery, WalConfig, floor_checkpoint, nop_wal, open_wal,
-		replay_operator, replay_single,
-	},
+	wal::{CheckpointedStore, WalConfig},
+};
+use reifydb_transaction_impl::{
+	multi::transaction::{api::MultiStorage, new_multi_transaction},
+	single::new_single_transaction,
+	wal::{CommitWalImpl, Recovery, floor_checkpoint, nop_wal, open_wal, replay_operator, replay_single},
 };
 use reifydb_value::value::duration::Duration;
-use reifydb_wal::sync::WalMode;
 
 use crate::builder::Engine;
 
@@ -118,7 +119,7 @@ pub(crate) fn commit_wal<E: Engine>(
 	clock: &Clock,
 	wal_config: WalConfig,
 	wal_fs: Option<(Fs, PathBuf)>,
-) -> CommitWal {
+) -> CommitWalImpl {
 	let enabled = wal_config.mode != WalMode::Off;
 	if let (true, Some((fs, dir))) = (enabled, wal_fs) {
 		return open_wal(fs, clock.clone(), &dir, wal_config)
@@ -135,7 +136,7 @@ pub(crate) fn commit_wal<E: Engine>(
 pub(crate) fn create_memory_store_with(
 	multi_commit_store: CommitStore,
 	operator: MemoryOnlyConfig,
-	wal: &CommitWal,
+	wal: &CommitWalImpl,
 	wal_enabled: bool,
 	clock: &Clock,
 	spawner: &ActorSpawner,
@@ -162,7 +163,7 @@ pub(crate) fn create_memory_store_with(
 		clock: Clock::Real,
 	});
 
-	let operator_store = OperatorStore::memory_only(operator);
+	let operator_store = memory_only_operator_store(operator);
 
 	let saved_lsn = single_store
 		.saved_lsn()
@@ -173,7 +174,7 @@ pub(crate) fn create_memory_store_with(
 		.unwrap_or_else(|err| panic!("operator.db saved lsn could not be read at boot: {err}"));
 	replay_operator(wal, &operator_store, operator_saved_lsn, wal_enabled);
 	let transaction_single =
-		SingleTransaction::new(single_store.clone(), eventbus.clone(), wal.clone(), clock.clone());
+		new_single_transaction(single_store.clone(), eventbus.clone(), wal.clone(), clock.clone());
 	(multi_store, single_store, operator_store, transaction_single, eventbus)
 }
 
@@ -190,7 +191,7 @@ pub(crate) fn create_sqlite_store_with(
 	config: SqliteConfig,
 	operator: BufferedDiskConfig,
 	#[cfg(feature = "testing")] operator_hooks: Option<OperatorHooks>,
-	wal: &CommitWal,
+	wal: &CommitWalImpl,
 	wal_enabled: bool,
 	clock: &Clock,
 	spawner: &ActorSpawner,
@@ -234,7 +235,7 @@ pub(crate) fn create_sqlite_store_with(
 	};
 	#[cfg(not(feature = "testing"))]
 	let operator_probe = FlushProbe::Off;
-	let operator_store = OperatorStore::buffered_disk(
+	let operator_store = buffered_disk_operator_store(
 		BufferedDiskConfig {
 			buffer: operator_buffer,
 			flush_interval: operator_flush_interval,
@@ -259,7 +260,7 @@ pub(crate) fn create_sqlite_store_with(
 		.unwrap_or_else(|err| panic!("operator.db saved lsn could not be read at boot: {err}"));
 	replay_operator(wal, &operator_store, operator_saved_lsn, wal_enabled);
 	let transaction_single =
-		SingleTransaction::new(single_store.clone(), eventbus.clone(), wal.clone(), clock.clone());
+		new_single_transaction(single_store.clone(), eventbus.clone(), wal.clone(), clock.clone());
 	(multi_store, single_store, operator_store, transaction_single, eventbus)
 }
 
@@ -270,10 +271,10 @@ pub(crate) fn transaction(
 	version_epoch: VersionEpoch,
 	rng: Rng,
 	config: Arc<dyn GetConfig>,
-	wal: CommitWal,
+	wal: CommitWalImpl,
 	recovery: Recovery,
 ) -> (MultiTransaction, SingleTransaction, EventBus) {
-	let multi = MultiTransaction::new(
+	let multi = new_multi_transaction(
 		input.0,
 		input.3.clone(),
 		spawner,

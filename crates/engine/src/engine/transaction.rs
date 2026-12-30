@@ -8,7 +8,7 @@ use reifydb_runtime::{
 	context::{RuntimeContext, clock::Clock, rng::Rng, transaction::TransactionContext},
 	version_epoch::VersionEpoch,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	TransactionId,
 	commit::DeferredFlowCommit,
 	transaction::{Transaction, admin::AdminTransaction, command::CommandTransaction, query::QueryTransaction},

@@ -35,7 +35,7 @@ use reifydb_model::{
 };
 use reifydb_routine_abi::value_call::storage_value;
 use reifydb_rql_evaluate::stack::SymbolTable;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

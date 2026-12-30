@@ -3,7 +3,7 @@
 
 use reifydb_model::interface::catalog::{id::object::NamespaceId, partition::PartitionColumn};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 
 fn namespace_id(t: &TestEngine, name: &str) -> NamespaceId {

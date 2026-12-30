@@ -3,7 +3,7 @@
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_model::error::diagnostic::query::changes_requires_deferred_view;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::vm::volcano::{

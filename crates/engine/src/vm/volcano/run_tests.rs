@@ -7,7 +7,7 @@ use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::internal_error;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::RunTestsNode;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 use tracing::instrument;
 

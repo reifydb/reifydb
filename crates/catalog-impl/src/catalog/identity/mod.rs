@@ -12,7 +12,7 @@ use reifydb_model::interface::catalog::{
 	identity::Identity,
 };
 use reifydb_runtime::context::{clock::Clock, rng::Rng};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalIdentityChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

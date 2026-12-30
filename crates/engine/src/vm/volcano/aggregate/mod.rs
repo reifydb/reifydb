@@ -22,7 +22,7 @@ use reifydb_model::{
 use reifydb_routine_abi::{Function, LiteralArgument};
 use reifydb_rql_evaluate::tree::row::{RowExpr, overlay_row};
 use reifydb_rql_expression::{Expression, reference::CallExpression};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

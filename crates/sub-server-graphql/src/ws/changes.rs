@@ -7,7 +7,7 @@ use reifydb_codec::row::view::RowSlot;
 use reifydb_rql_graphql::compiler::compiler::plan::{
 	ChangeField, ChangeSource, SubscriptionField, SubscriptionPlan, SubscriptionSource,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	staged::{StagedBatch, StagedCommit},
 	transaction::query::QueryTransaction,
 };

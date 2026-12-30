@@ -7,7 +7,7 @@ use reifydb::ResultSet;
 use reifydb_model::{execution::ExecutionResult, interface::catalog::column_block::ColumnBlock};
 use reifydb_sub_store::subsystem::StorageConfig;
 use reifydb_testing::{db::TestDb, flow::rows::row_values, prelude::*};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
 	value::{Value, duration::Duration, identity::IdentityId, system_columns::SystemColumn},

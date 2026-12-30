@@ -30,7 +30,7 @@ use reifydb_runtime::context::{
 	transaction::TransactionContext,
 };
 use reifydb_sdk::flow::operator::{MountedOperator, OperatorMetadata};
-use reifydb_transaction::interceptor::interceptors::Interceptors;
+use reifydb_transaction_api::interceptor::interceptors::Interceptors;
 use reifydb_value::{
 	config::ExtensionParams,
 	error::ValueError,

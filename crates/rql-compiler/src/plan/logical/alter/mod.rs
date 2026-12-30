@@ -10,7 +10,7 @@ use reifydb_rql_plan::logical::{
 	security::{AlterIdentityNode, AlterPolicyNode},
 };
 use reifydb_rql_syntax::ast::ast::alter::AstAlter;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::plan::logical::Compiler;

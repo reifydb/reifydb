@@ -11,7 +11,7 @@ use reifydb_model::interface::catalog::{
 	object::ObjectId,
 	property::{ColumnProperty, ColumnPropertyKind},
 };
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{catalog::CatalogImpl, store::definition::reject_too_many_columns};

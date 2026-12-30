@@ -12,7 +12,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_rql_evaluate::stack::SymbolTable;
-use reifydb_transaction::{multi::lease::VersionLeaseGuard, staged::StagedCommit, transaction::Transaction};
+use reifydb_transaction_api::{multi::lease::VersionLeaseGuard, staged::StagedCommit, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,

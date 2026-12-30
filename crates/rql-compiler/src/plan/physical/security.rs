@@ -6,7 +6,7 @@ use reifydb_model::error::diagnostic::catalog::namespace_not_found;
 use reifydb_rql_expression_compile::{convert::convert_data_type_with_constraints, expression::ExpressionCompiler};
 use reifydb_rql_plan::{logical, nodes, physical::PhysicalPlan};
 use reifydb_rql_syntax::ast::ast::identity::{AstAlterPolicyAction, AstPolicyScope};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::plan::physical::Compiler;

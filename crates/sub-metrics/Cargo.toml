@@ -14,6 +14,7 @@ doctest = false
 reifydb-build = { workspace = true }
 
 [dependencies]
+reifydb-store-api = { workspace = true }
 reifydb-catalog-api = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
@@ -26,10 +27,9 @@ reifydb-sqlite = { workspace = true }
 reifydb-store-commit = { workspace = true }
 reifydb-store-single = { workspace = true }
 reifydb-store-multi = { workspace = true }
-reifydb-store-operator = { workspace = true }
 reifydb-sub-api = { workspace = true }
 reifydb-sub-server = { workspace = true, optional = true }
-reifydb-transaction = { workspace = true }
+reifydb-transaction-api = { workspace = true }
 reifydb-value = { workspace = true }
 dashmap = { workspace = true }
 tracing = { workspace = true }

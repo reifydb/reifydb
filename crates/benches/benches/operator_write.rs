@@ -13,12 +13,8 @@ use reifydb_model::{
 	},
 };
 use reifydb_runtime::context::clock::Clock;
-use reifydb_store_operator::{
-	api::{StateRead, StateWrite},
-	config::MemoryOnlyConfig,
-	store::OperatorStore,
-	types::OperatorWrite,
-};
+use reifydb_store_api::operator::{store::OperatorStore, types::OperatorWrite};
+use reifydb_store_operator::{config::MemoryOnlyConfig, store::memory_only_operator_store};
 
 const OPERATOR: OperatorId = OperatorId(1);
 const KEYSPACES_DEFAULT: [usize; 3] = [1, 8, 32];
@@ -60,7 +56,7 @@ fn apply(store: &OperatorStore, writes: &[OperatorWrite]) {
 }
 
 fn seeded(keys: &[GroupStateKey]) -> OperatorStore {
-	let store = OperatorStore::memory_only(MemoryOnlyConfig {});
+	let store = memory_only_operator_store(MemoryOnlyConfig {});
 	apply(&store, &inserts(keys));
 	assert_eq!(held(&store, keys), keys.len(), "every seeded key must hold its own row");
 	store

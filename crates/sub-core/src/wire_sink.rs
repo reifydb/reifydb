@@ -6,7 +6,7 @@ use std::fmt::Debug;
 use reifydb_codec::{result_set::ResultSet, wire::WireFormat as ClientWireFormat};
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_subscription::delivery::DeliveryResult;
-use reifydb_transaction::staged::{StagedBatch, StagedCommit};
+use reifydb_transaction_api::staged::{StagedBatch, StagedCommit};
 use reifydb_value::error::{Diagnostic, ValueError};
 
 #[derive(Debug, Clone)]

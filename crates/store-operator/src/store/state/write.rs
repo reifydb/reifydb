@@ -9,10 +9,11 @@ use std::collections::BTreeMap;
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_model::{interface::catalog::flow::OperatorId, key::operator::state::KeyspaceId};
+use reifydb_store_api::operator::types::{BufferedState, OperatorWrite};
 
-use crate::{operator_queue::OperatorQueueStore, store::state::operator_queue_target, types::OperatorWrite};
 #[cfg(reifydb_assertions)]
-use crate::{store::layers::StateLayers, types::BufferedState};
+use crate::store::layers::StateLayers;
+use crate::{operator_queue::OperatorQueueStore, store::state::operator_queue_target};
 
 #[cfg(reifydb_assertions)]
 impl StateLayers<'_> {

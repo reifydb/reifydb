@@ -12,7 +12,7 @@ use reifydb_model::{
 	key::ringbuffer::RingBufferMetadataKey,
 	ring::{RingChange, RingMerged},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::transaction::write::merge::{Merge, Merged},
 	transaction::Transaction,
 };

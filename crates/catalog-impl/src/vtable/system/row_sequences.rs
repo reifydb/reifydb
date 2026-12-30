@@ -11,7 +11,7 @@ use reifydb_model::{
 	key::row::meta::RowSequenceKey,
 	return_internal_error,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, value_type::ValueType},

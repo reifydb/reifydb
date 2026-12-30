@@ -19,7 +19,7 @@ use reifydb_runtime::context::{
 	transaction::TransactionContext,
 };
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	interceptor::interceptors::Interceptors,
 	single::SingleTransaction,

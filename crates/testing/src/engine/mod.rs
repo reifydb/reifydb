@@ -22,6 +22,7 @@ use reifydb_core::{
 	commit::queue::{CommitPull, CommitQueue},
 	event::EventBus,
 	interface::commit::{CommitEntry, CommitLog},
+	wal::lsn::Lsn,
 };
 use reifydb_engine::engine::StandardEngine;
 use reifydb_model::{
@@ -49,13 +50,18 @@ use reifydb_runtime::{
 use reifydb_sqlite::SqliteTempPathGuard;
 use reifydb_store_multi::MultiStore;
 use reifydb_store_single::SingleStore;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore},
 	interceptor::interceptors::Interceptors,
 	multi::transaction::MultiTransaction,
 	single::SingleTransaction,
 	transaction::admin::AdminTransaction,
-	wal::{WalCommitLog, WalConfigurator, nop_wal, replay},
+	wal::WalConfigurator,
+};
+use reifydb_transaction_impl::{
+	multi::transaction::{api::MultiStorage, new_multi_transaction},
+	single::new_single_transaction,
+	wal::{WalCommitLog, nop_wal, replay},
 };
 use reifydb_value::{
 	byte_size::ByteSize,
@@ -63,7 +69,6 @@ use reifydb_value::{
 	params::Params,
 	value::{Value, constraint::TypeConstraint, identity::IdentityId, value_type::ValueType},
 };
-use reifydb_wal::lsn::Lsn;
 
 pub(crate) mod builder;
 pub mod ext;
@@ -308,14 +313,14 @@ pub fn create_test_admin_transaction() -> TestAdminTransaction {
 	let spawner = actor_system.spawner();
 	let event_bus = EventBus::new(&spawner);
 	let wal = nop_wal(SEGMENT_BYTES).unwrap();
-	let single = SingleTransaction::new(
+	let single = new_single_transaction(
 		single_store,
 		event_bus.clone(),
 		wal.clone(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	);
 	let recovery = replay(&wal, multi_store.commit(), CommitVersion(0), CommitVersion(0));
-	let multi = MultiTransaction::new(
+	let multi = new_multi_transaction(
 		multi_store,
 		event_bus.clone(),
 		spawner,
@@ -357,14 +362,14 @@ pub fn create_test_transactions() -> (MultiTransaction, SingleTransaction, Event
 	let spawner = actor_system.spawner();
 	let event_bus = EventBus::new(&spawner);
 	let wal = nop_wal(SEGMENT_BYTES).unwrap();
-	let single = SingleTransaction::new(
+	let single = new_single_transaction(
 		single_store,
 		event_bus.clone(),
 		wal.clone(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	);
 	let recovery = replay(&wal, multi_store.commit(), CommitVersion(0), CommitVersion(0));
-	let multi = MultiTransaction::new(
+	let multi = new_multi_transaction(
 		multi_store,
 		event_bus.clone(),
 		spawner,
@@ -388,14 +393,14 @@ pub fn create_test_admin_transaction_with_internal_shape() -> TestAdminTransacti
 	let spawner = actor_system.spawner();
 	let event_bus = EventBus::new(&spawner);
 	let wal = nop_wal(SEGMENT_BYTES).unwrap();
-	let single = SingleTransaction::new(
+	let single = new_single_transaction(
 		single_store,
 		event_bus.clone(),
 		wal.clone(),
 		Clock::Mock(MockClock::from_millis(1000)),
 	);
 	let recovery = replay(&wal, multi_store.commit(), CommitVersion(0), CommitVersion(0));
-	let multi = MultiTransaction::new(
+	let multi = new_multi_transaction(
 		multi_store,
 		event_bus.clone(),
 		spawner,

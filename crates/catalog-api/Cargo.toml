@@ -18,7 +18,7 @@ reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-model = { workspace = true }
 reifydb-runtime = { workspace = true }
-reifydb-transaction = { workspace = true }
+reifydb-transaction-api = { workspace = true }
 reifydb-value = { workspace = true }
 
 postcard = { workspace = true }

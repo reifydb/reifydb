@@ -35,9 +35,8 @@ use reifydb_sdk::{
 	},
 	row,
 };
-use reifydb_store_operator::api::Checkpoints;
 use reifydb_testing::{db::TestDb, prelude::*, tempdir::temp_dir};
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{
 	config::ExtensionParams,
 	error::ValueError,
@@ -835,7 +834,7 @@ fn a_member_behind_its_head_restarts_unfused_and_catches_up() {
 fn checkpoint_at(version: u64) -> reifydb_core::interface::operator::FlowCheckpoint {
 	reifydb_core::interface::operator::FlowCheckpoint {
 		version: CommitVersion(version),
-		lsn: reifydb_wal::lsn::Lsn::new(version + 1_000),
+		lsn: reifydb_core::wal::lsn::Lsn::new(version + 1_000),
 		head: None,
 	}
 }

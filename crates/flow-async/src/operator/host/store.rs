@@ -23,7 +23,6 @@ use reifydb_model::{
 		timer::{GroupSweep, ScannedCell, StateStore, TimerKind, TimerMove, TimerStore},
 	},
 };
-use reifydb_store_operator::api::StateRead;
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, row_number::RowNumber},

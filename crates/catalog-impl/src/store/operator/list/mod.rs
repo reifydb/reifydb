@@ -12,7 +12,7 @@ use reifydb_model::{
 		operator::key::{OperatorByFlowKey, OperatorKey},
 	},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{error::ValueError, fragment::sources::WithSources};
 
 use crate::{

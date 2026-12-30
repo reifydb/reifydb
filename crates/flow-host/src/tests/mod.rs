@@ -13,6 +13,7 @@ use reifydb_codec::{
 	key::encoded::EncodedKey,
 	row::{layout::RowLayout, pod::EncodedPodRow, view::Row},
 };
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_flow_async::{
 	operator::{TargetedDiffs, host::TxnHostContext},
 	transaction::{FlowTransaction, deferred::DeferredTransaction, substrate::operator_section},
@@ -33,7 +34,7 @@ use reifydb_sdk::{
 		},
 	},
 };
-use reifydb_store_operator::{api::StateWrite, types::classify_slice};
+use reifydb_store_api::operator::types::classify_slice;
 use reifydb_testing::{engine::TestEngine, sdk::operator::transaction::FlowTxn};
 use reifydb_value::{
 	error::ValueError,
@@ -45,7 +46,6 @@ use reifydb_value::{
 		value_type::{ValueType, field::FieldType, scalar::ScalarType},
 	},
 };
-use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	dispatcher::HostDispatcher,

@@ -30,7 +30,7 @@ use reifydb_model::{
 	return_internal_error,
 };
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::RangeScope,
 	queue::scheduling::{counters::queue_partition_counters, remove_item_states},
 	transaction::Transaction,

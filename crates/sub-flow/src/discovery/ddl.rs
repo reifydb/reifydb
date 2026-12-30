@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_catalog_api::catalog::Catalog;
-use reifydb_core::interface::commit::CommitEntry;
+use reifydb_core::{interface::commit::CommitEntry, wal::lsn::Lsn};
 use reifydb_model::{
 	common::CommitVersion,
 	delta::{Delta, SetPre},
@@ -14,7 +14,6 @@ use reifydb_model::{
 	},
 	key::any::TaggedKey,
 };
-use reifydb_wal::lsn::Lsn;
 
 pub fn extract_new_flows(entries: &[Arc<CommitEntry>]) -> Vec<(FlowId, CommitVersion, Lsn)> {
 	let mut flows = Vec::new();

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_routine_abi::{analyze::QueryAnalyzer, error::RoutineError, output::ProcedureOutput};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::params::Params;
 
 pub struct NoAnalyzer;

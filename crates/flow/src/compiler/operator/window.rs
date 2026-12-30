@@ -9,7 +9,7 @@ use reifydb_model::{
 };
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{nodes::WindowNode, query::QueryPlan};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::{

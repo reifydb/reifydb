@@ -13,7 +13,7 @@ use reifydb_rql_plan::{
 	},
 	query::{QueryPlan as RqlQueryPlan, extract_resolved_source},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use super::{Mode, compile_in};

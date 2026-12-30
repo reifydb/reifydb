@@ -23,7 +23,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::clock::{Clock, MockClock};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	interceptor::interceptors::Interceptors, multi::RangeScope, transaction::admin::AdminTransaction,
 };
 use reifydb_value::{error::ValueError, util::cowvec::CowVec, value::identity::IdentityId};

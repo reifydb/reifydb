@@ -3,7 +3,7 @@
 
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::interface::catalog::policy::{Policy, PolicyTargetType};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::read::{is_from_op_with_body, policy_matches_scan};

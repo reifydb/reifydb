@@ -9,7 +9,7 @@ use reifydb_codec::row::{
 };
 use reifydb_flow::writer::series::SeriesInsertTally;
 use reifydb_model::{interface::catalog::policy::PolicyTargetType, internal_error};
-use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, value::partition::Partition};
 
 use crate::{

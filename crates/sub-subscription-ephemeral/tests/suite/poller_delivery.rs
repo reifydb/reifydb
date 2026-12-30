@@ -32,7 +32,7 @@ use reifydb_codec::{
 };
 use reifydb_sub_subscription_ephemeral::store::store_capacity::StoreCapacity;
 use reifydb_testing::db::TestDb;
-use reifydb_transaction::staged::{StagedBatch, StagedCommit};
+use reifydb_transaction_api::staged::{StagedBatch, StagedCommit};
 
 #[derive(Clone)]
 struct RecordingSink {

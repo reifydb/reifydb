@@ -6,17 +6,17 @@ use std::{collections::BTreeMap, num::NonZeroU64, ops::Bound};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::interface::store::{RowLimit, WalkStep};
 use reifydb_model::key::operator::state::{GroupStateKey, KeyspaceId, group_key::GroupStateRange, mask::KeyspaceMask};
+use reifydb_store_api::operator::{
+	api::{StateRead, StateWrite},
+	types::OperatorWrite,
+};
 use reifydb_testing_core::keyspace::suffix_bytes;
 
 use super::{
 	KEYSPACE, OP, all, body, encoded_order, flush, group, insert, per_group_pages, remove, row, seed_groups,
 	store_fixture, sweep_group, sweep_insert, sweep_key,
 };
-use crate::{
-	api::{StateRead, StateWrite},
-	store::{buffered_disk::BufferedDiskOperatorStore, tests::next_lsn},
-	types::OperatorWrite,
-};
+use crate::store::{buffered_disk::BufferedDiskOperatorStore, tests::next_lsn};
 
 fn step(entries: u64) -> WalkStep {
 	WalkStep::new(NonZeroU64::new(entries).unwrap())

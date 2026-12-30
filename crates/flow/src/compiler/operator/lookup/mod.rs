@@ -10,7 +10,7 @@ use reifydb_model::{
 };
 use reifydb_rql_expression::{Expression, identifier::ColumnObject};
 use reifydb_rql_plan::{nodes::LookupNode, query::QueryPlan};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
 
 use crate::compiler::{CompileOperator, FlowCompiler, operator::join::extract_join_keys};

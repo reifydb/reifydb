@@ -7,7 +7,7 @@ use reifydb_catalog_api::catalog::primary_key::PrimaryKeyToCreate;
 use reifydb_codec::result_set::ResultSet;
 use reifydb_model::{execution::ExecutionResult, interface::catalog::object::ObjectId};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::Diagnostic,
 	params::Params,

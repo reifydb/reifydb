@@ -3,7 +3,7 @@
 
 use std::{mem, sync::Arc};
 
-use reifydb_transaction::interceptor::{
+use reifydb_transaction_api::interceptor::{
 	filter::{NamespaceFilter, ObjectFilter},
 	filtered::{
 		FilteredRingBufferRowPostDeleteInterceptor, FilteredRingBufferRowPostInsertInterceptor,

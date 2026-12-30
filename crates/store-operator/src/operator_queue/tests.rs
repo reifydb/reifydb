@@ -27,6 +27,7 @@ use reifydb_model::{
 		typed::SuffixBytes,
 	},
 };
+use reifydb_store_api::operator::operator_queue::map::OperatorQueue;
 use reifydb_value::{
 	util::hash::Hash128,
 	value::{datetime::DateTime, row_number::RowNumber},
@@ -35,7 +36,6 @@ use reifydb_value::{
 use crate::operator_queue::{
 	FrozenOperatorQueues, OperatorQueueFlush, OperatorQueueStore,
 	coalesce::{OperatorQueueChanges, OperatorQueueDelete},
-	map::OperatorQueue,
 	metrics::OperatorQueueMetrics,
 };
 

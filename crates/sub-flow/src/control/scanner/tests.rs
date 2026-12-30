@@ -4,18 +4,14 @@
 use std::{sync::mpsc, time::Duration};
 
 use reifydb_codec::row::pod::EncodedPodRow;
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId, range::managed_key_in},
 };
-use reifydb_store_operator::{
-	api::{Flush, StateWrite},
-	store::OperatorStore,
-	types::OperatorWrite,
-};
+use reifydb_store_api::operator::{store::OperatorStore, types::OperatorWrite};
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::util::hash::Hash128;
-use reifydb_wal::lsn::Lsn;
 
 use super::{
 	CellScan, ForgetScan, RowScan, Scan, Scanner,

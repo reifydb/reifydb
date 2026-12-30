@@ -9,7 +9,7 @@ use reifydb_model::{
 	},
 	key::catalog::object::DurableSubscriptionKey,
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use crate::{CatalogStore, store::durable_subscription::shape::durable_subscription};

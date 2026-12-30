@@ -13,7 +13,7 @@ use reifydb_model::{
 	value::rows::typed_rows,
 };
 use reifydb_rql_expression::AliasExpression;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::sumtype::SumTypeId};
 use tracing::instrument;
 

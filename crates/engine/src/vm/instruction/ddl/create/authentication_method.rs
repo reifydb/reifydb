@@ -8,7 +8,7 @@ use reifydb_core::interface::auth::{AuthenticationProvider, MethodSettingError};
 use reifydb_model::interface::catalog::authentication_method::AuthenticationMethodToCreate;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::security::CreateAuthenticationMethodNode;
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
 use crate::vm::{instruction::result::result_rows, services::Services};

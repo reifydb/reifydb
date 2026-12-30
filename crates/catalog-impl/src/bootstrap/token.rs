@@ -10,7 +10,7 @@ use reifydb_model::{
 	key::identity::{TokenByValueKey, TokenKey},
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	interceptor::interceptors::Interceptors,
 	multi::{RangeScope, transaction::MultiTransaction},
 	single::SingleTransaction,

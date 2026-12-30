@@ -6,7 +6,7 @@ use std::{
 	sync::atomic::Ordering,
 };
 
-use reifydb_core::actors::flow::FlowActorMessage;
+use reifydb_core::{actors::flow::FlowActorMessage, wal::lsn::Lsn};
 use reifydb_flow_async::engine::output_watermark_hold::OutputWatermarkHolds;
 use reifydb_model::common::CommitVersion;
 use reifydb_runtime::actor::{
@@ -14,7 +14,6 @@ use reifydb_runtime::actor::{
 	system::ActorConfig,
 	traits::{Actor, Directive},
 };
-use reifydb_wal::lsn::Lsn;
 use tracing::{debug, error, trace_span};
 
 use crate::{

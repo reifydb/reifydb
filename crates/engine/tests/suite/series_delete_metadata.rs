@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 
 use reifydb_model::interface::catalog::series::SeriesPartitionMetadata;
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{params, value::partition::Partition};
 
 fn engine() -> TestEngine {

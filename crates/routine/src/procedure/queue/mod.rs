@@ -15,7 +15,7 @@ use reifydb_catalog_api::{
 };
 use reifydb_model::interface::catalog::{id::buffer::QueueId, queue::Queue};
 use reifydb_routine_abi::error::{ArgumentType, QueueError, RoutineError};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{Value, value_type::ValueType},

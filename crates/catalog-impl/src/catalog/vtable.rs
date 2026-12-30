@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_model::interface::catalog::{id::object::NamespaceId, vtable::VTable};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 
 use crate::catalog::CatalogImpl;
 

@@ -7,7 +7,7 @@ use reifydb_model::{
 	interface::catalog::flow::{Flow, FlowEntry},
 	key::flow::FlowKey,
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use super::CatalogCache;

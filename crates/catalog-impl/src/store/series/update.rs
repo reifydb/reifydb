@@ -11,7 +11,7 @@ use reifydb_model::{
 	},
 	key::series::SeriesPartitionMetadataKey,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::transaction::write::merge::{Merge, Merged},
 	transaction::Transaction,
 };

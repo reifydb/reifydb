@@ -6,7 +6,7 @@ use reifydb_model::interface::catalog::procedure::{RqlTrigger, RunAs};
 use reifydb_policy::error::PolicyError;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::create::CreateProcedureNode;
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::Value};
 
 use crate::vm::{instruction::result::result_rows, services::Services};

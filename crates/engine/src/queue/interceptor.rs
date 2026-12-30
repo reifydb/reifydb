@@ -5,7 +5,7 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use reifydb_model::{common::CommitVersion, interface::catalog::id::buffer::QueueId};
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::{QueueAckTransition, QueueRowAck, RowChange},
 	interceptor::transaction::{PostCommitContext, PostCommitInterceptor},
 	queue::scheduling::{QueueAdmission, admit_ready_items, apply_ack_transitions},

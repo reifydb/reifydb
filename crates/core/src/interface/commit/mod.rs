@@ -20,11 +20,10 @@ use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, row_number::RowNumber},
 };
-use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	commit::queue::{CommitQueue, QueueShared},
-	wal::CommitLayer,
+	wal::{CommitLayer, lsn::Lsn},
 };
 
 pub fn flow_relevant(delta: &Delta) -> bool {

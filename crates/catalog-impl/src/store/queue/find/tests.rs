@@ -9,7 +9,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::fragment::Fragment;
 
 use crate::{CatalogStore, store::queue::create::QueueToCreate, test_utils::ensure_test_namespace};

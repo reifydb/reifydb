@@ -3,7 +3,7 @@
 
 use std::mem;
 
-use reifydb_transaction::staged::StagedCommit;
+use reifydb_transaction_api::staged::StagedCommit;
 use reifydb_value::value::duration::Duration;
 
 use crate::registry::merge::MergedCommit;

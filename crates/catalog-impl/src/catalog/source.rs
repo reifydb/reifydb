@@ -11,7 +11,7 @@ use reifydb_catalog_api::{
 use reifydb_model::interface::catalog::{
 	change::CatalogTrackSourceChangeOperations, id::object::NamespaceId, source::Source,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalSourceChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

@@ -4,7 +4,7 @@
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::interface::catalog::identity::IdentityAttribute;
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	params::Params,

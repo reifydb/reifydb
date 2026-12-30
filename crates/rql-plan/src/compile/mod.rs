@@ -13,7 +13,7 @@ use reifydb_rql_syntax::{
 	ast::ast::AstStatement,
 	token::token::{TokenKind, Tokens},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::system_columns::SystemColumn};
 
 use crate::{

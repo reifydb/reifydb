@@ -29,7 +29,7 @@ use reifydb_sub_subscription_ephemeral::{
 	store::EphemeralSubscriptionStore, subsystem::EphemeralSubscriptionSubsystem,
 };
 #[cfg(feature = "sub_flow")]
-use reifydb_transaction::staged::StagedBatch;
+use reifydb_transaction_api::staged::StagedBatch;
 #[cfg(feature = "sub_flow")]
 use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};
 

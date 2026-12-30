@@ -12,7 +12,7 @@ use crate::store::config::shape::config;
 pub mod set;
 pub mod shape;
 
-pub(crate) fn convert_config(multi: MultiVersionRow<TaggedKey>) -> Option<(ConfigKey, Value)> {
+pub fn convert_config(multi: MultiVersionRow<TaggedKey>) -> Option<(ConfigKey, Value)> {
 	let TaggedKey::ConfigStorage(stored) = &multi.key else {
 		warn!("skipping unknown persisted config key");
 		return None;

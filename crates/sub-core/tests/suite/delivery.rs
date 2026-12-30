@@ -21,7 +21,7 @@ use reifydb_sub_core::{
 	wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, result_sets_of},
 };
 use reifydb_subscription::delivery::{DeliveryResult, EphemeralSubscriptionDelivery};
-use reifydb_transaction::staged::{StagedBatch, StagedCommit};
+use reifydb_transaction_api::staged::{StagedBatch, StagedCommit};
 use reifydb_value::{
 	error::Diagnostic,
 	value::{

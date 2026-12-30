@@ -18,7 +18,7 @@ use reifydb_model::{
 	},
 	return_internal_error,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::sumtype::SumTypeId;
 
 use crate::{
@@ -74,7 +74,7 @@ impl CatalogStore {
 }
 
 use reifydb_model::interface::catalog::{column::Column, key::PrimaryKey};
-use reifydb_transaction::multi::RangeScope;
+use reifydb_transaction_api::multi::RangeScope;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
 	fragment::Fragment,

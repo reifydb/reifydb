@@ -10,7 +10,7 @@ use reifydb_model::{
 use reifydb_policy::inject_from_policies;
 use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_rql_plan::compile::CompilationResult;
-use reifydb_transaction::transaction::{TestTransaction, Transaction};
+use reifydb_transaction_api::transaction::{TestTransaction, Transaction};
 use reifydb_value::{error::ValueError, params::Params, value::duration::Duration};
 use tracing::instrument;
 

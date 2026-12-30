@@ -22,7 +22,7 @@ use reifydb_testing::{
 	flow::rows::{row_values, typed_columns},
 	prelude::*,
 };
-use reifydb_transaction::{multi::lease::VersionLeaseGuard, staged::StagedBatch};
+use reifydb_transaction_api::{multi::lease::VersionLeaseGuard, staged::StagedBatch};
 use reifydb_value::{
 	error::ValueError,
 	value::{

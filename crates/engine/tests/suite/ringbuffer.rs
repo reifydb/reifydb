@@ -3,7 +3,7 @@
 
 use reifydb_model::partition::partition_of_exact_values;
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::Value;
 
 #[test]

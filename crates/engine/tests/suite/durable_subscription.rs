@@ -11,7 +11,7 @@ use reifydb_model::interface::catalog::{
 	view::{QueueView, View, ViewStorageKind},
 };
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::Diagnostic, params::Params, value::value_type::ValueType};
 
 const FEED: &str = "create durable subscription test::feed { id: int32, kind: utf8 } as { from test::src }";

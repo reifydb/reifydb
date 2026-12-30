@@ -7,7 +7,7 @@ pub(crate) mod insert;
 pub(crate) mod update;
 
 use reifydb_rql_plan::{logical::LogicalPlan, physical::PhysicalPlan};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::plan::{logical::tree::QueryTree, physical::Compiler};

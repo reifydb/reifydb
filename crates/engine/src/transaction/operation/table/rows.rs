@@ -19,7 +19,7 @@ use reifydb_model::{
 	partition::{PartitionError, partition_col_indices, stored_partitions_of_rows},
 	row::row_shape_from_columns,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::{EventTimeAdvance, RowChange, TableRowInsertion},
 	interceptor::{WithInterceptors, table_row::TableRowInterceptor},
 };

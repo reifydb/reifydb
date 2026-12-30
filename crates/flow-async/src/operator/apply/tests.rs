@@ -197,7 +197,6 @@ use reifydb_model::{
 	},
 	state::{timer::StateStore, typed::SuffixBytes},
 };
-use reifydb_store_operator::api::StateRead;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{factory::time::secs, util::hash::Hash128};
 

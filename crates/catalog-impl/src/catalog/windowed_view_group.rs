@@ -6,7 +6,7 @@ use reifydb_model::interface::catalog::{
 	change::CatalogTrackWindowedViewGroupChangeOperations, id::object::NamespaceId,
 	windowed_view_group::WindowedViewGroup,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalWindowedViewGroupChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

@@ -4,6 +4,7 @@
 use std::{collections::BTreeSet, marker::PhantomData};
 
 use reifydb_codec::log::{LogIndex, RecordKind, Term, record::Record};
+use reifydb_core::wal::{lsn::Lsn, sync::WalMode};
 use reifydb_runtime::{
 	actor::{
 		mailbox::{ActorRef, SendError},
@@ -20,11 +21,10 @@ use crate::{
 	device::{Append, Flush, Mark, ReadFrom, Reclaim, Roll},
 	error::WalError,
 	log_floor::LogFloor,
-	lsn::Lsn,
 	recovered::Recovered,
 	replay::Replay,
 	roll::{RollActor, RollMessage},
-	sync::{SyncActor, SyncMessage, WalMode},
+	sync::{SyncActor, SyncMessage},
 };
 
 pub struct Wal<T, L>(Arc<Inner<T, L>>);

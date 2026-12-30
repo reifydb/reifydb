@@ -5,7 +5,7 @@ use reifydb_catalog_api::error::CatalogError;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::security::CreateIdentityAttributeNode;
 use reifydb_rql_syntax::token::keyword::is_keyword;
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, value_type::ValueType},

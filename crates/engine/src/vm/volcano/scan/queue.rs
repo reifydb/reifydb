@@ -9,7 +9,7 @@ use reifydb_model::{
 	interface::resolved::buffer::ResolvedQueue,
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange, row::RowKeyRange},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{row_number::RowNumber, system_columns::SystemColumn},

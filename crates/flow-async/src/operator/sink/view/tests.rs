@@ -50,7 +50,7 @@ use reifydb_testing::{
 	engine::TestEngine,
 	flow::rows::{layout_of, rows_of},
 };
-use reifydb_transaction::dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore};
+use reifydb_transaction_api::dictionary::{DictionaryAllocatorRegistry, store::SingleDictionaryStore};
 use reifydb_value::value::{
 	Value,
 	constraint::{Constraint, TypeConstraint},

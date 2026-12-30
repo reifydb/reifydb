@@ -6,7 +6,7 @@ use reifydb_model::{
 	interface::catalog::{column::Column, id::column::ColumnId, object::ObjectId},
 	key::column::ColumnKey,
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use crate::{CatalogStore, store::column::shape::object_column};

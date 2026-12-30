@@ -8,7 +8,7 @@ use std::{collections::BTreeSet, sync::Arc};
 use reifydb_store_column::{device::BlockFileKey, reader::BlockReader};
 use reifydb_sub_store::subsystem::{StorageConfig, StorageSubsystem};
 use reifydb_testing::{db::TestDb, prelude::*};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{Value, duration::Duration, identity::IdentityId};
 
 #[test]

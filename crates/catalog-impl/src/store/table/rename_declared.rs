@@ -11,7 +11,7 @@ use reifydb_model::{
 	key::catalog::object::TableKey,
 	return_internal_error,
 };
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 
 use crate::{

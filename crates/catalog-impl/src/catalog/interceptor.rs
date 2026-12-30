@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_transaction::interceptor::transaction::PrePublishContext;
+use reifydb_transaction_api::interceptor::transaction::PrePublishContext;
 use reifydb_value::error::ValueError;
 
 use crate::catalog::CatalogImpl;

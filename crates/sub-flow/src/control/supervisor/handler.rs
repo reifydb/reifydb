@@ -3,6 +3,7 @@
 
 use std::collections::BTreeMap;
 
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_flow::analyzer::FlowGraphAnalyzer;
 use reifydb_model::common::CommitVersion;
 use reifydb_runtime::actor::{
@@ -11,7 +12,6 @@ use reifydb_runtime::actor::{
 	traits::{Actor, Directive},
 };
 use reifydb_value::value::duration::Duration;
-use reifydb_wal::lsn::Lsn;
 
 use crate::control::supervisor::{
 	FLOW_STALL_CHECK_INTERVAL_MS, FlowSupervisor, FlowSupervisorMessage, SupervisorState,

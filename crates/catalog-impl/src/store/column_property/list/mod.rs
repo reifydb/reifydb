@@ -9,7 +9,7 @@ use reifydb_model::{
 	},
 	key::{bound::TaggedKeyBoundRange, catalog::object::ColumnPropertyKey},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use crate::{CatalogStore, store::column_property::shape::column_property};

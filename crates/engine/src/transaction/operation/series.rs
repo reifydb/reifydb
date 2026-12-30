@@ -18,7 +18,7 @@ use reifydb_model::{
 	key::any::TaggedKey,
 	partition::{PartitionError, layout::PartitionLayout, stored_partitions_of_rows},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::{EventTimeAdvance, RowChange},
 	interceptor::{WithInterceptors, series_row::SeriesRowInterceptor},
 	transaction::Transaction,

@@ -11,7 +11,10 @@ use std::{
 };
 
 use clear::{clear_views, query_batch_size};
-use reifydb_core::interface::{commit::CommitEntry, operator::FlowCheckpoint};
+use reifydb_core::{
+	interface::{commit::CommitEntry, operator::FlowCheckpoint},
+	wal::lsn::Lsn,
+};
 use reifydb_engine::{backfill::BackfillCursor, engine::StandardEngine, lift::entry_changed_objects};
 use reifydb_flow_async::{
 	engine::{FlowEngineInner, output_watermark_hold::OutputWatermarkHolds},
@@ -36,13 +39,12 @@ use reifydb_model::{
 	},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::lease::VersionLeaseGuard,
 	transaction::{Transaction, query::QueryTransaction},
 	wal::commit_record_limit,
 };
 use reifydb_value::{error::ValueError, value::identity::IdentityId};
-use reifydb_wal::lsn::Lsn;
 use rustc_hash::FxHashSet;
 
 use crate::{
@@ -273,7 +275,7 @@ impl BackfillProgress {
 
 pub(crate) fn piece_budget(engine: &StandardEngine) -> u64 {
 	let configured = engine.catalog().get_config_uint64(ConfigKey::FlowBackfillPieceBytes);
-	let capped = commit_record_limit(engine.multi().wal()).as_bytes() / 2;
+	let capped = commit_record_limit(engine.multi().commit_wal()).as_bytes() / 2;
 	configured.min(capped).max(1)
 }
 

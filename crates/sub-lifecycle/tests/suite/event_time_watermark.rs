@@ -24,7 +24,7 @@ use reifydb_sub_lifecycle::{
 	plane::LifecyclePlane,
 };
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::{interceptor::interceptors::Interceptors, transaction::Transaction};
+use reifydb_transaction_api::{interceptor::interceptors::Interceptors, transaction::Transaction};
 use reifydb_value::value::{datetime::DateTime, duration::Duration};
 
 const EVENT_TABLE: &str = "CREATE TABLE test::t { id: int32, ts: datetime } WITH { time: event(ts) }";

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_model::interface::catalog::flow::OperatorId;
-use reifydb_wal::lsn::Lsn;
 
 use crate::flush::FlushProbe;
 #[cfg(any(test, feature = "testing"))]

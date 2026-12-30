@@ -6,7 +6,7 @@ use reifydb_model::{
 	interface::catalog::flow::{FlowId, OperatorId},
 	key::operator::key::{OperatorByFlowKey, OperatorKey},
 };
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 
 use crate::{CatalogStore, store::operator::shape::operator};

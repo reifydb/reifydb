@@ -19,7 +19,6 @@ use reifydb_model::{
 	},
 	state::{row_ttl::block::Block, typed::SuffixBytes},
 };
-use reifydb_store_operator::api::Flush;
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{util::cowvec::CowVec, value::identity::IdentityId};
 

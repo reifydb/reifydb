@@ -14,7 +14,7 @@ use reifydb_model::{
 	},
 	internal_error,
 };
-use reifydb_transaction::staged::StagedBatch;
+use reifydb_transaction_api::staged::StagedBatch;
 use reifydb_value::{
 	error::ValueError,
 	value::{

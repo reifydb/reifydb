@@ -7,7 +7,7 @@ use reifydb_model::interface::catalog::{
 	column_block::ColumnBlock,
 	id::{buffer::SeriesId, column::ColumnBlockId},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalColumnBlockChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

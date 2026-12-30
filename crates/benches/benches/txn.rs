@@ -35,8 +35,9 @@ use reifydb_runtime::{
 	version_epoch::VersionEpoch,
 };
 use reifydb_store_multi::MultiStore;
-use reifydb_transaction::{
-	multi::transaction::MultiTransaction,
+use reifydb_transaction_api::multi::transaction::MultiTransaction;
+use reifydb_transaction_impl::{
+	multi::transaction::new_multi_transaction,
 	wal::{memory_wal, nop_wal, replay},
 };
 use reifydb_value::{
@@ -90,7 +91,7 @@ fn build_stack(wal_enabled: bool) -> (TestingSystem, MultiTransaction) {
 	}
 	.expect("benchmark commit log must build");
 	let recovery = replay(&wal, multi_store.commit(), CommitVersion(0), CommitVersion(0));
-	let multi = MultiTransaction::new(
+	let multi = new_multi_transaction(
 		multi_store,
 		event_bus,
 		spawner,

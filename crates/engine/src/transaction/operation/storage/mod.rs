@@ -8,7 +8,7 @@ use reifydb_model::{
 	delta::SetPre,
 	key::{any::TaggedKey, bound::TaggedKeyBoundRange},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 pub(crate) struct DmlTransaction<'a> {

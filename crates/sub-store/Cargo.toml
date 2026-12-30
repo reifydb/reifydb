@@ -23,7 +23,7 @@ reifydb-model = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-store-column = { workspace = true, optional = true }
 reifydb-sub-api = { workspace = true }
-reifydb-transaction = { workspace = true, optional = true }
+reifydb-transaction-api = { workspace = true, optional = true }
 reifydb-value = { workspace = true }
 thiserror = { workspace = true, optional = true }
 tracing = { workspace = true }
@@ -37,7 +37,7 @@ column = [
 	"dep:reifydb-rql-evaluate",
 	"dep:reifydb-extension",
 	"dep:reifydb-store-column",
-	"dep:reifydb-transaction",
+	"dep:reifydb-transaction-api",
 	"dep:thiserror",
 ]
 

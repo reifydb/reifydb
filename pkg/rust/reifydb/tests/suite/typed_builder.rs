@@ -3,7 +3,7 @@
 
 use reifydb::{Database, EmbeddedBuilder, Engine, Params, SqliteConfig, WalMode, embedded};
 use reifydb_codec::result_set::ResultSet;
-use reifydb_store_operator::store::OperatorStore;
+use reifydb_store_operator::store::{OperatorStoreImpl, operator_impl_of};
 use reifydb_testing::tempdir::temp_dir;
 
 fn shared<E: Engine>(builder: EmbeddedBuilder<E>) -> EmbeddedBuilder<E> {
@@ -36,7 +36,7 @@ fn the_memory_chain_keeps_operator_state_memory_only_and_the_sqlite_chain_buffer
 	// cleans up.
 	let memory = shared(embedded::memory()).build().expect("memory database must build");
 	assert!(
-		matches!(memory.engine().operator_state(), OperatorStore::MemoryOnly(_)),
+		matches!(operator_impl_of(&memory.engine().operator_state()), OperatorStoreImpl::MemoryOnly(_)),
 		"the memory chain must build a memory only operator store"
 	);
 	temp_dir(|path| {
@@ -44,7 +44,7 @@ fn the_memory_chain_keeps_operator_state_memory_only_and_the_sqlite_chain_buffer
 			.build()
 			.expect("sqlite database must build");
 		assert!(
-			matches!(db.engine().operator_state(), OperatorStore::BufferedDisk(_)),
+			matches!(operator_impl_of(&db.engine().operator_state()), OperatorStoreImpl::BufferedDisk(_)),
 			"the sqlite chain must build a buffered disk operator store"
 		);
 		Ok(())

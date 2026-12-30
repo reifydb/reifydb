@@ -47,6 +47,7 @@ reifydb-rql-syntax = { path = "../../../crates/rql-syntax" }
 reifydb-runtime = { path = "../../../crates/runtime" }
 reifydb-sdk = { path = "../../../crates/sdk" }
 reifydb-sqlite = { path = "../../../crates/sqlite" }
+reifydb-store-api = { path = "../../../crates/store-api" }
 reifydb-store-column = { path = "../../../crates/store-column" }
 reifydb-store-commit = { path = "../../../crates/store-commit" }
 reifydb-store-log = { path = "../../../crates/store-log" }
@@ -73,7 +74,8 @@ reifydb-sub-tracing = { path = "../../../crates/sub-tracing" }
 reifydb-subscription = { path = "../../../crates/subscription" }
 reifydb-testing = { path = "../../../crates/testing" }
 reifydb-testing-core = { path = "../../../crates/testing-core" }
-reifydb-transaction = { path = "../../../crates/transaction" }
+reifydb-transaction-api = { path = "../../../crates/transaction-api" }
+reifydb-transaction-impl = { path = "../../../crates/transaction-impl" }
 reifydb-value = { path = "../../../crates/value" }
 reifydb-wal = { path = "../../../crates/wal" }
 reifydb-wasm = { path = "../../../crates/wasm" }

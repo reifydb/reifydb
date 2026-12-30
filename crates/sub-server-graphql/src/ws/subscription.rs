@@ -25,7 +25,7 @@ use reifydb_sub_core::{
 	registry::ConnectionId,
 };
 use reifydb_sub_server::{execute::ExecuteError, interceptor::RequestMetadata};
-use reifydb_transaction::staged::StagedCommit;
+use reifydb_transaction_api::staged::StagedCommit;
 use reifydb_value::{params::Params, value::identity::IdentityId};
 use tokio::{
 	runtime::Handle,

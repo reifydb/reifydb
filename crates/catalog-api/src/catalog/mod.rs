@@ -57,7 +57,7 @@ use reifydb_model::{
 		table::Table,
 	},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	interceptor::transaction::PrePublishContext,
 	transaction::{Transaction, admin::AdminTransaction},
 };

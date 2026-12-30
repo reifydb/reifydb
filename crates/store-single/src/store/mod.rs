@@ -13,7 +13,7 @@ use std::{
 };
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_core::interface::store::SingleVersionRow;
+use reifydb_core::{interface::store::SingleVersionRow, wal::lsn::Lsn};
 use reifydb_model::{delta::Delta, metrics::collect::MetricsCollector};
 use reifydb_runtime::{
 	actor::{
@@ -25,7 +25,6 @@ use reifydb_runtime::{
 	sync::mutex::Mutex,
 };
 use reifydb_value::{count::Count, error::ValueError, util::cowvec::CowVec};
-use reifydb_wal::lsn::Lsn;
 use tracing::instrument;
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]

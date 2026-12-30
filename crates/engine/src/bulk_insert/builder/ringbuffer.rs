@@ -19,7 +19,7 @@ use reifydb_model::{
 	internal_error,
 	ring::Ring,
 };
-use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};
+use reifydb_transaction_api::transaction::{Transaction, command::CommandTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{

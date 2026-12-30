@@ -17,12 +17,8 @@ use reifydb_model::{
 	},
 	return_internal_error,
 };
-use reifydb_store_operator::{
-	api::{Checkpoints, StateRead, StateWrite},
-	error::StoreOperatorError,
-	store::OperatorStore,
-};
-use reifydb_transaction::{multi::RangeScope, transaction::command::CommandTransaction};
+use reifydb_store_api::operator::{error::StoreOperatorError, store::OperatorStore};
+use reifydb_transaction_api::{multi::RangeScope, transaction::command::CommandTransaction};
 use reifydb_value::{error::ValueError, reifydb_assertions, value::identity::IdentityId};
 
 pub(crate) fn remove_view_keys(

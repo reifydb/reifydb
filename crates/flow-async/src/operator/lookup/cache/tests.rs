@@ -4,6 +4,7 @@
 use reifydb_core::{
 	commit::queue::CommitQueue,
 	event::{EventListener, transaction::PostCommitEvent},
+	wal::lsn::Lsn,
 };
 use reifydb_model::{
 	common::{ChangeVersion, SourceVersion},
@@ -16,7 +17,6 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::clock::Clock;
 use reifydb_value::{byte_size::ByteSize, util::cowvec::CowVec, value::datetime::DateTime};
-use reifydb_wal::lsn::Lsn;
 
 use super::*;
 

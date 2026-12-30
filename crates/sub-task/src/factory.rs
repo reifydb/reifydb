@@ -3,7 +3,7 @@
 
 use reifydb_core::util::ioc::IocContainer;
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};
-use reifydb_transaction::interceptor::builder::InterceptorBuilder;
+use reifydb_transaction_api::interceptor::builder::InterceptorBuilder;
 use reifydb_value::error::ValueError;
 
 use crate::{subsystem::TaskSubsystem, task::ScheduledTask};

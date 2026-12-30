@@ -20,7 +20,7 @@ use reifydb_rql_plan::{
 	nodes::DispatchNode,
 };
 use reifydb_runtime::context::{clock::Instant, transaction::TransactionContext};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,

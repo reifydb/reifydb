@@ -20,7 +20,7 @@ use reifydb_rql_evaluate::stack::SymbolTable;
 #[cfg(reifydb_assertions)]
 use reifydb_testing::engine::create_test_admin_transaction;
 #[cfg(reifydb_assertions)]
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	byte_size::ByteSize,
 	value::{

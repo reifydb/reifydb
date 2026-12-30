@@ -17,7 +17,7 @@ use reifydb_rql_expression::{
 };
 use reifydb_rql_plan::variant::{check_enum, declared_sumtype_id};
 use reifydb_rql_syntax::print::expression::display_label;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::{ValueError, diagnostic::query::duplicate_field},
 	fragment::Fragment,

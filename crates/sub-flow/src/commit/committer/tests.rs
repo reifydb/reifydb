@@ -21,7 +21,7 @@ use reifydb_core::{
 		operator::OperatorStateWrite,
 		store::{WalFloorCheckpoint, WalkStep},
 	},
-	wal::{CommitRecord, WalRecord},
+	wal::{CommitRecord, WalRecord, lsn::Lsn, sync::WalMode},
 };
 use reifydb_model::{
 	actors::pending::PendingQueueItem,
@@ -43,24 +43,20 @@ use reifydb_runtime::{
 	context::{RuntimeContext, transaction::TransactionContext},
 	sync::mutex::Mutex,
 };
+use reifydb_store_api::operator::{error::StoreOperatorError, types::OperatorWrite};
 use reifydb_store_multi::testing::MultiStoreHooks;
 use reifydb_store_operator::{
-	api::{Flush, Metrics, StateRead},
 	config::OperatorPersistentConfig,
-	error::StoreOperatorError,
 	persistent::{PersistentTier, testing::PersistentHooks},
-	types::OperatorWrite,
 };
 use reifydb_testing::{engine::TestEngine, prelude::*};
-use reifydb_transaction::{
-	queue::scheduling::counters::queue_partition_counters, transaction::Transaction, wal::CommitWal,
-};
+use reifydb_transaction_api::{queue::scheduling::counters::queue_partition_counters, transaction::Transaction};
+use reifydb_transaction_impl::{multi::transaction::api::MultiStorage, wal::CommitWalImpl};
 use reifydb_value::{
 	byte_size::ByteSize,
 	util::{cowvec::CowVec, hash::Hash128},
 	value::{identity::IdentityId, partition::Partition, row_number::RowNumber},
 };
-use reifydb_wal::{lsn::Lsn, sync::WalMode};
 
 use super::*;
 use crate::commit::{
@@ -1393,7 +1389,7 @@ fn the_operator_store_is_applied_with_the_lsn_of_the_record() {
 }
 
 struct HeadAtGuard {
-	wal: CommitWal,
+	wal: CommitWalImpl,
 	heads: Mutex<Vec<Option<Lsn>>>,
 }
 

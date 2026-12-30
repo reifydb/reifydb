@@ -26,7 +26,7 @@ use reifydb_testing::{
 	fixture::column::memory_store,
 	prelude::*,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{Value, duration::Duration, identity::IdentityId};
 
 const SEALED: u64 = 20_000;

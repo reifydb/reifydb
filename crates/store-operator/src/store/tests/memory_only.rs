@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_core::wal::lsn::Lsn;
 use reifydb_model::interface::catalog::flow::OperatorId;
+use reifydb_store_api::operator::{
+	api::{Flush, StateRead, StateWrite},
+	types::BufferedState,
+};
 use reifydb_value::byte_size::ByteSize;
-use reifydb_wal::lsn::Lsn;
 
 use crate::{
-	api::{Flush, StateRead, StateWrite},
 	config::MemoryOnlyConfig,
 	store::{
 		memory_only::MemoryOnlyOperatorStore,
 		tests::buffered_disk::{insert, key, remove, row, state},
 	},
-	types::BufferedState,
 };
 
 const OP: OperatorId = OperatorId(21);

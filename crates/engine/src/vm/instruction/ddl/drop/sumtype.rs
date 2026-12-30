@@ -5,7 +5,7 @@ use reifydb_catalog_api::error::kind::CatalogObjectKind;
 use reifydb_model::interface::catalog::sumtype::SumTypeKind;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::drop::DropSumTypeNode;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, constraint::Constraint},

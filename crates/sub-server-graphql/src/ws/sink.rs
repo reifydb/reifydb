@@ -5,7 +5,7 @@ use reifydb_codec::wire::WireFormat as ClientWireFormat;
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_sub_core::wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink};
 use reifydb_subscription::delivery::DeliveryResult;
-use reifydb_transaction::staged::StagedCommit;
+use reifydb_transaction_api::staged::StagedCommit;
 use reifydb_value::error::Diagnostic;
 
 use crate::ws::queue::{ChangeQueue, SubscriptionEnd};

@@ -46,8 +46,8 @@ use reifydb_model::{
 	},
 };
 use reifydb_runtime::context::{clock::Clock, transaction::TransactionContext};
-use reifydb_store_operator::operator_queue::map::OperatorQueue;
-use reifydb_transaction::multi::{RangeScope, transaction::read::MultiReadTransaction};
+use reifydb_store_api::operator::operator_queue::map::OperatorQueue;
+use reifydb_transaction_api::multi::{RangeScope, transaction::read::MultiReadTransaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{

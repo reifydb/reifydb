@@ -14,7 +14,7 @@ use reifydb_model::{
 	key::{any::TaggedKey, partition::PartitionKey, row::partitioned::StoragePartitionedRowKey},
 	partition::{BatchPartitions, layout::PartitionLayout, partition_exists_row},
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{

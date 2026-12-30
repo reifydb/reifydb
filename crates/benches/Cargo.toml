@@ -19,6 +19,7 @@ hdrhistogram = { workspace = true }
 rand = { workspace = true }
 
 [dev-dependencies]
+reifydb-store-api = { workspace = true }
 reifydb = { workspace = true, features = ["sub_server_http", "sub_server_ws", "sub_server_grpc", "sub_flow"] }
 reifydb-client = { workspace = true, features = ["http", "ws", "grpc"] }
 reifydb-codec = { workspace = true }
@@ -31,7 +32,8 @@ reifydb-store-multi = { workspace = true }
 reifydb-store-operator = { workspace = true }
 reifydb-store-single = { workspace = true }
 reifydb-testing = { workspace = true, features = ["scenario"] }
-reifydb-transaction = { workspace = true }
+reifydb-transaction-api = { workspace = true }
+reifydb-transaction-impl = { workspace = true }
 reifydb-value = { workspace = true }
 rustls = { workspace = true }
 tokio = { workspace = true }

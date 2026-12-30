@@ -15,7 +15,7 @@ use reifydb_model::{
 	lifecycle::class::InstantFloor,
 	ring::Ring,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{identity::IdentityId, partition::Partition, row_number::RowNumber},

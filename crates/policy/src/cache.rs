@@ -14,7 +14,7 @@ use reifydb_model::{
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
 use reifydb_runtime::cache::sync::SyncLru;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::{

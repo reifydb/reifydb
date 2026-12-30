@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::layout::RowLayout};
 use reifydb_model::interface::catalog::{id::index::IndexId, table::Table};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::value_type::{ValueType, field::FieldType},

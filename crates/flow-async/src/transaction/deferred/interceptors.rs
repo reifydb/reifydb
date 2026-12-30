@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_transaction::interceptor::{
+use reifydb_transaction_api::interceptor::{
 	WithInterceptors,
 	authentication::{AuthenticationPostCreateInterceptor, AuthenticationPreDeleteInterceptor},
 	chain::InterceptorChain as Chain,

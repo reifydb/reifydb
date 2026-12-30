@@ -10,9 +10,11 @@ use std::{
 };
 
 use reifydb::{
-	ConfigKey, SqliteConfig, Value, WalMode, sub::api::subsystem::HealthStatus, value::value::duration::Duration,
+	ConfigKey, SqliteConfig, Value, WalMode,
+	sub::api::subsystem::HealthStatus,
+	transaction_impl::{multi::transaction::api::MultiStorage, single::SingleStorage},
+	value::value::duration::Duration,
 };
-use reifydb_store_operator::api::Flush;
 use reifydb_testing::{assert::column_values, db::TestDb, prelude::*, tempdir::temp_dir};
 
 const SETTLE: Duration = Duration::from_seconds_const(30);
@@ -97,7 +99,7 @@ fn settle(db: &TestDb) -> Result<(), String> {
 
 fn flush(db: &TestDb, what: Flushed) {
 	if what != Flushed::Nothing {
-		db.engine().single().read_store().flush_pending_blocking();
+		db.engine().single().store().flush_pending_blocking();
 	}
 	if matches!(what, Flushed::Multi | Flushed::MultiAndOperator) {
 		db.engine().multi().store().flush_all_blocking();
@@ -109,7 +111,7 @@ fn flush(db: &TestDb, what: Flushed) {
 
 fn flush_every_store(db: &TestDb) {
 	db.engine().multi().store().flush_all_blocking();
-	db.engine().single().read_store().flush_pending_blocking();
+	db.engine().single().store().flush_pending_blocking();
 	db.engine().operator_state().flush_all();
 }
 

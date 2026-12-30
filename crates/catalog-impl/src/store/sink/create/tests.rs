@@ -7,7 +7,7 @@ use reifydb_model::{
 	key::namespace::NamespaceSinkKey,
 };
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::multi::RangeScope;
+use reifydb_transaction_api::multi::RangeScope;
 use reifydb_value::fragment::Fragment;
 
 use crate::{

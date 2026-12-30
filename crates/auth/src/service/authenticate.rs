@@ -8,7 +8,7 @@ use reifydb_core::interface::auth::{AuthStep, AuthenticationProvider};
 use reifydb_model::interface::catalog::{
 	authentication::Authentication, authentication_method::AuthenticationMethod, identity::Identity,
 };
-use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
+use reifydb_transaction_api::transaction::{Transaction, query::QueryTransaction};
 use reifydb_value::{
 	error::ValueError,
 	reifydb_assertions,

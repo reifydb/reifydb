@@ -23,7 +23,7 @@ use reifydb_runtime::context::{
 	transaction::TransactionContext,
 };
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::interceptor::interceptors::Interceptors;
+use reifydb_transaction_api::interceptor::interceptors::Interceptors;
 use reifydb_value::{util::hash::Hash128, value::identity::IdentityId};
 
 use crate::transaction::common::persist;

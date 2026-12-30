@@ -11,8 +11,8 @@ use reifydb_model::{
 	interface::catalog::flow::FlowId,
 	key::operator::state::GroupStateKey,
 };
-use reifydb_store_operator::{api::StateRead, store::OperatorStore};
-use reifydb_transaction::dictionary::DictionaryAllocatorRegistry;
+use reifydb_store_api::operator::store::OperatorStore;
+use reifydb_transaction_api::dictionary::DictionaryAllocatorRegistry;
 use reifydb_value::error::ValueError;
 use tracing::instrument;
 

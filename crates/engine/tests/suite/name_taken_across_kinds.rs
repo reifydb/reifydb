@@ -3,7 +3,7 @@
 
 use reifydb_model::interface::catalog::{queue::Queue, view::View};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::params::Params;
 
 const SETUP: [&str; 6] = [

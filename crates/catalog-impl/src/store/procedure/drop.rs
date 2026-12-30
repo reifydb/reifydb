@@ -9,7 +9,7 @@ use reifydb_model::{
 		procedure::{ProcedureKey, ProcedureParamKey},
 	},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::RangeScope,
 	transaction::{Transaction, admin::AdminTransaction},
 };

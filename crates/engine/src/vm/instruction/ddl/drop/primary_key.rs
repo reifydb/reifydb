@@ -12,7 +12,7 @@ use reifydb_model::{
 };
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::drop::DropPrimaryKeyNode;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	multi::RangeScope,
 	transaction::{Transaction, admin::AdminTransaction},
 };

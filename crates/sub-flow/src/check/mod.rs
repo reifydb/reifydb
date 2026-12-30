@@ -13,7 +13,7 @@ use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 };
 use reifydb_runtime::context::RuntimeContext;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error, error::ValueError, value::duration::Duration};
 
 use crate::operator::{provider::StandardOperatorProvider, registry::CustomOperators};

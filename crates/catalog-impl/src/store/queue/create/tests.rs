@@ -117,7 +117,7 @@ fn test_create_queue_duplicate_name_rejected() {
 	assert!(err.message.contains("jobs"), "error should name the queue, got: {}", err.message);
 }
 
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 
 fn to_create(namespace: NamespaceId, name: &str, time: TimeSource) -> QueueToCreate {
 	QueueToCreate {

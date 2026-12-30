@@ -1,20 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_core::interface::operator::FlowCheckpoint;
+use reifydb_core::{interface::operator::FlowCheckpoint, wal::lsn::Lsn};
 use reifydb_model::{common::CommitVersion, interface::catalog::flow::FlowId};
-use reifydb_wal::lsn::Lsn;
+use reifydb_store_api::operator::error::StoreOperatorError;
 use rusqlite::params;
 use tracing::instrument;
 
-use crate::{
-	error::StoreOperatorError,
-	persistent::sqlite::{
-		SqlitePersistent,
-		sql::{
-			CHECKPOINT_GET_SQL, CHECKPOINT_LIST_SQL, LOWEST_CHECKPOINT_LSN_SQL, LOWEST_CHECKPOINT_SQL,
-			SAVED_LSN_GET_SQL,
-		},
+use crate::persistent::sqlite::{
+	SqlitePersistent,
+	sql::{
+		CHECKPOINT_GET_SQL, CHECKPOINT_LIST_SQL, LOWEST_CHECKPOINT_LSN_SQL, LOWEST_CHECKPOINT_SQL,
+		SAVED_LSN_GET_SQL,
 	},
 };
 

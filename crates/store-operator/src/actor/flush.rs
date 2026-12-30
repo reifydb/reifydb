@@ -8,10 +8,11 @@ use reifydb_runtime::actor::{
 	timers::TimerHandle,
 	traits::{Actor, Directive},
 };
+use reifydb_store_api::operator::api::Flush;
 use reifydb_value::value::duration::Duration;
 use tracing::debug;
 
-use crate::{api::Flush, store::buffered_disk::BufferedDiskOperatorStore};
+use crate::store::buffered_disk::BufferedDiskOperatorStore;
 
 #[derive(Clone)]
 pub enum FlushMessage {

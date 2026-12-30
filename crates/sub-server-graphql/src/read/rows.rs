@@ -9,7 +9,7 @@ use std::{
 
 use reifydb_model::{execution::ErrorOrigin, metrics::execution::StatementMetrics};
 use reifydb_rql_graphql::compiler::compiler::plan::{JunctionRead, KEYS_PARAM, ParentLink, Read};
-use reifydb_transaction::transaction::query::QueryTransaction;
+use reifydb_transaction_api::transaction::query::QueryTransaction;
 use reifydb_value::{error::ValueError, params::Params, value::Value};
 use tracing::error;
 

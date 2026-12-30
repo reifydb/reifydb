@@ -30,6 +30,7 @@ use reifydb_core::{
 		commit::{CommitFloor, CommitLog, Loaded},
 		operator::FlowCheckpoint,
 	},
+	wal::lsn::Lsn,
 };
 use reifydb_engine::{engine::StandardEngine, vm::flow_lineage::ViewLineage};
 use reifydb_flow::analyzer::FlowGraphAnalyzer;
@@ -54,18 +55,16 @@ use reifydb_runtime::{
 	},
 	context::clock::Clock,
 };
-use reifydb_store_operator::{
-	api::Checkpoints,
+use reifydb_store_api::operator::{
 	error::StoreOperatorError,
 	store::{OperatorStore, pin::CheckpointPin},
 };
-use reifydb_transaction::{multi::lease::VersionLeaseGuard, transaction::Transaction};
+use reifydb_transaction_api::{multi::lease::VersionLeaseGuard, transaction::Transaction};
 use reifydb_value::{
 	byte_size::ByteSize,
 	error::ValueError,
 	value::{datetime::DateTime, duration::Duration},
 };
-use reifydb_wal::lsn::Lsn;
 
 use crate::{
 	commit::committer::CommitterMessage,

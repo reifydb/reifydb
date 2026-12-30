@@ -8,7 +8,7 @@ use reifydb_model::{
 };
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::physical::{JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, PhysicalPlan};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
 use crate::plan::{

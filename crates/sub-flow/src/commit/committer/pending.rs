@@ -12,7 +12,7 @@ use reifydb_model::{
 	key::{any::TaggedKey, queue::QueueKey},
 	return_internal_error,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::{QueueRowInsertion, RowChange},
 	commit::DeferredFlowCommit,
 };

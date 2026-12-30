@@ -14,7 +14,7 @@ use reifydb_routine::procedure::queue::{
 };
 use reifydb_routine_abi::output::ProcedureOutput;
 use reifydb_testing::{db::TestDb, prelude::*};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::Diagnostic,
 	fragment::Fragment,

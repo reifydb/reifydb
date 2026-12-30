@@ -18,6 +18,7 @@ wasm = ["reifydb-flow-host/wasm"]
 reifydb-build = { workspace = true }
 
 [dependencies]
+reifydb-store-api = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-catalog-api = { workspace = true }
@@ -28,14 +29,11 @@ reifydb-flow-async = { workspace = true }
 reifydb-flow-window = { workspace = true }
 reifydb-model = { workspace = true }
 reifydb-routine-abi = { workspace = true }
-reifydb-store-operator = { workspace = true }
-reifydb-store-single = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-sdk = { workspace = true }
 reifydb-sub-api = { workspace = true }
-reifydb-transaction = { workspace = true }
+reifydb-transaction-api = { workspace = true }
 reifydb-value = { workspace = true }
-reifydb-wal = { workspace = true }
 
 rustc-hash = { workspace = true }
 smallvec = { workspace = true }
@@ -51,6 +49,7 @@ reifydb-flow-host = { workspace = true }
 reifydb-workspace-hack = { workspace = true }
 
 [dev-dependencies]
+reifydb-transaction-impl = { workspace = true }
 reifydb-routine = { workspace = true }
 reifydb-rql-expression = { workspace = true }
 reifydb-testing = { workspace = true, features = ["operator", "sdk", "engine", "flow", "db"] }

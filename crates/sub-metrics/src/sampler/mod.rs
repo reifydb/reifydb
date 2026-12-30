@@ -16,8 +16,8 @@ use reifydb_runtime::{
 	},
 	context::clock::Clock,
 };
+use reifydb_store_api::operator::store::OperatorStore;
 use reifydb_store_multi::MultiStore;
-use reifydb_store_operator::store::OperatorStore;
 use reifydb_store_single::SingleStore;
 use reifydb_value::{
 	byte_size::ByteSize,

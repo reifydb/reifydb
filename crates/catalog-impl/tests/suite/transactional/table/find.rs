@@ -3,7 +3,7 @@
 
 use reifydb_testing::engine::TestEngine;
 use reifydb_value::{params::Params, value::{identity::IdentityId}};
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::{transaction::Transaction};
 
 #[test]
 fn create_and_drop_in_same_txn_reflects_both() {

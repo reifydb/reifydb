@@ -9,7 +9,7 @@ use reifydb_runtime::{
 	context::{clock::Clock, spawner::Spawner},
 	sleep::ClockSleeper,
 };
-use reifydb_transaction::transaction::admin::AdminTransaction;
+use reifydb_transaction_api::transaction::admin::AdminTransaction;
 use reifydb_value::error::ValueError;
 
 use super::*;

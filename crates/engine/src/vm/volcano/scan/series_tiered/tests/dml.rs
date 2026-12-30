@@ -4,7 +4,7 @@
 use std::thread;
 
 use reifydb_testing::engine::TestAdminTransaction;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
 	value::{Value, identity::IdentityId},

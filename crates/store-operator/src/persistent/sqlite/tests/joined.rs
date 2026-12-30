@@ -6,12 +6,10 @@ use reifydb_model::{
 	key::operator::state::{KeyspaceId, group::GroupId, mask::KeyspaceMask, range::ranges_of},
 	metrics::scan::StoredRowsRead,
 };
+use reifydb_store_api::operator::types::{Scan, StagedWrite};
 
 use super::{OP, flush, group, left, open, right, row, sorted, walk};
-use crate::{
-	persistent::sqlite::SqlitePersistent,
-	types::{Scan, StagedWrite},
-};
+use crate::persistent::sqlite::SqlitePersistent;
 
 const ASKED: u128 = 150;
 const WRITTEN: u128 = 160;

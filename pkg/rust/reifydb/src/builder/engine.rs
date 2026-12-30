@@ -11,22 +11,18 @@ use reifydb_runtime::{
 	io::fs::{Fs, ReadDir, host::HostFs},
 };
 use reifydb_sqlite::SqliteConfig;
+use reifydb_store_api::operator::store::OperatorStore;
 use reifydb_store_commit::store::CommitStore;
 use reifydb_store_multi::{
 	MultiStore,
 	tier::{persistent::MultiPersistentTier, point::MultiPointConfig, range::MultiRangeConfig},
 };
+use reifydb_store_operator::config::{BufferLimits, BufferedDiskConfig, MemoryOnlyConfig};
 #[cfg(feature = "testing")]
 use reifydb_store_operator::hooks::OperatorHooks;
-use reifydb_store_operator::{
-	config::{BufferLimits, BufferedDiskConfig, MemoryOnlyConfig},
-	store::OperatorStore,
-};
 use reifydb_store_single::SingleStore;
-use reifydb_transaction::{
-	single::SingleTransaction,
-	wal::{CommitWal, WalConfig, memory_wal_with_mode, open_wal},
-};
+use reifydb_transaction_api::{single::SingleTransaction, wal::WalConfig};
+use reifydb_transaction_impl::wal::{CommitWalImpl, memory_wal_with_mode, open_wal};
 use reifydb_value::value::duration::Duration;
 
 #[cfg(all(feature = "column", reifydb_target = "host"))]
@@ -37,7 +33,7 @@ mod sealed {
 	#[cfg(all(feature = "column", reifydb_target = "host"))]
 	use super::PathBuf;
 	use super::{
-		ActorSpawner, BufferLimits, Clock, CommitStore, CommitWal, Duration, EventBus, MultiPersistentTier,
+		ActorSpawner, BufferLimits, Clock, CommitStore, CommitWalImpl, Duration, EventBus, MultiPersistentTier,
 		MultiPointConfig, MultiRangeConfig, MultiStore, OperatorStore, SingleStore, SingleTransaction,
 		WalConfig,
 	};
@@ -56,7 +52,7 @@ mod sealed {
 			operator_buffer: BufferLimits,
 			operator_flush_interval: Duration,
 			single_flush_interval: Duration,
-			wal: &CommitWal,
+			wal: &CommitWalImpl,
 			wal_enabled: bool,
 			clock: &Clock,
 			spawner: &ActorSpawner,
@@ -64,7 +60,7 @@ mod sealed {
 
 		fn refuse_leftover_wal(&self);
 
-		fn open_commit_wal(&self, clock: &Clock, wal_config: WalConfig) -> CommitWal;
+		fn open_commit_wal(&self, clock: &Clock, wal_config: WalConfig) -> CommitWalImpl;
 
 		#[cfg(all(feature = "column", reifydb_target = "host"))]
 		fn column_dir(&self) -> Option<PathBuf>;
@@ -129,7 +125,7 @@ impl sealed::Sealed for Sqlite {
 		operator_buffer: BufferLimits,
 		operator_flush_interval: Duration,
 		single_flush_interval: Duration,
-		wal: &CommitWal,
+		wal: &CommitWalImpl,
 		wal_enabled: bool,
 		clock: &Clock,
 		spawner: &ActorSpawner,
@@ -169,7 +165,7 @@ impl sealed::Sealed for Sqlite {
 		}
 	}
 
-	fn open_commit_wal(&self, clock: &Clock, wal_config: WalConfig) -> CommitWal {
+	fn open_commit_wal(&self, clock: &Clock, wal_config: WalConfig) -> CommitWalImpl {
 		let dir = wal_dir(&self.config);
 		open_wal(Fs::Host(HostFs::new()), clock.clone(), &dir, wal_config)
 			.unwrap_or_else(|err| panic!("commit log at {} failed to open: {err}", dir.display()))
@@ -196,7 +192,7 @@ impl sealed::Sealed for Memory {
 		_operator_buffer: BufferLimits,
 		_operator_flush_interval: Duration,
 		_single_flush_interval: Duration,
-		wal: &CommitWal,
+		wal: &CommitWalImpl,
 		wal_enabled: bool,
 		clock: &Clock,
 		spawner: &ActorSpawner,
@@ -206,7 +202,7 @@ impl sealed::Sealed for Memory {
 
 	fn refuse_leftover_wal(&self) {}
 
-	fn open_commit_wal(&self, clock: &Clock, wal_config: WalConfig) -> CommitWal {
+	fn open_commit_wal(&self, clock: &Clock, wal_config: WalConfig) -> CommitWalImpl {
 		memory_wal_with_mode(clock.clone(), wal_config)
 			.unwrap_or_else(|err| panic!("in-memory commit log failed to open: {err}"))
 	}

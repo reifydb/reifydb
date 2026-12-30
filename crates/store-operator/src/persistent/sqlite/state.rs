@@ -15,15 +15,15 @@ use reifydb_model::{
 	},
 	metrics::scan::record_stored_rows_read,
 };
+use reifydb_store_api::operator::{
+	error::StoreOperatorError,
+	types::{OperatorBatch, Scan},
+};
 use reifydb_value::util::cowvec::CowVec;
 use rusqlite::{Connection, params_from_iter, types::Value};
 use tracing::instrument;
 
-use crate::{
-	error::StoreOperatorError,
-	persistent::sqlite::{SqlitePersistent, sql::key_bound},
-	types::{OperatorBatch, Scan},
-};
+use crate::persistent::sqlite::{SqlitePersistent, sql::key_bound};
 
 const READ_CHUNK: usize = 100;
 

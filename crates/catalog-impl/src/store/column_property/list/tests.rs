@@ -6,7 +6,7 @@ use reifydb_model::interface::catalog::{
 	property::{ColumnPropertyKind, ColumnSaturationStrategy},
 };
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
 use crate::{CatalogStore, store::column::create::ColumnToCreate, test_utils::ensure_test_table};

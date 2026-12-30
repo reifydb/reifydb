@@ -21,7 +21,7 @@ use reifydb_model::{
 	interface::{catalog::object::ObjectId, change::Change},
 	key::any::TaggedKey,
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, row_number::RowNumber},

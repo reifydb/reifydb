@@ -27,7 +27,7 @@ use reifydb_rql_syntax::{
 	},
 	print::{error::PrintError, expression::to_syntax, printer::print_node_lifted},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::plan::logical::{

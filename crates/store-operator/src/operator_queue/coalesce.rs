@@ -3,8 +3,7 @@
 
 use imbl::ordmap::DiffItem;
 use reifydb_codec::{key::encoded::EncodedKey, row::pod::EncodedPodRow};
-
-use crate::operator_queue::map::{OperatorQueue, Tails};
+use reifydb_store_api::operator::operator_queue::map::{OperatorQueue, Tails};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum OperatorQueueDelete {

@@ -11,7 +11,7 @@ use reifydb_model::{
 	key::system::{SystemVersion, SystemVersionKey},
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_transaction::{single::SingleTransaction, transaction::Transaction};
+use reifydb_transaction_api::{single::SingleTransaction, transaction::Transaction};
 use reifydb_value::{error::ValueError, params::Params, value::identity::IdentityId};
 use tracing::info;
 

@@ -25,7 +25,7 @@ use reifydb_model::{
 	},
 	internal,
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::TransactionalTableChanges,
 	transaction::{Transaction, admin::AdminTransaction},
 };

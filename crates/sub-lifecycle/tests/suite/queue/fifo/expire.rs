@@ -28,7 +28,7 @@ use reifydb_model::{
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_sub_lifecycle::{plane::LifecyclePlane, queue::expire::QueueExpireTask};
 use reifydb_testing::{engine::TestEngine, flow::rows::row_values};
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::value::{Value, duration::Duration};
 
 fn system_ctx() -> Arc<TransactionContext> {

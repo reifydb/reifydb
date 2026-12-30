@@ -29,7 +29,7 @@ use reifydb_model::{
 };
 use reifydb_policy::enforce::CompiledPolicies;
 use reifydb_rql_evaluate::stack::SymbolTable;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	change::{EventTimeAdvance, RowChange},
 	interceptor::{WithInterceptors, series_row::SeriesRowInterceptor},
 	transaction::Transaction,

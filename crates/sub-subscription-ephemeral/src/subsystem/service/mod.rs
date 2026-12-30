@@ -18,7 +18,7 @@ use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSpawner},
 	sync::{mutex::MutexGuard, rwlock::RwLock},
 };
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	error::TransactionError,
 	multi::{lease::VersionLeaseGuard, transaction::MultiTransaction},
 	transaction::Transaction,

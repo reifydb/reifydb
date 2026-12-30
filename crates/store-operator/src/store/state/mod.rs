@@ -7,11 +7,8 @@ pub(crate) mod write;
 #[cfg(reifydb_assertions)]
 use reifydb_model::key::operator::keyspace::group_scoped_id;
 use reifydb_model::key::operator::state::{GroupStateKey, KeyspaceId, OperatorStateKey, group::GroupId};
-
 #[cfg(reifydb_assertions)]
-use crate::types::OperatorWrite;
-
-pub const STATE_LAST_PAGE: usize = 64;
+use reifydb_store_api::operator::types::OperatorWrite;
 
 #[cfg(reifydb_assertions)]
 pub(crate) fn verify_group_scope(writes: &[OperatorWrite]) {

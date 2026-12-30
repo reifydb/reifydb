@@ -12,7 +12,7 @@ use reifydb_model::{
 	interface::catalog::{id::index::IndexId, key::PrimaryKey},
 	key::{any::TaggedKey, catalog::index::IndexEntryKey},
 };
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::row_number::RowNumber};
 
 use super::{context::TableTarget, primary_key::PrimaryKeyEncoder};

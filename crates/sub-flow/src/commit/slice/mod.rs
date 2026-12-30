@@ -11,7 +11,10 @@ use reifydb_codec::row::{
 	layout::{RowLayout, names::NameLookup, rows_layout},
 	view::{Row, RowSlot},
 };
-use reifydb_core::interface::{commit::CommitEntry, operator::FlowCheckpoint};
+use reifydb_core::{
+	interface::{commit::CommitEntry, operator::FlowCheckpoint},
+	wal::lsn::Lsn,
+};
 use reifydb_engine::{
 	engine::StandardEngine,
 	lift::{entry_changed_objects, lift_entry_changes},
@@ -35,13 +38,11 @@ use reifydb_model::{
 	internal_err, internal_error,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_store_operator::api::Checkpoints;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, datetime::DateTime, identity::IdentityId},
 };
-use reifydb_wal::lsn::Lsn;
 use smallvec::SmallVec;
 
 use crate::{commit::committer::FlowSlice, marker::MarkerMap, progress::tracker::FoldShape};

@@ -12,11 +12,9 @@ extern crate reifydb_test_dylib;
 use reifydb_model::interface::version::{ComponentType, HasVersion, SystemVersion};
 
 pub mod actor;
-pub mod api;
 mod buffer;
 pub(crate) mod cache;
 pub mod config;
-pub mod error;
 pub(crate) mod filter;
 pub mod flush;
 #[cfg(any(test, feature = "testing"))]

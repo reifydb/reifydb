@@ -3,7 +3,7 @@
 
 use reifydb_catalog_api::catalog::windowed_view_group::{WindowedViewGroupCatalog, WindowedViewGroupToCreate};
 use reifydb_model::interface::catalog::{id::object::NamespaceId, windowed_view_group::WindowedViewGroup};
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::error::ValueError;
 
 use crate::catalog::CatalogImpl;

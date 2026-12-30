@@ -8,7 +8,7 @@ use reifydb_codec::{
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_sub_core::wire_sink::{ChangeDelivery, EphemeralSubscribedEntry, WireSink, result_sets_of};
 use reifydb_subscription::delivery::DeliveryResult;
-use reifydb_transaction::staged::StagedCommit;
+use reifydb_transaction_api::staged::StagedCommit;
 use reifydb_value::{error::Diagnostic, fragment::sources::WithSources};
 use serde_json::to_string as to_json;
 use tokio::sync::mpsc;

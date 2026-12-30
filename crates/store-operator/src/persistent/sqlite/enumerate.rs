@@ -3,15 +3,13 @@
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_model::interface::catalog::flow::OperatorId;
+use reifydb_store_api::operator::error::StoreOperatorError;
 use rusqlite::{params_from_iter, types::Value};
 use tracing::instrument;
 
-use crate::{
-	error::StoreOperatorError,
-	persistent::sqlite::{
-		SqlitePersistent,
-		sql::{STATE_KEY_COUNT_SQL, STATE_KEYS_AFTER_SQL, STATE_KEYS_SQL, STATE_OPERATORS_SQL},
-	},
+use crate::persistent::sqlite::{
+	SqlitePersistent,
+	sql::{STATE_KEY_COUNT_SQL, STATE_KEYS_AFTER_SQL, STATE_KEYS_SQL, STATE_OPERATORS_SQL},
 };
 
 impl SqlitePersistent {

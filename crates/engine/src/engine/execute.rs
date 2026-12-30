@@ -24,7 +24,7 @@ use reifydb_model::{
 	metrics::sample::MetricKind,
 };
 use reifydb_runtime::context::stop::StopSignal;
-use reifydb_transaction::transaction::{Transaction, query::QueryTransaction};
+use reifydb_transaction_api::transaction::{Transaction, query::QueryTransaction};
 use reifydb_value::{error, error::ValueError, fragment::Fragment, params::Params, value::identity::IdentityId};
 use tracing::instrument;
 

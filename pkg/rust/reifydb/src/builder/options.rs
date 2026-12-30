@@ -22,7 +22,7 @@ use reifydb_sub_metrics::profiler::{builder::ProfilerConfigurator, factory::Prof
 use reifydb_sub_store::subsystem::StorageConfig;
 #[cfg(feature = "sub_tracing")]
 use reifydb_sub_tracing::builder::TracingConfigurator;
-use reifydb_transaction::{interceptor::builder::InterceptorBuilder, wal::WalConfigurator};
+use reifydb_transaction_api::{interceptor::builder::InterceptorBuilder, wal::WalConfigurator};
 use reifydb_value::{error::ValueError, value::Value};
 
 use super::DatabaseBuilder;

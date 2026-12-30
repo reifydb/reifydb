@@ -4,8 +4,9 @@
 use std::sync::atomic::Ordering;
 
 use reifydb_model::interface::catalog::flow::OperatorId;
+use reifydb_store_api::operator::types::DropMarker;
 
-use crate::{flush::FlushCoordinator, types::DropMarker};
+use crate::flush::FlushCoordinator;
 
 impl FlushCoordinator {
 	pub(crate) fn record_drop(&self, marker: DropMarker) {

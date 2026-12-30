@@ -17,7 +17,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_testing::{engine::TestEngine, flow::rows::typed_columns};
-use reifydb_transaction::{single::write::SingleWriteTransaction, transaction::Transaction};
+use reifydb_transaction_api::{single::write::SingleWriteTransaction, transaction::Transaction};
 use reifydb_value::value::{Value, datetime::DateTime, partition::Partition, row_number::RowNumber};
 
 fn system_ctx() -> Arc<TransactionContext> {

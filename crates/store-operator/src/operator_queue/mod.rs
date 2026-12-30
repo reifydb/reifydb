@@ -2,9 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod coalesce;
-pub mod counts;
 mod load;
-pub mod map;
 pub mod metrics;
 
 use dashmap::{DashMap, DashSet};
@@ -17,12 +15,12 @@ use reifydb_model::{
 	},
 };
 use reifydb_runtime::sync::mutex::Mutex;
+use reifydb_store_api::operator::operator_queue::map::OperatorQueue;
 
 use crate::{
 	flush::FlushProbe,
 	operator_queue::{
 		coalesce::{OperatorQueueChanges, coalesce},
-		map::OperatorQueue,
 		metrics::OperatorQueueMetrics,
 	},
 };

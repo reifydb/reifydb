@@ -14,7 +14,7 @@ use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::retry::RetryStrategy;
 use reifydb_model::interface::catalog::token::Token;
 use reifydb_runtime::context::{clock::Clock, rng::Rng as SystemRng};
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction, query::QueryTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction, query::QueryTransaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, datetime::DateTime, duration::Duration, identity::IdentityId, value_type::ValueType},

@@ -6,7 +6,7 @@ use reifydb_model::{
 	interface::catalog::queue::{Queue, QueuePartitionCounters},
 	key::queue::QueueDueKey,
 };
-use reifydb_transaction::{queue::scheduling::counters::queue_partition_counters, transaction::Transaction};
+use reifydb_transaction_api::{queue::scheduling::counters::queue_partition_counters, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
 	value::{datetime::DateTime, partition::Partition},

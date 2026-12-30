@@ -7,7 +7,7 @@ use reifydb_model::{
 	interface::catalog::{flow::OperatorId, view::ViewStorageKind},
 };
 use reifydb_rql_plan::nodes::ViewScanNode;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::compiler::{CompileOperator, FlowCompiler};

@@ -29,7 +29,7 @@ use reifydb_runtime::{
 use reifydb_sqlite::SqliteTempPathGuard;
 #[cfg(feature = "column")]
 use reifydb_store_column::store::ColumnStore;
-use reifydb_transaction::{interceptor::builder::InterceptorBuilder, wal::WalConfigurator};
+use reifydb_transaction_api::{interceptor::builder::InterceptorBuilder, wal::WalConfigurator};
 use reifydb_value::{
 	error::ValueError,
 	value::{Value, datetime::DateTime, duration::Duration},

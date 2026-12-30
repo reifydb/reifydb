@@ -19,7 +19,7 @@ use reifydb_model::{
 };
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::{interceptor::interceptors::Interceptors, transaction::admin::AdminTransaction};
+use reifydb_transaction_api::{interceptor::interceptors::Interceptors, transaction::admin::AdminTransaction};
 use reifydb_value::{
 	fragment::Fragment,
 	value::{constraint::TypeConstraint, value_type::ValueType},

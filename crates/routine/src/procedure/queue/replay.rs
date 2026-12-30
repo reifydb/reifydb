@@ -16,7 +16,7 @@ use reifydb_routine_abi::{
 	output::ProcedureOutput,
 };
 use reifydb_runtime::context::transaction::TransactionContext;
-use reifydb_transaction::{
+use reifydb_transaction_api::{
 	queue::scheduling::{ReplayOutcome, apply_replay_transition, counters::queue_partition_counters},
 	single::SingleTransaction,
 };

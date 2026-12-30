@@ -98,7 +98,7 @@ use reifydb_model::{
 	row::RowSettings,
 };
 use reifydb_runtime::sync::mutex::Mutex;
-use reifydb_transaction::interceptor::target::HookTarget;
+use reifydb_transaction_api::interceptor::target::HookTarget;
 use reifydb_value::{
 	error::ValueError,
 	value::{

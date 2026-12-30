@@ -3,7 +3,7 @@
 
 use reifydb_model::interface::catalog::{id::object::TableId, object::ObjectId};
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{constraint::TypeConstraint, value_type::ValueType};
 
 use crate::{

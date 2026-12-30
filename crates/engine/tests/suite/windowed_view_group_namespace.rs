@@ -5,7 +5,7 @@ use reifydb_catalog_api::vtable::user::{UserVTable, UserVTableColumn};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::metrics::sample::MetricKind;
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
 	value::value_type::{ValueType, type_spec::TypeSpec},

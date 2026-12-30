@@ -13,7 +13,7 @@ use reifydb_model::{
 	key::catalog::object::RelationshipKey,
 	return_internal_error,
 };
-use reifydb_transaction::{multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{multi::RangeScope, transaction::Transaction};
 use reifydb_value::error::ValueError;
 
 use crate::{

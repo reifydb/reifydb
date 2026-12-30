@@ -4,7 +4,7 @@
 use reifydb_catalog_api::error::kind::CatalogObjectKind;
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_plan::nodes::drop::DropQueueNode;
-use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
+use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
 use super::dependent::{Target, find_connector_dependents, refuse_if_in_use};

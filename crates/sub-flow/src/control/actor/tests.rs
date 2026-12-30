@@ -21,6 +21,7 @@ use reifydb_core::{
 		operator::FlowCheckpoint,
 		store::{RowLimit, WalkStep},
 	},
+	wal::sync::WalMode,
 };
 use reifydb_engine::lift::{entry_changed_objects, lift_entry_changes, tagged_row_target};
 use reifydb_flow_async::{
@@ -55,21 +56,17 @@ use reifydb_model::{
 	metrics::{collect::MetricsCollector, sample::Reading},
 };
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner, transaction::TransactionContext};
-use reifydb_store_operator::{
-	api::{Checkpoints, StateRead},
-	store::OperatorStore,
-};
+use reifydb_store_api::operator::store::OperatorStore;
 use reifydb_testing::{
 	engine::TestEngine,
 	flow::rows::{layout_of, rows_of},
 	prelude::*,
 };
-use reifydb_transaction::{error::TransactionError, multi::RangeScope, transaction::Transaction};
+use reifydb_transaction_api::{error::TransactionError, multi::RangeScope, transaction::Transaction};
 use reifydb_value::{
 	byte_size::ByteSize,
 	value::{Value, identity::IdentityId},
 };
-use reifydb_wal::sync::WalMode;
 
 use super::*;
 use crate::{

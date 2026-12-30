@@ -4,7 +4,7 @@
 use reifydb_macro::catalog_shape;
 
 catalog_shape! {
-	pub(crate) config {
+	pub config {
 		value: any,
 	}
 }

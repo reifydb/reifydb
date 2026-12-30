@@ -37,6 +37,7 @@ members = [
     "crates/rql-graphql",
     "crates/sqlite",
     "crates/store-column",
+    "crates/store-api",
     "crates/store-commit",
     "crates/store-log",
     "crates/store-multi",
@@ -45,7 +46,8 @@ members = [
     "crates/testing",
     "crates/testing-core",
     "crates/testing-macro",
-    "crates/transaction",
+    "crates/transaction-api",
+    "crates/transaction-impl",
     "crates/value",
     "crates/wal",
     "crates/wasm",
@@ -135,6 +137,7 @@ default-members = [
     "crates/rql-graphql",
     "crates/sqlite",
     "crates/store-column",
+    "crates/store-api",
     "crates/store-commit",
     "crates/store-log",
     "crates/store-multi",
@@ -143,7 +146,8 @@ default-members = [
     "crates/testing",
     "crates/testing-core",
     "crates/testing-macro",
-    "crates/transaction",
+    "crates/transaction-api",
+    "crates/transaction-impl",
     "crates/value",
     "crates/wal",
     "crates/wasm",
@@ -287,6 +291,7 @@ reifydb-rql-syntax = { version = "0.10.6", path = "crates/rql-syntax" }
 reifydb-rql-graphql = { version = "0.10.6", path = "crates/rql-graphql" }
 reifydb-sqlite = { version = "0.10.6", path = "crates/sqlite" }
 reifydb-store-column = { version = "0.10.6", path = "crates/store-column" }
+reifydb-store-api = { version = "0.10.6", path = "crates/store-api" }
 reifydb-store-commit = { version = "0.10.6", path = "crates/store-commit" }
 reifydb-store-log = { version = "0.10.6", path = "crates/store-log" }
 reifydb-store-multi = { version = "0.10.6", path = "crates/store-multi" }
@@ -296,7 +301,8 @@ reifydb-testing = { version = "0.10.6", path = "crates/testing" }
 reifydb-testing-core = { version = "0.10.6", path = "crates/testing-core" }
 reifydb-testing-macro = { version = "0.10.6", path = "crates/testing-macro" }
 reifydb-routine-abi = { version = "0.10.6", path = "crates/routine-abi" }
-reifydb-transaction = { version = "0.10.6", path = "crates/transaction" }
+reifydb-transaction-api = { version = "0.10.6", path = "crates/transaction-api" }
+reifydb-transaction-impl = { version = "0.10.6", path = "crates/transaction-impl" }
 reifydb-value = { version = "0.10.6", path = "crates/value" }
 reifydb-wal = { version = "0.10.6", path = "crates/wal" }
 reifydb-wasm = { version = "0.10.6", path = "crates/wasm" }

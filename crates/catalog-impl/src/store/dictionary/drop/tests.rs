@@ -7,7 +7,7 @@ use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_model::key::catalog::dictionary::{DictionaryEntryIndexKey, DictionaryEntryKey};
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_testing::engine::create_test_admin_transaction;
-use reifydb_transaction::transaction::Transaction;
+use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	fragment::Fragment,
 	util::cowvec::CowVec,
