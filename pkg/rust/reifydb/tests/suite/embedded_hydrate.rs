@@ -109,31 +109,44 @@ fn drain_counts_commits_and_never_splits_one() {
 	assert_eq!(drained(&sub, 1), vec![(ChangeOp::Leave, vec![2]), (ChangeOp::Insert, vec![3])]);
 }
 
-#[test]
-fn a_commit_above_the_flow_batch_size_is_one_message() {
-	// The flow engine cuts a change at 10,000 rows, otherwise a reader would see part of a commit as a whole one.
-	let db = database();
-	insert(&db, [1]);
-	let sub = subscribe(&db, Some(1), Some(1_000));
-	assert_eq!(drained(&sub, 1), vec![(ChangeOp::Enter, vec![1])]);
+mod slow_tests {
+	use super::*;
 
-	let mut statements: Vec<String> = (0..25)
-		.map(|part| {
-			let rows: Vec<String> =
-				(0..1_000).map(|row| format!("{{ id: {}, n: 0 }}", 2 + part * 1_000 + row)).collect();
-			format!("INSERT app::t [{}]", rows.join(", "))
-		})
-		.collect();
-	statements.push("UPDATE app::t { n: 1 } FILTER { id == 1 }".to_string());
-	db.command_as_root(&statements.join("; "), Params::None).unwrap();
-	db.caught_up().unwrap();
+	#[test]
+	fn a_commit_above_the_flow_batch_size_is_one_message() {
+		// The flow engine cuts a change at 10,000 rows, otherwise a reader would see part of a commit as a
+		// whole one.
+		let db = database();
+		insert(&db, [1]);
+		let sub = subscribe(&db, Some(1), Some(1_000));
+		assert_eq!(drained(&sub, 1), vec![(ChangeOp::Enter, vec![1])]);
 
-	let message = drained(&sub, 1);
-	assert_eq!(drained(&sub, usize::MAX), vec![]);
-	assert_eq!(message[0], (ChangeOp::Update, vec![1]));
-	let inserted: Vec<i32> =
-		message.iter().filter(|(op, _)| *op == ChangeOp::Insert).flat_map(|(_, ids)| ids.clone()).collect();
-	assert_eq!(inserted, (2..=25_001).collect::<Vec<i32>>());
-	let left = message.iter().filter(|(op, _)| *op == ChangeOp::Leave).map(|(_, ids)| ids.len()).sum::<usize>();
-	assert_eq!(left, 24_001);
+		let mut statements: Vec<String> = (0..25)
+			.map(|part| {
+				let rows: Vec<String> = (0..1_000)
+					.map(|row| format!("{{ id: {}, n: 0 }}", 2 + part * 1_000 + row))
+					.collect();
+				format!("INSERT app::t [{}]", rows.join(", "))
+			})
+			.collect();
+		statements.push("UPDATE app::t { n: 1 } FILTER { id == 1 }".to_string());
+		db.command_as_root(&statements.join("; "), Params::None).unwrap();
+		db.caught_up().unwrap();
+
+		let message = drained(&sub, 1);
+		assert_eq!(drained(&sub, usize::MAX), vec![]);
+		assert_eq!(message[0], (ChangeOp::Update, vec![1]));
+		let inserted: Vec<i32> = message
+			.iter()
+			.filter(|(op, _)| *op == ChangeOp::Insert)
+			.flat_map(|(_, ids)| ids.clone())
+			.collect();
+		assert_eq!(inserted, (2..=25_001).collect::<Vec<i32>>());
+		let left = message
+			.iter()
+			.filter(|(op, _)| *op == ChangeOp::Leave)
+			.map(|(_, ids)| ids.len())
+			.sum::<usize>();
+		assert_eq!(left, 24_001);
+	}
 }

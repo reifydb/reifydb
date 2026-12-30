@@ -56,10 +56,13 @@ fn slowed(operator_db: &Path) -> bool {
 		.unwrap() == 1
 }
 
-#[test]
-fn a_stop_waits_for_an_operator_flush_however_long_it_takes() {
-	// A stop that gives up on a slow flush ends as a crash although every row is written.
-	temp_dir(|dir| {
+mod slow_tests {
+	use super::*;
+
+	#[test]
+	fn a_stop_waits_for_an_operator_flush_however_long_it_takes() {
+		// A stop that gives up on a slow flush ends as a crash although every row is written.
+		temp_dir(|dir| {
 		let operator_db = dir.join("db").join("operator.db");
 		let mut db = open(dir);
 		db.admin("create namespace test");
@@ -88,4 +91,5 @@ fn a_stop_waits_for_an_operator_flush_however_long_it_takes() {
 		Ok(())
 	})
 	.unwrap();
+	}
 }

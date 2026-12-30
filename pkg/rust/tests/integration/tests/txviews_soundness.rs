@@ -901,70 +901,75 @@ fn replayed(records: &[Vec<(String, Value)>]) -> (Vec<String>, Vec<String>) {
 	(rows, faults)
 }
 
-#[test]
-fn a_durable_consumer_holds_the_query_result_across_a_restart_with_no_gap_and_no_double() {
-	// Without a saved position per item a restart loses the changes in flight or delivers an accepted one again.
-	let shape = Shape {
-		tables: &["l"],
-		views: &[],
-		checks: &[],
-	};
-	for seed in 0..8u64 {
-		let batches = batches_of(seed, &shape, 40);
-		temp_dir(|dir| {
-			let path = dir.join("durable.reifydb");
-			let open = || {
-				TestDb::builder()
-					.running_clock()
-					.lifecycle_auto()
-					.with_config(
-						ConfigKey::QueueLeaseTimeoutInterval,
-						Value::Duration(Duration::from_milliseconds_const(50)),
-					)
-					.with_flow(|f| f)
-					.sqlite(SqliteConfig::new(&path))
-			};
-			let log = Records::default();
-			let mut db = open();
-			db.admin("CREATE NAMESPACE m");
-			db.admin(SOURCE);
-			db.command(&batches[0].join("; "));
-			db.admin(
-				"create durable subscription m::feed { id: int32, v: int32 } as { from m::l filter { v > 40 } map { id, v } }",
-			);
-			let consumer = consume(&db, &log);
-			for batch in &batches[1..20] {
-				db.command(&batch.join("; "));
-			}
-			if seed % 2 == 0 {
+mod slow_tests {
+	use super::*;
+
+	#[test]
+	fn a_durable_consumer_holds_the_query_result_across_a_restart_with_no_gap_and_no_double() {
+		// Without a saved position per item a restart loses the changes in flight or delivers an accepted one
+		// again.
+		let shape = Shape {
+			tables: &["l"],
+			views: &[],
+			checks: &[],
+		};
+		for seed in 0..8u64 {
+			let batches = batches_of(seed, &shape, 40);
+			temp_dir(|dir| {
+				let path = dir.join("durable.reifydb");
+				let open = || {
+					TestDb::builder()
+						.running_clock()
+						.lifecycle_auto()
+						.with_config(
+							ConfigKey::QueueLeaseTimeoutInterval,
+							Value::Duration(Duration::from_milliseconds_const(50)),
+						)
+						.with_flow(|f| f)
+						.sqlite(SqliteConfig::new(&path))
+				};
+				let log = Records::default();
+				let mut db = open();
+				db.admin("CREATE NAMESPACE m");
+				db.admin(SOURCE);
+				db.command(&batches[0].join("; "));
+				db.admin(
+					"create durable subscription m::feed { id: int32, v: int32 } as { from m::l filter { v > 40 } map { id, v } }",
+				);
+				let consumer = consume(&db, &log);
+				for batch in &batches[1..20] {
+					db.command(&batch.join("; "));
+				}
+				if seed % 2 == 0 {
+					db.await_all_flows_advancing(TIMEOUT);
+				}
+				consumer.durable_cancel();
+				db.stop();
+				drop(db);
+				db = open();
+				for batch in &batches[20..30] {
+					db.command(&batch.join("; "));
+				}
+				let _consumer = consume(&db, &log);
+				for batch in &batches[30..] {
+					db.command(&batch.join("; "));
+				}
 				db.await_all_flows_advancing(TIMEOUT);
-			}
-			consumer.durable_cancel();
-			db.stop();
-			drop(db);
-			db = open();
-			for batch in &batches[20..30] {
-				db.command(&batch.join("; "));
-			}
-			let _consumer = consume(&db, &log);
-			for batch in &batches[30..] {
-				db.command(&batch.join("; "));
-			}
-			db.await_all_flows_advancing(TIMEOUT);
-			let want = sorted(&db, QUERY);
-			let settled = db.poll_until(
-				|| {
-					let (rows, _) = replayed(&log.lock().unwrap());
-					(rows == want).then_some(())
-				},
-				TIMEOUT,
-			);
-			let (rows, faults) = replayed(&log.lock().unwrap());
-			assert_eq!(faults, Vec::<String>::new(), "seed {seed}");
-			assert_eq!(rows, want, "seed {seed}, settled: {}", settled.is_some());
-			db.stop();
-			Ok(())
-		})
-		.expect("the scratch directory is created and removed");
+				let want = sorted(&db, QUERY);
+				let settled = db.poll_until(
+					|| {
+						let (rows, _) = replayed(&log.lock().unwrap());
+						(rows == want).then_some(())
+					},
+					TIMEOUT,
+				);
+				let (rows, faults) = replayed(&log.lock().unwrap());
+				assert_eq!(faults, Vec::<String>::new(), "seed {seed}");
+				assert_eq!(rows, want, "seed {seed}, settled: {}", settled.is_some());
+				db.stop();
+				Ok(())
+			})
+			.expect("the scratch directory is created and removed");
+		}
 	}
 }

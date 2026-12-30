@@ -595,67 +595,6 @@ fn run(stage: &str, operator: &mut dyn HostOperator) {
 }
 
 #[test]
-fn a_guest_error_or_panic_in_any_stage_stops_the_process_and_names_the_operator() {
-	// An error that comes back as a result keeps a broken guest running; it must abort and say who failed where.
-	type Fail = (&'static str, fn() -> Result<(), SdkError>);
-	let fails: [Fail; 2] = [
-		("error", || Err(SdkError::Other("guest gave up".to_string()))),
-		("panic", || panic!("guest fell over")),
-	];
-	let stages = ["apply", "on_timer", "sample"];
-	if let Ok(case) = env::var(CHILD) {
-		let [stage, kind, wire] = case.split(' ').collect::<Vec<_>>()[..] else {
-			panic!("no case {case}");
-		};
-		let fail = fails.iter().find(|(name, _)| *name == kind).unwrap().1;
-		let wire = WIRES.into_iter().find(|known| format!("{known:?}") == wire).unwrap();
-		run(stage, &mut *bound(wire, failing(stage, fail)));
-		println!("the call returned");
-		return;
-	}
-	for stage in stages {
-		for (kind, _) in fails {
-			for wire in WIRES {
-				let case = format!("{stage} {kind} {wire:?}");
-				let output = in_child(
-					"a_guest_error_or_panic_in_any_stage_stops_the_process_and_names_the_operator",
-					&case,
-				);
-				let said = String::from_utf8_lossy(&output.stderr);
-				assert!(!output.status.success(), "{case} must stop the process: {said}");
-				assert!(
-					!String::from_utf8_lossy(&output.stdout).contains("the call returned"),
-					"{case}"
-				);
-				let (kind, reason) = match kind {
-					"error" => ("unexpected error", "guest gave up"),
-					kind => (kind, "guest fell over"),
-				};
-				let field = |key: &str, value: &str| {
-					said.lines().any(|line| {
-						line.strip_prefix(key).is_some_and(|rest| rest.trim() == value)
-					})
-				};
-				assert!(said.contains(reason), "{case} must report the reason: {said}");
-				for (key, value) in [
-					("kind:", kind),
-					("component:", "flow operator"),
-					("operator:", "7"),
-					("stage:", stage),
-				] {
-					assert!(field(key, value), "{case} must report {key} {value}: {said}");
-				}
-				assert_eq!(
-					said.contains("host error"),
-					(stage, reason) == ("apply", "guest gave up"),
-					"{case} must report the host failure behind an error: {said}"
-				);
-			}
-		}
-	}
-}
-
-#[test]
 fn a_guest_panic_unwinds_when_fatal_is_not_armed() {
 	// Embedders that disarm fatal catch panics themselves; an abort would take their process down.
 	if env::var(CHILD).is_ok() {
@@ -670,4 +609,70 @@ fn a_guest_panic_unwinds_when_fatal_is_not_armed() {
 	let output = in_child("a_guest_panic_unwinds_when_fatal_is_not_armed", "disarmed");
 	let said = String::from_utf8_lossy(&output.stdout);
 	assert!(output.status.success() && said.contains("the caller caught the panic"), "{output:?}");
+}
+
+mod slow_tests {
+	use super::*;
+
+	#[test]
+	fn a_guest_error_or_panic_in_any_stage_stops_the_process_and_names_the_operator() {
+		// An error that comes back as a result keeps a broken guest running; it must abort and say who failed
+		// where.
+		type Fail = (&'static str, fn() -> Result<(), SdkError>);
+		let fails: [Fail; 2] = [
+			("error", || Err(SdkError::Other("guest gave up".to_string()))),
+			("panic", || panic!("guest fell over")),
+		];
+		let stages = ["apply", "on_timer", "sample"];
+		if let Ok(case) = env::var(CHILD) {
+			let [stage, kind, wire] = case.split(' ').collect::<Vec<_>>()[..] else {
+				panic!("no case {case}");
+			};
+			let fail = fails.iter().find(|(name, _)| *name == kind).unwrap().1;
+			let wire = WIRES.into_iter().find(|known| format!("{known:?}") == wire).unwrap();
+			run(stage, &mut *bound(wire, failing(stage, fail)));
+			println!("the call returned");
+			return;
+		}
+		for stage in stages {
+			for (kind, _) in fails {
+				for wire in WIRES {
+					let case = format!("{stage} {kind} {wire:?}");
+					let output = in_child(
+						"slow_tests::a_guest_error_or_panic_in_any_stage_stops_the_process_and_names_the_operator",
+						&case,
+					);
+					let said = String::from_utf8_lossy(&output.stderr);
+					assert!(!output.status.success(), "{case} must stop the process: {said}");
+					assert!(
+						!String::from_utf8_lossy(&output.stdout).contains("the call returned"),
+						"{case}"
+					);
+					let (kind, reason) = match kind {
+						"error" => ("unexpected error", "guest gave up"),
+						kind => (kind, "guest fell over"),
+					};
+					let field = |key: &str, value: &str| {
+						said.lines().any(|line| {
+							line.strip_prefix(key).is_some_and(|rest| rest.trim() == value)
+						})
+					};
+					assert!(said.contains(reason), "{case} must report the reason: {said}");
+					for (key, value) in [
+						("kind:", kind),
+						("component:", "flow operator"),
+						("operator:", "7"),
+						("stage:", stage),
+					] {
+						assert!(field(key, value), "{case} must report {key} {value}: {said}");
+					}
+					assert_eq!(
+						said.contains("host error"),
+						(stage, reason) == ("apply", "guest gave up"),
+						"{case} must report the host failure behind an error: {said}"
+					);
+				}
+			}
+		}
+	}
 }

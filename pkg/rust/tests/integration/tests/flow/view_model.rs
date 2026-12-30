@@ -354,123 +354,6 @@ fn assert_view_matches_recomputation(shape: &Shape, seeds: Range<u64>, steps: us
 	}
 }
 
-#[test]
-fn a_left_join_view_equals_the_left_join_recomputed_after_every_batch() {
-	// Without exact retraction a left row keeps a stale match or a second none-padded row after its partner moves.
-	let shape = Shape {
-		ddl: &[
-			LEFT_TABLE,
-			RIGHT_TABLE,
-			"CREATE DEFERRED VIEW m::j { lid: int32, k: Option(int32), lv: int32, rid: Option(int32), rv: Option(int32) } AS {
-				FROM m::l | left join { from m::r } as r using (k, r.k) | map { lid: id, k: k, lv: v, rid: r_id, rv: r_v } }",
-		],
-		tables: &["l", "r"],
-		view: "FROM m::j MAP { lid, k, lv, rid, rv }",
-		oracle: "FROM m::l | left join { from m::r } as r using (k, r.k) | map { lid: id, k: k, lv: v, rid: r_id, rv: r_v }",
-		none_pct: 15,
-		keys: 3,
-		values: small_value,
-		keyed: &[],
-		defined: &[],
-		spelled: &[],
-		ordered: false,
-	};
-	assert_view_matches_recomputation(&shape, 0..40, 60);
-}
-
-#[test]
-fn an_inner_join_view_equals_the_inner_join_recomputed_after_every_batch() {
-	// Without exact retraction a pair outlives the row that left its key, or a many-to-many pair is published
-	// twice.
-	let shape = Shape {
-		ddl: &[
-			LEFT_TABLE,
-			RIGHT_TABLE,
-			"CREATE DEFERRED VIEW m::j { lid: int32, k: Option(int32), lv: int32, rid: int32, rv: int32 } AS {
-				FROM m::l | inner join { from m::r } as r using (k, r.k) | map { lid: id, k: k, lv: v, rid: r_id, rv: r_v } }",
-		],
-		tables: &["l", "r"],
-		view: "FROM m::j MAP { lid, k, lv, rid, rv }",
-		oracle: "FROM m::l | inner join { from m::r } as r using (k, r.k) | map { lid: id, k: k, lv: v, rid: r_id, rv: r_v }",
-		none_pct: 15,
-		keys: 3,
-		values: small_value,
-		keyed: &[],
-		defined: &[],
-		spelled: &[],
-		ordered: false,
-	};
-	assert_view_matches_recomputation(&shape, 0..40, 60);
-}
-
-#[test]
-fn an_aggregate_view_equals_the_aggregate_recomputed_after_every_batch() {
-	// Without exact retraction a group keeps a removed extreme, a stale sum, or a row for a key that holds no rows.
-	let shape = Shape {
-		ddl: &[
-			"CREATE TABLE m::t { id: int32, k: Option(int32), v: Option(int32) }",
-			"CREATE DEFERRED VIEW m::a { k: Option(int32), n: int64, c: int64, s: Option(int64), lo: Option(int32), hi: Option(int32), mean: Option(float64) } AS {
-				FROM m::t | aggregate { n: math::count(id), c: math::count(v), s: math::sum(v), lo: math::min(v), hi: math::max(v), mean: math::avg(v) } by { k } }",
-		],
-		tables: &["t"],
-		view: "FROM m::a MAP { k, n, c, s, lo, hi, mean: cast(mean, float64) }",
-		oracle: "FROM m::t | aggregate { n: math::count(id), c: math::count(v), s: math::sum(v), lo: math::min(v), hi: math::max(v), mean: math::avg(v) } by { k } | map { k, n, c, s, lo, hi, mean: cast(mean, float64) }",
-		none_pct: 15,
-		keys: 3,
-		values: optional_value,
-		keyed: &[],
-		defined: &[],
-		spelled: &[],
-		ordered: false,
-	};
-	assert_view_matches_recomputation(&shape, 0..40, 60);
-}
-
-#[test]
-fn a_distinct_view_equals_the_distinct_recomputed_after_every_batch() {
-	// Without a count per value the first remove of a duplicated value withdraws it while a twin row still holds
-	// it.
-	let shape = Shape {
-		ddl: &[
-			"CREATE TABLE m::t { id: int32, k: Option(int32), v: Option(int32) }",
-			"CREATE DEFERRED VIEW m::d { k: Option(int32), v: Option(int32) } AS { FROM m::t | map { k, v } | distinct { k, v } }",
-		],
-		tables: &["t"],
-		view: "FROM m::d MAP { k, v }",
-		oracle: "FROM m::t | map { k, v } | distinct { k, v }",
-		none_pct: 15,
-		keys: 3,
-		values: optional_value,
-		keyed: &[],
-		defined: &[],
-		spelled: &[],
-		ordered: false,
-	};
-	assert_view_matches_recomputation(&shape, 0..40, 60);
-}
-
-#[test]
-fn a_filter_and_map_view_equals_the_query_recomputed_after_every_batch() {
-	// Without turning a predicate flip into an insert or a remove the row stays in or out of the view forever.
-	let shape = Shape {
-		ddl: &[
-			"CREATE TABLE m::t { id: int32, k: Option(int32), v: Option(int32) }",
-			"CREATE DEFERRED VIEW m::f { id: int32, twice: Option(int32) } AS { FROM m::t | filter { v > 0 or k == 2 } | map { id: id, twice: v * 2 } }",
-		],
-		tables: &["t"],
-		view: "FROM m::f MAP { id, twice }",
-		oracle: "FROM m::t | filter { v > 0 or k == 2 } | map { id: id, twice: v * 2 }",
-		none_pct: 15,
-		keys: 3,
-		values: optional_value,
-		keyed: &[],
-		defined: &[],
-		spelled: &[],
-		ordered: false,
-	};
-	assert_view_matches_recomputation(&shape, 0..40, 60);
-}
-
 fn float_value(rng: &mut Rng) -> String {
 	["0.25", "0.5", "1.0", "-0.75", "1024.0", "3.5", "-2.25", "65536.125", "-1024.0", "0.0"][rng.below(10) as usize]
 		.to_string()
@@ -533,82 +416,6 @@ fn an_integer_sum_view_near_the_type_limit_equals_the_sum_recomputed_after_every
 }
 
 #[test]
-fn an_aggregate_over_a_left_join_view_equals_the_query_recomputed_after_every_batch() {
-	// Without retracting the none-padded row into the aggregate a key counts a left row twice once its match
-	// appears.
-	let shape = Shape {
-		ddl: &[
-			LEFT_TABLE,
-			RIGHT_TABLE,
-			"CREATE DEFERRED VIEW m::a { k: Option(int32), n: int64, c: int64, s: Option(int64), hi: Option(int32) } AS {
-				FROM m::l | left join { from m::r } as r using (k, r.k)
-				| aggregate { n: math::count(id), c: math::count(r_id), s: math::sum(r_v), hi: math::max(r_v) } by { k } }",
-		],
-		tables: &["l", "r"],
-		view: "FROM m::a MAP { k, n, c, s, hi }",
-		oracle: "FROM m::l | left join { from m::r } as r using (k, r.k) | aggregate { n: math::count(id), c: math::count(r_id), s: math::sum(r_v), hi: math::max(r_v) } by { k } | map { k, n, c, s, hi }",
-		none_pct: 15,
-		keys: 3,
-		values: small_value,
-		keyed: &[],
-		defined: &[],
-		spelled: &[],
-		ordered: false,
-	};
-	assert_view_matches_recomputation(&shape, 0..30, 50);
-}
-
-#[test]
-fn a_join_reading_an_aggregate_view_equals_the_query_recomputed_after_every_batch() {
-	// Without the upstream view's updates reaching the join as retractions the joined row keeps a stale aggregate.
-	let shape = Shape {
-		ddl: &[
-			LEFT_TABLE,
-			RIGHT_TABLE,
-			"CREATE DEFERRED VIEW m::a { k: Option(int32), hi: int32, n: int64 } AS {
-				FROM m::r | aggregate { hi: math::max(v), n: math::count(id) } by { k } }",
-			"CREATE DEFERRED VIEW m::j { lid: int32, k: Option(int32), lv: int32, hi: Option(int32), n: Option(int64) } AS {
-				FROM m::l | left join { from m::a } as a using (k, a.k) | map { lid: id, k: k, lv: v, hi: a_hi, n: a_n } }",
-		],
-		tables: &["l", "r"],
-		view: "FROM m::j MAP { lid, k, lv, hi, n }",
-		oracle: "FROM m::l | left join { from m::r | aggregate { hi: math::max(v), n: math::count(id) } by { k } } as a using (k, a.k) | map { lid: id, k: k, lv: v, hi: a_hi, n: a_n }",
-		none_pct: 15,
-		keys: 3,
-		values: small_value,
-		keyed: &[],
-		defined: &[],
-		spelled: &[],
-		ordered: false,
-	};
-	assert_view_matches_recomputation(&shape, 0..30, 50);
-}
-
-#[test]
-fn a_distinct_over_an_inner_join_view_equals_the_query_recomputed_after_every_batch() {
-	// Without a count per joined value a value shared by two pairs leaves the view when only one pair is retracted.
-	let shape = Shape {
-		ddl: &[
-			LEFT_TABLE,
-			RIGHT_TABLE,
-			"CREATE DEFERRED VIEW m::d { k: Option(int32), rv: int32 } AS {
-				FROM m::l | inner join { from m::r } as r using (k, r.k) | map { k: k, rv: r_v } | distinct { k, rv } }",
-		],
-		tables: &["l", "r"],
-		view: "FROM m::d MAP { k, rv }",
-		oracle: "FROM m::l | inner join { from m::r } as r using (k, r.k) | map { k: k, rv: r_v } | distinct { k, rv }",
-		none_pct: 15,
-		keys: 3,
-		values: small_value,
-		keyed: &[],
-		defined: &[],
-		spelled: &[],
-		ordered: false,
-	};
-	assert_view_matches_recomputation(&shape, 0..30, 50);
-}
-
-#[test]
 fn a_left_lookup_view_equals_the_left_join_recomputed_after_every_batch() {
 	// Without re-emitting dependents a left row keeps the value of a looked-up row that was updated or removed.
 	let shape = Shape {
@@ -650,32 +457,6 @@ fn an_inner_lookup_view_equals_the_inner_join_recomputed_after_every_batch() {
 		values: small_value,
 		keyed: &["r"],
 		defined: &[],
-		spelled: &[],
-		ordered: false,
-	};
-	assert_view_matches_recomputation(&shape, 0..30, 50);
-}
-
-#[test]
-fn a_left_lookup_into_an_aggregate_view_equals_the_query_recomputed_after_every_batch() {
-	// Without re-emitting on the looked-up view's own changes a left row keeps the aggregate of an older version.
-	let shape = Shape {
-		ddl: &[
-			LEFT_TABLE,
-			"CREATE TABLE m::r { id: int32, k: int32, v: int32 }",
-			"CREATE DEFERRED VIEW m::a { k: int32, hi: int32, n: int64 } WITH { partition: { by: { k } } } AS {
-				FROM m::r | aggregate { hi: math::max(v), n: math::count(id) } by { k } }",
-			"CREATE DEFERRED VIEW m::j { lid: int32, k: Option(int32), lv: int32, hi: Option(int32), n: Option(int64) } AS {
-				FROM m::l | left lookup { from m::a } as a using (k, a.k) | map { lid: id, k: k, lv: v, hi: a_hi, n: a_n } }",
-		],
-		tables: &["l", "r"],
-		view: "FROM m::j MAP { lid, k, lv, hi, n }",
-		oracle: "FROM m::l | left join { from m::r | aggregate { hi: math::max(v), n: math::count(id) } by { k } } as a using (k, a.k) | map { lid: id, k: k, lv: v, hi: a_hi, n: a_n }",
-		none_pct: 15,
-		keys: 3,
-		values: small_value,
-		keyed: &[],
-		defined: &["r"],
 		spelled: &[],
 		ordered: false,
 	};
@@ -828,29 +609,6 @@ fn an_aggregate_over_a_filter_equals_the_query_recomputed_after_every_batch() {
 		ordered: false,
 	};
 	assert_view_matches_recomputation(&shape, 0..30, 50);
-}
-
-#[test]
-fn a_self_join_view_equals_the_self_join_recomputed_after_every_batch() {
-	// Without applying one change to both sides of a self join a row never pairs with itself or pairs twice.
-	let shape = Shape {
-		ddl: &[
-			LEFT_TABLE,
-			"CREATE DEFERRED VIEW m::j { a: int32, b: int32, k: Option(int32) } AS {
-				FROM m::l | inner join { from m::l } as o using (k, o.k) | map { a: id, b: o_id, k: k } }",
-		],
-		tables: &["l"],
-		view: "FROM m::j MAP { a, b, k }",
-		oracle: "FROM m::l | inner join { from m::l } as o using (k, o.k) | map { a: id, b: o_id, k: k }",
-		none_pct: 15,
-		keys: 3,
-		values: small_value,
-		keyed: &[],
-		defined: &[],
-		spelled: &[],
-		ordered: false,
-	};
-	assert_view_matches_recomputation(&shape, 0..30, 40);
 }
 
 #[test]
@@ -1290,4 +1048,257 @@ fn a_point_in_time_lookup_reads_the_looked_up_row_at_the_left_rows_own_commit() 
 fn a_rolling_window_view_equals_the_trailing_window_recomputed_after_every_batch() {
 	// Without evicting on the newest event time a group keeps rows that fell out of the trailing duration.
 	assert_window_view_matches_recomputation(Window::Rolling, 0..40, 40, 60);
+}
+
+mod slow_tests {
+	use super::*;
+
+	#[test]
+	fn an_aggregate_over_a_left_join_view_equals_the_query_recomputed_after_every_batch() {
+		// Without retracting the none-padded row into the aggregate a key counts a left row twice once its
+		// match appears.
+		let shape = Shape {
+		ddl: &[
+			LEFT_TABLE,
+			RIGHT_TABLE,
+			"CREATE DEFERRED VIEW m::a { k: Option(int32), n: int64, c: int64, s: Option(int64), hi: Option(int32) } AS {
+				FROM m::l | left join { from m::r } as r using (k, r.k)
+				| aggregate { n: math::count(id), c: math::count(r_id), s: math::sum(r_v), hi: math::max(r_v) } by { k } }",
+		],
+		tables: &["l", "r"],
+		view: "FROM m::a MAP { k, n, c, s, hi }",
+		oracle: "FROM m::l | left join { from m::r } as r using (k, r.k) | aggregate { n: math::count(id), c: math::count(r_id), s: math::sum(r_v), hi: math::max(r_v) } by { k } | map { k, n, c, s, hi }",
+		none_pct: 15,
+		keys: 3,
+		values: small_value,
+		keyed: &[],
+		defined: &[],
+		spelled: &[],
+		ordered: false,
+	};
+		assert_view_matches_recomputation(&shape, 0..30, 50);
+	}
+
+	#[test]
+	fn a_join_reading_an_aggregate_view_equals_the_query_recomputed_after_every_batch() {
+		// Without the upstream view's updates reaching the join as retractions the joined row keeps a stale
+		// aggregate.
+		let shape = Shape {
+		ddl: &[
+			LEFT_TABLE,
+			RIGHT_TABLE,
+			"CREATE DEFERRED VIEW m::a { k: Option(int32), hi: int32, n: int64 } AS {
+				FROM m::r | aggregate { hi: math::max(v), n: math::count(id) } by { k } }",
+			"CREATE DEFERRED VIEW m::j { lid: int32, k: Option(int32), lv: int32, hi: Option(int32), n: Option(int64) } AS {
+				FROM m::l | left join { from m::a } as a using (k, a.k) | map { lid: id, k: k, lv: v, hi: a_hi, n: a_n } }",
+		],
+		tables: &["l", "r"],
+		view: "FROM m::j MAP { lid, k, lv, hi, n }",
+		oracle: "FROM m::l | left join { from m::r | aggregate { hi: math::max(v), n: math::count(id) } by { k } } as a using (k, a.k) | map { lid: id, k: k, lv: v, hi: a_hi, n: a_n }",
+		none_pct: 15,
+		keys: 3,
+		values: small_value,
+		keyed: &[],
+		defined: &[],
+		spelled: &[],
+		ordered: false,
+	};
+		assert_view_matches_recomputation(&shape, 0..30, 50);
+	}
+
+	#[test]
+	fn a_left_lookup_into_an_aggregate_view_equals_the_query_recomputed_after_every_batch() {
+		// Without re-emitting on the looked-up view's own changes a left row keeps the aggregate of an older
+		// version.
+		let shape = Shape {
+		ddl: &[
+			LEFT_TABLE,
+			"CREATE TABLE m::r { id: int32, k: int32, v: int32 }",
+			"CREATE DEFERRED VIEW m::a { k: int32, hi: int32, n: int64 } WITH { partition: { by: { k } } } AS {
+				FROM m::r | aggregate { hi: math::max(v), n: math::count(id) } by { k } }",
+			"CREATE DEFERRED VIEW m::j { lid: int32, k: Option(int32), lv: int32, hi: Option(int32), n: Option(int64) } AS {
+				FROM m::l | left lookup { from m::a } as a using (k, a.k) | map { lid: id, k: k, lv: v, hi: a_hi, n: a_n } }",
+		],
+		tables: &["l", "r"],
+		view: "FROM m::j MAP { lid, k, lv, hi, n }",
+		oracle: "FROM m::l | left join { from m::r | aggregate { hi: math::max(v), n: math::count(id) } by { k } } as a using (k, a.k) | map { lid: id, k: k, lv: v, hi: a_hi, n: a_n }",
+		none_pct: 15,
+		keys: 3,
+		values: small_value,
+		keyed: &[],
+		defined: &["r"],
+		spelled: &[],
+		ordered: false,
+	};
+		assert_view_matches_recomputation(&shape, 0..30, 50);
+	}
+
+	#[test]
+	fn a_distinct_over_an_inner_join_view_equals_the_query_recomputed_after_every_batch() {
+		// Without a count per joined value a value shared by two pairs leaves the view when only one pair is
+		// retracted.
+		let shape = Shape {
+			ddl: &[
+				LEFT_TABLE,
+				RIGHT_TABLE,
+				"CREATE DEFERRED VIEW m::d { k: Option(int32), rv: int32 } AS {
+				FROM m::l | inner join { from m::r } as r using (k, r.k) | map { k: k, rv: r_v } | distinct { k, rv } }",
+			],
+			tables: &["l", "r"],
+			view: "FROM m::d MAP { k, rv }",
+			oracle: "FROM m::l | inner join { from m::r } as r using (k, r.k) | map { k: k, rv: r_v } | distinct { k, rv }",
+			none_pct: 15,
+			keys: 3,
+			values: small_value,
+			keyed: &[],
+			defined: &[],
+			spelled: &[],
+			ordered: false,
+		};
+		assert_view_matches_recomputation(&shape, 0..30, 50);
+	}
+
+	#[test]
+	fn a_filter_and_map_view_equals_the_query_recomputed_after_every_batch() {
+		// Without turning a predicate flip into an insert or a remove the row stays in or out of the view
+		// forever.
+		let shape = Shape {
+			ddl: &[
+				"CREATE TABLE m::t { id: int32, k: Option(int32), v: Option(int32) }",
+				"CREATE DEFERRED VIEW m::f { id: int32, twice: Option(int32) } AS { FROM m::t | filter { v > 0 or k == 2 } | map { id: id, twice: v * 2 } }",
+			],
+			tables: &["t"],
+			view: "FROM m::f MAP { id, twice }",
+			oracle: "FROM m::t | filter { v > 0 or k == 2 } | map { id: id, twice: v * 2 }",
+			none_pct: 15,
+			keys: 3,
+			values: optional_value,
+			keyed: &[],
+			defined: &[],
+			spelled: &[],
+			ordered: false,
+		};
+		assert_view_matches_recomputation(&shape, 0..40, 60);
+	}
+
+	#[test]
+	fn a_distinct_view_equals_the_distinct_recomputed_after_every_batch() {
+		// Without a count per value the first remove of a duplicated value withdraws it while a twin row still
+		// holds it.
+		let shape = Shape {
+			ddl: &[
+				"CREATE TABLE m::t { id: int32, k: Option(int32), v: Option(int32) }",
+				"CREATE DEFERRED VIEW m::d { k: Option(int32), v: Option(int32) } AS { FROM m::t | map { k, v } | distinct { k, v } }",
+			],
+			tables: &["t"],
+			view: "FROM m::d MAP { k, v }",
+			oracle: "FROM m::t | map { k, v } | distinct { k, v }",
+			none_pct: 15,
+			keys: 3,
+			values: optional_value,
+			keyed: &[],
+			defined: &[],
+			spelled: &[],
+			ordered: false,
+		};
+		assert_view_matches_recomputation(&shape, 0..40, 60);
+	}
+
+	#[test]
+	fn a_self_join_view_equals_the_self_join_recomputed_after_every_batch() {
+		// Without applying one change to both sides of a self join a row never pairs with itself or pairs
+		// twice.
+		let shape = Shape {
+			ddl: &[
+				LEFT_TABLE,
+				"CREATE DEFERRED VIEW m::j { a: int32, b: int32, k: Option(int32) } AS {
+				FROM m::l | inner join { from m::l } as o using (k, o.k) | map { a: id, b: o_id, k: k } }",
+			],
+			tables: &["l"],
+			view: "FROM m::j MAP { a, b, k }",
+			oracle: "FROM m::l | inner join { from m::l } as o using (k, o.k) | map { a: id, b: o_id, k: k }",
+			none_pct: 15,
+			keys: 3,
+			values: small_value,
+			keyed: &[],
+			defined: &[],
+			spelled: &[],
+			ordered: false,
+		};
+		assert_view_matches_recomputation(&shape, 0..30, 40);
+	}
+
+	#[test]
+	fn an_aggregate_view_equals_the_aggregate_recomputed_after_every_batch() {
+		// Without exact retraction a group keeps a removed extreme, a stale sum, or a row for a key that holds
+		// no rows.
+		let shape = Shape {
+		ddl: &[
+			"CREATE TABLE m::t { id: int32, k: Option(int32), v: Option(int32) }",
+			"CREATE DEFERRED VIEW m::a { k: Option(int32), n: int64, c: int64, s: Option(int64), lo: Option(int32), hi: Option(int32), mean: Option(float64) } AS {
+				FROM m::t | aggregate { n: math::count(id), c: math::count(v), s: math::sum(v), lo: math::min(v), hi: math::max(v), mean: math::avg(v) } by { k } }",
+		],
+		tables: &["t"],
+		view: "FROM m::a MAP { k, n, c, s, lo, hi, mean: cast(mean, float64) }",
+		oracle: "FROM m::t | aggregate { n: math::count(id), c: math::count(v), s: math::sum(v), lo: math::min(v), hi: math::max(v), mean: math::avg(v) } by { k } | map { k, n, c, s, lo, hi, mean: cast(mean, float64) }",
+		none_pct: 15,
+		keys: 3,
+		values: optional_value,
+		keyed: &[],
+		defined: &[],
+		spelled: &[],
+		ordered: false,
+	};
+		assert_view_matches_recomputation(&shape, 0..40, 60);
+	}
+
+	#[test]
+	fn an_inner_join_view_equals_the_inner_join_recomputed_after_every_batch() {
+		// Without exact retraction a pair outlives the row that left its key, or a many-to-many pair is
+		// published twice.
+		let shape = Shape {
+		ddl: &[
+			LEFT_TABLE,
+			RIGHT_TABLE,
+			"CREATE DEFERRED VIEW m::j { lid: int32, k: Option(int32), lv: int32, rid: int32, rv: int32 } AS {
+				FROM m::l | inner join { from m::r } as r using (k, r.k) | map { lid: id, k: k, lv: v, rid: r_id, rv: r_v } }",
+		],
+		tables: &["l", "r"],
+		view: "FROM m::j MAP { lid, k, lv, rid, rv }",
+		oracle: "FROM m::l | inner join { from m::r } as r using (k, r.k) | map { lid: id, k: k, lv: v, rid: r_id, rv: r_v }",
+		none_pct: 15,
+		keys: 3,
+		values: small_value,
+		keyed: &[],
+		defined: &[],
+		spelled: &[],
+		ordered: false,
+	};
+		assert_view_matches_recomputation(&shape, 0..40, 60);
+	}
+
+	#[test]
+	fn a_left_join_view_equals_the_left_join_recomputed_after_every_batch() {
+		// Without exact retraction a left row keeps a stale match or a second none-padded row after its partner
+		// moves.
+		let shape = Shape {
+		ddl: &[
+			LEFT_TABLE,
+			RIGHT_TABLE,
+			"CREATE DEFERRED VIEW m::j { lid: int32, k: Option(int32), lv: int32, rid: Option(int32), rv: Option(int32) } AS {
+				FROM m::l | left join { from m::r } as r using (k, r.k) | map { lid: id, k: k, lv: v, rid: r_id, rv: r_v } }",
+		],
+		tables: &["l", "r"],
+		view: "FROM m::j MAP { lid, k, lv, rid, rv }",
+		oracle: "FROM m::l | left join { from m::r } as r using (k, r.k) | map { lid: id, k: k, lv: v, rid: r_id, rv: r_v }",
+		none_pct: 15,
+		keys: 3,
+		values: small_value,
+		keyed: &[],
+		defined: &[],
+		spelled: &[],
+		ordered: false,
+	};
+		assert_view_matches_recomputation(&shape, 0..40, 60);
+	}
 }

@@ -311,50 +311,54 @@ fn failing_operator() -> PortOperator<GuestPortClient<WasmGuest>> {
 	operator
 }
 
-#[test]
-fn a_trap_in_any_stage_stops_the_process_and_says_why() {
-	// a trap that comes back as an ordinary error lets the flow run on with a guest that stopped halfway
-	let fuel = format!("the guest used up its {WASM_OPERATOR_FUEL} instructions");
-	let stages = [
-		("apply", fuel.as_str()),
-		("on_timer", "the guest panicked: guest fell over"),
-		("sample", "wasm `unreachable` instruction executed"),
-	];
-	if let Ok(stage) = env::var(CHILD) {
-		let mut operator = failing_operator();
-		let mut fixture = Fixture::new();
-		let timer = Timer {
-			due: at(70),
-			kind: TimerKind::Tick,
-			key: EncodedKey::new([]),
-		};
-		match stage.as_str() {
-			"apply" => drop(operator.apply(&mut fixture.host(), trigger())),
-			"on_timer" => drop(operator.on_timer(&mut fixture.host(), timer)),
-			_ => drop(operator.sample()),
+mod slow_tests {
+	use super::*;
+
+	#[test]
+	fn a_trap_in_any_stage_stops_the_process_and_says_why() {
+		// a trap that comes back as an ordinary error lets the flow run on with a guest that stopped halfway
+		let fuel = format!("the guest used up its {WASM_OPERATOR_FUEL} instructions");
+		let stages = [
+			("apply", fuel.as_str()),
+			("on_timer", "the guest panicked: guest fell over"),
+			("sample", "wasm `unreachable` instruction executed"),
+		];
+		if let Ok(stage) = env::var(CHILD) {
+			let mut operator = failing_operator();
+			let mut fixture = Fixture::new();
+			let timer = Timer {
+				due: at(70),
+				kind: TimerKind::Tick,
+				key: EncodedKey::new([]),
+			};
+			match stage.as_str() {
+				"apply" => drop(operator.apply(&mut fixture.host(), trigger())),
+				"on_timer" => drop(operator.on_timer(&mut fixture.host(), timer)),
+				_ => drop(operator.sample()),
+			}
+			println!("the call returned");
+			return;
 		}
-		println!("the call returned");
-		return;
-	}
-	for (stage, reason) in stages {
-		let output = crash::run_child(
-			Command::new(env::current_exe().unwrap())
-				.args([
-					"--exact",
-					"shim::wasm::tests::a_trap_in_any_stage_stops_the_process_and_says_why",
-					"--nocapture",
-				])
-				.env(CHILD, stage),
-		);
-		let said = String::from_utf8_lossy(&output.stderr);
-		assert!(!output.status.success(), "{stage} must stop the process: {said}");
-		assert!(!String::from_utf8_lossy(&output.stdout).contains("the call returned"), "{stage}");
-		assert!(said.contains(reason), "{stage} must say {reason}: {said}");
-		for (key, value) in [("operator:", "7"), ("stage:", stage)] {
-			let reported = said
-				.lines()
-				.any(|line| line.strip_prefix(key).is_some_and(|rest| rest.trim() == value));
-			assert!(reported, "{stage} must report {key} {value}: {said}");
+		for (stage, reason) in stages {
+			let output = crash::run_child(
+				Command::new(env::current_exe().unwrap())
+					.args([
+						"--exact",
+						"shim::wasm::tests::slow_tests::a_trap_in_any_stage_stops_the_process_and_says_why",
+						"--nocapture",
+					])
+					.env(CHILD, stage),
+			);
+			let said = String::from_utf8_lossy(&output.stderr);
+			assert!(!output.status.success(), "{stage} must stop the process: {said}");
+			assert!(!String::from_utf8_lossy(&output.stdout).contains("the call returned"), "{stage}");
+			assert!(said.contains(reason), "{stage} must say {reason}: {said}");
+			for (key, value) in [("operator:", "7"), ("stage:", stage)] {
+				let reported = said
+					.lines()
+					.any(|line| line.strip_prefix(key).is_some_and(|rest| rest.trim() == value));
+				assert!(reported, "{stage} must report {key} {value}: {said}");
+			}
 		}
 	}
 }

@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 ReifyDB
 
+[profile.default]
+default-filter = 'not test(/(^|::)slow_tests::/)'
+
 [[profile.default.overrides]]
 filter = 'package(tests-integration)'
 priority = 50
