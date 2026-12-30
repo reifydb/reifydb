@@ -18,8 +18,8 @@ use reifydb_model::{
 	common::{WindowKind, WindowSize},
 	interface::catalog::flow::OperatorId,
 };
-use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_rql_expression::Expression;
+use reifydb_rql_expression_compile::expression::parse_expression;
 use reifydb_runtime::context::clock::Clock;
 use reifydb_sub_api::subsystem::HealthStatus;
 use reifydb_testing::{assert::rows, db::TestDb, engine::TestEngine, prelude::*, tempdir::temp_dir};

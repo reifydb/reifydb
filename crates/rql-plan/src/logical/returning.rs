@@ -2,9 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::interface::resolved::object::ResolvedObject;
-use reifydb_rql_plan::nodes::ImageHalf;
 
-use crate::plan::logical::{LogicalPlan, ScanPolicy};
+use crate::{
+	logical::{LogicalPlan, ScanPolicy},
+	nodes::ImageHalf,
+};
 
 #[derive(Debug)]
 pub struct ReturningScanNode {

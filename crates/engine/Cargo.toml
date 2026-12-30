@@ -35,7 +35,6 @@ reifydb-policy = { workspace = true }
 reifydb-rql-expression = { workspace = true }
 reifydb-rql-plan = { workspace = true }
 reifydb-runtime = { workspace = true }
-reifydb-rql-compiler = { workspace = true }
 reifydb-rql-syntax = { workspace = true }
 reifydb-store-column = { workspace = true, optional = true }
 reifydb-store-multi = { workspace = true }
@@ -52,6 +51,7 @@ vortex-buffer = { workspace = true, optional = true }
 vortex-session = { workspace = true, optional = true }
 
 [dev-dependencies]
+reifydb-rql-compiler = { workspace = true }
 reifydb-flow = { workspace = true, features = ["runtime", "testing"] }
 reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-routine = { workspace = true }

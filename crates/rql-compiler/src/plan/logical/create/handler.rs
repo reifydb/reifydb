@@ -2,10 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::interface::catalog::procedure::RunAs;
+use reifydb_rql_plan::logical::{LogicalPlan, create::CreateProcedureNode};
 use reifydb_rql_syntax::ast::{ast::handler::AstCreateHandler, identifier::MaybeQualifiedProcedureIdentifier};
 use reifydb_value::error::ValueError;
 
-use crate::plan::logical::{Compiler, LogicalPlan, create::node::CreateProcedureNode};
+use crate::plan::logical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_create_handler(&self, ast: AstCreateHandler) -> Result<LogicalPlan, ValueError> {

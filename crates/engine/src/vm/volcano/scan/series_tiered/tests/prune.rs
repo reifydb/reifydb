@@ -13,6 +13,7 @@ use reifydb_model::{
 };
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_compiler::compiler::Compiler;
 use reifydb_runtime::{
 	context::{RuntimeContext, clock::Clock, spawner::Spawner},
 	sleep::ClockSleeper,
@@ -78,6 +79,7 @@ pub(crate) fn chain(encoding: Option<&str>) -> (StandardEngine, ColumnStore, Tes
 		InterceptorFactory::default(),
 		Catalog::testing(),
 		EngineConfig {
+			compiler: Compiler::shared,
 			runtime_context: RuntimeContext::builder(Spawner::inline()).clock(Clock::Real).build(),
 			routines,
 			block_encodings: encodings,

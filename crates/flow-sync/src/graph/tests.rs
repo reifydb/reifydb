@@ -29,8 +29,8 @@ use reifydb_model::{
 	},
 };
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_rql_expression::Expression;
+use reifydb_rql_expression_compile::expression::parse_expression;
 use reifydb_runtime::context::{
 	RuntimeContext,
 	clock::{Clock, MockClock},

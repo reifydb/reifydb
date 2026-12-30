@@ -39,6 +39,7 @@ reifydb-routine-abi = { path = "../../../crates/routine-abi" }
 reifydb-rql-compiler = { path = "../../../crates/rql-compiler" }
 reifydb-rql-evaluate = { path = "../../../crates/rql-evaluate" }
 reifydb-rql-expression = { path = "../../../crates/rql-expression" }
+reifydb-rql-expression-compile = { path = "../../../crates/rql-expression-compile" }
 reifydb-rql-graphql = { path = "../../../crates/rql-graphql" }
 reifydb-rql-plan = { path = "../../../crates/rql-plan" }
 reifydb-rql-syntax = { path = "../../../crates/rql-syntax" }

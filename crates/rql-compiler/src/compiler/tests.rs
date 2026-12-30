@@ -7,7 +7,13 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::event::catalog::CatalogStamp;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::{Expression, compound::ListItems};
-use reifydb_rql_plan::{instruction::Instruction, nodes::inline::InlineRows, query::QueryPlan};
+use reifydb_rql_plan::{
+	compile::RqlCompiler,
+	instruction::Instruction,
+	logical::{LogicalPlan, ScanPolicy},
+	nodes::inline::InlineRows,
+	query::QueryPlan,
+};
 use reifydb_rql_syntax::{print::printer::print, token::masked::lex_masked};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::Transaction;
@@ -18,7 +24,6 @@ use super::{
 	cache::{CachedPlan, PlanClass, ShapeKey},
 	visit::{Folding, PlanVisitor, visit_instructions},
 };
-use crate::plan::logical::{LogicalPlan, ScanPolicy};
 
 #[test]
 fn an_entry_stamped_before_the_last_catalog_change_is_not_served() {
@@ -33,9 +38,9 @@ fn an_entry_stamped_before_the_last_catalog_change_is_not_served() {
 			let mut q = t.inner().begin_query(TestEngine::identity()).unwrap();
 			let mut tx = Transaction::Query(&mut q);
 			let compiled = if exact {
-				compiler.compile_exact(&mut tx, body, |plans, _, _| Ok(plans))
+				compiler.compile_exact(&mut tx, body, &|plans, _, _, _| Ok(plans))
 			} else {
-				compiler.compile(&mut tx, body, |plans, _, _| Ok(plans))
+				compiler.compile(&mut tx, body, &|plans, _, _, _| Ok(plans))
 			};
 			assert!(matches!(compiled.unwrap(), CompilationResult::Ready(_)));
 			let hits = compiler.0.hits.load(Ordering::Relaxed);
@@ -63,7 +68,7 @@ fn stored(setup: &[&str], rql: &str) -> Arc<CachedPlan> {
 	let compiler = Compiler::new(t.inner().catalog(), Routines::empty(), CatalogStamp::new());
 	let mut q = t.inner().begin_query(TestEngine::identity()).unwrap();
 	let mut tx = Transaction::Query(&mut q);
-	compiler.compile(&mut tx, rql, |plans, _, _| Ok(plans.into_iter().map(privileged).collect())).unwrap();
+	compiler.compile(&mut tx, rql, &|plans, _, _, _| Ok(plans.into_iter().map(privileged).collect())).unwrap();
 	let lex = lex_masked(Arc::from(rql)).unwrap();
 	let shape = ShapeKey {
 		masked: lex.chunks[0].key,
@@ -172,13 +177,13 @@ fn a_hit_serves_the_plan_of_a_compile_without_the_cache() {
 	let mut q = t.inner().begin_query(TestEngine::identity()).unwrap();
 	let mut tx = Transaction::Query(&mut q);
 	let mut plans_of = |compiler: &Compiler, rql: &str, exact: bool| {
-		let policy = |plans: Vec<LogicalPlan>, _: &Catalog, _: &mut Transaction<'_>| {
+		let policy = |plans: Vec<LogicalPlan>, _: &dyn RqlCompiler, _: &Catalog, _: &mut Transaction<'_>| {
 			Ok(plans.into_iter().map(privileged).collect())
 		};
 		let compiled = if exact {
-			compiler.compile_exact(&mut tx, rql, policy)
+			compiler.compile_exact(&mut tx, rql, &policy)
 		} else {
-			compiler.compile(&mut tx, rql, policy)
+			compiler.compile(&mut tx, rql, &policy)
 		};
 		let CompilationResult::Ready(units) = compiled.unwrap() else {
 			panic!("`{rql}` must compile at once");

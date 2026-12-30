@@ -7,7 +7,7 @@ use reifydb_model::interface::resolved::{
 };
 use reifydb_rql_expression::Expression;
 
-use crate::plan::physical::PhysicalPlan;
+use crate::physical::PhysicalPlan;
 
 #[derive(Debug)]
 pub struct DeleteTableNode {

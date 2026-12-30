@@ -11,7 +11,6 @@ pub mod handler;
 pub mod index;
 pub mod migration;
 pub mod namespace;
-pub(crate) mod node;
 pub mod primary_key;
 pub mod procedure;
 pub mod property;
@@ -39,6 +38,13 @@ use reifydb_model::{
 	},
 	partition::PartitionError,
 };
+use reifydb_rql_plan::logical::{
+	LogicalPlan,
+	security::{
+		CreateAuthenticationNode, CreateIdentityAttributeNode, CreateIdentityNode, CreatePolicyNode,
+		CreateRoleNode,
+	},
+};
 use reifydb_rql_syntax::ast::ast::{
 	Ast,
 	create::AstCreate,
@@ -56,14 +62,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::plan::logical::{
-	Compiler, LogicalPlan,
-	security::{
-		CreateAuthenticationNode, CreateIdentityAttributeNode, CreateIdentityNode, CreatePolicyNode,
-		CreateRoleNode,
-	},
-	syntax,
-};
+use crate::plan::logical::{Compiler, syntax};
 
 impl Compiler {
 	pub(crate) fn compile_create(

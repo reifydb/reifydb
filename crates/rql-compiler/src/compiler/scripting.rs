@@ -3,19 +3,17 @@
 
 use reifydb_rql_plan::{
 	instruction::{CompiledClosure, CompiledFunction, Instruction},
-	nodes,
+	nodes, physical,
+	physical::PhysicalPlan,
 	query::QueryPlan,
 };
 use reifydb_value::error::ValueError;
 
-use crate::{
-	compiler::{
-		InstructionCompiler,
-		expression::call_arity,
-		instruction::{scan_calls, scan_free_variables},
-		materialize::materialize_query_plan,
-	},
-	plan::{physical, physical::PhysicalPlan},
+use crate::compiler::{
+	InstructionCompiler,
+	expression::call_arity,
+	instruction::{scan_calls, scan_free_variables},
+	materialize::materialize_query_plan,
 };
 
 impl InstructionCompiler {

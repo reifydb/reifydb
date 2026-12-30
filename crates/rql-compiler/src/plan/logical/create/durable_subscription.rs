@@ -3,18 +3,18 @@
 
 use reifydb_catalog::error::kind::CatalogObjectKind;
 use reifydb_model::interface::catalog::{queue::QueueDispatch, view::QueueView};
+use reifydb_rql_plan::logical::{LogicalPlan, create::CreateDurableSubscriptionNode};
 use reifydb_rql_syntax::ast::ast::create_view::AstCreateDurableSubscription;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::plan::logical::{
-	Compiler, LogicalPlan,
+	Compiler,
 	create::{
 		catalog_partition_by, check_partition_columns,
 		deferred::{
 			change_column, queue_view_columns, reject_reserved_queue_view_columns, source_rownum_column,
 		},
-		node::CreateDurableSubscriptionNode,
 		queue::{compile_dispatch, compile_done, compile_retry},
 		reject_value_mode_on_queue,
 	},

@@ -5,23 +5,18 @@ use reifydb_model::{
 	error::diagnostic::catalog::namespace_not_found,
 	interface::catalog::procedure::{ProcedureParam, RqlTrigger},
 };
-use reifydb_rql_plan::nodes;
+use reifydb_rql_expression_compile::convert::convert_procedure_param_type;
+use reifydb_rql_plan::{logical, nodes, physical::PhysicalPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::{
-	convert_procedure_param_type,
-	plan::{
-		logical,
-		physical::{Compiler, PhysicalPlan},
-	},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_create_procedure(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateProcedureNode,
+		create: logical::create::CreateProcedureNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		if create.on_event.is_some() {
 			return self.compile_create_handler(rx, create);

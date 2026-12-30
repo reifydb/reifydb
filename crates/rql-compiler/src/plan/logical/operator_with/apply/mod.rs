@@ -7,6 +7,7 @@ use reifydb_model::{
 	common::{OnEmpty, WindowSize},
 	operator_with::{ApplyWith, Windows, WithSpan},
 };
+use reifydb_rql_plan::error::RqlError;
 use reifydb_rql_syntax::{
 	ast::ast::{
 		query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue, AstWindowKind},
@@ -18,7 +19,6 @@ use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Dura
 
 use crate::{
 	duration::DurationBound,
-	error::RqlError,
 	plan::logical::{
 		Compiler,
 		operator_with::{

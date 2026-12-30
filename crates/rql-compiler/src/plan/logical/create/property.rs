@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_rql_plan::logical::{CreateColumnPropertyNode, LogicalPlan};
 use reifydb_rql_syntax::ast::ast::column::{AstColumnPropertyKind, AstCreateColumnProperty};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::plan::logical::{
-	Compiler, CreateColumnPropertyNode, LogicalPlan,
+	Compiler,
 	create::{column_saturation_property, reject_column_default},
 };
 

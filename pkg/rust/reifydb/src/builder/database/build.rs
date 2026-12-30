@@ -43,7 +43,7 @@ use reifydb_model::{
 };
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql_compiler::RqlCompilerVersion;
+use reifydb_rql_compiler::{RqlCompilerVersion, compiler::Compiler};
 use reifydb_rql_expression::{
 	DESCRIPTION as RQL_EXPRESSION_DESCRIPTION, NAME as RQL_EXPRESSION_NAME, VERSION as RQL_EXPRESSION_VERSION,
 };
@@ -253,6 +253,7 @@ impl DatabaseBuilder {
 			self.interceptors.build()?,
 			Catalog::new(catalog.clone()),
 			EngineConfig {
+				compiler: Compiler::shared,
 				runtime_context: runtime_context.clone(),
 				routines,
 				block_encodings,
@@ -265,7 +266,7 @@ impl DatabaseBuilder {
 		);
 
 		self.ioc = self.ioc.register(engine.clone());
-		metrics_registry.register_collector(Arc::new(engine.services().compiler.clone()));
+		metrics_registry.register_collector(engine.services().compiler.clone());
 		metrics_registry.register_collector(Arc::new(engine.services().policies.clone()));
 
 		let mut clear_on_failure = ClearIocOnFailure::new(self.ioc.clone());

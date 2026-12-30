@@ -9,6 +9,12 @@
 #[cfg(all(test, reifydb_test_dylib))]
 extern crate reifydb_test_dylib;
 
+pub mod compile;
+pub mod error;
+pub mod fingerprint;
 pub mod instruction;
+pub mod logical;
 pub mod nodes;
+pub mod physical;
 pub mod query;
+pub mod variant;

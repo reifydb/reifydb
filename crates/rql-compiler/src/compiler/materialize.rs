@@ -4,6 +4,8 @@
 use reifydb_model::error::diagnostic::query;
 use reifydb_rql_plan::{
 	nodes::{self, access::PendingAccessNode},
+	physical,
+	physical::PhysicalPlan,
 	query::QueryPlan,
 };
 use reifydb_value::{
@@ -12,7 +14,7 @@ use reifydb_value::{
 	fragment::Fragment,
 };
 
-use crate::plan::{access::choose_access, physical, physical::PhysicalPlan};
+use crate::plan::access::choose_access;
 
 pub(crate) fn is_write(plan: &PhysicalPlan) -> bool {
 	matches!(

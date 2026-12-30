@@ -7,6 +7,7 @@ use reifydb_model::{
 	operator_with::{JoinWith, LookupWith},
 };
 use reifydb_rql_expression::Expression;
+use reifydb_rql_plan::physical::{JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, PhysicalPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
@@ -16,7 +17,7 @@ use crate::plan::{
 		tree::QueryTree,
 	},
 	physical::{
-		Compiler, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, PhysicalPlan,
+		Compiler,
 		remote::{PushDown, try_remote_join},
 	},
 };

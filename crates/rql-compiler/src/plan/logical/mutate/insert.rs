@@ -2,6 +2,16 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpression};
+use reifydb_rql_expression_compile::expression::ExpressionCompiler;
+use reifydb_rql_plan::{
+	error::{IdentifierError, RqlError},
+	logical::{
+		InlineDataNode, LogicalPlan,
+		mutate::{
+			InsertDictionaryNode, InsertQueueNode, InsertRingBufferNode, InsertSeriesNode, InsertTableNode,
+		},
+	},
+};
 use reifydb_rql_syntax::ast::{
 	ast::{
 		Ast,
@@ -16,22 +26,9 @@ use reifydb_rql_syntax::ast::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	error::{IdentifierError, RqlError},
-	expression::ExpressionCompiler,
-	plan::{
-		logical::{
-			Compiler, InlineDataNode, LogicalPlan,
-			mutate::{
-				compile_returning_clause,
-				node::{
-					InsertDictionaryNode, InsertQueueNode, InsertRingBufferNode, InsertSeriesNode,
-					InsertTableNode,
-				},
-			},
-		},
-		view_not_writable,
-	},
+use crate::plan::{
+	logical::{Compiler, mutate::compile_returning_clause},
+	view_not_writable,
 };
 
 impl Compiler {

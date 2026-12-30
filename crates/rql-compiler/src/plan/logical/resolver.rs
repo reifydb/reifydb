@@ -21,11 +21,10 @@ use reifydb_model::{
 		},
 	},
 };
+use reifydb_rql_plan::error::{IdentifierError, ObjectNotFoundError};
 use reifydb_rql_syntax::ast::identifier::UnresolvedObjectIdentifier;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
-
-use crate::error::{IdentifierError, ObjectNotFoundError};
 
 pub const NAMESPACE_DEFAULT: &str = "default";
 

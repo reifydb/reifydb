@@ -9,12 +9,10 @@ use reifydb_rql_expression::{
 	identifier::{ColumnIdentifier, ColumnObject},
 	reference::ColumnExpression,
 };
+use reifydb_rql_plan::logical::{EnvironmentNode, FilterNode, MapNode};
 use reifydb_value::fragment::Fragment;
 
-use crate::{
-	optimize::rules::optimize_tree,
-	plan::logical::{EnvironmentNode, FilterNode, MapNode, tree::QueryTree},
-};
+use crate::{optimize::rules::optimize_tree, plan::logical::tree::QueryTree};
 
 fn frag(text: &str) -> Fragment {
 	Fragment::internal(text)

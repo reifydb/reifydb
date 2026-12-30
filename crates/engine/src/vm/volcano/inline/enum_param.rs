@@ -10,13 +10,13 @@ use reifydb_model::{
 		resolved::object::ObjectColumns,
 	},
 };
-use reifydb_rql_compiler::expression::variant::{EnumOperand, check_enum, declared_sumtype_id, variant_by_name};
 use reifydb_rql_evaluate::stack::Variable;
 use reifydb_rql_expression::{
 	AliasExpression, Expression,
 	constant::ConstantExpression,
 	reference::{FieldAccessExpression, ParameterExpression},
 };
+use reifydb_rql_plan::variant::{EnumOperand, check_enum, declared_sumtype_id, variant_by_name};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,

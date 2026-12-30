@@ -5,8 +5,8 @@ use std::{slice::Iter, sync::Arc};
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_model::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
-use reifydb_rql_compiler::expression::ExpressionCompiler;
 use reifydb_rql_expression::Expression;
+use reifydb_rql_expression_compile::expression::ExpressionCompiler;
 use reifydb_rql_syntax::ast::{ast::Ast, parse};
 use reifydb_transaction::transaction::{Transaction, deny_default::DenyDefault};
 use reifydb_value::{error::ValueError, reifydb_assertions, value::identity::IdentityId};

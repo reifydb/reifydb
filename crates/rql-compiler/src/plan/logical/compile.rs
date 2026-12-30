@@ -6,6 +6,14 @@ use std::cell::Cell;
 use reifydb_catalog::catalog::Catalog;
 use reifydb_model::interface::catalog::namespace::Namespace;
 use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpression};
+use reifydb_rql_expression_compile::expression::ExpressionCompiler;
+use reifydb_rql_plan::logical::{
+	AssignValue, LogicalPlan, MapNode, PipelineNode, PlanTarget, ScalarNode, VariableSourceNode,
+	control::AssignNode,
+	create::{MigrateNode, RollbackMigrationNode, RunTestsNode},
+	function,
+	security::{GrantNode, RevokeNode},
+};
 use reifydb_rql_syntax::{
 	ast::ast::{
 		Ast, AstStatement,
@@ -18,16 +26,7 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 use tracing::instrument;
 
-use crate::{
-	expression::ExpressionCompiler,
-	plan::logical::{
-		AssignValue, Compiler, LogicalPlan, MapNode, PipelineNode, PlanTarget, ScalarNode, VariableSourceNode,
-		control::AssignNode,
-		create::node::{MigrateNode, RollbackMigrationNode, RunTestsNode},
-		function,
-		security::{GrantNode, RevokeNode},
-	},
-};
+use crate::plan::logical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_flow_body(

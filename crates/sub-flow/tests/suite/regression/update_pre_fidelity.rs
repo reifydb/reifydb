@@ -37,7 +37,7 @@ use reifydb_model::{
 };
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql_compiler::expression::parse_expression;
+use reifydb_rql_expression_compile::expression::parse_expression;
 use reifydb_testing::{
 	flow::{generator, harness::Harness, rows::row_values},
 	sdk::builders::row_layout,
@@ -356,7 +356,7 @@ mod join {
 		row::JoinPick,
 		value::rows::typed_column,
 	};
-	use reifydb_rql_compiler::expression::parse_expression;
+	use reifydb_rql_expression_compile::expression::parse_expression;
 	use reifydb_testing::{
 		engine::TestEngine,
 		flow::{

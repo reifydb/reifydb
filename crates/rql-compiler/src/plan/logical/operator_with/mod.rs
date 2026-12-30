@@ -8,6 +8,7 @@ pub mod lookup;
 pub mod window;
 
 use reifydb_model::operator_with::{AggregateWith, DistinctWith, Emit};
+use reifydb_rql_plan::error::RqlError;
 use reifydb_rql_syntax::{
 	ast::ast::{
 		query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue},
@@ -24,7 +25,6 @@ use reifydb_value::{
 
 use crate::{
 	duration::{DurationBound, compile_duration},
-	error::RqlError,
 	plan::logical::Compiler,
 };
 

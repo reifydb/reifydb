@@ -14,30 +14,28 @@ use reifydb_model::{
 		table::ResolvedTable,
 	},
 };
-use reifydb_rql_plan::nodes::{QUEUE_DEDUPLICATION_KEY_FIELD, QUEUE_NOT_BEFORE_FIELD};
-use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
-
-use crate::{
+use reifydb_rql_plan::{
 	error::RqlError,
-	plan::{
-		logical,
-		physical::{
-			Compiler, PhysicalPlan,
-			mutate::node::{
-				InsertDictionaryNode, InsertQueueNode, InsertRingBufferNode, InsertSeriesNode,
-				InsertTableNode,
-			},
+	logical,
+	nodes::{QUEUE_DEDUPLICATION_KEY_FIELD, QUEUE_NOT_BEFORE_FIELD},
+	physical::{
+		PhysicalPlan,
+		mutate::{
+			InsertDictionaryNode, InsertQueueNode, InsertRingBufferNode, InsertSeriesNode, InsertTableNode,
 		},
 	},
 };
+use reifydb_transaction::transaction::Transaction;
+use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
+
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	#[inline(never)]
 	pub(crate) fn compile_insert_table(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		insert: logical::mutate::node::InsertTableNode,
+		insert: logical::mutate::InsertTableNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile(rx, once(*insert.source))?.expect("Insert source must produce a plan");
 
@@ -76,7 +74,7 @@ impl Compiler {
 	pub(crate) fn compile_insert_ring_buffer(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		insert_rb: logical::mutate::node::InsertRingBufferNode,
+		insert_rb: logical::mutate::InsertRingBufferNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile(rx, once(*insert_rb.source))?.expect("Insert source must produce a plan");
 
@@ -121,7 +119,7 @@ impl Compiler {
 	pub(crate) fn compile_insert_queue(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		insert_queue: logical::mutate::node::InsertQueueNode,
+		insert_queue: logical::mutate::InsertQueueNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile(rx, once(*insert_queue.source))?.expect("Insert source must produce a plan");
 
@@ -189,7 +187,7 @@ impl Compiler {
 	pub(crate) fn compile_insert_dictionary(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		insert_dict: logical::mutate::node::InsertDictionaryNode,
+		insert_dict: logical::mutate::InsertDictionaryNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile(rx, once(*insert_dict.source))?.expect("Insert source must produce a plan");
 
@@ -234,7 +232,7 @@ impl Compiler {
 	pub(crate) fn compile_insert_series(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		insert_series: logical::mutate::node::InsertSeriesNode,
+		insert_series: logical::mutate::InsertSeriesNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile(rx, once(*insert_series.source))?.expect("Insert source must produce a plan");
 

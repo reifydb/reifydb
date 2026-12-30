@@ -5,12 +5,11 @@ use std::sync::Arc;
 
 use reifydb_codec::result_set::ResultSet;
 use reifydb_model::internal_error;
-use reifydb_rql_compiler::compiler::Compiled;
 use reifydb_rql_evaluate::{
 	memory::Held,
 	stack::{Variable, callee::Callee},
 };
-use reifydb_rql_plan::instruction::Instruction;
+use reifydb_rql_plan::{compile::Compiled, instruction::Instruction};
 use reifydb_runtime::context::{statement::StatementContext, transaction::TransactionContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};

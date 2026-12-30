@@ -14,7 +14,6 @@ use reifydb_codec::{
 	row::{layout::RowLayout, view::Row},
 };
 use reifydb_model::value::cast::cast_scalar;
-use reifydb_rql_compiler::compiler::OUTPUT_COLUMN;
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	stack::{
@@ -24,7 +23,10 @@ use reifydb_rql_evaluate::{
 	},
 	tree::row::overlay_row,
 };
-use reifydb_rql_plan::instruction::{CompiledClosure, CompiledFunction};
+use reifydb_rql_plan::{
+	compile::OUTPUT_COLUMN,
+	instruction::{CompiledClosure, CompiledFunction},
+};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

@@ -4,16 +4,13 @@
 pub(crate) mod delete;
 pub mod dispatch;
 pub(crate) mod insert;
-pub(crate) mod node;
 pub(crate) mod update;
 
+use reifydb_rql_plan::{logical::LogicalPlan, physical::PhysicalPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
-use crate::plan::{
-	logical::{LogicalPlan, tree::QueryTree},
-	physical::{Compiler, PhysicalPlan},
-};
+use crate::plan::{logical::tree::QueryTree, physical::Compiler};
 
 impl Compiler {
 	pub(crate) fn compile_returning_tree(

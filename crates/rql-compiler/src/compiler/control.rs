@@ -2,19 +2,17 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_rql_plan::{
+	error::RqlError,
 	instruction::{Instruction, ScopeType},
-	nodes,
+	nodes, physical,
+	physical::PhysicalPlan,
 	query::QueryPlan,
 };
 use reifydb_value::error::ValueError;
 
-use crate::{
-	compiler::{
-		InstructionCompiler, LoopContext,
-		materialize::{is_write, materialize_query_plan, refuse_non_query},
-	},
-	error::RqlError,
-	plan::{physical, physical::PhysicalPlan},
+use crate::compiler::{
+	InstructionCompiler, LoopContext,
+	materialize::{is_write, materialize_query_plan, refuse_non_query},
 };
 
 impl InstructionCompiler {

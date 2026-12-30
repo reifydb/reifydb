@@ -2,20 +2,21 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
-use reifydb_rql_plan::nodes::create::{ConfigPair, CreateSourceNode};
+use reifydb_rql_plan::{
+	logical,
+	nodes::create::{ConfigPair, CreateSourceNode},
+	physical::PhysicalPlan,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::plan::{
-	logical,
-	physical::{Compiler, PhysicalPlan},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_create_source(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateSourceNode,
+		create: logical::create::CreateSourceNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.name.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

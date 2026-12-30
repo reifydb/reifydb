@@ -17,12 +17,12 @@ use reifydb_model::{
 	},
 	value::write::check_digest_write_type,
 };
-use reifydb_rql_compiler::expression::variant::resolve_enum_equality;
 use reifydb_rql_evaluate::{
 	expression::{context::EvalContext, eval::cast_value_for_write},
 	tree::row::{RowExpr, overlay_row},
 };
 use reifydb_rql_expression::Expression;
+use reifydb_rql_plan::variant::resolve_enum_equality;
 use reifydb_rql_syntax::print::expression::display_label;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{

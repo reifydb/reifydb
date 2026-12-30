@@ -14,7 +14,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment};
 use crate::expression::ExpressionCompiler;
 
 impl ExpressionCompiler {
-	pub(crate) fn compile_block_as_expr(block: AstBlock) -> Result<Expression, ValueError> {
+	pub fn compile_block_as_expr(block: AstBlock) -> Result<Expression, ValueError> {
 		let fragment = block.token.to_owned();
 
 		let mut statements = block.statements.into_iter();
@@ -59,7 +59,7 @@ impl ExpressionCompiler {
 		}
 	}
 
-	pub(crate) fn compile_match(match_ast: ast::ast::expression::AstMatch) -> Result<Expression, ValueError> {
+	pub fn compile_match(match_ast: ast::ast::expression::AstMatch) -> Result<Expression, ValueError> {
 		let fragment = match_ast.token.to_owned();
 
 		let subject = match match_ast.subject {

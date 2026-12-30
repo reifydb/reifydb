@@ -3,7 +3,15 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_rql_plan::nodes::security::AlterMethodTtl;
+use reifydb_rql_plan::{
+	logical::{
+		LogicalPlan,
+		security::{
+			AlterAuthenticationMethodNode, CreateAuthenticationMethodNode, DropAuthenticationMethodNode,
+		},
+	},
+	nodes::security::AlterMethodTtl,
+};
 use reifydb_rql_syntax::{
 	ast::ast::{
 		identity::{
@@ -21,12 +29,7 @@ use reifydb_value::{error::ValueError, value::duration::Duration};
 
 use crate::{
 	duration::{DurationBound, compile_duration},
-	plan::logical::{
-		Compiler, LogicalPlan,
-		security::{
-			AlterAuthenticationMethodNode, CreateAuthenticationMethodNode, DropAuthenticationMethodNode,
-		},
-	},
+	plan::logical::Compiler,
 };
 
 impl Compiler {

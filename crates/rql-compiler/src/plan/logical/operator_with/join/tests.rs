@@ -7,6 +7,7 @@ use reifydb_model::{
 	operator_with::{Emit, JoinWith},
 	sort::SortDirection,
 };
+use reifydb_rql_plan::logical::PlanTarget;
 use reifydb_rql_syntax::ast::{
 	ast::{Ast, query::AstJoin},
 	parse,
@@ -16,7 +17,7 @@ use reifydb_value::{
 	value::{datetime::TIME_COLUMN_NAME, duration::Duration},
 };
 
-use crate::plan::logical::{Compiler, PlanTarget};
+use crate::plan::logical::Compiler;
 
 fn join_with(source: &str) -> Result<JoinWith, ValueError> {
 	let shared_source: Arc<str> = Arc::from(source);

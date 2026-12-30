@@ -11,7 +11,7 @@ use reifydb_model::{
 	},
 	value::rows::{typed_column, typed_rows},
 };
-use reifydb_rql_compiler::expression::parse_expression;
+use reifydb_rql_expression_compile::expression::parse_expression;
 use reifydb_testing::{engine::TestEngine, sdk::operator::transaction::FlowTxn};
 use reifydb_value::{
 	fragment::Fragment,

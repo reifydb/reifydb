@@ -14,9 +14,11 @@ use reifydb_model::{
 	internal_error,
 };
 use reifydb_policy::inject_from_policies;
-use reifydb_rql_compiler::compiler::{CompilationResult, Compiled, IncrementalCompilation};
 use reifydb_rql_evaluate::stack::Variable;
-use reifydb_rql_plan::instruction::Instruction;
+use reifydb_rql_plan::{
+	compile::{CompilationResult, Compiled, IncrementalCompilation},
+	instruction::Instruction,
+};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
@@ -162,7 +164,7 @@ impl Vm {
 			let compiled = services.compiler.compile_exact(
 				&mut Transaction::Admin(&mut *txn),
 				source,
-				inject_from_policies,
+				&inject_from_policies,
 			)?;
 			migration.next += 1;
 			migration.running = Some(match compiled {

@@ -6,7 +6,10 @@ use reifydb_catalog::{
 	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_model::interface::catalog::{ringbuffer::EvictionVisibility, view::QueueView};
-use reifydb_rql_plan::nodes::create::CompiledViewStorageKind;
+use reifydb_rql_plan::{
+	logical::{LogicalPlan, create::CreateDeferredViewNode},
+	nodes::create::CompiledViewStorageKind,
+};
 use reifydb_rql_syntax::ast::ast::{
 	column::AstColumnToCreate,
 	create_view::{AstCreateDeferredView, AstViewStorageKind},
@@ -19,11 +22,10 @@ use reifydb_value::{
 };
 
 use crate::plan::logical::{
-	Compiler, LogicalPlan,
+	Compiler,
 	create::{
 		catalog_partition_by, check_view_partition,
 		column::ColumnOwner,
-		node::CreateDeferredViewNode,
 		queue::{compile_dispatch, compile_done, compile_retry},
 	},
 	reserved::reject_reserved_column_name,

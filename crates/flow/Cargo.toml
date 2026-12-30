@@ -20,7 +20,6 @@ runtime = [
     "dep:reifydb-catalog",
     "dep:reifydb-rql-evaluate",
     "dep:reifydb-routine-abi",
-    "dep:reifydb-rql-compiler",
     "dep:reifydb-rql-plan",
     "dep:reifydb-runtime",
     "dep:reifydb-transaction",
@@ -35,7 +34,6 @@ reifydb-core = { workspace = true }
 reifydb-model = { workspace = true }
 reifydb-rql-evaluate = { workspace = true, optional = true }
 reifydb-routine-abi = { workspace = true, optional = true }
-reifydb-rql-compiler = { workspace = true, optional = true }
 reifydb-rql-expression = { workspace = true }
 reifydb-rql-syntax = { workspace = true }
 reifydb-rql-plan = { workspace = true, optional = true }
@@ -51,6 +49,7 @@ tracing = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
+reifydb-rql-expression-compile = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-testing = { workspace = true, features = ["sdk", "engine", "flow"] }
 

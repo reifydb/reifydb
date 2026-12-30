@@ -30,7 +30,7 @@ use reifydb_value::{
 use crate::expression::ExpressionCompiler;
 
 impl ExpressionCompiler {
-	pub(crate) fn infix(ast: AstInfix) -> Result<Expression, ValueError> {
+	pub fn infix(ast: AstInfix) -> Result<Expression, ValueError> {
 		match ast.operator {
 			InfixOperator::Add(token) => {
 				let left = Self::compile(*ast.left)?;

@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_rql_expression_compile::expression::ExpressionCompiler;
+use reifydb_rql_plan::{
+	error::RqlError,
+	logical::{
+		FilterNode, LogicalPlan, PipelineNode,
+		mutate::{DeleteRingBufferNode, DeleteSeriesNode, DeleteTableNode},
+	},
+};
 use reifydb_rql_syntax::ast::{
 	ast::{Ast, dml::AstDelete, query::AstFrom},
 	identifier::{
@@ -11,19 +19,9 @@ use reifydb_rql_syntax::ast::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	error::RqlError,
-	expression::ExpressionCompiler,
-	plan::{
-		logical::{
-			Compiler, FilterNode, LogicalPlan, PipelineNode,
-			mutate::{
-				compile_returning_clause,
-				node::{DeleteRingBufferNode, DeleteSeriesNode, DeleteTableNode},
-			},
-		},
-		view_not_writable,
-	},
+use crate::plan::{
+	logical::{Compiler, mutate::compile_returning_clause},
+	view_not_writable,
 };
 
 impl Compiler {

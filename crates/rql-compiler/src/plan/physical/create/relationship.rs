@@ -6,21 +6,22 @@ use reifydb_model::interface::catalog::{
 	id::{column::ColumnId, object::NamespaceId},
 	relationship::{RelationshipCardinality, RelationshipObject},
 };
-use reifydb_rql_plan::nodes::create::{CreateRelationshipNode, RelationshipJunction};
+use reifydb_rql_plan::{
+	logical,
+	nodes::create::{CreateRelationshipNode, RelationshipJunction},
+	physical::PhysicalPlan,
+};
 use reifydb_rql_syntax::ast::{ast::create::AstRelationshipCardinality, identifier::MaybeQualifiedTableIdentifier};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::plan::{
-	logical::{self, resolver::NAMESPACE_DEFAULT},
-	physical::{Compiler, PhysicalPlan},
-};
+use crate::plan::{logical::resolver::NAMESPACE_DEFAULT, physical::Compiler};
 
 impl Compiler {
 	pub(crate) fn compile_create_relationship(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateRelationshipNode,
+		create: logical::create::CreateRelationshipNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let namespace = resolve_relationship_namespace(self, rx, &create.source)?;
 		let (source, source_column) =

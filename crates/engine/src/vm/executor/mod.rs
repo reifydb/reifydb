@@ -19,8 +19,8 @@ use reifydb_model::{
 	interface::catalog::policy::SessionOp,
 };
 use reifydb_policy::inject_from_policies;
-use reifydb_rql_compiler::compiler::CompilationResult;
 use reifydb_rql_evaluate::stack::SymbolTable;
+use reifydb_rql_plan::compile::CompilationResult;
 use reifydb_transaction::transaction::{RqlExecutor, Transaction, deny_default::DenyDefault};
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_value::error::Diagnostic;
@@ -107,7 +107,7 @@ impl Executor {
 
 	#[instrument(name = "executor::compile", level = "debug", skip(self, tx), fields(rql = %rql))]
 	fn compile_query(&self, tx: &mut Transaction<'_>, rql: &str) -> Result<CompilationResult, ValueError> {
-		self.compiler.compile(tx, rql, inject_from_policies)
+		self.compiler.compile(tx, rql, &inject_from_policies)
 	}
 
 	#[instrument(name = "executor::rql", level = "debug", skip(self, tx, params), fields(rql = %rql))]

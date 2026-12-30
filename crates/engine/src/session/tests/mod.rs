@@ -16,6 +16,7 @@ use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_model::execution::ExecutionResult;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
+use reifydb_rql_compiler::compiler::Compiler;
 use reifydb_runtime::{
 	context::{
 		RuntimeContext,
@@ -64,6 +65,7 @@ fn engine_with(sleeper: Arc<dyn Sleeper>) -> (StandardEngine, TestAdminTransacti
 		InterceptorFactory::default(),
 		Catalog::testing(),
 		EngineConfig {
+			compiler: Compiler::shared,
 			runtime_context: RuntimeContext::builder(Spawner::inline()).clock(Clock::Real).build(),
 			routines,
 			block_encodings: BlockEncodings::empty(),

@@ -68,14 +68,17 @@ pub mod routine {
 }
 pub use reifydb_routine::{function, procedure};
 pub mod rql {
-	pub use reifydb_rql_compiler as compiler;
+	pub mod compiler {
+		pub use reifydb_rql_compiler::*;
+		pub use reifydb_rql_expression_compile::expression;
+	}
 	pub use reifydb_rql_evaluate as evaluate;
 	pub use reifydb_rql_expression as expression;
 	pub use reifydb_rql_graphql as graphql;
 	pub use reifydb_rql_plan as plan;
 	pub use reifydb_rql_syntax as syntax;
 }
-pub use reifydb_rql_compiler::error::RqlError;
+pub use reifydb_rql_plan::error::RqlError;
 pub use reifydb_runtime as runtime;
 pub use reifydb_runtime::{
 	Runtime, RuntimeHandle,

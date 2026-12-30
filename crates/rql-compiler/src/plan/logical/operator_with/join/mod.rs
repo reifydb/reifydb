@@ -8,6 +8,7 @@ use reifydb_model::{
 	row::{JoinPick, JoinSpans},
 	sort::{SortDirection, SortKey},
 };
+use reifydb_rql_plan::logical::PlanTarget;
 use reifydb_rql_syntax::{
 	ast::{
 		ast::{
@@ -28,7 +29,7 @@ use reifydb_value::{
 use crate::{
 	duration::{DurationBound, compile_duration},
 	plan::logical::{
-		Compiler, PlanTarget,
+		Compiler,
 		operator_with::{bool, entries, exact_or_default, literal, literal_boolean, unknown_key},
 	},
 };

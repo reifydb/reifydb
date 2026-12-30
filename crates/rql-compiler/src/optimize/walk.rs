@@ -2,11 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_rql_expression::Expression;
-use reifydb_rql_plan::nodes::ScalarNode;
-
-use crate::plan::physical::{
-	AppendPhysicalSource, PhysicalPlan,
-	scripting::{AssignValue, LetValue, ReturnValue},
+use reifydb_rql_plan::{
+	nodes::ScalarNode,
+	physical::{
+		AppendPhysicalSource, PhysicalPlan,
+		scripting::{AssignValue, LetValue, ReturnValue},
+	},
 };
 
 pub fn walk_expressions_mut(

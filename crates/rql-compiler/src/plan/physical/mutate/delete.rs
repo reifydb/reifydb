@@ -9,19 +9,17 @@ use reifydb_model::{
 		table::ResolvedTable,
 	},
 };
+use reifydb_rql_plan::physical::{
+	PhysicalPlan,
+	mutate::{DeleteRingBufferNode, DeleteSeriesNode, DeleteTableNode},
+};
 use reifydb_rql_syntax::ast::identifier::{
 	MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier, MaybeQualifiedTableIdentifier,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::plan::{
-	logical::tree::QueryTree,
-	physical::{
-		Compiler, PhysicalPlan,
-		mutate::node::{DeleteRingBufferNode, DeleteSeriesNode, DeleteTableNode},
-	},
-};
+use crate::plan::{logical::tree::QueryTree, physical::Compiler};
 
 impl Compiler {
 	#[inline(never)]

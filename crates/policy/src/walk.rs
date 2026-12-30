@@ -4,9 +4,12 @@
 use std::mem;
 
 use reifydb_catalog::catalog::Catalog;
-use reifydb_rql_compiler::plan::logical::{
-	AppendNode, AppendSourcePlan, AssignValue, ElseIfBranch, LetValue, LogicalPlan, PipelineNode, UnionNode,
-	function::ReturnValue,
+use reifydb_rql_plan::{
+	compile::RqlCompiler,
+	logical::{
+		AppendNode, AppendSourcePlan, AssignValue, ElseIfBranch, LetValue, LogicalPlan, PipelineNode,
+		UnionNode, function::ReturnValue,
+	},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
@@ -38,6 +41,7 @@ impl Walk<'_> {
 
 pub(crate) fn inject_plans(
 	plans: Vec<LogicalPlan>,
+	compiler: &dyn RqlCompiler,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
@@ -46,12 +50,12 @@ pub(crate) fn inject_plans(
 	for plan in plans {
 		match plan {
 			scan @ LogicalPlan::SourceScan(_) => {
-				inject_scan_with_policies(scan, &mut result, catalog, tx, walk)?
+				inject_scan_with_policies(scan, &mut result, compiler, catalog, tx, walk)?
 			}
 			image @ LogicalPlan::ReturningScan(_) => {
-				inject_returning_scan_with_policies(image, &mut result, catalog, tx, walk)?
+				inject_returning_scan_with_policies(image, &mut result, compiler, catalog, tx, walk)?
 			}
-			other => result.push(inject_plan(other, catalog, tx, walk)?),
+			other => result.push(inject_plan(other, compiler, catalog, tx, walk)?),
 		}
 	}
 	Ok(result)
@@ -59,6 +63,7 @@ pub(crate) fn inject_plans(
 
 fn inject_plan(
 	plan: LogicalPlan,
+	compiler: &dyn RqlCompiler,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
@@ -66,13 +71,13 @@ fn inject_plan(
 	match plan {
 		scan @ LogicalPlan::SourceScan(_) => {
 			let mut steps = Vec::with_capacity(4);
-			inject_scan_with_policies(scan, &mut steps, catalog, tx, walk)?;
+			inject_scan_with_policies(scan, &mut steps, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::Pipeline(PipelineNode {
 				steps,
 			}))
 		}
 		LogicalPlan::Pipeline(pipeline) => {
-			let steps = inject_plans(pipeline.steps, catalog, tx, walk)?;
+			let steps = inject_plans(pipeline.steps, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::Pipeline(PipelineNode {
 				steps,
 			}))
@@ -80,7 +85,7 @@ fn inject_plan(
 		LogicalPlan::Declare(mut node) => {
 			node.value = match node.value {
 				LetValue::Statement(plans) => {
-					LetValue::Statement(inject_plans(plans, catalog, tx, walk)?)
+					LetValue::Statement(inject_plans(plans, compiler, catalog, tx, walk)?)
 				}
 				value => value,
 			};
@@ -89,7 +94,7 @@ fn inject_plan(
 		LogicalPlan::Assign(mut node) => {
 			node.value = match node.value {
 				AssignValue::Statement(plans) => {
-					AssignValue::Statement(inject_plans(plans, catalog, tx, walk)?)
+					AssignValue::Statement(inject_plans(plans, compiler, catalog, tx, walk)?)
 				}
 				value => value,
 			};
@@ -100,100 +105,108 @@ fn inject_plan(
 			source: AppendSourcePlan::Statement(plans),
 		}) => Ok(LogicalPlan::Append(AppendNode {
 			target,
-			source: AppendSourcePlan::Statement(inject_plans(plans, catalog, tx, walk)?),
+			source: AppendSourcePlan::Statement(inject_plans(plans, compiler, catalog, tx, walk)?),
 		})),
 		LogicalPlan::Union(UnionNode {
 			fragment,
 			with,
 		}) => Ok(LogicalPlan::Union(UnionNode {
 			fragment,
-			with: inject_plans(with, catalog, tx, walk)?,
+			with: inject_plans(with, compiler, catalog, tx, walk)?,
 		})),
 		LogicalPlan::Conditional(mut node) => {
-			node.then_branch = inject_bodies(node.then_branch, catalog, tx, walk)?;
+			node.then_branch = inject_bodies(node.then_branch, compiler, catalog, tx, walk)?;
 			node.else_ifs = node
 				.else_ifs
 				.into_iter()
 				.map(|branch| {
 					Ok(ElseIfBranch {
 						condition: branch.condition,
-						then_branch: inject_bodies(branch.then_branch, catalog, tx, walk)?,
+						then_branch: inject_bodies(
+							branch.then_branch,
+							compiler,
+							catalog,
+							tx,
+							walk,
+						)?,
 					})
 				})
 				.collect::<Result<_, ValueError>>()?;
-			node.else_branch =
-				node.else_branch.map(|branch| inject_bodies(branch, catalog, tx, walk)).transpose()?;
+			node.else_branch = node
+				.else_branch
+				.map(|branch| inject_bodies(branch, compiler, catalog, tx, walk))
+				.transpose()?;
 			Ok(LogicalPlan::Conditional(node))
 		}
 		LogicalPlan::Loop(mut node) => {
-			node.body = inject_bodies(node.body, catalog, tx, walk)?;
+			node.body = inject_bodies(node.body, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::Loop(node))
 		}
 		LogicalPlan::While(mut node) => {
-			node.body = inject_bodies(node.body, catalog, tx, walk)?;
+			node.body = inject_bodies(node.body, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::While(node))
 		}
 		LogicalPlan::For(mut node) => {
-			node.iterable = inject_plans(node.iterable, catalog, tx, walk)?;
-			node.body = inject_bodies(node.body, catalog, tx, walk)?;
+			node.iterable = inject_plans(node.iterable, compiler, catalog, tx, walk)?;
+			node.body = inject_bodies(node.body, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::For(node))
 		}
 		LogicalPlan::DefineFunction(mut node) => {
-			node.body = inject_bodies(node.body, catalog, tx, walk)?;
+			node.body = inject_bodies(node.body, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::DefineFunction(node))
 		}
 		LogicalPlan::DefineClosure(mut node) => {
-			node.body = inject_bodies(node.body, catalog, tx, walk)?;
+			node.body = inject_bodies(node.body, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::DefineClosure(node))
 		}
 		LogicalPlan::Return(mut node) => {
 			node.value = match node.value {
 				Some(ReturnValue::Statement(plans)) => {
-					Some(ReturnValue::Statement(inject_plans(plans, catalog, tx, walk)?))
+					Some(ReturnValue::Statement(inject_plans(plans, compiler, catalog, tx, walk)?))
 				}
 				value => value,
 			};
 			Ok(LogicalPlan::Return(node))
 		}
 		LogicalPlan::JoinInner(mut node) => {
-			node.subquery = inject_plans(node.subquery, catalog, tx, walk)?;
+			node.subquery = inject_plans(node.subquery, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::JoinInner(node))
 		}
 		LogicalPlan::JoinLeft(mut node) => {
-			node.subquery = inject_plans(node.subquery, catalog, tx, walk)?;
+			node.subquery = inject_plans(node.subquery, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::JoinLeft(node))
 		}
 		LogicalPlan::JoinNatural(mut node) => {
-			node.subquery = inject_plans(node.subquery, catalog, tx, walk)?;
+			node.subquery = inject_plans(node.subquery, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::JoinNatural(node))
 		}
 		LogicalPlan::Lookup(mut node) => {
-			node.subquery = inject_plans(node.subquery, catalog, tx, walk)?;
+			node.subquery = inject_plans(node.subquery, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::Lookup(node))
 		}
 		LogicalPlan::InsertTable(mut node) => {
-			node.source = inject_boxed(node.source, catalog, tx, walk)?;
-			node.returning = inject_returning(node.returning, catalog, tx, walk)?;
+			node.source = inject_boxed(node.source, compiler, catalog, tx, walk)?;
+			node.returning = inject_returning(node.returning, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::InsertTable(node))
 		}
 		LogicalPlan::InsertRingBuffer(mut node) => {
-			node.source = inject_boxed(node.source, catalog, tx, walk)?;
-			node.returning = inject_returning(node.returning, catalog, tx, walk)?;
+			node.source = inject_boxed(node.source, compiler, catalog, tx, walk)?;
+			node.returning = inject_returning(node.returning, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::InsertRingBuffer(node))
 		}
 		LogicalPlan::InsertQueue(mut node) => {
-			node.source = inject_boxed(node.source, catalog, tx, walk)?;
-			node.returning = inject_returning(node.returning, catalog, tx, walk)?;
+			node.source = inject_boxed(node.source, compiler, catalog, tx, walk)?;
+			node.returning = inject_returning(node.returning, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::InsertQueue(node))
 		}
 		LogicalPlan::InsertDictionary(mut node) => {
-			node.source = inject_boxed(node.source, catalog, tx, walk)?;
-			node.returning = inject_returning(node.returning, catalog, tx, walk)?;
+			node.source = inject_boxed(node.source, compiler, catalog, tx, walk)?;
+			node.returning = inject_returning(node.returning, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::InsertDictionary(node))
 		}
 		LogicalPlan::InsertSeries(mut node) => {
-			node.source = inject_boxed(node.source, catalog, tx, walk)?;
-			node.returning = inject_returning(node.returning, catalog, tx, walk)?;
+			node.source = inject_boxed(node.source, compiler, catalog, tx, walk)?;
+			node.returning = inject_returning(node.returning, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::InsertSeries(node))
 		}
 		LogicalPlan::ReturningScan(image) => {
@@ -201,6 +214,7 @@ fn inject_plan(
 			inject_returning_scan_with_policies(
 				LogicalPlan::ReturningScan(image),
 				&mut steps,
+				compiler,
 				catalog,
 				tx,
 				walk,
@@ -210,60 +224,60 @@ fn inject_plan(
 			}))
 		}
 		LogicalPlan::Returning(mut node) => {
-			node.post = inject_plans(node.post, catalog, tx, walk)?;
-			node.pre = inject_returning(node.pre, catalog, tx, walk)?;
+			node.post = inject_plans(node.post, compiler, catalog, tx, walk)?;
+			node.pre = inject_returning(node.pre, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::Returning(node))
 		}
 		LogicalPlan::Update(mut node) => {
-			node.input = inject_boxed(node.input, catalog, tx, walk)?;
-			node.returning = inject_returning(node.returning, catalog, tx, walk)?;
+			node.input = inject_boxed(node.input, compiler, catalog, tx, walk)?;
+			node.returning = inject_returning(node.returning, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::Update(node))
 		}
 		LogicalPlan::UpdateRingBuffer(mut node) => {
-			node.input = inject_boxed(node.input, catalog, tx, walk)?;
-			node.returning = inject_returning(node.returning, catalog, tx, walk)?;
+			node.input = inject_boxed(node.input, compiler, catalog, tx, walk)?;
+			node.returning = inject_returning(node.returning, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::UpdateRingBuffer(node))
 		}
 		LogicalPlan::UpdateSeries(mut node) => {
-			node.input = inject_boxed(node.input, catalog, tx, walk)?;
-			node.returning = inject_returning(node.returning, catalog, tx, walk)?;
+			node.input = inject_boxed(node.input, compiler, catalog, tx, walk)?;
+			node.returning = inject_returning(node.returning, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::UpdateSeries(node))
 		}
 		LogicalPlan::DeleteTable(mut node) => {
-			node.input = inject_boxed(node.input, catalog, tx, walk)?;
-			node.returning = inject_returning(node.returning, catalog, tx, walk)?;
+			node.input = inject_boxed(node.input, compiler, catalog, tx, walk)?;
+			node.returning = inject_returning(node.returning, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::DeleteTable(node))
 		}
 		LogicalPlan::DeleteRingBuffer(mut node) => {
-			node.input = inject_boxed(node.input, catalog, tx, walk)?;
-			node.returning = inject_returning(node.returning, catalog, tx, walk)?;
+			node.input = inject_boxed(node.input, compiler, catalog, tx, walk)?;
+			node.returning = inject_returning(node.returning, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::DeleteRingBuffer(node))
 		}
 		LogicalPlan::DeleteSeries(mut node) => {
-			node.input = inject_boxed(node.input, catalog, tx, walk)?;
-			node.returning = inject_returning(node.returning, catalog, tx, walk)?;
+			node.input = inject_boxed(node.input, compiler, catalog, tx, walk)?;
+			node.returning = inject_returning(node.returning, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::DeleteSeries(node))
 		}
 		LogicalPlan::CreateDeferredView(mut node) => {
 			let walk = walk.as_creator("deferred view");
-			node.as_clause = inject_plans(node.as_clause, catalog, tx, walk)?;
+			node.as_clause = inject_plans(node.as_clause, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::CreateDeferredView(node))
 		}
 		LogicalPlan::CreateTransactionalView(mut node) => {
 			let walk = walk.as_creator("transactional view");
-			node.as_clause = inject_plans(node.as_clause, catalog, tx, walk)?;
+			node.as_clause = inject_plans(node.as_clause, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::CreateTransactionalView(node))
 		}
 		LogicalPlan::CreateDurableSubscription(mut node) => {
 			let walk = walk.as_creator("durable subscription");
-			node.as_clause = inject_plans(node.as_clause, catalog, tx, walk)?;
+			node.as_clause = inject_plans(node.as_clause, compiler, catalog, tx, walk)?;
 			Ok(LogicalPlan::CreateDurableSubscription(node))
 		}
 		LogicalPlan::CreateDeferredWindowedViewGroup(mut node) => {
 			let walk = walk.as_creator("windowed view group");
 			for member in &mut node.members {
 				let as_clause = mem::replace(&mut member.as_clause, Vec::new());
-				member.as_clause = inject_plans(as_clause, catalog, tx, walk)?;
+				member.as_clause = inject_plans(as_clause, compiler, catalog, tx, walk)?;
 			}
 			Ok(LogicalPlan::CreateDeferredWindowedViewGroup(node))
 		}
@@ -361,16 +375,18 @@ fn inject_plan(
 
 fn inject_returning(
 	returning: Option<Vec<LogicalPlan>>,
+	compiler: &dyn RqlCompiler,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
 ) -> Result<Option<Vec<LogicalPlan>>, ValueError> {
-	returning.map(|plans| inject_plans(plans, catalog, tx, walk)).transpose()
+	returning.map(|plans| inject_plans(plans, compiler, catalog, tx, walk)).transpose()
 }
 
 fn inject_returning_scan_with_policies(
 	step: LogicalPlan,
 	result: &mut Vec<LogicalPlan>,
+	compiler: &dyn RqlCompiler,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
@@ -379,30 +395,33 @@ fn inject_returning_scan_with_policies(
 		unreachable!("inject_returning_scan_with_policies called with non-ReturningScan");
 	};
 	let source = image.source.clone();
-	inject_read(LogicalPlan::ReturningScan(image), &source, result, catalog, tx, walk)
+	inject_read(LogicalPlan::ReturningScan(image), &source, result, compiler, catalog, tx, walk)
 }
 
 fn inject_bodies(
 	bodies: Vec<Vec<LogicalPlan>>,
+	compiler: &dyn RqlCompiler,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
 ) -> Result<Vec<Vec<LogicalPlan>>, ValueError> {
-	bodies.into_iter().map(|plans| inject_plans(plans, catalog, tx, walk)).collect()
+	bodies.into_iter().map(|plans| inject_plans(plans, compiler, catalog, tx, walk)).collect()
 }
 
 fn inject_boxed(
 	plan: Box<LogicalPlan>,
+	compiler: &dyn RqlCompiler,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
 ) -> Result<Box<LogicalPlan>, ValueError> {
-	Ok(Box::new(inject_plan(*plan, catalog, tx, walk)?))
+	Ok(Box::new(inject_plan(*plan, compiler, catalog, tx, walk)?))
 }
 
 fn inject_scan_with_policies(
 	step: LogicalPlan,
 	result: &mut Vec<LogicalPlan>,
+	compiler: &dyn RqlCompiler,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
@@ -411,5 +430,5 @@ fn inject_scan_with_policies(
 		unreachable!("inject_scan_with_policies called with non-SourceScan");
 	};
 	let source = scan.source.clone();
-	inject_read(LogicalPlan::SourceScan(scan), &source, result, catalog, tx, walk)
+	inject_read(LogicalPlan::SourceScan(scan), &source, result, compiler, catalog, tx, walk)
 }

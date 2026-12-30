@@ -2,6 +2,8 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_rql_expression::{AliasExpression, reference::IdentExpression};
+use reifydb_rql_expression_compile::expression::ExpressionCompiler;
+use reifydb_rql_plan::logical::{AppendNode, AppendSourcePlan, InlineDataNode, LogicalPlan};
 use reifydb_rql_syntax::ast::ast::{
 	Ast,
 	dml::{AstAppend, AstAppendSource},
@@ -14,13 +16,7 @@ use reifydb_value::{
 	fragment::Fragment,
 };
 
-use crate::{
-	expression::ExpressionCompiler,
-	plan::logical::{
-		AppendNode, AppendSourcePlan, Compiler, InlineDataNode, LogicalPlan,
-		reserved::reject_reserved_column_name,
-	},
-};
+use crate::plan::logical::{Compiler, reserved::reject_reserved_column_name};
 
 impl Compiler {
 	pub(crate) fn compile_append(

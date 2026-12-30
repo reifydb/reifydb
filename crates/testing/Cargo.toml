@@ -40,6 +40,7 @@ engine = [
     "dep:reifydb-extension",
     "dep:reifydb-routine",
     "dep:reifydb-routine-abi",
+    "dep:reifydb-rql-compiler",
     "dep:reifydb-sqlite",
     "dep:reifydb-store-multi",
     "dep:reifydb-store-operator",
@@ -103,6 +104,7 @@ reifydb-macro = { workspace = true, optional = true }
 reifydb-model = { workspace = true }
 reifydb-routine = { workspace = true, optional = true }
 reifydb-routine-abi = { workspace = true, optional = true }
+reifydb-rql-compiler = { workspace = true, optional = true }
 reifydb-rql-evaluate = { workspace = true, optional = true }
 reifydb-sdk = { workspace = true, optional = true }
 reifydb-sqlite = { workspace = true, optional = true }

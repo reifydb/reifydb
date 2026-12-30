@@ -2,18 +2,19 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::{error::diagnostic::catalog::table_not_found, interface::catalog::namespace::Namespace};
-use reifydb_rql_plan::nodes::{EnvironmentNode, InlineDataNode, inline::InlineRows};
+use reifydb_rql_plan::{
+	logical::LogicalPlan,
+	nodes::{EnvironmentNode, InlineDataNode, inline::InlineRows},
+	physical::PhysicalPlan,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::{
 	optimize::rules::optimize_tree,
 	plan::{
-		logical::{
-			LogicalPlan,
-			tree::{QueryTree, fold},
-		},
-		physical::{Compiler, PhysicalPlan},
+		logical::tree::{QueryTree, fold},
+		physical::Compiler,
 		view_not_writable,
 	},
 };

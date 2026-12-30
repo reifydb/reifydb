@@ -9,7 +9,7 @@ use reifydb_flow_async::operator::window::operator::{WindowConfig, WindowOperato
 use reifydb_model::{common::WindowKind, interface::catalog::flow::OperatorId};
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql_compiler::expression::parse_expression;
+use reifydb_rql_expression_compile::expression::parse_expression;
 use reifydb_testing::{
 	flow::{generator, harness::Harness},
 	sdk::builders::row_layout,

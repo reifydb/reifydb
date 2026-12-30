@@ -19,12 +19,12 @@ use reifydb_model::{
 	operator_with::Emit,
 	value::rows::typed_column,
 };
-use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_rql_expression::{
 	Expression,
 	constant::AccessObjectExpression,
 	identifier::{ColumnIdentifier, ColumnObject},
 };
+use reifydb_rql_expression_compile::expression::parse_expression;
 use reifydb_testing::{
 	engine::TestEngine,
 	flow::rows::{layout_of, rows_of},

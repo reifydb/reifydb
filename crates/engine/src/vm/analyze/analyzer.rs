@@ -11,9 +11,12 @@ use reifydb_routine_abi::{
 	error::RoutineError,
 	output::ProcedureOutput,
 };
-use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
 use reifydb_rql_evaluate::stack::SymbolTable;
-use reifydb_rql_plan::{instruction::Instruction, query::QueryPlan};
+use reifydb_rql_plan::{
+	compile::{CompilationResult, Compiled},
+	instruction::Instruction,
+	query::QueryPlan,
+};
 use reifydb_transaction::{counting::Counters, transaction::Transaction};
 use reifydb_value::{
 	error::ValueError,
@@ -97,7 +100,7 @@ impl Analyzer<'_> {
 		params: Params,
 		counters: Counters,
 	) -> Result<ProcedureOutput, RoutineError> {
-		let compiled = self.services.compiler.compile_exact(tx, rql, inject_from_policies)?;
+		let compiled = self.services.compiler.compile_exact(tx, rql, &inject_from_policies)?;
 		let plan = plan_of(compiled)?;
 		tx.attach_counters(counters.clone());
 		let analyzed = self.run(tx, plan, params, &Recorder::new(counters));

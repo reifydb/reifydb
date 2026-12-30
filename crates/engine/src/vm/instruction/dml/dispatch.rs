@@ -10,13 +10,15 @@ use reifydb_model::{
 	internal_error, testing::CapturedInvocation,
 };
 use reifydb_policy::inject_from_policies;
-use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
 use reifydb_rql_evaluate::{
 	expression::context::EvalContext,
 	stack::{SymbolTable, Variable, callee::Callee},
 	tree::row::{eval_constant, overlay_row},
 };
-use reifydb_rql_plan::nodes::DispatchNode;
+use reifydb_rql_plan::{
+	compile::{CompilationResult, Compiled},
+	nodes::DispatchNode,
+};
 use reifydb_runtime::context::{clock::Instant, transaction::TransactionContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -186,7 +188,7 @@ impl DispatchFrame {
 		let compiled = services.compiler.compile_exact(
 			tx,
 			procedure.body().unwrap_or_default(),
-			inject_from_policies,
+			&inject_from_policies,
 		)?;
 
 		match compiled {

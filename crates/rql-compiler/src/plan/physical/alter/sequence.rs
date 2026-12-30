@@ -12,14 +12,11 @@ use reifydb_model::{
 		table::ResolvedTable,
 	},
 };
-use reifydb_rql_plan::nodes::create::AlterSequenceNode;
+use reifydb_rql_plan::{logical, nodes::create::AlterSequenceNode, physical::PhysicalPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::plan::{
-	logical,
-	physical::{Compiler, PhysicalPlan},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_alter_sequence(

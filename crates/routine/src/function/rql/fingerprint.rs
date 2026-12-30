@@ -6,7 +6,7 @@ use std::sync::Arc;
 use reifydb_routine_abi::{
 	Arity, Function, FunctionKind, Routine, RoutineInfo, context::FunctionContext, error::RoutineError,
 };
-use reifydb_rql_compiler::fingerprint::{request::fingerprint_request, statement::statement_fingerprints};
+use reifydb_rql_plan::fingerprint::{request::fingerprint_request, statement::statement_fingerprints};
 use reifydb_value::value::{
 	Value,
 	value_type::{ValueType, type_spec::TypeSpec},

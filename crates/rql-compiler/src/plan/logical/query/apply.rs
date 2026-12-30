@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_rql_expression_compile::expression::ExpressionCompiler;
+use reifydb_rql_plan::logical::{ApplyNode, LogicalPlan};
 use reifydb_rql_syntax::{
 	ast::{
 		ast::{Ast, AstApply},
@@ -10,10 +12,7 @@ use reifydb_rql_syntax::{
 };
 use reifydb_value::error::ValueError;
 
-use crate::{
-	expression::ExpressionCompiler,
-	plan::logical::{ApplyNode, Compiler, LogicalPlan, operator_with::apply::print::apply_with_ast},
-};
+use crate::plan::logical::{Compiler, operator_with::apply::print::apply_with_ast};
 
 impl Compiler {
 	pub(crate) fn compile_apply(&self, ast: AstApply) -> Result<LogicalPlan, ValueError> {
@@ -31,13 +30,11 @@ impl Compiler {
 	}
 }
 
-impl ApplyNode {
-	pub(crate) fn ast(&self) -> Result<Ast, PrintError> {
-		Ok(Ast::Apply(AstApply {
-			token: self.operator.clone(),
-			operator: UnqualifiedIdentifier::new(self.operator.clone()),
-			params: self.params.iter().map(to_syntax).collect::<Result<_, _>>()?,
-			with: apply_with_ast(&self.with)?,
-		}))
-	}
+pub(crate) fn apply_ast(node: &ApplyNode) -> Result<Ast, PrintError> {
+	Ok(Ast::Apply(AstApply {
+		token: node.operator.clone(),
+		operator: UnqualifiedIdentifier::new(node.operator.clone()),
+		params: node.params.iter().map(to_syntax).collect::<Result<_, _>>()?,
+		with: apply_with_ast(&node.with)?,
+	}))
 }

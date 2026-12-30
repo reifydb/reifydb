@@ -13,20 +13,17 @@ use reifydb_model::{
 	},
 	interface::catalog::view::ViewStorageKind,
 };
-use reifydb_rql_plan::nodes;
+use reifydb_rql_plan::{logical, nodes, physical::PhysicalPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::plan::{
-	logical,
-	physical::{Compiler, PhysicalPlan},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_drop_namespace(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropNamespaceNode,
+		drop: logical::drop::DropNamespaceNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let full_name: String = drop.segments.iter().map(|s| s.text()).collect::<Vec<_>>().join("::");
 		let ns_segments: Vec<&str> = drop.segments.iter().map(|s| s.text()).collect();
@@ -54,7 +51,7 @@ impl Compiler {
 	pub(crate) fn compile_drop_table(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropTableNode,
+		drop: logical::drop::DropTableNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.table.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -98,7 +95,7 @@ impl Compiler {
 	pub(crate) fn compile_drop_view(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropViewNode,
+		drop: logical::drop::DropViewNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.view.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -142,7 +139,7 @@ impl Compiler {
 	pub(crate) fn compile_drop_ringbuffer(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropRingBufferNode,
+		drop: logical::drop::DropRingBufferNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.ringbuffer.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -190,7 +187,7 @@ impl Compiler {
 	pub(crate) fn compile_drop_queue(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropQueueNode,
+		drop: logical::drop::DropQueueNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.queue.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -247,7 +244,7 @@ impl Compiler {
 	pub(crate) fn compile_drop_dictionary(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropDictionaryNode,
+		drop: logical::drop::DropDictionaryNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.dictionary.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -295,7 +292,7 @@ impl Compiler {
 	pub(crate) fn compile_drop_sumtype(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropSumTypeNode,
+		drop: logical::drop::DropSumTypeNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.sumtype.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -343,7 +340,7 @@ impl Compiler {
 	pub(crate) fn compile_drop_series(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropSeriesNode,
+		drop: logical::drop::DropSeriesNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.series.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

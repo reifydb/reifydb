@@ -21,11 +21,11 @@ reifydb-codec = { workspace = true }
 reifydb-flow = { workspace = true, features = ["runtime"] }
 reifydb-model = { workspace = true }
 reifydb-routine-abi = { workspace = true }
-reifydb-rql-compiler = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-value = { workspace = true }
 
 [dev-dependencies]
+reifydb-rql-expression-compile = { workspace = true }
 reifydb-rql-expression = { workspace = true }
 reifydb-testing-core = { workspace = true }
 

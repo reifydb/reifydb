@@ -1,43 +1,22 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_catalog::{
-	catalog::view::ViewColumnToCreate,
-	error::{CatalogError, kind::CatalogObjectKind},
-};
-use reifydb_model::interface::catalog::{
-	namespace::Namespace,
-	partition::PartitionColumn,
-	queue::{QueueDispatch, QueueDone, QueueRetry},
+use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
+use reifydb_rql_plan::{
+	error::RqlError,
+	logical,
+	physical::{PhysicalPlan, create::CreateDurableSubscriptionNode},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	error::RqlError,
-	plan::{
-		logical,
-		physical::{Compiler, PhysicalPlan},
-	},
-};
-
-#[derive(Debug)]
-pub struct CreateDurableSubscriptionNode {
-	pub namespace: Namespace,
-	pub subscription: Fragment,
-	pub columns: Vec<ViewColumnToCreate>,
-	pub as_clause: Box<PhysicalPlan>,
-	pub partition_by: Vec<PartitionColumn>,
-	pub dispatch: QueueDispatch,
-	pub done: QueueDone,
-	pub retry: QueueRetry,
-}
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_create_durable_subscription(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateDurableSubscriptionNode,
+		create: logical::create::CreateDurableSubscriptionNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.subscription.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

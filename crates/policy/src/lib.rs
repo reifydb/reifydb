@@ -22,7 +22,10 @@ use std::sync::Arc;
 
 use reifydb_catalog::catalog::Catalog;
 use reifydb_model::interface::catalog::policy::{Policy, PolicyOperation, PolicyTargetType};
-use reifydb_rql_compiler::plan::logical::{LogicalPlan, PlanTarget, compile_logical};
+use reifydb_rql_plan::{
+	compile::RqlCompiler,
+	logical::{LogicalPlan, PlanTarget},
+};
 use reifydb_rql_syntax::ast::{ast::Ast, parse};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
@@ -33,6 +36,7 @@ use crate::walk::{Walk, inject_plans};
 #[instrument(name = "policy::inject", level = "trace", skip_all)]
 pub fn inject_from_policies(
 	plans: Vec<LogicalPlan>,
+	compiler: &dyn RqlCompiler,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 ) -> Result<Vec<LogicalPlan>, ValueError> {
@@ -40,7 +44,7 @@ pub fn inject_from_policies(
 		true => Walk::Privileged,
 		false => Walk::Caller,
 	};
-	inject_plans(plans, catalog, tx, walk)
+	inject_plans(plans, compiler, catalog, tx, walk)
 }
 
 pub(crate) fn scope_matches(policy: &Policy, target_ns: &str, target_obj: &str) -> bool {
@@ -56,6 +60,7 @@ pub(crate) fn scope_matches(policy: &Policy, target_ns: &str, target_obj: &str) 
 }
 
 pub fn reject_body_scan(
+	compiler: &dyn RqlCompiler,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	operation: &str,
@@ -67,8 +72,8 @@ pub fn reject_body_scan(
 	};
 	for mut stmt in parse(&source)? {
 		stmt.nodes = stmt.nodes.into_iter().map(unwrap_require).collect();
-		let plans = compile_logical(catalog, tx, stmt, PlanTarget::Flow)?;
-		inject_plans(plans, catalog, tx, walk)?;
+		let plans = compiler.compile_logical(tx, stmt, PlanTarget::Flow)?;
+		inject_plans(plans, compiler, catalog, tx, walk)?;
 	}
 	Ok(())
 }

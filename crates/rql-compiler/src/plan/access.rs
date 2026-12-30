@@ -6,32 +6,25 @@ use reifydb_model::interface::{
 	resolved::{buffer::ResolvedSeries, object::ResolvedObject},
 };
 use reifydb_rql_expression::Expression;
-use reifydb_rql_plan::nodes::{
-	ColumnBoundNode, PartitionKey, RingBufferScanNode, RowKey, SeriesBound, SeriesScanNode, TableScanNode,
-	ViewScanNode,
-	access::{PathKind, ScanSource},
-};
-use reifydb_value::{error::ValueError, value::partition::Partition};
-
-use crate::plan::{
-	logical::{
-		column_bound::extract_column_bounds,
-		partition_predicate::{extract_partition, range::scan_partition_keys},
-		row_predicate::{RowPredicate, extract_row_predicate},
-		series_predicate::{extract_series_bounds, extract_series_predicate},
+use reifydb_rql_plan::{
+	nodes::{
+		ColumnBoundNode, PartitionKey, RingBufferScanNode, RowKey, SeriesBound, SeriesScanNode, TableScanNode,
+		ViewScanNode,
+		access::{PathKind, ScanSource},
 	},
 	physical::{
 		FilterNode, PartitionParameterScanNode, PhysicalPlan, RowPointLookupNode, RowRangeScanNode,
 		SeriesParameterScanNode,
 	},
 };
+use reifydb_value::{error::ValueError, value::partition::Partition};
 
-#[derive(Debug)]
-pub struct PendingAccessNode {
-	pub conditions: Vec<Expression>,
-	pub scan: ScanSource,
-	pub chosen: Box<PhysicalPlan>,
-}
+use crate::plan::logical::{
+	column_bound::extract_column_bounds,
+	partition_predicate::{extract_partition, range::scan_partition_keys},
+	row_predicate::{RowPredicate, extract_row_predicate},
+	series_predicate::{extract_series_bounds, extract_series_predicate},
+};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SeriesAccess {

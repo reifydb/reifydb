@@ -5,9 +5,11 @@ use std::sync::Arc;
 
 use reifydb_model::{error::diagnostic::engine::command_session_required, internal_error};
 use reifydb_policy::inject_from_policies;
-use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
 use reifydb_rql_evaluate::stack::Variable;
-use reifydb_rql_plan::nodes::{AssertBlockNode, DispatchNode, MigrateNode, RollbackMigrationNode};
+use reifydb_rql_plan::{
+	compile::{CompilationResult, Compiled},
+	nodes::{AssertBlockNode, DispatchNode, MigrateNode, RollbackMigrationNode},
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
@@ -106,7 +108,7 @@ impl Vm {
 		tx: &mut Transaction<'_>,
 		node: &AssertBlockNode,
 	) -> Result<(), ValueError> {
-		let compiled = services.compiler.compile_exact(tx, &node.rql, inject_from_policies);
+		let compiled = services.compiler.compile_exact(tx, &node.rql, &inject_from_policies);
 		let compiled = match (compiled, node.expect_error) {
 			(Err(error), true) => return self.push_diagnostic(&error.0),
 			(compiled, _) => compiled?,

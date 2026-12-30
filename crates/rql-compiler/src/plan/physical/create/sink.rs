@@ -2,20 +2,21 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
-use reifydb_rql_plan::nodes::create::{ConfigPair, CreateSinkNode};
+use reifydb_rql_plan::{
+	logical,
+	nodes::create::{ConfigPair, CreateSinkNode},
+	physical::PhysicalPlan,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::plan::{
-	logical,
-	physical::{Compiler, PhysicalPlan},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_create_sink(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateSinkNode,
+		create: logical::create::CreateSinkNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.name.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

@@ -3,6 +3,11 @@
 
 use reifydb_model::error::diagnostic::{catalog::index_not_supported, query};
 use reifydb_rql_expression::{AliasExpression, reference::IdentExpression};
+use reifydb_rql_expression_compile::expression::ExpressionCompiler;
+use reifydb_rql_plan::logical::{
+	EnvironmentNode, GeneratorNode, InlineDataNode, LogicalPlan, ObjectScanNode, RemoteScanNode, ScanPolicy,
+	VariableSourceNode,
+};
 use reifydb_rql_syntax::{
 	ast::{
 		ast::{Ast, query::AstFrom},
@@ -17,13 +22,7 @@ use reifydb_value::{
 	fragment::Fragment,
 };
 
-use crate::{
-	expression::ExpressionCompiler,
-	plan::logical::{
-		Compiler, EnvironmentNode, GeneratorNode, InlineDataNode, LogicalPlan, ObjectScanNode, RemoteScanNode,
-		ScanPolicy, VariableSourceNode, resolver, resolver::ResolvedSource,
-	},
-};
+use crate::plan::logical::{Compiler, resolver, resolver::ResolvedSource};
 
 pub(crate) fn refuse_index(index_name: Option<Fragment>) -> Result<(), ValueError> {
 	match index_name {
@@ -149,15 +148,13 @@ impl Compiler {
 	}
 }
 
-impl RemoteScanNode {
-	pub(crate) fn ast(&self) -> Result<Ast, PrintError> {
-		Ok(Ast::From(AstFrom::Source {
-			token: self.from.clone(),
-			source: UnresolvedObjectIdentifier::new(
-				vec![Fragment::internal(&self.local_namespace)],
-				Fragment::internal(&self.remote_name),
-			),
-			index_name: None,
-		}))
-	}
+pub(crate) fn remote_scan_ast(node: &RemoteScanNode) -> Result<Ast, PrintError> {
+	Ok(Ast::From(AstFrom::Source {
+		token: node.from.clone(),
+		source: UnresolvedObjectIdentifier::new(
+			vec![Fragment::internal(&node.local_namespace)],
+			Fragment::internal(&node.remote_name),
+		),
+		index_name: None,
+	}))
 }

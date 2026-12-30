@@ -40,7 +40,7 @@ use reifydb_model::{
 	row::row_shape_from_columns,
 	state::timer::{StateStore, TimerKind},
 };
-use reifydb_rql_compiler::expression::parse_expression;
+use reifydb_rql_expression_compile::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
 use reifydb_testing::{
 	engine::TestEngine,

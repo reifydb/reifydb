@@ -67,7 +67,7 @@ impl Executor {
 
 		let mut tx = Transaction::Query(txn);
 		let Some((plan, named_system_columns)) =
-			self.compiler.compile_query_plan(&mut tx, statements.remove(0), inject_from_policies)?
+			self.compiler.compile_query_plan(&mut tx, statements.remove(0), &inject_from_policies)?
 		else {
 			return Err(ValueError(Box::new(ephemeral_subscription::single_statement_required(
 				"Ephemeral subscription endpoint requires exactly one statement",

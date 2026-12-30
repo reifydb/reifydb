@@ -1,23 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::operator_with::WindowWith;
 use reifydb_rql_expression::Expression;
+use reifydb_rql_expression_compile::expression::ExpressionCompiler;
+use reifydb_rql_plan::logical::{LogicalPlan, WindowNode};
 use reifydb_rql_syntax::ast::ast::{Ast, query::AstWindow};
-use reifydb_value::{error::ValueError, fragment::Fragment};
+use reifydb_value::error::ValueError;
 
-use crate::{
-	expression::ExpressionCompiler,
-	plan::logical::{Compiler, LogicalPlan, reserved::reject_reserved_output_names},
-};
-
-#[derive(Debug, Clone)]
-pub struct WindowNode {
-	pub group_by: Vec<Expression>,
-	pub aggregations: Vec<Expression>,
-	pub with: WindowWith,
-	pub fragment: Fragment,
-}
+use crate::plan::logical::{Compiler, reserved::reject_reserved_output_names};
 
 impl Compiler {
 	pub(crate) fn compile_window(&self, ast: AstWindow) -> Result<LogicalPlan, ValueError> {

@@ -6,7 +6,7 @@ use std::{
 	fmt::{Display, Formatter},
 };
 
-use crate::plan::logical::{AssignValue, LetValue};
+use crate::logical::{AssignValue, LetValue};
 
 impl Display for LetValue {
 	fn fmt(&self, f: &mut Formatter<'_>) -> fmt::Result {

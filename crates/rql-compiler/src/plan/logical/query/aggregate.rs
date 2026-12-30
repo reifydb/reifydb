@@ -2,16 +2,15 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::error::diagnostic::query::empty_aggregate;
+use reifydb_rql_expression_compile::expression::ExpressionCompiler;
+use reifydb_rql_plan::logical::{AggregateNode, LogicalPlan};
 use reifydb_rql_syntax::{
 	ast::ast::{Ast, query::AstAggregate},
 	print::{error::PrintError, expression::to_syntax},
 };
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::{
-	expression::ExpressionCompiler,
-	plan::logical::{AggregateNode, Compiler, LogicalPlan, reserved::reject_reserved_output_names},
-};
+use crate::plan::logical::{Compiler, reserved::reject_reserved_output_names};
 
 impl Compiler {
 	pub(crate) fn compile_aggregate(&self, ast: AstAggregate) -> Result<LogicalPlan, ValueError> {
@@ -36,13 +35,11 @@ impl Compiler {
 	}
 }
 
-impl AggregateNode {
-	pub(crate) fn ast(&self) -> Result<Ast, PrintError> {
-		Ok(Ast::Aggregate(AstAggregate {
-			token: Fragment::internal("aggregate"),
-			by: self.by.iter().map(to_syntax).collect::<Result<_, _>>()?,
-			map: self.map.iter().map(to_syntax).collect::<Result<_, _>>()?,
-			with: None,
-		}))
-	}
+pub(crate) fn aggregate_ast(node: &AggregateNode) -> Result<Ast, PrintError> {
+	Ok(Ast::Aggregate(AstAggregate {
+		token: Fragment::internal("aggregate"),
+		by: node.by.iter().map(to_syntax).collect::<Result<_, _>>()?,
+		map: node.map.iter().map(to_syntax).collect::<Result<_, _>>()?,
+		with: None,
+	}))
 }

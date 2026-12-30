@@ -5,15 +5,11 @@ use reifydb_model::{
 	error::diagnostic::catalog::{index_not_supported, namespace_not_found},
 	interface::resolved::ResolvedNamespace,
 };
-use reifydb_rql_plan::nodes;
+use reifydb_rql_plan::{logical, logical::LogicalPlan, nodes, physical::PhysicalPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::plan::{
-	logical,
-	logical::LogicalPlan,
-	physical::{Compiler, PhysicalPlan},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_statement(
@@ -192,15 +188,15 @@ impl Compiler {
 	fn compile_run_tests(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		scope: logical::create::node::RunTestsNode,
+		scope: logical::create::RunTestsNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		match scope {
-			logical::create::node::RunTestsNode::All => {
+			logical::create::RunTestsNode::All => {
 				return Ok(PhysicalPlan::RunTests(nodes::RunTestsNode {
 					scope: nodes::RunTestsScope::All,
 				}));
 			}
-			logical::create::node::RunTestsNode::Namespace(ns) => {
+			logical::create::RunTestsNode::Namespace(ns) => {
 				let ns_segments: Vec<&str> = ns.segments.iter().map(|n| n.text()).collect();
 				let namespace_name = ns_segments.join("::");
 				let Some(namespace_def) = self.catalog.find_namespace_by_segments(rx, &ns_segments)?
@@ -224,7 +220,7 @@ impl Compiler {
 					scope: nodes::RunTestsScope::Namespace(resolved_namespace),
 				}));
 			}
-			logical::create::node::RunTestsNode::Single(test) => {
+			logical::create::RunTestsNode::Single(test) => {
 				let ns_segments: Vec<&str> = test.namespace.iter().map(|n| n.text()).collect();
 				let namespace_name = if ns_segments.is_empty() {
 					"default".to_string()
@@ -261,7 +257,7 @@ impl Compiler {
 	#[inline(never)]
 	fn compile_create_migration(
 		&mut self,
-		create: logical::create::node::CreateMigrationNode,
+		create: logical::create::CreateMigrationNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		return Ok(PhysicalPlan::CreateMigration(nodes::create::CreateMigrationNode {
 			name: create.name,
@@ -273,7 +269,7 @@ impl Compiler {
 	#[inline(never)]
 	fn compile_alter_remote_namespace(
 		&mut self,
-		alter: logical::alter::remote_namespace::AlterRemoteNamespaceNode,
+		alter: logical::alter::AlterRemoteNamespaceNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_name: String = alter.namespace.iter().map(|s| s.text()).collect::<Vec<_>>().join("::");
 		let namespace = Fragment::internal(ns_name);

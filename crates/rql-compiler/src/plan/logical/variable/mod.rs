@@ -4,6 +4,12 @@
 pub(crate) mod matching;
 
 use reifydb_rql_expression::Expression;
+use reifydb_rql_expression_compile::{convert::convert_data_type_with_constraints, expression::ExpressionCompiler};
+use reifydb_rql_plan::logical::{
+	AssignValue, ElseIfBranch, LetValue, LogicalPlan, PipelineNode,
+	control::{AssignNode, ConditionalNode, DeclareNode, ForNode, LoopNode, WhileNode},
+	function::{CallFunctionNode, DefineFunctionNode, FunctionParameter, ReturnNode, ReturnValue},
+};
 use reifydb_rql_syntax::ast::ast::{
 	Ast, AstCall, AstCallFunction, AstStatement,
 	control::{
@@ -16,15 +22,7 @@ use reifydb_rql_syntax::ast::ast::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	convert_data_type_with_constraints,
-	expression::ExpressionCompiler,
-	plan::logical::{
-		AssignValue, Compiler, ElseIfBranch, LetValue, LogicalPlan, PipelineNode,
-		control::{AssignNode, ConditionalNode, DeclareNode, ForNode, LoopNode, WhileNode},
-		function::{CallFunctionNode, DefineFunctionNode, FunctionParameter, ReturnNode, ReturnValue},
-	},
-};
+use crate::plan::logical::Compiler;
 
 enum ExprOrPlan {
 	Expr(Expression),

@@ -10,7 +10,7 @@ use reifydb_model::{
 	interface::catalog::flow::OperatorId,
 	value::rows::{typed_column, typed_rows},
 };
-use reifydb_rql_compiler::expression::parse_expression;
+use reifydb_rql_expression_compile::expression::parse_expression;
 use reifydb_testing::{assert::column_values, db::TestDb, engine::TestEngine, prelude::*};
 use reifydb_value::{
 	fragment::Fragment,

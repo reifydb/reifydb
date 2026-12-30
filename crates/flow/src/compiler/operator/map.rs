@@ -2,11 +2,11 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::{flow::operator::OperatorDef, interface::catalog::flow::OperatorId};
-use reifydb_rql_compiler::expression::variant::{resolve_enum_equality, text_literal};
 use reifydb_rql_expression::Expression;
 use reifydb_rql_plan::{
 	nodes::MapNode,
 	query::{QueryPlan, extract_resolved_source},
+	variant::{resolve_enum_equality, text_literal},
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;

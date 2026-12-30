@@ -2,23 +2,22 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
-use reifydb_rql_plan::nodes::create::{CreateEventNode, CreateSumTypeColumn, CreateSumTypeVariant};
+use reifydb_rql_expression_compile::convert::convert_data_type_with_constraints;
+use reifydb_rql_plan::{
+	logical,
+	nodes::create::{CreateEventNode, CreateSumTypeColumn, CreateSumTypeVariant},
+	physical::PhysicalPlan,
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	convert_data_type_with_constraints,
-	plan::{
-		logical,
-		physical::{Compiler, PhysicalPlan},
-	},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_create_event(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateEventNode,
+		create: logical::create::CreateEventNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.name.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

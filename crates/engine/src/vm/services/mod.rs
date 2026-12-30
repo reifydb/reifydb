@@ -12,7 +12,7 @@ use reifydb_core::{event::catalog::CatalogStamp, util::ioc::IocContainer};
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_policy::cache::PolicyCache;
 use reifydb_routine_abi::{Procedure, registry::Routines};
-use reifydb_rql_compiler::compiler::Compiler;
+use reifydb_rql_plan::compile::RqlCompiler;
 use reifydb_runtime::{context::RuntimeContext, sleep::Sleeper};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::value::sumtype::VariantRef;
@@ -21,7 +21,10 @@ use reifydb_value::value::sumtype::VariantRef;
 use crate::remote::RemoteRegistry;
 use crate::vm::flow_lineage::ViewLineage;
 
+pub type CompilerFactory = fn(Catalog, Routines, CatalogStamp) -> Arc<dyn RqlCompiler>;
+
 pub struct EngineConfig {
+	pub compiler: CompilerFactory,
 	pub runtime_context: RuntimeContext,
 	pub routines: Routines,
 	pub block_encodings: BlockEncodings,
@@ -36,7 +39,7 @@ pub struct Services {
 	pub catalog: Catalog,
 	pub runtime_context: RuntimeContext,
 	pub catalog_stamp: CatalogStamp,
-	pub compiler: Compiler,
+	pub compiler: Arc<dyn RqlCompiler>,
 	pub policies: PolicyCache,
 	pub routines: Routines,
 	pub block_encodings: BlockEncodings,
@@ -53,8 +56,10 @@ pub struct Services {
 impl Services {
 	pub fn new(catalog: Catalog, config: EngineConfig, operator_store: OperatorLibrary) -> Self {
 		let catalog_stamp = CatalogStamp::new();
+		let compiler = (config.compiler)(catalog.clone(), config.routines.clone(), catalog_stamp.clone());
+		config.ioc.register_service(compiler.clone());
 		Self {
-			compiler: Compiler::new(catalog.clone(), config.routines.clone(), catalog_stamp.clone()),
+			compiler,
 			policies: PolicyCache::new(catalog_stamp.clone()),
 			catalog_stamp,
 			catalog,

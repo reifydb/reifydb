@@ -2,13 +2,14 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::{error::diagnostic::catalog::namespace_not_found, interface::resolved::ResolvedNamespace};
+use reifydb_rql_plan::{
+	logical::alter::{AlterTableAction as LogicalAlterTableAction, AlterTableNode as LogicalAlterTableNode},
+	physical::{AlterTableAction, AlterTableNode, PhysicalPlan},
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::plan::{
-	logical::alter::table::{AlterTableAction as LogicalAlterTableAction, AlterTableNode as LogicalAlterTableNode},
-	physical::{AlterTableAction, AlterTableNode, Compiler, PhysicalPlan},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_alter_table(

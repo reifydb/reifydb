@@ -8,8 +8,11 @@ use reifydb_model::interface::{
 	catalog::policy::{DataOp, Policy, PolicyOperation, PolicyTargetType},
 	resolved::object::ResolvedObject,
 };
-use reifydb_rql_compiler::plan::logical::{FilterNode, LogicalPlan, PlanTarget, ScanPolicy, compile_logical};
 use reifydb_rql_expression::{Expression, constant::ConstantExpression};
+use reifydb_rql_plan::{
+	compile::RqlCompiler,
+	logical::{FilterNode, LogicalPlan, PlanTarget, ScanPolicy},
+};
 use reifydb_rql_syntax::{
 	ast::parse,
 	token::{token::TokenKind, tokenize},
@@ -23,6 +26,7 @@ pub(crate) fn inject_read(
 	step: LogicalPlan,
 	source: &ResolvedObject,
 	result: &mut Vec<LogicalPlan>,
+	compiler: &dyn RqlCompiler,
 	catalog: &Catalog,
 	tx: &mut Transaction<'_>,
 	walk: Walk,
@@ -71,7 +75,7 @@ pub(crate) fn inject_read(
 				}
 				.into());
 			}
-			compile_and_push_from_op(op, result, catalog, tx)?;
+			compile_and_push_from_op(op, result, compiler, tx)?;
 			found_policy = true;
 		}
 	}
@@ -116,12 +120,12 @@ pub(crate) fn is_from_op_with_body(op: &PolicyOperation) -> bool {
 fn compile_and_push_from_op(
 	op: &PolicyOperation,
 	result: &mut Vec<LogicalPlan>,
-	catalog: &Catalog,
+	compiler: &dyn RqlCompiler,
 	tx: &mut Transaction<'_>,
 ) -> Result<(), ValueError> {
 	let statements = parse(&Arc::from(op.body_source.as_str()))?;
 	for stmt in statements {
-		let logical = compile_logical(catalog, tx, stmt, PlanTarget::Flow)?;
+		let logical = compiler.compile_logical(tx, stmt, PlanTarget::Flow)?;
 		for logical_step in logical {
 			push_policy_step(result, logical_step);
 		}

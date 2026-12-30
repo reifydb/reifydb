@@ -6,22 +6,18 @@ use reifydb_catalog::{
 	error::{CatalogError, kind::CatalogObjectKind},
 };
 use reifydb_model::interface::catalog::ringbuffer::EvictionVisibility;
+use reifydb_rql_expression_compile::convert::convert_data_type_with_constraints;
+use reifydb_rql_plan::logical::{LogicalPlan, create::CreateTableNode};
 use reifydb_rql_syntax::ast::ast::{column::AstType, create_object::AstCreateTable};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::constraint::TypeConstraint};
 
-use crate::{
-	convert_data_type_with_constraints,
-	plan::logical::{
-		Compiler, LogicalPlan,
-		create::{
-			catalog_partition_by, column::ColumnOwner, node::CreateTableNode,
-			reject_unsupported_partition_columns,
-		},
-		reserved::reject_reserved_column_name,
-		syntax,
-		time_domain::{TimeDeclaration, resolve_declared_source_time},
-	},
+use crate::plan::logical::{
+	Compiler,
+	create::{catalog_partition_by, column::ColumnOwner, reject_unsupported_partition_columns},
+	reserved::reject_reserved_column_name,
+	syntax,
+	time_domain::{TimeDeclaration, resolve_declared_source_time},
 };
 
 impl Compiler {

@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_core::event::{
 	EventListener,
 	catalog::{CatalogChangedEvent, CatalogStamp},
 };
 use reifydb_policy::cache::PolicyCache;
-use reifydb_rql_compiler::compiler::Compiler;
+use reifydb_rql_plan::compile::RqlCompiler;
 
 pub struct PlanCacheListener {
 	stamp: CatalogStamp,
-	compiler: Compiler,
+	compiler: Arc<dyn RqlCompiler>,
 	policies: PolicyCache,
 }
 
 impl PlanCacheListener {
-	pub fn new(stamp: CatalogStamp, compiler: Compiler, policies: PolicyCache) -> Self {
+	pub fn new(stamp: CatalogStamp, compiler: Arc<dyn RqlCompiler>, policies: PolicyCache) -> Self {
 		Self {
 			stamp,
 			compiler,

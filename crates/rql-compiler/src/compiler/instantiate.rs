@@ -5,6 +5,10 @@ use std::{mem, sync::Arc};
 
 use reifydb_rql_expression::{AliasExpression, Expression, compound::ListItems, constant::ConstantExpression};
 use reifydb_rql_plan::{
+	compile::{
+		Compiled,
+		position::{PositionMap, move_fragments},
+	},
 	instruction::Instruction,
 	nodes::{InlineDataNode, access::PendingAccessNode, inline::InlineRows},
 	query::QueryPlan,
@@ -17,11 +21,9 @@ use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
 use crate::{
 	compiler::{
-		Compiled,
 		cache::{CachedCompiled, CachedPlan},
 		collapse::{Collapse, Lifted},
 		materialize::materialize_query_plan,
-		position::{PositionMap, move_fragments},
 		visit::{Folding, PlanVisitor, is_shareable, visit_instructions},
 	},
 	optimize::{

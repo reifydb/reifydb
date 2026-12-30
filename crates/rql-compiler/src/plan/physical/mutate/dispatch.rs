@@ -3,17 +3,11 @@
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
 use reifydb_model::interface::catalog::sumtype::SumTypeKind;
-use reifydb_rql_plan::nodes::DispatchNode;
+use reifydb_rql_plan::{error::RqlError, logical, nodes::DispatchNode, physical::PhysicalPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	error::RqlError,
-	plan::{
-		logical,
-		physical::{Compiler, PhysicalPlan},
-	},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_dispatch(

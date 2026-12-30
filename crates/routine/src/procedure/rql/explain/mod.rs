@@ -10,17 +10,12 @@ use reifydb_policy::inject_from_policies;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_rql_compiler::{
-	optimize::optimize_physical,
-	plan::{
-		logical::{PlanTarget, compile_logical},
-		physical::{
-			AggregateNode, ApplyNode, AssertNode, DistinctNode, ExtendNode, FilterNode, GateNode,
-			JoinInnerNode, JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PartitionParameterScanNode,
-			PatchNode, PhysicalPlan, SeriesParameterScanNode, SortNode, TakeNode, UnionPhysicalNode,
-			compile_physical,
-		},
-		system_columns::check_system_columns,
+use reifydb_rql_plan::{
+	compile::RqlCompiler,
+	physical::{
+		AggregateNode, ApplyNode, AssertNode, DistinctNode, ExtendNode, FilterNode, GateNode, JoinInnerNode,
+		JoinLeftNode, JoinNaturalNode, LookupNode, MapNode, PartitionParameterScanNode, PatchNode,
+		PhysicalPlan, SeriesParameterScanNode, SortNode, TakeNode, UnionPhysicalNode,
 	},
 };
 use reifydb_rql_syntax::ast::parse;
@@ -73,13 +68,10 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlExplain {
 		let source: Arc<str> = Arc::from(query.as_str());
 		let statements = parse(&source)?;
 
+		let compiler = ctx.ioc.resolve::<Arc<dyn RqlCompiler>>()?;
 		let mut walker = PhysicalWalker::default();
 		for statement in statements {
-			let logical = compile_logical(ctx.catalog, ctx.tx, statement, PlanTarget::OneShot)?;
-			let logical = inject_from_policies(logical, ctx.catalog, ctx.tx)?;
-			if let Some(mut plan) = compile_physical(ctx.catalog, ctx.tx, logical)? {
-				optimize_physical(&mut plan);
-				check_system_columns(&mut plan)?;
+			if let Some(plan) = compiler.explain(ctx.tx, statement, &inject_from_policies)? {
 				walker.walk(&plan, 0, None);
 			}
 		}

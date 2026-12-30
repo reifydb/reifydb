@@ -11,7 +11,6 @@ pub(crate) mod instantiate;
 pub(crate) mod instruction;
 pub(crate) mod leaf;
 pub(crate) mod materialize;
-pub mod position;
 pub(crate) mod scripting;
 mod visit;
 
@@ -22,7 +21,6 @@ use std::{
 		Arc,
 		atomic::{AtomicU64, Ordering},
 	},
-	vec::IntoIter,
 };
 
 use compile_capacity::CompileCapacity;
@@ -30,13 +28,19 @@ use reifydb_catalog::catalog::Catalog;
 use reifydb_core::event::catalog::CatalogStamp;
 use reifydb_model::{
 	error::diagnostic::ephemeral_subscription,
-	fingerprint::StatementFingerprint,
 	interface::catalog::namespace::Namespace,
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_plan::{
+	compile::{
+		CompilationResult, Compiled, IncrementalCompilation, PolicyHook, RqlCompiler,
+		position::{Rebase, ShapeSpans, by_chunk},
+	},
+	fingerprint::statement::fingerprint_of,
 	instruction::{Addr, Instruction},
+	logical::{LogicalPlan, PlanTarget},
+	physical::PhysicalPlan,
 	query::QueryPlan,
 };
 use reifydb_rql_syntax::{
@@ -56,46 +60,15 @@ use crate::{
 		instantiate::{Copy, collapse, instantiate, structural_literals, template_values},
 		instruction::compile_instructions,
 		materialize::materialize_query_plan_with,
-		position::{Rebase, ShapeSpans, by_chunk},
 		visit::is_shareable,
 	},
-	fingerprint::statement::fingerprint_of,
 	optimize::optimize_physical,
 	plan::{
-		logical::{LogicalPlan, PlanTarget, compile::find_remote_target},
+		logical::{compile::find_remote_target, compile_logical},
 		plan,
-		system_columns::{check_flow_system_columns, named_system_columns},
+		system_columns::{check_flow_system_columns, check_system_columns, named_system_columns},
 	},
 };
-
-pub const OUTPUT_COLUMN: &str = "value";
-
-pub fn constrain_policy<F>(f: F) -> F
-where
-	F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
-{
-	f
-}
-
-#[derive(Debug, Clone)]
-pub struct Compiled {
-	pub instructions: Arc<[Instruction]>,
-	pub is_output: bool,
-	pub fingerprint: StatementFingerprint,
-	pub normalized_rql: Arc<str>,
-	pub named_system_columns: Vec<SystemColumn>,
-	pub rebase: Option<Arc<Rebase>>,
-}
-
-pub enum CompilationResult {
-	Ready(Arc<Vec<Compiled>>),
-	Incremental(IncrementalCompilation),
-}
-
-pub struct IncrementalCompilation {
-	tokens: Tokens<TokenKind>,
-	statements: IntoIter<AstStatement>,
-}
 
 #[derive(Debug, Clone)]
 pub struct Compiler(Arc<CompilerInner>);
@@ -131,6 +104,10 @@ impl Compiler {
 			hits: AtomicU64::new(0),
 			misses: AtomicU64::new(0),
 		}))
+	}
+
+	pub fn shared(catalog: Catalog, routines: Routines, stamp: CatalogStamp) -> Arc<dyn RqlCompiler> {
+		Arc::new(Self::new(catalog, routines, stamp))
 	}
 
 	fn count(&self, is_hit: bool) {
@@ -172,80 +149,15 @@ impl Compiler {
 		Found::Units(Ok(units))
 	}
 
-	pub fn compile<F>(
-		&self,
-		tx: &mut Transaction<'_>,
-		query: &str,
-		policy: F,
-	) -> Result<CompilationResult, ValueError>
-	where
-		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
-	{
-		let class = PlanClass::of(tx.identity());
-		let lex = lex_masked(Arc::from(query))?;
-		let may_read = self.may_read(tx);
-		let found: Vec<Found> = (0..lex.chunks.len())
-			.map(|index| {
-				if may_read {
-					self.find(class, &lex, index)
-				} else {
-					Found::Missing
-				}
-			})
-			.collect();
-		for entry in &found {
-			self.count(matches!(entry, Found::Units(_)));
-		}
-
-		let all_found = !found.is_empty() && found.iter().all(|entry| matches!(entry, Found::Units(_)));
-		let can_share = may_read
-			&& lex.chunks
-				.iter()
-				.all(|chunk| chunk.template_literals() <= CompileCapacity::TEMPLATE_LITERALS_MAX);
-		let mut statements = Vec::new();
-		if !all_found {
-			let parsed = if can_share {
-				by_chunk(&lex, parse_lifted(lex.tokens.clone(), &lex.chunks)?)
-			} else {
-				None
-			};
-			match parsed {
-				Some(parsed) => statements = parsed,
-				None => {
-					let plain = parse_tokens(lex.tokens.clone())?;
-					return self.compile_text(tx, &lex.tokens, plain, &policy);
-				}
-			}
-		}
-
-		let mut statements = statements.into_iter();
-		let mut units = Vec::new();
-		for (index, entry) in found.into_iter().enumerate() {
-			let statements = statements.next().unwrap_or_default();
-			let compiled = match entry {
-				Found::Units(compiled) => compiled?,
-				Found::OtherPath => self.compile_chunk(tx, None, &lex, index, statements, &policy)?,
-				Found::Missing => {
-					self.compile_chunk(tx, Some(class), &lex, index, statements, &policy)?
-				}
-			};
-			units.extend(compiled);
-		}
-		Ok(CompilationResult::Ready(Arc::new(units)))
-	}
-
-	fn compile_chunk<F>(
+	fn compile_chunk(
 		&self,
 		tx: &mut Transaction<'_>,
 		store_as: Option<PlanClass>,
 		lex: &MaskedLex,
 		index: usize,
 		statements: Vec<AstStatement>,
-		policy: &F,
-	) -> Result<Vec<Compiled>, ValueError>
-	where
-		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
-	{
+		policy: &PolicyHook<'_>,
+	) -> Result<Vec<Compiled>, ValueError> {
 		let chunk = &lex.chunks[index];
 		let values = template_values(chunk);
 		let mut units = self.compile_statements(tx, &lex.tokens, statements, &values, policy)?;
@@ -284,17 +196,14 @@ impl Compiler {
 		Ok(copied)
 	}
 
-	fn compile_statements<F>(
+	fn compile_statements(
 		&self,
 		tx: &mut Transaction<'_>,
 		tokens: &Tokens<TokenKind>,
 		statements: Vec<AstStatement>,
 		values: &Arc<[Fragment]>,
-		policy: &F,
-	) -> Result<Vec<Compiled>, ValueError>
-	where
-		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
-	{
+		policy: &PolicyHook<'_>,
+	) -> Result<Vec<Compiled>, ValueError> {
 		let mut units = Vec::with_capacity(statements.len());
 		for statement in statements {
 			units.extend(self.compile_statement(tx, tokens, statement, values, policy)?);
@@ -302,21 +211,19 @@ impl Compiler {
 		Ok(units)
 	}
 
-	fn compile_statement<F>(
+	fn compile_statement(
 		&self,
 		tx: &mut Transaction<'_>,
 		tokens: &Tokens<TokenKind>,
 		statement: AstStatement,
 		values: &Arc<[Fragment]>,
-		policy: &F,
-	) -> Result<Option<Compiled>, ValueError>
-	where
-		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
-	{
+		policy: &PolicyHook<'_>,
+	) -> Result<Option<Compiled>, ValueError> {
 		tx.refuse_if_stopped()?;
 		let is_output = statement.is_output;
 		let (fingerprint, normalized_rql) = fingerprint_of(tokens, &statement);
-		let Some(mut physical) = plan(&self.0.catalog, tx, statement, PlanTarget::OneShot, values, policy)?
+		let Some(mut physical) =
+			plan(self, &self.0.catalog, tx, statement, PlanTarget::OneShot, values, policy)?
 		else {
 			return Ok(None);
 		};
@@ -332,16 +239,13 @@ impl Compiler {
 		}))
 	}
 
-	fn compile_text<F>(
+	fn compile_text(
 		&self,
 		tx: &mut Transaction<'_>,
 		tokens: &Tokens<TokenKind>,
 		statements: Vec<AstStatement>,
-		policy: &F,
-	) -> Result<CompilationResult, ValueError>
-	where
-		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
-	{
+		policy: &PolicyHook<'_>,
+	) -> Result<CompilationResult, ValueError> {
 		if statements.len() > 1 && statements.iter().any(|statement| statement.contains_ddl()) {
 			return Ok(CompilationResult::Incremental(IncrementalCompilation {
 				tokens: tokens.clone(),
@@ -351,16 +255,74 @@ impl Compiler {
 		let units = self.compile_statements(tx, tokens, statements, &no_values(), policy)?;
 		Ok(CompilationResult::Ready(Arc::new(units)))
 	}
+}
 
-	pub fn compile_exact<F>(
+impl RqlCompiler for Compiler {
+	fn compile(
+		&self,
+		tx: &mut Transaction<'_>,
+		query: &str,
+		policy: &PolicyHook<'_>,
+	) -> Result<CompilationResult, ValueError> {
+		let class = PlanClass::of(tx.identity());
+		let lex = lex_masked(Arc::from(query))?;
+		let may_read = self.may_read(tx);
+		let found: Vec<Found> = (0..lex.chunks.len())
+			.map(|index| {
+				if may_read {
+					self.find(class, &lex, index)
+				} else {
+					Found::Missing
+				}
+			})
+			.collect();
+		for entry in &found {
+			self.count(matches!(entry, Found::Units(_)));
+		}
+
+		let all_found = !found.is_empty() && found.iter().all(|entry| matches!(entry, Found::Units(_)));
+		let can_share = may_read
+			&& lex.chunks
+				.iter()
+				.all(|chunk| chunk.template_literals() <= CompileCapacity::TEMPLATE_LITERALS_MAX);
+		let mut statements = Vec::new();
+		if !all_found {
+			let parsed = if can_share {
+				by_chunk(&lex, parse_lifted(lex.tokens.clone(), &lex.chunks)?)
+			} else {
+				None
+			};
+			match parsed {
+				Some(parsed) => statements = parsed,
+				None => {
+					let plain = parse_tokens(lex.tokens.clone())?;
+					return self.compile_text(tx, &lex.tokens, plain, policy);
+				}
+			}
+		}
+
+		let mut statements = statements.into_iter();
+		let mut units = Vec::new();
+		for (index, entry) in found.into_iter().enumerate() {
+			let statements = statements.next().unwrap_or_default();
+			let compiled = match entry {
+				Found::Units(compiled) => compiled?,
+				Found::OtherPath => self.compile_chunk(tx, None, &lex, index, statements, policy)?,
+				Found::Missing => {
+					self.compile_chunk(tx, Some(class), &lex, index, statements, policy)?
+				}
+			};
+			units.extend(compiled);
+		}
+		Ok(CompilationResult::Ready(Arc::new(units)))
+	}
+
+	fn compile_exact(
 		&self,
 		tx: &mut Transaction<'_>,
 		body: &str,
-		policy: F,
-	) -> Result<CompilationResult, ValueError>
-	where
-		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
-	{
+		policy: &PolicyHook<'_>,
+	) -> Result<CompilationResult, ValueError> {
 		let key = ExactKey {
 			text: xxh3_128(body.as_bytes()),
 			class: PlanClass::of(tx.identity()),
@@ -377,7 +339,7 @@ impl Compiler {
 		let tokens = tokenize(Arc::from(body))?;
 		let statements = parse_tokens(tokens.clone())?;
 		let has_ddl = statements.iter().any(|statement| statement.contains_ddl());
-		let result = self.compile_text(tx, &tokens, statements, &policy)?;
+		let result = self.compile_text(tx, &tokens, statements, policy)?;
 		if let CompilationResult::Ready(units) = &result
 			&& !has_ddl && self.may_store(tx)
 		{
@@ -393,16 +355,14 @@ impl Compiler {
 		Ok(result)
 	}
 
-	pub fn compile_query_plan<F>(
+	fn compile_query_plan(
 		&self,
 		tx: &mut Transaction<'_>,
 		statement: AstStatement,
-		policy: F,
-	) -> Result<Option<(QueryPlan, Vec<SystemColumn>)>, ValueError>
-	where
-		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
-	{
-		let Some(mut physical) = plan(&self.0.catalog, tx, statement, PlanTarget::Flow, &no_values(), &policy)?
+		policy: &PolicyHook<'_>,
+	) -> Result<Option<(QueryPlan, Vec<SystemColumn>)>, ValueError> {
+		let Some(mut physical) =
+			plan(self, &self.0.catalog, tx, statement, PlanTarget::Flow, &no_values(), policy)?
 		else {
 			return Ok(None);
 		};
@@ -413,15 +373,12 @@ impl Compiler {
 		Ok(Some((plan, named_system_columns)))
 	}
 
-	pub fn compile_next<F>(
+	fn compile_next(
 		&self,
 		tx: &mut Transaction<'_>,
 		state: &mut IncrementalCompilation,
-		policy: &F,
-	) -> Result<Option<Compiled>, ValueError>
-	where
-		F: Fn(Vec<LogicalPlan>, &Catalog, &mut Transaction<'_>) -> Result<Vec<LogicalPlan>, ValueError>,
-	{
+		policy: &PolicyHook<'_>,
+	) -> Result<Option<Compiled>, ValueError> {
 		for statement in state.statements.by_ref() {
 			if let Some(compiled) =
 				self.compile_statement(tx, &state.tokens, statement, &no_values(), policy)?
@@ -432,7 +389,32 @@ impl Compiler {
 		Ok(None)
 	}
 
-	pub fn remote_target(&self, tx: &mut Transaction<'_>, query: &str) -> Result<Option<Namespace>, ValueError> {
+	fn compile_logical(
+		&self,
+		tx: &mut Transaction<'_>,
+		statement: AstStatement,
+		target: PlanTarget,
+	) -> Result<Vec<LogicalPlan>, ValueError> {
+		compile_logical(&self.0.catalog, tx, statement, target)
+	}
+
+	fn explain(
+		&self,
+		tx: &mut Transaction<'_>,
+		statement: AstStatement,
+		policy: &PolicyHook<'_>,
+	) -> Result<Option<PhysicalPlan>, ValueError> {
+		let Some(mut physical) =
+			plan(self, &self.0.catalog, tx, statement, PlanTarget::OneShot, &no_values(), policy)?
+		else {
+			return Ok(None);
+		};
+		optimize_physical(&mut physical);
+		check_system_columns(&mut physical)?;
+		Ok(Some(physical))
+	}
+
+	fn remote_target(&self, tx: &mut Transaction<'_>, query: &str) -> Result<Option<Namespace>, ValueError> {
 		let source: Arc<str> = Arc::from(query);
 		for statement in parse(&source)? {
 			if let Some(namespace) = find_remote_target(&self.0.catalog, tx, statement)? {
@@ -442,7 +424,7 @@ impl Compiler {
 		Ok(None)
 	}
 
-	pub fn clear(&self) {
+	fn clear(&self) {
 		self.0.plans.clear();
 	}
 }

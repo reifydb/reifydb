@@ -2,6 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::interface::catalog::ringbuffer::EvictionVisibility;
+use reifydb_rql_plan::{
+	error::RqlError,
+	logical::{
+		LogicalPlan,
+		create::{CreateDeferredWindowedViewGroupNode, WindowedViewGroupMember},
+	},
+};
 use reifydb_rql_syntax::ast::ast::{
 	Ast, AstStatement,
 	create_view::{AstCreateDeferredWindowedViewGroup, AstWindowedViewGroupMember},
@@ -12,15 +19,7 @@ use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Dura
 
 use crate::{
 	duration::{DurationBound, compile_duration, invalid_option},
-	error::RqlError,
-	plan::logical::{
-		Compiler, LogicalPlan,
-		create::{
-			check_view_partition,
-			node::{CreateDeferredWindowedViewGroupNode, WindowedViewGroupMember},
-		},
-		syntax,
-	},
+	plan::logical::{Compiler, create::check_view_partition, syntax},
 };
 
 impl Compiler {

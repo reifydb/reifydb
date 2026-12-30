@@ -4,14 +4,12 @@
 use std::sync::Arc;
 
 use reifydb_model::internal_err;
-use reifydb_rql_plan::nodes;
+use reifydb_rql_plan::{nodes, physical::PhysicalPlan};
 use reifydb_rql_syntax::{
 	ast::ast::{Ast, AstStatement},
 	print::{error::PrintError, printer::print_node_lifted},
 };
 use reifydb_value::error::ValueError;
-
-use crate::plan::physical::PhysicalPlan;
 
 pub(crate) enum PushDown<T = PhysicalPlan> {
 	Pushed(PhysicalPlan),

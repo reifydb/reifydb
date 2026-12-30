@@ -9,20 +9,22 @@ use reifydb_model::{
 };
 use reifydb_rql_expression::reference::VariableExpression;
 use reifydb_rql_plan::{
+	logical,
+	logical::ScanPolicy,
 	nodes,
 	nodes::{
 		DictionaryScanNode, IndexScanNode, QueueScanNode, ReturningScanNode, RingBufferScanNode,
 		SeriesScanNode, TableScanNode, TableVirtualScanNode, VariableNode, ViewScanNode,
 	},
+	physical::{PhysicalPlan, ReturningNode, UnionPhysicalNode},
 };
 use reifydb_rql_syntax::ast::ast::AstStatement;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::plan::{
-	logical,
-	logical::{ScanPolicy, tree::QueryTree},
-	physical::{Compiler, PhysicalPlan, ReturningNode, UnionPhysicalNode},
+	logical::{query::from::remote_scan_ast, tree::QueryTree},
+	physical::Compiler,
 };
 
 fn require_policy(policy: ScanPolicy, source: &ResolvedObject) -> Result<(), ValueError> {
@@ -151,7 +153,7 @@ impl Compiler {
 		&mut self,
 		scan: logical::RemoteScanNode,
 	) -> Result<PhysicalPlan, ValueError> {
-		let from = scan.ast()?;
+		let from = remote_scan_ast(&scan)?;
 		return Ok(PhysicalPlan::RemoteScan(nodes::RemoteScanNode {
 			address: scan.address,
 			token: scan.token,

@@ -5,21 +5,18 @@ use reifydb_model::{
 	error::diagnostic::catalog::{namespace_not_found, table_not_found},
 	interface::catalog::{namespace::Namespace, relationship::RelationshipObject},
 };
-use reifydb_rql_plan::nodes;
+use reifydb_rql_plan::{logical, nodes, physical::PhysicalPlan};
 use reifydb_rql_syntax::ast::identifier::MaybeQualifiedTableIdentifier;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::plan::{
-	logical,
-	physical::{Compiler, PhysicalPlan},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_drop_source(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropSourceNode,
+		drop: logical::drop::DropSourceNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.source.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -43,7 +40,7 @@ impl Compiler {
 	pub(crate) fn compile_drop_sink(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropSinkNode,
+		drop: logical::drop::DropSinkNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.sink.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -67,7 +64,7 @@ impl Compiler {
 	pub(crate) fn compile_drop_binding(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropBindingNode,
+		drop: logical::drop::DropBindingNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.binding.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -90,7 +87,7 @@ impl Compiler {
 	pub(crate) fn compile_drop_windowed_view_group(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropWindowedViewGroupNode,
+		drop: logical::drop::DropWindowedViewGroupNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.group.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -113,7 +110,7 @@ impl Compiler {
 	pub(crate) fn compile_drop_durable_subscription(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropDurableSubscriptionNode,
+		drop: logical::drop::DropDurableSubscriptionNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.subscription.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
@@ -136,7 +133,7 @@ impl Compiler {
 	pub(crate) fn compile_drop_relationship(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropRelationshipNode,
+		drop: logical::drop::DropRelationshipNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.source.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

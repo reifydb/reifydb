@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub(crate) mod infix;
-pub(crate) mod matching;
+pub mod infix;
+pub mod matching;
 
 pub mod join;
-pub mod variant;
 
 use reifydb_rql_syntax::{
 	ast,
@@ -18,7 +17,7 @@ use reifydb_rql_syntax::{
 	},
 };
 
-use crate::convert_data_type_with_constraints;
+use crate::convert::convert_data_type_with_constraints;
 
 pub fn parse_expression(rql: &str) -> Result<Vec<Expression>, ValueError> {
 	let source: Arc<str> = Arc::from(rql);
@@ -92,7 +91,7 @@ fn literal_expression(literal: AstLiteral) -> Expression {
 	}
 }
 
-pub(crate) fn script_value(expression: Expression) -> Expression {
+pub fn script_value(expression: Expression) -> Expression {
 	match expression {
 		Expression::LiftedLiteral(_) => expression,
 		other => other.keep_literals(),
@@ -100,7 +99,7 @@ pub(crate) fn script_value(expression: Expression) -> Expression {
 }
 
 impl ExpressionCompiler {
-	pub(crate) fn compile_projection(ast: Ast) -> Result<Expression, ValueError> {
+	pub fn compile_projection(ast: Ast) -> Result<Expression, ValueError> {
 		let expression = Self::compile(ast)?;
 		Ok(match expression {
 			Expression::Alias(_) => expression,
@@ -108,7 +107,7 @@ impl ExpressionCompiler {
 		})
 	}
 
-	pub(crate) fn compile_script(ast: Ast) -> Result<Expression, ValueError> {
+	pub fn compile_script(ast: Ast) -> Result<Expression, ValueError> {
 		Ok(script_value(Self::compile(ast)?))
 	}
 

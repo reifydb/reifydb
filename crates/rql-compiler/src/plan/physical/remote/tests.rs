@@ -3,7 +3,10 @@
 
 use std::sync::Arc;
 
-use reifydb_rql_plan::nodes::{EnvironmentNode, RemoteScanNode};
+use reifydb_rql_plan::{
+	nodes::{EnvironmentNode, RemoteScanNode},
+	physical::PhysicalPlan,
+};
 use reifydb_rql_syntax::{
 	ast::ast::{
 		Ast, AstStatement,
@@ -13,10 +16,7 @@ use reifydb_rql_syntax::{
 };
 use reifydb_value::fragment::Fragment;
 
-use crate::plan::physical::{
-	PhysicalPlan,
-	remote::{PushDown, try_remote_join, try_remote_push_down},
-};
+use crate::plan::physical::remote::{PushDown, try_remote_join, try_remote_push_down};
 
 fn take(count: usize) -> Ast {
 	Ast::Take(AstTake {

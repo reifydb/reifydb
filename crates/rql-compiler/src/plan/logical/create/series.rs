@@ -9,6 +9,7 @@ use reifydb_model::interface::catalog::{
 	ringbuffer::EvictionVisibility,
 	series::{SeriesKey, TimestampPrecision},
 };
+use reifydb_rql_plan::logical::{LogicalPlan, create::CreateSeriesNode};
 use reifydb_rql_syntax::ast::ast::{create_object::AstCreateSeries, create_view::AstTimestampPrecision};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -18,11 +19,8 @@ use reifydb_value::{
 };
 
 use crate::plan::logical::{
-	Compiler, LogicalPlan,
-	create::{
-		catalog_partition_by, column::ColumnOwner, node::CreateSeriesNode, partition_key_type,
-		reject_unsupported_partition_columns,
-	},
+	Compiler,
+	create::{catalog_partition_by, column::ColumnOwner, partition_key_type, reject_unsupported_partition_columns},
 	reserved::reject_reserved_column_name,
 	syntax,
 	time_domain::{TimeDeclaration, resolve_declared_source_time},

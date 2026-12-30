@@ -17,7 +17,7 @@ use reifydb_model::{
 	},
 };
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql_compiler::expression::parse_expression;
+use reifydb_rql_expression_compile::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, clock::Clock, spawner::Spawner};
 use reifydb_testing::flow::rows::{layout_of, row_values, rows_of};
 use reifydb_value::{

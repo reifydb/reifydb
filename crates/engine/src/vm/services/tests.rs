@@ -3,6 +3,7 @@
 
 use reifydb_model::flow::dag::FlowDag;
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
+use reifydb_rql_compiler::compiler::Compiler;
 use reifydb_runtime::{
 	context::{clock::Clock, spawner::Spawner},
 	sleep::ClockSleeper,
@@ -33,6 +34,7 @@ impl Services {
 		let services = Self::new(
 			Catalog::testing(),
 			EngineConfig {
+				compiler: Compiler::shared,
 				runtime_context: RuntimeContext::builder(Spawner::inline()).clock(Clock::Real).build(),
 				routines,
 				block_encodings: BlockEncodings::empty(),

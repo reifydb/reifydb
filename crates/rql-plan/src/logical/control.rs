@@ -4,7 +4,7 @@
 use reifydb_rql_expression::Expression;
 use reifydb_value::fragment::Fragment;
 
-use crate::plan::logical::{AssignValue, ElseIfBranch, LetValue, LogicalPlan, function};
+use crate::logical::{AssignValue, ElseIfBranch, LetValue, LogicalPlan, function};
 
 #[derive(Debug)]
 pub struct DeclareNode {

@@ -18,7 +18,14 @@ use reifydb_model::{
 	},
 };
 use reifydb_rql_expression::variables::extract_variable_names;
-use reifydb_rql_plan::nodes::TakeLimit;
+use reifydb_rql_plan::{
+	logical,
+	nodes::TakeLimit,
+	physical::{
+		ApplyNode, ChangesNode, DistinctNode, ExtendNode, MapNode, PatchNode, PhysicalPlan, SortNode, TakeNode,
+		WindowNode,
+	},
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
 	error::ValueError,
@@ -27,11 +34,15 @@ use reifydb_value::{
 };
 
 use crate::plan::{
-	logical,
-	logical::tree::QueryTree,
+	logical::{
+		query::{
+			apply::apply_ast, distinct::distinct_ast, extend::extend_ast, map::map_ast, order::order_ast,
+			patch::patch_ast, take::take_ast,
+		},
+		tree::QueryTree,
+	},
 	physical::{
-		ApplyNode, ChangesNode, Compiler, DistinctNode, ExtendNode, MapNode, PatchNode, PhysicalPlan, SortNode,
-		TakeNode, WindowNode,
+		Compiler,
 		remote::{PushDown, try_remote_push_down},
 	},
 };
@@ -46,7 +57,7 @@ impl Compiler {
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 
-		let input = match try_remote_push_down(input, || order.ast(), Vec::new())? {
+		let input = match try_remote_push_down(input, || order_ast(&order), Vec::new())? {
 			PushDown::Pushed(pushed) => return Ok(pushed),
 			PushDown::Local(input) => input,
 		};
@@ -81,7 +92,7 @@ impl Compiler {
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = self.compile_tree(rx, *input)?;
 
-		let input = match try_remote_push_down(input, || distinct.ast(), Vec::new())? {
+		let input = match try_remote_push_down(input, || distinct_ast(&distinct), Vec::new())? {
 			PushDown::Pushed(pushed) => return Ok(pushed),
 			PushDown::Local(input) => input,
 		};
@@ -148,7 +159,7 @@ impl Compiler {
 				for expr in &map.map {
 					vars.extend(extract_variable_names(expr));
 				}
-				match try_remote_push_down(*boxed_input, || map.ast(), vars)? {
+				match try_remote_push_down(*boxed_input, || map_ast(&map), vars)? {
 					PushDown::Pushed(pushed) => return Ok(pushed),
 					PushDown::Local(input) => Some(Box::new(input)),
 				}
@@ -179,7 +190,7 @@ impl Compiler {
 				for expr in &extend.extend {
 					vars.extend(extract_variable_names(expr));
 				}
-				match try_remote_push_down(*boxed_input, || extend.ast(), vars)? {
+				match try_remote_push_down(*boxed_input, || extend_ast(&extend), vars)? {
 					PushDown::Pushed(pushed) => return Ok(pushed),
 					PushDown::Local(input) => Some(Box::new(input)),
 				}
@@ -209,7 +220,7 @@ impl Compiler {
 				for expr in &patch.assignments {
 					vars.extend(extract_variable_names(expr));
 				}
-				match try_remote_push_down(*boxed_input, || patch.ast(), vars)? {
+				match try_remote_push_down(*boxed_input, || patch_ast(&patch), vars)? {
 					PushDown::Pushed(pushed) => return Ok(pushed),
 					PushDown::Local(input) => Some(Box::new(input)),
 				}
@@ -240,7 +251,7 @@ impl Compiler {
 				for expr in &apply.params {
 					vars.extend(extract_variable_names(expr));
 				}
-				match try_remote_push_down(*boxed_input, || apply.ast(), vars)? {
+				match try_remote_push_down(*boxed_input, || apply_ast(&apply), vars)? {
 					PushDown::Pushed(pushed) => return Ok(pushed),
 					PushDown::Local(input) => Some(Box::new(input)),
 				}
@@ -269,7 +280,7 @@ impl Compiler {
 			TakeLimit::Variable(name) => vec![name.clone()],
 			TakeLimit::Literal(_) => Vec::new(),
 		};
-		let input = match try_remote_push_down(input, || take.ast(), vars)? {
+		let input = match try_remote_push_down(input, || take_ast(&take), vars)? {
 			PushDown::Pushed(pushed) => return Ok(pushed),
 			PushDown::Local(input) => input,
 		};
@@ -284,7 +295,7 @@ impl Compiler {
 	pub(crate) fn compile_window(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		window: logical::query::window::WindowNode,
+		window: logical::WindowNode,
 		input: Option<Box<QueryTree>>,
 	) -> Result<PhysicalPlan, ValueError> {
 		let input = input.map(|i| self.compile_tree(rx, *i)).transpose()?;

@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_plan::{instruction::Instruction, nodes};
+use reifydb_rql_plan::{instruction::Instruction, nodes, physical};
 use reifydb_value::error::ValueError;
 
-use crate::{
-	compiler::{InstructionCompiler, materialize::materialize_as_clause_plan},
-	plan::physical,
-};
+use crate::compiler::{InstructionCompiler, materialize::materialize_as_clause_plan};
 
 impl InstructionCompiler {
 	pub(crate) fn compile_create_deferred_view(
@@ -58,7 +55,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_create_durable_subscription(
 		&mut self,
-		node: physical::create::durable_subscription::CreateDurableSubscriptionNode,
+		node: physical::create::CreateDurableSubscriptionNode,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::CreateDurableSubscription(nodes::create::CreateDurableSubscriptionNode {
 			namespace: node.namespace,

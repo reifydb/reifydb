@@ -8,8 +8,8 @@ use reifydb_model::{
 	metrics::execution::ExecutionMetrics,
 };
 use reifydb_policy::inject_from_policies;
-use reifydb_rql_compiler::compiler::CompilationResult;
 use reifydb_rql_evaluate::stack::SymbolTable;
+use reifydb_rql_plan::compile::CompilationResult;
 use reifydb_transaction::transaction::{TestTransaction, Transaction};
 use reifydb_value::{error::ValueError, params::Params, value::duration::Duration};
 use tracing::instrument;
@@ -52,7 +52,7 @@ impl Executor {
 	) -> ExecutionResult {
 		let start_compile = self.0.runtime_context.clock.instant();
 		let mut transaction = test_transaction(test);
-		let compiled = self.compiler.compile(&mut transaction, cmd.rql, inject_from_policies);
+		let compiled = self.compiler.compile(&mut transaction, cmd.rql, &inject_from_policies);
 		let params = Arc::new(cmd.params);
 		let cursor = match compiled {
 			Err(error) => return self.handle_test_compile_error(test, error, cmd.rql, &params),

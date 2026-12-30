@@ -2,15 +2,13 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::operator_with::{ChangesWith, DeleteTo, InsertTo, UpdateTo};
+use reifydb_rql_plan::error::RqlError;
 use reifydb_rql_syntax::ast::ast::query::{AstOperatorWith, AstOperatorWithEntry, AstOperatorWithValue};
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	error::RqlError,
-	plan::logical::{
-		Compiler,
-		operator_with::{entries, unknown_key},
-	},
+use crate::plan::logical::{
+	Compiler,
+	operator_with::{entries, unknown_key},
 };
 
 impl Compiler {

@@ -7,9 +7,9 @@ use reifydb_catalog::catalog::procedure::ResolvedProcedure;
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_model::{interface::catalog::procedure::Procedure, internal_error};
 use reifydb_policy::inject_from_policies;
-use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
 use reifydb_rql_evaluate::stack::{BodyTyper, Callable, SymbolTable, Variable, callee::Callee, infer_return_type};
 use reifydb_rql_plan::{
+	compile::{CompilationResult, Compiled},
 	instruction::{CompiledFunction, Instruction},
 	nodes::FunctionParameter,
 	query::QueryPlan,
@@ -101,7 +101,8 @@ impl<'t, 'r, 'tx> QueryTyper<'t, 'r, 'tx> {
 
 	fn compile_body(&mut self, body: &str, name: &Fragment) -> Result<Arc<Vec<Compiled>>, ValueError> {
 		let compiler = &self.context.services.compiler;
-		let CompilationResult::Ready(compiled) = compiler.compile_exact(self.rx, body, inject_from_policies)?
+		let CompilationResult::Ready(compiled) =
+			compiler.compile_exact(self.rx, body, &inject_from_policies)?
 		else {
 			return Err(internal_error!("procedure {} needs incremental compilation", name.text()));
 		};

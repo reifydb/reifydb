@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
+use reifydb_rql_plan::logical::{LogicalPlan, create::CreateTransactionalViewNode};
 use reifydb_rql_syntax::ast::ast::{
 	create_object::AstPartitionColumn,
 	create_view::{AstCreateTransactionalView, AstViewStorageKind},
@@ -10,8 +11,8 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
 use crate::plan::logical::{
-	Compiler, LogicalPlan,
-	create::{node::CreateTransactionalViewNode, reject_unsupported_partition_columns, reject_value_mode_on_queue},
+	Compiler,
+	create::{reject_unsupported_partition_columns, reject_value_mode_on_queue},
 	syntax,
 };
 

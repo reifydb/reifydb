@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_plan::nodes::TakeLimit;
+use reifydb_rql_plan::{
+	logical::{LogicalPlan, TakeNode},
+	nodes::TakeLimit,
+};
 use reifydb_rql_syntax::{
 	ast::ast::{
 		Ast,
@@ -11,7 +14,7 @@ use reifydb_rql_syntax::{
 };
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::plan::logical::{Compiler, LogicalPlan, TakeNode};
+use crate::plan::logical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_take(&self, ast: AstTake) -> Result<LogicalPlan, ValueError> {
@@ -28,16 +31,12 @@ impl Compiler {
 	}
 }
 
-impl TakeNode {
-	pub(crate) fn ast(&self) -> Result<Ast, PrintError> {
-		Ok(Ast::Take(AstTake {
-			token: Fragment::internal("take"),
-			take: match &self.take {
-				TakeLimit::Literal(count) => AstTakeValue::Literal(*count),
-				TakeLimit::Variable(name) => {
-					AstTakeValue::Variable(Fragment::internal(format!("${name}")))
-				}
-			},
-		}))
-	}
+pub(crate) fn take_ast(node: &TakeNode) -> Result<Ast, PrintError> {
+	Ok(Ast::Take(AstTake {
+		token: Fragment::internal("take"),
+		take: match &node.take {
+			TakeLimit::Literal(count) => AstTakeValue::Literal(*count),
+			TakeLimit::Variable(name) => AstTakeValue::Variable(Fragment::internal(format!("${name}"))),
+		},
+	}))
 }

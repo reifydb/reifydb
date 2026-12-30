@@ -5,6 +5,8 @@ use reifydb_rql_expression::{
 	Expression,
 	binary::{AndExpression, EqExpression},
 };
+use reifydb_rql_expression_compile::expression::{ExpressionCompiler, script_value};
+use reifydb_rql_plan::logical::{ElseIfBranch, LogicalPlan, control::ConditionalNode};
 use reifydb_rql_syntax::ast::ast::{
 	Ast,
 	control::LetValue as AstLetValue,
@@ -13,10 +15,7 @@ use reifydb_rql_syntax::ast::ast::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	expression::{ExpressionCompiler, script_value},
-	plan::logical::{Compiler, ElseIfBranch, LogicalPlan, control::ConditionalNode},
-};
+use crate::plan::logical::Compiler;
 
 type MatchBranches = (Vec<(Expression, LogicalPlan)>, Option<LogicalPlan>);
 

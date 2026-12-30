@@ -2,18 +2,22 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_rql_expression::{Expression, variables::extract_variable_names};
-use reifydb_rql_plan::nodes::{GeneratorNode, access::ScanSource};
+use reifydb_rql_plan::{
+	logical,
+	nodes::{GeneratorNode, access::ScanSource},
+	physical::{AggregateNode, AssertBlockNode, AssertNode, FilterNode, GateNode, PendingAccessNode, PhysicalPlan},
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
 use crate::plan::{
-	access::{
-		PendingAccessNode, SeriesAccess, access_plan, choose_access, narrow_series, series_plan, series_scan,
+	access::{SeriesAccess, access_plan, choose_access, narrow_series, series_plan, series_scan},
+	logical::{
+		query::{aggregate::aggregate_ast, assert::assert_ast, filter::filter_ast, gate::gate_ast},
+		tree::QueryTree,
 	},
-	logical,
-	logical::tree::QueryTree,
 	physical::{
-		AggregateNode, AssertBlockNode, AssertNode, Compiler, FilterNode, GateNode, PhysicalPlan,
+		Compiler,
 		remote::{PushDown, try_remote_push_down},
 	},
 };
@@ -32,7 +36,7 @@ impl Compiler {
 		for expr in aggregate.by.iter().chain(aggregate.map.iter()) {
 			vars.extend(extract_variable_names(expr));
 		}
-		let input = match try_remote_push_down(input, || aggregate.ast(), vars)? {
+		let input = match try_remote_push_down(input, || aggregate_ast(&aggregate), vars)? {
 			PushDown::Pushed(pushed) => return Ok(pushed),
 			PushDown::Local(input) => input,
 		};
@@ -58,7 +62,7 @@ impl Compiler {
 		let input = match input {
 			Some(boxed_input) => {
 				let vars = extract_variable_names(&assert_node.condition);
-				match try_remote_push_down(*boxed_input, || assert_node.ast(), vars)? {
+				match try_remote_push_down(*boxed_input, || assert_ast(&assert_node), vars)? {
 					PushDown::Pushed(pushed) => return Ok(pushed),
 					PushDown::Local(input) => Some(Box::new(input)),
 				}
@@ -95,7 +99,7 @@ impl Compiler {
 		let input = self.compile_tree(rx, *input)?;
 
 		let vars = extract_variable_names(&filter.condition);
-		let input = match try_remote_push_down(input, || filter.ast(), vars)? {
+		let input = match try_remote_push_down(input, || filter_ast(&filter), vars)? {
 			PushDown::Pushed(pushed) => return Ok(pushed),
 			PushDown::Local(input) => input,
 		};
@@ -154,7 +158,7 @@ impl Compiler {
 		let input = self.compile_tree(rx, *input)?;
 
 		let vars = extract_variable_names(&gate.condition);
-		let input = match try_remote_push_down(input, || gate.ast(), vars)? {
+		let input = match try_remote_push_down(input, || gate_ast(&gate), vars)? {
 			PushDown::Pushed(pushed) => return Ok(pushed),
 			PushDown::Local(input) => input,
 		};

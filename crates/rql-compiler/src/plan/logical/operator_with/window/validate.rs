@@ -2,14 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::common::{WindowKind, WindowSize};
+use reifydb_rql_plan::error::RqlError;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Duration};
 
-use crate::{
-	error::RqlError,
-	plan::logical::{
-		Compiler,
-		operator_with::{reject_immutable_not_smaller_than_drop, window::ParsedConfig},
-	},
+use crate::plan::logical::{
+	Compiler,
+	operator_with::{reject_immutable_not_smaller_than_drop, window::ParsedConfig},
 };
 
 const WINDOWS_PER_ROW_MAX: u64 = 10_000;

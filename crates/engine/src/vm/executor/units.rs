@@ -10,11 +10,11 @@ use reifydb_model::{
 	metrics::execution::{ExecutionMetrics, StatementMetrics},
 };
 use reifydb_policy::inject_from_policies;
-use reifydb_rql_compiler::{
-	compiler::{Compiled, IncrementalCompilation, constrain_policy},
+use reifydb_rql_evaluate::{memory::Held, stack::SymbolTable};
+use reifydb_rql_plan::{
+	compile::{Compiled, IncrementalCompilation},
 	fingerprint::request::fingerprint_request,
 };
-use reifydb_rql_evaluate::{memory::Held, stack::SymbolTable};
 use reifydb_runtime::context::statement::StatementContext;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -218,8 +218,9 @@ impl UnitCursor {
 			}
 			Source::Incremental(state) => {
 				let start = services.runtime_context.clock.instant();
-				let policy = constrain_policy(inject_from_policies);
-				let Some(compiled) = services.compiler.compile_next(tx, state, &policy)? else {
+				let Some(compiled) =
+					services.compiler.compile_next(tx, state, &inject_from_policies)?
+				else {
 					return Ok(None);
 				};
 				(Unit::Owned(compiled), Duration::from_std(start.elapsed()))

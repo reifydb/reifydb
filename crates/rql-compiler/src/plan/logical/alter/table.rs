@@ -2,49 +2,24 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::catalog::table::TableColumnToCreate;
+use reifydb_rql_expression_compile::convert::convert_data_type_with_constraints;
+use reifydb_rql_plan::logical::{
+	LogicalPlan,
+	alter::{AlterTableAction, AlterTableNode},
+};
 use reifydb_rql_syntax::{
-	ast::{
-		ast::{
-			Ast,
-			alter::{AstAlterTable, AstAlterTableAction},
-			column::AstColumnProperty,
-			query::AstLiteral,
-		},
-		identifier::MaybeQualifiedTableIdentifier,
+	ast::ast::{
+		Ast,
+		alter::{AstAlterTable, AstAlterTableAction},
+		column::AstColumnProperty,
+		query::AstLiteral,
 	},
 	diagnostic::AstError,
 };
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	convert_data_type_with_constraints,
-	plan::logical::{Compiler, LogicalPlan, reserved::reject_reserved_column_name},
-};
-
-#[derive(Debug)]
-pub struct AlterTableNode {
-	pub table: MaybeQualifiedTableIdentifier,
-	pub action: AlterTableAction,
-}
-
-#[derive(Debug)]
-pub enum AlterTableAction {
-	AddColumn {
-		column: TableColumnToCreate,
-	},
-	DropColumn {
-		column: Fragment,
-	},
-	RenameColumn {
-		old_name: Fragment,
-		new_name: Fragment,
-	},
-	DropPartition {
-		values: Vec<(Fragment, String)>,
-		remove_registry: bool,
-	},
-}
+use crate::plan::logical::{Compiler, reserved::reject_reserved_column_name};
 
 impl Compiler {
 	pub(crate) fn compile_alter_table(

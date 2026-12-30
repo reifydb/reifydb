@@ -3,19 +3,13 @@
 
 use reifydb_catalog::error::CatalogError;
 use reifydb_model::error::diagnostic::catalog::namespace_not_found;
-use reifydb_rql_plan::nodes;
+use reifydb_rql_expression_compile::{convert::convert_data_type_with_constraints, expression::ExpressionCompiler};
+use reifydb_rql_plan::{logical, nodes, physical::PhysicalPlan};
 use reifydb_rql_syntax::ast::ast::identity::{AstAlterPolicyAction, AstPolicyScope};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::{
-	convert_data_type_with_constraints,
-	expression::ExpressionCompiler,
-	plan::{
-		logical,
-		physical::{Compiler, PhysicalPlan},
-	},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	#[inline(never)]

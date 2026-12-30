@@ -7,7 +7,7 @@ use reifydb_rql_syntax::ast::identifier::{
 	MaybeQualifiedSeriesIdentifier, MaybeQualifiedTableIdentifier,
 };
 
-use crate::plan::logical::LogicalPlan;
+use crate::logical::LogicalPlan;
 
 #[derive(Debug)]
 pub struct DeleteTableNode {

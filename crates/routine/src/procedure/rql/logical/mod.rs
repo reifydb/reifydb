@@ -8,8 +8,9 @@ use std::sync::{Arc, LazyLock};
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
-use reifydb_rql_compiler::plan::logical::{
-	JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, LookupNode, PlanTarget, UnionNode, compile_logical,
+use reifydb_rql_plan::{
+	compile::RqlCompiler,
+	logical::{JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, LookupNode, PlanTarget, UnionNode},
 };
 use reifydb_rql_syntax::ast::parse;
 use reifydb_value::value::{
@@ -61,9 +62,10 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for RqlLogical {
 		let source: Arc<str> = Arc::from(query.as_str());
 		let statements = parse(&source)?;
 
+		let compiler = ctx.ioc.resolve::<Arc<dyn RqlCompiler>>()?;
 		let mut walker = LogicalWalker::default();
 		for statement in statements {
-			let plans = compile_logical(ctx.catalog, ctx.tx, statement, PlanTarget::OneShot)?;
+			let plans = compiler.compile_logical(ctx.tx, statement, PlanTarget::OneShot)?;
 			for plan in plans.iter() {
 				walker.walk(plan, 0, None);
 			}

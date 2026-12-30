@@ -20,6 +20,7 @@ reifydb-build = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-rql-expression = { workspace = true }
+reifydb-rql-expression-compile = { workspace = true }
 reifydb-rql-plan = { workspace = true }
 reifydb-rql-syntax = { workspace = true }
 reifydb-catalog = { workspace = true }
@@ -28,7 +29,6 @@ reifydb-routine-abi = { workspace = true }
 reifydb-runtime = { workspace = true }
 reifydb-transaction = { workspace = true }
 reifydb-value = { workspace = true }
-thiserror = { workspace = true }
 tracing = { workspace = true }
 postcard = { workspace = true }
 

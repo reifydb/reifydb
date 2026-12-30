@@ -6,21 +6,18 @@ use reifydb_model::interface::catalog::{
 	binding::{BindingFormat, BindingProtocol, HttpMethod},
 	procedure::ProcedureParam,
 };
-use reifydb_rql_plan::nodes::create::CreateBindingNode;
+use reifydb_rql_plan::{logical, nodes::create::CreateBindingNode, physical::PhysicalPlan};
 use reifydb_rql_syntax::ast::ast::create::AstBindingProtocolKind;
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::plan::{
-	logical,
-	physical::{Compiler, PhysicalPlan},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_create_binding(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateBindingNode,
+		create: logical::create::CreateBindingNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.name.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

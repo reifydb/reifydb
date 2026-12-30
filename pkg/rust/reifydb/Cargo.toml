@@ -30,6 +30,7 @@ reifydb-routine-abi = { workspace = true, optional = true }
 reifydb-rql-compiler = { workspace = true, optional = true }
 reifydb-rql-evaluate = { workspace = true, optional = true }
 reifydb-rql-expression = { workspace = true, optional = true }
+reifydb-rql-expression-compile = { workspace = true, optional = true }
 reifydb-rql-graphql = { workspace = true, optional = true }
 reifydb-rql-plan = { workspace = true, optional = true }
 reifydb-rql-syntax = { workspace = true, optional = true }
@@ -111,6 +112,7 @@ host = [
     "dep:reifydb-rql-compiler",
     "dep:reifydb-rql-evaluate",
     "dep:reifydb-rql-expression",
+    "dep:reifydb-rql-expression-compile",
     "dep:reifydb-rql-graphql",
     "dep:reifydb-rql-plan",
     "dep:reifydb-rql-syntax",

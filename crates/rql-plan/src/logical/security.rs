@@ -3,7 +3,6 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_rql_plan::nodes::security::AlterMethodTtl;
 use reifydb_rql_syntax::ast::ast::{
 	column::AstType,
 	identity::{AstAlterPolicyAction, AstBodyEntry, AstPolicyOperationEntry, AstPolicyScope, AstPolicyTargetType},
@@ -12,6 +11,8 @@ use reifydb_value::{
 	fragment::Fragment,
 	value::{duration::Duration, identity::IdentityKind},
 };
+
+use crate::nodes::security::AlterMethodTtl;
 
 #[derive(Debug)]
 pub struct CreateIdentityNode {

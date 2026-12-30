@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_plan::{instruction::Instruction, nodes};
+use reifydb_rql_plan::{instruction::Instruction, nodes, physical};
 use reifydb_value::error::ValueError;
 
-use crate::{compiler::InstructionCompiler, plan::physical};
+use crate::compiler::InstructionCompiler;
 
 impl InstructionCompiler {
 	pub(crate) fn compile_assert_block(&mut self, node: physical::AssertBlockNode) -> Result<(), ValueError> {

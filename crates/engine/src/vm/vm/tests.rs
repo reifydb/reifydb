@@ -6,9 +6,8 @@ use std::sync::Arc;
 use reifydb_codec::result_set::ResultSet;
 use reifydb_model::interface::catalog::policy::SessionOp;
 use reifydb_policy::inject_from_policies;
-use reifydb_rql_compiler::compiler::CompilationResult;
 use reifydb_rql_evaluate::stack::SymbolTable;
-use reifydb_rql_plan::instruction::Instruction;
+use reifydb_rql_plan::{compile::CompilationResult, instruction::Instruction};
 use reifydb_testing::{
 	engine::{TestEngine, create_test_admin_transaction},
 	flow::rows::typed_columns,
@@ -37,7 +36,7 @@ fn column(result_sets: &[ResultSet], name: &str) -> Value {
 
 fn run_script(services: &Arc<Services>, tx: &mut Transaction<'_>, vm: &mut Vm, rql: &str) -> Result<(), ValueError> {
 	let mut result = Vec::new();
-	match services.compiler.compile(tx, rql, inject_from_policies)? {
+	match services.compiler.compile(tx, rql, &inject_from_policies)? {
 		CompilationResult::Ready(units) => {
 			for unit in units.iter() {
 				vm.ip = 0;
@@ -62,7 +61,7 @@ fn run_paused(
 	mut on_pause: impl FnMut(&mut Vm, &mut Transaction<'_>),
 ) -> Result<Vec<ResultSet>, ValueError> {
 	let mut result = Vec::new();
-	let CompilationResult::Ready(units) = services.compiler.compile(tx, rql, inject_from_policies)? else {
+	let CompilationResult::Ready(units) = services.compiler.compile(tx, rql, &inject_from_policies)? else {
 		panic!("script must compile at once");
 	};
 	for unit in units.iter() {

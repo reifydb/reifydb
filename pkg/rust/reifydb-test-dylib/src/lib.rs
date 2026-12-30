@@ -28,6 +28,7 @@ extern crate reifydb_routine_abi;
 extern crate reifydb_rql_compiler;
 extern crate reifydb_rql_evaluate;
 extern crate reifydb_rql_expression;
+extern crate reifydb_rql_expression_compile;
 extern crate reifydb_rql_graphql;
 extern crate reifydb_rql_plan;
 extern crate reifydb_rql_syntax;

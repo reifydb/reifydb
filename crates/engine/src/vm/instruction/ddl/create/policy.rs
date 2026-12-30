@@ -23,6 +23,7 @@ pub(crate) fn create_policy(
 
 	for op in &plan.operations {
 		reject_body_scan(
+			services.compiler.as_ref(),
 			&services.catalog,
 			&mut Transaction::Admin(&mut *txn),
 			&op.operation,

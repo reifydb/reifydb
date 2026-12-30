@@ -25,7 +25,7 @@ use reifydb_model::{
 	},
 	operator_with::{AggregateWith, ApplyWith, Emit, LookupWith, MemberWith, Windows},
 };
-use reifydb_rql_compiler::expression::parse_expression;
+use reifydb_rql_expression_compile::expression::parse_expression;
 use reifydb_runtime::context::{RuntimeContext, spawner::Spawner};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction::transaction::{Transaction, command::CommandTransaction};

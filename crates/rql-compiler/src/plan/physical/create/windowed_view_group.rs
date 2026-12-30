@@ -2,37 +2,23 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
-use reifydb_model::{
-	interface::catalog::{namespace::Namespace, ringbuffer::EvictionVisibility},
-	row::Ttl,
+use reifydb_model::interface::catalog::namespace::Namespace;
+use reifydb_rql_plan::{
+	error::RqlError,
+	logical,
+	physical::{CreateDeferredWindowedViewGroupNode, PhysicalPlan, create::WindowedViewGroupMember},
 };
 use reifydb_rql_syntax::ast::identifier::MaybeQualifiedDeferredViewIdentifier;
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Duration};
+use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	error::RqlError,
-	plan::{
-		logical,
-		physical::{Compiler, CreateDeferredWindowedViewGroupNode, PhysicalPlan},
-	},
-};
-
-#[derive(Debug)]
-pub struct WindowedViewGroupMember {
-	pub namespace: Option<Namespace>,
-	pub view: Fragment,
-	pub duration: Duration,
-	pub ttl: Option<Ttl>,
-	pub ttl_eviction: EvictionVisibility,
-	pub as_clause: Box<PhysicalPlan>,
-}
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_create_deferred_windowed_view_group(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateDeferredWindowedViewGroupNode,
+		create: logical::create::CreateDeferredWindowedViewGroupNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let namespace = self.resolve_view_namespace(rx, &create.group)?;
 		let own = format!("{}::{}", namespace.name(), create.group.name.text());

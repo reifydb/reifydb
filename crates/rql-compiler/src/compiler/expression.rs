@@ -8,7 +8,7 @@ use reifydb_rql_expression::{
 	compound::PrefixOperator,
 	reference::{IdentExpression, ParameterExpression},
 };
-use reifydb_rql_plan::{instruction::Instruction, nodes::ScalarNode};
+use reifydb_rql_plan::{compile::OUTPUT_COLUMN, instruction::Instruction, nodes::ScalarNode};
 use reifydb_rql_syntax::diagnostic::AstError;
 use reifydb_value::{
 	error::ValueError,
@@ -19,7 +19,7 @@ use reifydb_value::{
 	},
 };
 
-use crate::compiler::{InstructionCompiler, OUTPUT_COLUMN, instruction::constant_value};
+use crate::compiler::{InstructionCompiler, instruction::constant_value};
 
 impl InstructionCompiler {
 	fn compile_logic(

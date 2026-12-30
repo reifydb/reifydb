@@ -2,20 +2,17 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::error::diagnostic::catalog::namespace_not_found;
-use reifydb_rql_plan::nodes;
+use reifydb_rql_plan::{logical, nodes, physical::PhysicalPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error};
 
-use crate::plan::{
-	logical,
-	physical::{Compiler, PhysicalPlan},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_drop_primary_key(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		drop: logical::drop::node::DropPrimaryKeyNode,
+		drop: logical::drop::DropPrimaryKeyNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = drop.table.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {

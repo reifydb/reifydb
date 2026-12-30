@@ -9,9 +9,11 @@ use reifydb_model::{
 };
 use reifydb_policy::inject_from_policies;
 use reifydb_routine_abi::context::ProcedureContext as RoutineProcedureContext;
-use reifydb_rql_compiler::compiler::{CompilationResult, Compiled};
 use reifydb_rql_evaluate::stack::{Variable, callee::Callee, strip_dollar_prefix};
-use reifydb_rql_plan::instruction::Instruction;
+use reifydb_rql_plan::{
+	compile::{CompilationResult, Compiled},
+	instruction::Instruction,
+};
 use reifydb_runtime::context::{statement::StatementContext, transaction::TransactionContext};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{
@@ -382,7 +384,7 @@ fn compile_body(
 	procedure: &Procedure,
 ) -> Result<Arc<Vec<Compiled>>, ValueError> {
 	let source = procedure.body().unwrap_or_default();
-	match services.compiler.compile_exact(tx, source, inject_from_policies)? {
+	match services.compiler.compile_exact(tx, source, &inject_from_policies)? {
 		CompilationResult::Ready(compiled_list) => Ok(compiled_list),
 		CompilationResult::Incremental(_) => {
 			Err(internal_error!("Procedure body should not require incremental compilation"))

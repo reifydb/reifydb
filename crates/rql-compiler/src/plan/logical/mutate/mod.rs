@@ -4,25 +4,23 @@
 pub mod delete;
 pub mod dispatch;
 pub mod insert;
-pub(crate) mod node;
 pub mod update;
 
 use reifydb_model::{interface::resolved::object::ResolvedObject, internal_err};
 use reifydb_rql_expression::Expression;
-use reifydb_rql_plan::nodes::ImageHalf;
+use reifydb_rql_expression_compile::expression::ExpressionCompiler;
+use reifydb_rql_plan::{
+	logical::{
+		LogicalPlan, MapNode, ScanPolicy,
+		returning::{ReturningNode, ReturningScanNode},
+	},
+	nodes::ImageHalf,
+};
 use reifydb_rql_syntax::ast::{ast::Ast, identifier::UnresolvedObjectIdentifier};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::error::ValueError;
 
-use crate::{
-	expression::ExpressionCompiler,
-	plan::logical::{
-		Compiler, LogicalPlan, MapNode, ScanPolicy,
-		reserved::reject_reserved_output_names,
-		resolver::{self, ResolvedSource},
-		returning::{ReturningNode, ReturningScanNode},
-	},
-};
+use crate::plan::logical::{Compiler, reserved::reject_reserved_output_names, resolver, resolver::ResolvedSource};
 
 pub(crate) fn compile_returning_clause(returning: Option<Vec<Ast>>) -> Result<Option<Vec<Expression>>, ValueError> {
 	let Some(returning_asts) = returning else {

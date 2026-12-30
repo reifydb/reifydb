@@ -1,13 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub(crate) mod node;
-use reifydb_rql_syntax::ast::ast::drop::AstDrop;
-use reifydb_value::error::ValueError;
-
-use crate::plan::logical::{
-	Compiler, LogicalPlan,
-	drop::node::{
+use reifydb_rql_plan::logical::{
+	LogicalPlan,
+	drop::{
 		DropBindingNode, DropDictionaryNode, DropDurableSubscriptionNode, DropHandlerNode, DropNamespaceNode,
 		DropPrimaryKeyNode, DropProcedureNode, DropQueueNode, DropRelationshipNode, DropRingBufferNode,
 		DropSeriesNode, DropSinkNode, DropSourceNode, DropSumTypeNode, DropTableNode, DropTestNode,
@@ -15,6 +11,10 @@ use crate::plan::logical::{
 	},
 	security::{DropAuthenticationNode, DropIdentityAttributeNode, DropIdentityNode, DropPolicyNode, DropRoleNode},
 };
+use reifydb_rql_syntax::ast::ast::drop::AstDrop;
+use reifydb_value::error::ValueError;
+
+use crate::plan::logical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_drop(&self, ast: AstDrop) -> Result<LogicalPlan, ValueError> {

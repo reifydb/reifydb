@@ -7,6 +7,14 @@ use reifydb_rql_expression::{
 	Expression,
 	binary::{AndExpression, EqExpression, OrExpression},
 };
+use reifydb_rql_expression_compile::expression::join::JoinConditionCompiler;
+use reifydb_rql_plan::{
+	error::RqlError,
+	logical::{
+		JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, ObjectScanNode, PipelineNode,
+		RemoteScanNode, ScanPolicy,
+	},
+};
 use reifydb_rql_syntax::{
 	ast::{
 		ast::{
@@ -22,14 +30,9 @@ use reifydb_rql_syntax::{
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	error::RqlError,
-	expression::join::JoinConditionCompiler,
-	plan::logical::{
-		Compiler, JoinInnerNode, JoinLeftNode, JoinNaturalNode, LogicalPlan, ObjectScanNode, PipelineNode,
-		RemoteScanNode, ScanPolicy, operator_with::join::print::join_with_ast, query::from::refuse_index,
-		resolver, resolver::ResolvedSource, syntax,
-	},
+use crate::plan::logical::{
+	Compiler, operator_with::join::print::join_with_ast, query::from::refuse_index, resolver,
+	resolver::ResolvedSource, syntax,
 };
 
 pub(crate) fn build_join_expressions(using: AstUsingClause, alias: &Fragment) -> Result<Vec<Expression>, ValueError> {

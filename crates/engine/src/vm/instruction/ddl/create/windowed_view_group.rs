@@ -26,9 +26,8 @@ use reifydb_model::{
 	operator_with::Windows,
 	row::RowSettings,
 };
-use reifydb_rql_compiler::error::RqlError;
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
-use reifydb_rql_plan::{nodes::create::CreateDeferredWindowedViewGroupNode, query::QueryPlan};
+use reifydb_rql_plan::{error::RqlError, nodes::create::CreateDeferredWindowedViewGroupNode, query::QueryPlan};
 use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error, error::ValueError, return_error, value::Value};
 

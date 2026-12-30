@@ -28,6 +28,7 @@ use reifydb_model::{
 };
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::{Routines, RoutinesConfigurator};
+use reifydb_rql_compiler::compiler::Compiler;
 use reifydb_runtime::{
 	Runtime,
 	actor::system::ActorSpawner,
@@ -188,6 +189,7 @@ impl TestEngineBuilder {
 			InterceptorFactory::default(),
 			Catalog::new(catalog_cache),
 			EngineConfig {
+				compiler: Compiler::shared,
 				runtime_context: RuntimeContext::builder(Spawner::inline())
 					.clock(clock.clone())
 					.rng(rng.clone())

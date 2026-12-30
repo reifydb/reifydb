@@ -8,6 +8,8 @@ use reifydb_catalog::{
 use reifydb_model::interface::catalog::queue::{
 	Queue, QueueDeduplicate, QueueDispatch, QueueDone, QueueRetry, retry_attempts::RetryAttempts,
 };
+use reifydb_rql_expression_compile::convert::convert_data_type_with_constraints;
+use reifydb_rql_plan::logical::{LogicalPlan, create::CreateQueueNode};
 use reifydb_rql_syntax::{
 	ast::ast::create_object::{AstCreateQueue, AstQueueDeduplicate, AstQueueDispatch, AstQueueDone, AstQueueRetry},
 	token::keyword::FOREVER,
@@ -16,13 +18,12 @@ use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, value::duration::Duration};
 
 use crate::{
-	convert_data_type_with_constraints,
 	duration::{DurationBound, compile_duration, invalid_option},
 	plan::logical::{
-		Compiler, LogicalPlan,
+		Compiler,
 		create::{
-			catalog_partition_by, column::ColumnOwner, node::CreateQueueNode,
-			reject_unsupported_partition_columns, reject_value_mode_on_queue,
+			catalog_partition_by, column::ColumnOwner, reject_unsupported_partition_columns,
+			reject_value_mode_on_queue,
 		},
 		reserved::reject_reserved_column_name,
 		time_domain::{TimeDeclaration, resolve_declared_source_time},

@@ -6,19 +6,18 @@ use std::{collections::HashSet, sync::Arc};
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::{AliasExpression, Expression, reference::IdentExpression};
 use reifydb_rql_plan::{
+	compile::OUTPUT_COLUMN,
 	instruction::{Addr, Instruction},
 	nodes,
+	physical::PhysicalPlan,
 	query::QueryPlan,
 };
 use reifydb_rql_syntax::token::{keyword::Keyword, operator::Operator, tokenize};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::Value};
 
-use crate::{
-	compiler::{
-		InstructionCompiler, OUTPUT_COLUMN,
-		visit::{Folding, PlanVisitor, visit_instruction},
-	},
-	plan::physical::PhysicalPlan,
+use crate::compiler::{
+	InstructionCompiler,
+	visit::{Folding, PlanVisitor, visit_instruction},
 };
 
 pub(crate) fn compile_instructions(plan: PhysicalPlan, routines: &Routines) -> Result<Arc<[Instruction]>, ValueError> {

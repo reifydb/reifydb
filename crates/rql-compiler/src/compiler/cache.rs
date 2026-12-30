@@ -5,6 +5,7 @@ use std::{fmt, fmt::Debug, sync::Arc};
 
 use reifydb_core::event::catalog::CatalogStamp;
 use reifydb_model::common::CommitVersion;
+use reifydb_rql_plan::compile::{Compiled, position::ShapeSpans};
 use reifydb_rql_syntax::token::masked::{ChunkLex, ShapeHash};
 use reifydb_runtime::cache::sync::SyncLru;
 use reifydb_value::{
@@ -13,8 +14,6 @@ use reifydb_value::{
 	util::hash::{Hash128, xxh3_128},
 	value::identity::IdentityId,
 };
-
-use crate::compiler::{Compiled, position::ShapeSpans};
 
 const PLAN_BYTES: usize = 4096;
 const TOKEN_BYTES: usize = 256;

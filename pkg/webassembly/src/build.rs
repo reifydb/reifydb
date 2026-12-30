@@ -40,7 +40,7 @@ use reifydb_model::{
 };
 use reifydb_routine::{function::in_process_functions_default, procedure::in_process_procedures_default};
 use reifydb_routine_abi::registry::Routines;
-use reifydb_rql_compiler::RqlCompilerVersion;
+use reifydb_rql_compiler::{RqlCompilerVersion, compiler::Compiler};
 use reifydb_rql_expression::{
 	DESCRIPTION as RQL_EXPRESSION_DESCRIPTION, NAME as RQL_EXPRESSION_NAME, VERSION as RQL_EXPRESSION_VERSION,
 };
@@ -193,6 +193,7 @@ impl WasmDB {
 			InterceptorFactory::default(),
 			Catalog::new(catalog_cache),
 			EngineConfig {
+				compiler: Compiler::shared,
 				runtime_context,
 				routines,
 				block_encodings: BlockEncodings::empty(),

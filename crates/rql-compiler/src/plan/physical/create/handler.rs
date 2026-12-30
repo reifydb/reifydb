@@ -9,23 +9,17 @@ use reifydb_model::{
 		sumtype::SumTypeKind,
 	},
 };
-use reifydb_rql_plan::nodes::create::CreateProcedureNode;
+use reifydb_rql_plan::{error::RqlError, logical, nodes::create::CreateProcedureNode, physical::PhysicalPlan};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment, return_error, value::sumtype::VariantRef};
 
-use crate::{
-	error::RqlError,
-	plan::{
-		logical,
-		physical::{Compiler, PhysicalPlan},
-	},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_create_handler(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateProcedureNode,
+		create: logical::create::CreateProcedureNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let on_event = create.on_event.expect("handler must have on_event");
 		let on_variant = create.on_variant.expect("handler must have on_variant");

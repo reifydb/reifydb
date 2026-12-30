@@ -18,7 +18,6 @@ use reifydb_model::{
 	row::Ttl,
 	sort::SortDirection,
 };
-use reifydb_rql_plan::nodes::create::CompiledViewStorageKind;
 use reifydb_rql_syntax::ast::{
 	ast::{
 		column::AstType,
@@ -36,7 +35,7 @@ use reifydb_rql_syntax::ast::{
 };
 use reifydb_value::{fragment::Fragment, value::duration::Duration};
 
-use crate::plan::logical::LogicalPlan;
+use crate::{logical::LogicalPlan, nodes::create::CompiledViewStorageKind};
 
 #[derive(Debug)]
 pub struct CreateDeferredViewNode {

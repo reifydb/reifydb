@@ -9,20 +9,19 @@ use reifydb_model::{
 	operator_with::{JoinWith, LookupWith},
 };
 use reifydb_rql_expression::Expression;
+use reifydb_rql_plan::{
+	error::RqlError,
+	logical::{
+		AggregateNode, ApplyNode, AssertNode, ChangesNode, DistinctNode, EnvironmentNode, ExtendNode,
+		FilterNode, GateNode, GeneratorNode, InlineDataNode, LogicalPlan, MapNode, ObjectScanNode, OrderNode,
+		PatchNode, RemoteScanNode, TakeNode, UnionNode, VariableSourceNode, WindowNode,
+		returning::ReturningScanNode,
+	},
+};
 use reifydb_rql_syntax::ast::identifier::{
 	MaybeQualifiedRingBufferIdentifier, MaybeQualifiedSeriesIdentifier, MaybeQualifiedTableIdentifier,
 };
 use reifydb_value::{error, error::ValueError, fragment::Fragment};
-
-use crate::{
-	error::RqlError,
-	plan::logical::{
-		AggregateNode, ApplyNode, AssertNode, ChangesNode, DistinctNode, EnvironmentNode, ExtendNode,
-		FilterNode, GateNode, GeneratorNode, InlineDataNode, LogicalPlan, MapNode, ObjectScanNode, OrderNode,
-		PatchNode, RemoteScanNode, TakeNode, UnionNode, VariableSourceNode, query::window::WindowNode,
-		returning::ReturningScanNode,
-	},
-};
 
 type Input = Box<QueryTree>;
 

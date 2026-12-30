@@ -1,23 +1,17 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_rql_plan::{instruction::Instruction, nodes, query::QueryPlan};
+use reifydb_rql_plan::{instruction::Instruction, nodes, physical, query::QueryPlan};
 use reifydb_value::error::ValueError;
 
-use crate::{
-	compiler::{
-		InstructionCompiler,
-		instruction::hidden_queue_column,
-		materialize::{materialize_query_plan, materialize_returning},
-	},
-	plan::physical,
+use crate::compiler::{
+	InstructionCompiler,
+	instruction::hidden_queue_column,
+	materialize::{materialize_query_plan, materialize_returning},
 };
 
 impl InstructionCompiler {
-	pub(crate) fn compile_delete(
-		&mut self,
-		node: physical::mutate::node::DeleteTableNode,
-	) -> Result<(), ValueError> {
+	pub(crate) fn compile_delete(&mut self, node: physical::mutate::DeleteTableNode) -> Result<(), ValueError> {
 		self.emit(Instruction::Delete(nodes::mutate::DeleteTableNode {
 			input: Box::new(materialize_query_plan(*node.input)?),
 			target: node.target,
@@ -29,7 +23,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_delete_ring_buffer(
 		&mut self,
-		node: physical::mutate::node::DeleteRingBufferNode,
+		node: physical::mutate::DeleteRingBufferNode,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::DeleteRingBuffer(nodes::mutate::DeleteRingBufferNode {
 			input: Box::new(materialize_query_plan(*node.input)?),
@@ -42,7 +36,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_insert_queue(
 		&mut self,
-		node: physical::mutate::node::InsertQueueNode,
+		node: physical::mutate::InsertQueueNode,
 	) -> Result<(), ValueError> {
 		let has_deduplication = node.deduplication_key.is_some();
 		let has_not_before = node.not_before.is_some();
@@ -75,7 +69,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_delete_series(
 		&mut self,
-		node: physical::mutate::node::DeleteSeriesNode,
+		node: physical::mutate::DeleteSeriesNode,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::DeleteSeries(nodes::mutate::DeleteSeriesNode {
 			input: Box::new(materialize_query_plan(*node.input)?),
@@ -88,7 +82,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_insert_table(
 		&mut self,
-		node: physical::mutate::node::InsertTableNode,
+		node: physical::mutate::InsertTableNode,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::InsertTable(nodes::mutate::InsertTableNode {
 			input: Box::new(materialize_query_plan(*node.input)?),
@@ -101,7 +95,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_insert_ring_buffer(
 		&mut self,
-		node: physical::mutate::node::InsertRingBufferNode,
+		node: physical::mutate::InsertRingBufferNode,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::InsertRingBuffer(nodes::mutate::InsertRingBufferNode {
 			input: Box::new(materialize_query_plan(*node.input)?),
@@ -114,7 +108,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_insert_dictionary(
 		&mut self,
-		node: physical::mutate::node::InsertDictionaryNode,
+		node: physical::mutate::InsertDictionaryNode,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::InsertDictionary(nodes::mutate::InsertDictionaryNode {
 			input: Box::new(materialize_query_plan(*node.input)?),
@@ -127,7 +121,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_insert_series(
 		&mut self,
-		node: physical::mutate::node::InsertSeriesNode,
+		node: physical::mutate::InsertSeriesNode,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::InsertSeries(nodes::mutate::InsertSeriesNode {
 			input: Box::new(materialize_query_plan(*node.input)?),
@@ -140,7 +134,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_update_table(
 		&mut self,
-		node: physical::mutate::node::UpdateTableNode,
+		node: physical::mutate::UpdateTableNode,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::Update(nodes::mutate::UpdateTableNode {
 			input: Box::new(materialize_query_plan(*node.input)?),
@@ -153,7 +147,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_update_ring_buffer(
 		&mut self,
-		node: physical::mutate::node::UpdateRingBufferNode,
+		node: physical::mutate::UpdateRingBufferNode,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::UpdateRingBuffer(nodes::mutate::UpdateRingBufferNode {
 			input: Box::new(materialize_query_plan(*node.input)?),
@@ -166,7 +160,7 @@ impl InstructionCompiler {
 
 	pub(crate) fn compile_update_series(
 		&mut self,
-		node: physical::mutate::node::UpdateSeriesNode,
+		node: physical::mutate::UpdateSeriesNode,
 	) -> Result<(), ValueError> {
 		self.emit(Instruction::UpdateSeries(nodes::mutate::UpdateSeriesNode {
 			input: Box::new(materialize_query_plan(*node.input)?),

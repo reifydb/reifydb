@@ -78,7 +78,7 @@ impl Rebase {
 	}
 }
 
-pub(crate) struct PositionMap<'a> {
+pub struct PositionMap<'a> {
 	pub cached: &'a ShapeSpans,
 	pub source: &'a Arc<str>,
 	pub tokens: &'a Tokens<TokenKind>,
@@ -86,7 +86,7 @@ pub(crate) struct PositionMap<'a> {
 }
 
 impl PositionMap<'_> {
-	pub(crate) fn place(&self, fragment: &mut Fragment, entry: u32) {
+	pub fn place(&self, fragment: &mut Fragment, entry: u32) {
 		match fragment {
 			Fragment::Statement {
 				source,
@@ -160,7 +160,7 @@ impl PositionMap<'_> {
 	}
 }
 
-pub(crate) fn by_chunk(lex: &MaskedLex, statements: Vec<AstStatement>) -> Option<Vec<Vec<AstStatement>>> {
+pub fn by_chunk(lex: &MaskedLex, statements: Vec<AstStatement>) -> Option<Vec<Vec<AstStatement>>> {
 	let tokens = lex.tokens.as_slice();
 	let starts: Vec<u32> = lex.chunks.iter().map(|chunk| tokens[chunk.tokens.start].span.outer_start).collect();
 	let mut parts: Vec<Vec<AstStatement>> = lex.chunks.iter().map(|_| Vec::new()).collect();
@@ -188,6 +188,6 @@ fn shifted(value: u32, from: u32, to: u32) -> u32 {
 	value.wrapping_add(to).wrapping_sub(from)
 }
 
-pub(crate) fn move_fragments(expression: &mut Expression, map: &PositionMap<'_>) {
+pub fn move_fragments(expression: &mut Expression, map: &PositionMap<'_>) {
 	expression.visit_fragments_mut(&mut |fragment| map.place(fragment, 0));
 }

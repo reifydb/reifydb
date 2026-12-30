@@ -25,7 +25,7 @@ pub fn statement_fingerprints(source: &Arc<str>) -> Result<Vec<(StatementFingerp
 	Ok(statements.iter().map(|statement| fingerprint_of(&tokens, statement)).collect())
 }
 
-pub(crate) fn fingerprint_of(tokens: &Tokens<TokenKind>, statement: &AstStatement) -> (StatementFingerprint, Arc<str>) {
+pub fn fingerprint_of(tokens: &Tokens<TokenKind>, statement: &AstStatement) -> (StatementFingerprint, Arc<str>) {
 	let part = statement_tokens(tokens, statement);
 	(StatementFingerprint(shape_hash(tokens, part).0), normalized_text(tokens, part))
 }

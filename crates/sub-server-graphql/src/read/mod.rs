@@ -2,12 +2,12 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_model::metrics::execution::ExecutionMetrics;
-use reifydb_rql_compiler::fingerprint::request::fingerprint_request;
 use reifydb_rql_graphql::{
 	compiler::compiler::plan::{Read, ReadPlan},
 	document::position::Pos,
 	schema::Schema,
 };
+use reifydb_rql_plan::fingerprint::request::fingerprint_request;
 use reifydb_runtime::context::clock::Instant;
 use reifydb_transaction::{error::TransactionError, transaction::query::QueryTransaction};
 use reifydb_value::{

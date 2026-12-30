@@ -8,12 +8,12 @@ use reifydb_model::{
 	row::JoinPick,
 	sort::{SortDirection, SortKey},
 };
-use reifydb_rql_compiler::expression::parse_expression;
 use reifydb_rql_expression::{
 	Expression,
 	constant::AccessObjectExpression,
 	identifier::{ColumnIdentifier, ColumnObject},
 };
+use reifydb_rql_expression_compile::expression::parse_expression;
 use reifydb_value::{
 	fragment::Fragment,
 	value::{

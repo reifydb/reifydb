@@ -2,22 +2,21 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog::error::{CatalogError, kind::CatalogObjectKind};
+use reifydb_rql_plan::{
+	error::RqlError,
+	logical,
+	physical::{CreateDeferredViewNode, PhysicalPlan},
+};
 use reifydb_transaction::transaction::Transaction;
 use reifydb_value::{error::ValueError, fragment::Fragment};
 
-use crate::{
-	error::RqlError,
-	plan::{
-		logical,
-		physical::{Compiler, CreateDeferredViewNode, PhysicalPlan},
-	},
-};
+use crate::plan::physical::Compiler;
 
 impl Compiler {
 	pub(crate) fn compile_create_deferred(
 		&mut self,
 		rx: &mut Transaction<'_>,
-		create: logical::create::node::CreateDeferredViewNode,
+		create: logical::create::CreateDeferredViewNode,
 	) -> Result<PhysicalPlan, ValueError> {
 		let ns_segments: Vec<&str> = create.view.namespace.iter().map(|n| n.text()).collect();
 		let Some(namespace) = self.catalog.find_namespace_by_segments(rx, &ns_segments)? else {
