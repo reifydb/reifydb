@@ -36,6 +36,7 @@ use crate::{
 		MountedOperator, OperatorMetadata,
 		column::{operator::OperatorColumn, row::OutputRows},
 		context::{GuestContext, Target, Windowed},
+		parameter::OperatorParameter,
 		timer::Timer,
 		view::ChangeView,
 		windowed::{
@@ -261,6 +262,7 @@ where
 	const NAME: &'static str = A::NAME;
 	const VERSION: &'static str = A::VERSION;
 	const DESCRIPTION: &'static str = A::DESCRIPTION;
+	const PARAMETERS: &'static [OperatorParameter] = A::PARAMETERS;
 	const INPUT_COLUMNS: &'static [OperatorColumn] = A::INPUT_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = A::OUTPUT_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = A::CAPABILITIES;

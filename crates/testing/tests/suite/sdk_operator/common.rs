@@ -41,6 +41,7 @@ use reifydb_sdk::{
 		OperatorMetadata,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Windowed},
+		parameter::OperatorParameter,
 		view::{ColumnsView, RowView},
 		windowed::operator::{AllKinds, CarryEmit, Emit, NoRolling, WindowedOperator},
 	},
@@ -179,6 +180,7 @@ impl OperatorMetadata for VolumeTumbling {
 	const NAME: &'static str = "operator_test_volume";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "chaos fixture: invertible volume sum";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
@@ -316,6 +318,7 @@ impl OperatorMetadata for MinTumbling {
 	const NAME: &'static str = "operator_test_min";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "chaos fixture: removal-safe min over a multiset";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
@@ -492,6 +495,7 @@ impl OperatorMetadata for OhlcvImmutableTumbling {
 	const NAME: &'static str = "operator_test_ohlcv_immutable";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "chaos fixture: immutable OHLCV with bounded drop";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
@@ -676,6 +680,7 @@ impl OperatorMetadata for RollingSum {
 	const NAME: &'static str = "operator_test_rolling_sum";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "chaos fixture: rolling sum over last N windows";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
@@ -792,6 +797,7 @@ impl OperatorMetadata for TopVolumeRollingTopK {
 	const NAME: &'static str = "operator_test_top_volume";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "chaos fixture: rolling top-2 volume by trader";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
@@ -930,6 +936,7 @@ impl OperatorMetadata for TwapCarry {
 	const NAME: &'static str = "operator_test_carry";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "chaos fixture: tumbling carry-forward";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {

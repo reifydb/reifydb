@@ -39,6 +39,7 @@ use reifydb_sdk::{
 			ManagedMount, MountedOperator, NostateMount, OperatorMetadata, UnmanagedMount,
 			column::operator::OperatorColumn,
 			context::{GuestBound, GuestContext, GuestState, Target, Windowed},
+			parameter::OperatorParameter,
 			sample::{Bars, CarriedBars, Counter, Latest, NAMES, Rename, RollingBars, Sides, TopRows},
 			view::{ChangeView, ColumnsView, DiffView, RowView},
 			windowed::{
@@ -493,6 +494,7 @@ impl OperatorMetadata for Ledger {
 	const NAME: &'static str = "ledger";
 	const VERSION: &'static str = "1";
 	const DESCRIPTION: &'static str = "answers what its ranges read";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		column("reader", ValueType::Utf8),

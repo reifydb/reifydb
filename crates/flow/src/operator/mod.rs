@@ -24,6 +24,7 @@ pub(crate) mod dictionary;
 pub mod extend;
 pub mod filter;
 pub mod map;
+pub mod parameters;
 pub mod sink;
 pub mod sort;
 pub mod source;

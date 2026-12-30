@@ -15,6 +15,7 @@ use reifydb_sdk::{
 		NostateOperator, OperatorMetadata, UnmanagedOperator,
 		column::operator::OperatorColumn,
 		context::{ClassState, GuestContext, Nostate, Target, Unmanaged},
+		parameter::OperatorParameter,
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 	row,
@@ -79,6 +80,7 @@ impl OperatorMetadata for ParityWindow {
 	const NAME: &'static str = "parity_window";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Buckets events into fixed windows and counts per window";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = WINDOW_INPUT_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = WINDOW_OUTPUT_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -156,6 +158,7 @@ impl OperatorMetadata for RowNumberProbe {
 	const NAME: &'static str = "row_number_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Allocates a row number for a fixed key and reports (row_number, is_new)";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = PROBE_OUTPUT_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -189,6 +192,7 @@ impl OperatorMetadata for NoopOperator {
 	const NAME: &'static str = "noop";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Does nothing";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -211,6 +215,7 @@ impl OperatorMetadata for ErroringOperator {
 	const NAME: &'static str = "erroring";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Always returns Err from apply";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

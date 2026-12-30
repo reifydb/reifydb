@@ -93,6 +93,7 @@ impl GuestPort for Scripted {
 			name: "scripted".to_string(),
 			version: "0.0.1".to_string(),
 			description: String::new(),
+			parameters: Vec::new(),
 			input: self.input.clone(),
 			output: self.output.clone(),
 			capabilities: OperatorCapability::STANDARD.to_vec(),

@@ -20,6 +20,7 @@ use reifydb_sdk::{
 			OperatorMetadata, UnmanagedMount, UnmanagedOperator,
 			column::operator::OperatorColumn,
 			context::{ClassState, GuestContext, Unmanaged},
+			parameter::OperatorParameter,
 			timer::Timer,
 			view::ChangeView,
 		},
@@ -47,6 +48,7 @@ impl OperatorMetadata for WriteProbe {
 	const NAME: &'static str = "write_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Writes one unmanaged key and records whether the host took it";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

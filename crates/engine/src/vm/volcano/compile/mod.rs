@@ -4,6 +4,7 @@
 mod join;
 mod parameter;
 mod produce;
+mod routine_rows;
 mod scan;
 mod source;
 mod transform;

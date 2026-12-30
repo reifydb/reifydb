@@ -40,6 +40,7 @@ use super::{
 	operator_libraries::SystemOperatorLibraries,
 	operator_library_inputs::SystemOperatorLibraryInputs,
 	operator_library_outputs::SystemOperatorLibraryOutputs,
+	operator_library_parameters::SystemOperatorLibraryParameters,
 	operator_types::SystemOperatorTypes,
 	operators::SystemOperators,
 	policies::SystemPolicies,
@@ -102,6 +103,7 @@ fn all_system_vtables() -> Vec<Box<dyn BaseVTable>> {
 		Box::new(SystemOperatorLibraries::new(operators.clone())),
 		Box::new(SystemOperatorLibraryInputs::new(operators.clone())),
 		Box::new(SystemOperatorLibraryOutputs::new(operators.clone())),
+		Box::new(SystemOperatorLibraryParameters::new(operators.clone())),
 		Box::new(SystemDictionaries::new()),
 		Box::new(SystemTablesVirtual::new(catalog.clone())),
 		Box::new(SystemTypes::new()),
@@ -221,7 +223,7 @@ fn every_system_vtable_emits_the_columns_its_schema_declares() {
 
 	assert!(failures.is_empty(), "system vtable schema drift:\n  {}", failures.join("\n  "));
 
-	assert_eq!(checked, 64, "expected every system vtable handler to be exercised");
+	assert_eq!(checked, 65, "expected every system vtable handler to be exercised");
 }
 
 #[test]

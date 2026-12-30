@@ -13,6 +13,7 @@ use reifydb_sdk::flow::operator::{
 	UnmanagedMount, UnmanagedOperator,
 	column::operator::OperatorColumn,
 	context::{ClassState, GuestContext, Unmanaged},
+	parameter::OperatorParameter,
 	view::{ChangeView, ColumnsView, DiffView, RowView},
 };
 use reifydb_value::value::{row_number::RowNumber, value_type::ValueType};
@@ -26,6 +27,7 @@ impl OperatorMetadata for StatefulTestOperator {
 	const NAME: &'static str = "stateful_test_operator";
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "Stateful test operator that stores values";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

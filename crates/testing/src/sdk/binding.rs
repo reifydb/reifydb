@@ -20,6 +20,7 @@ use reifydb_sdk::flow::{
 		MountedOperator, OperatorMetadata,
 		binding::context::PortContext,
 		column::operator::OperatorColumn,
+		parameter::OperatorParameter,
 		view::in_process::{InProcessChangeView, InProcessColumnsView},
 	},
 	port::{
@@ -145,6 +146,7 @@ impl OperatorMetadata for Undeclared {
 	const NAME: &'static str = "undeclared";
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "a guest that declares no columns";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

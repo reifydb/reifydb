@@ -4,6 +4,7 @@
 use std::{collections::HashMap, sync::LazyLock, thread};
 
 use reifydb_model::{
+	flow::parameter::ParameterKind,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	operator_with::ApplyWith,
 };
@@ -15,6 +16,7 @@ use reifydb_sdk::{
 		column::operator::OperatorColumn,
 		context::{GuestContext, Target, Unmanaged},
 		kind::{OperatorKind, UnmanagedKind},
+		parameter::OperatorParameter,
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 	row,
@@ -96,6 +98,12 @@ impl OperatorMetadata for GatedPassThrough {
 	const NAME: &'static str = "gated_pass_through";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Holds every step until its named gate opens, then passes k and v through";
+	const PARAMETERS: &'static [OperatorParameter] = &[OperatorParameter {
+		name: "gate",
+		kind: ParameterKind::Text,
+		required: true,
+		description: "Name of the gate the operator waits at",
+	}];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = KEY_VALUE_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -188,6 +196,12 @@ impl OperatorMetadata for GatedPassThroughTimed {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str =
 		"Holds every step until its named gate opens, then passes k, v and ts through with the input row time";
+	const PARAMETERS: &'static [OperatorParameter] = &[OperatorParameter {
+		name: "gate",
+		kind: ParameterKind::Text,
+		required: true,
+		description: "Name of the gate the operator waits at",
+	}];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = KEY_VALUE_TIME_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

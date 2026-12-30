@@ -23,6 +23,7 @@ use reifydb_sdk::{
 		column::operator::OperatorColumn,
 		context::{GuestContext, Managed, Nostate, Unmanaged, Windowed},
 		kind::{CarryKind, ManagedKind, NostateKind, OperatorKind, TopKKind, UnmanagedKind, WindowedKind},
+		parameter::OperatorParameter,
 		view::{ChangeView, ColumnsView},
 		windowed::operator::{AllKinds, CarryEmit, Emit, NoRolling, WindowedOperator},
 	},
@@ -55,6 +56,7 @@ impl OperatorMetadata for NostateProbe {
 	const NAME: &'static str = "nostate_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test-only nostate operator that does nothing";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -80,6 +82,7 @@ impl OperatorMetadata for ManagedProbe {
 	const NAME: &'static str = "managed_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test-only managed operator that does nothing";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -105,6 +108,7 @@ impl OperatorMetadata for UnmanagedProbe {
 	const NAME: &'static str = "unmanaged_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test-only unmanaged operator that does nothing";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -413,6 +417,7 @@ macro_rules! window_probe {
 			const NAME: &'static str = $name;
 			const VERSION: &'static str = "0.0.1";
 			const DESCRIPTION: &'static str = "test-only windowed operator that emits nothing";
+			const PARAMETERS: &'static [OperatorParameter] = &[];
 			const INPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 			const OUTPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 			const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -749,6 +754,7 @@ impl OperatorMetadata for RefusingWindowProbe {
 	const NAME: &'static str = "refusing_window_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test-only windowed operator whose create always refuses";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -810,6 +816,7 @@ impl OperatorMetadata for CarryProbe {
 	const NAME: &'static str = "carry_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test-only carry operator that emits nothing";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -927,6 +934,7 @@ impl OperatorMetadata for SlotCarryProbe {
 	const NAME: &'static str = "slot_carry_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test-only slot carry operator that emits nothing";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

@@ -8,6 +8,7 @@ use crate::value::{constraint::arg_count::ArgCount, dictionary::capacity::Dictio
 pub mod diagnostic;
 pub mod r#macro;
 pub mod number_descriptor;
+pub mod operator_chain;
 pub mod render;
 pub mod util;
 
@@ -16,17 +17,10 @@ mod diagnostic_impl;
 mod kind_impl;
 
 use crate::{
-	error::number_descriptor::NumberOutOfRangeDescriptor,
+	error::{number_descriptor::NumberOutOfRangeDescriptor, operator_chain::OperatorChainEntry},
 	fragment::Fragment,
 	value::value_type::{ValueType, name_length::TypeNameLength, size::TypeSize},
 };
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct OperatorChainEntry {
-	pub node_id: u64,
-	pub operator_name: String,
-	pub operator_version: String,
-}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Diagnostic {
@@ -457,6 +451,12 @@ pub enum TypeError {
 		key: String,
 		value: String,
 		target: &'static str,
+	},
+
+	#[error("{operator} reads the param '{key}', but does not declare it")]
+	ParamUndeclared {
+		operator: String,
+		key: String,
 	},
 
 	#[error("dictionary entry ID {value} exceeds maximum {} for type {id_type}", .value_max.ids())]

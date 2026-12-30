@@ -22,6 +22,7 @@ use reifydb_sdk::{
 		OperatorMetadata,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Windowed},
+		parameter::OperatorParameter,
 		view::{ColumnsView, RowView},
 		windowed::{
 			operator::{CarryEmit, WindowedOperator},
@@ -73,6 +74,7 @@ impl OperatorMetadata for TestCarry {
 	const NAME: &'static str = "test_carry";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
@@ -369,6 +371,7 @@ impl OperatorMetadata for SealedCarry {
 	const NAME: &'static str = "immutable_carry";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {

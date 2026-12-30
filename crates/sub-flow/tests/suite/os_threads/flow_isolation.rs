@@ -19,6 +19,7 @@ use reifydb_sdk::{
 		column::operator::OperatorColumn,
 		context::{ClassState, GuestContext, Target, Unmanaged},
 		kind::{OperatorKind, UnmanagedKind},
+		parameter::OperatorParameter,
 		view::{ChangeView, ColumnsView, DiffView},
 	},
 	row,
@@ -55,6 +56,7 @@ impl OperatorMetadata for SlowCounter {
 	const NAME: &'static str = "slow_counter";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Sleeps, then tallies rows seen - used to prove flow isolation";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = COUNT_OUTPUT_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

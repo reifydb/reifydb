@@ -9,7 +9,7 @@ use crate::{
 
 impl ExtensionParams {
 	pub fn dictionary_id(&self, key: &str) -> Result<Option<DictionaryEntryId>, ValueError> {
-		match self.get(key) {
+		match self.get(key)? {
 			None
 			| Some(Value::None {
 				..

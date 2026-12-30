@@ -268,7 +268,7 @@ fn new_bytes_need_a_new_leaf_codec_version() {
 	written.push_str(&hex(&encoded(&diagnostic())));
 	assert_eq!(
 		(LEAF_CODEC_VERSION, format!("{:#018x}", fingerprint(&written))),
-		(2, "0x6de33d604cf4c843".to_string()),
+		(3, "0x7350e309dc92dbc3".to_string()),
 		"the wire bytes and LEAF_CODEC_VERSION must change together"
 	);
 }
@@ -277,7 +277,7 @@ fn new_bytes_need_a_new_leaf_codec_version() {
 fn the_port_hashes_are_the_same_on_every_compiler_and_target() {
 	assert_eq!(
 		(format!("{HOST_PORT_HASH:#018x}"), format!("{GUEST_PORT_HASH:#018x}")),
-		("0xb75150cac557af5c".to_string(), "0x4da72248b370f3a8".to_string()),
+		("0xb75150cac557af5c".to_string(), "0x0496dfce201b08fb".to_string()),
 		"a port trait, a port struct or a leaf name changed, so every built guest must be rebuilt"
 	);
 }

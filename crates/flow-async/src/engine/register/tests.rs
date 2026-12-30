@@ -10,6 +10,7 @@ use reifydb_model::{
 	flow::{
 		dag::FlowDag,
 		operator::{FlowNode, LookupObject, OperatorDef},
+		parameter::DeclaredParameter,
 	},
 	interface::{
 		catalog::{
@@ -407,6 +408,10 @@ impl HostOperator for Passing {
 struct PassingProvider;
 
 impl OperatorProvider for PassingProvider {
+	fn parameters(&self, _operator: &str) -> Option<&[DeclaredParameter]> {
+		None
+	}
+
 	fn provide(
 		&self,
 		operator_id: OperatorId,

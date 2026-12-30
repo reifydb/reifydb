@@ -15,6 +15,7 @@ use reifydb_sdk::{
 	flow::operator::{
 		MountedOperator, OperatorMetadata,
 		column::operator::OperatorColumn,
+		parameter::OperatorParameter,
 		windowed::{
 			operator::{Emit, NoRolling, WindowedOperator},
 			row::RowDriver,
@@ -46,6 +47,7 @@ impl OperatorMetadata for PickyWindow {
 	const NAME: &'static str = "picky_window";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

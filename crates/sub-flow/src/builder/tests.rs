@@ -15,6 +15,7 @@ use reifydb_sdk::{
 			column::operator::OperatorColumn,
 			context::{GuestContext, Nostate},
 			kind::{Mounted, NostateKind, OperatorKind},
+			parameter::OperatorParameter,
 			sample::{Bars, CarriedBars, Counter, Latest, Rename, RollingBars, Sides, TopRows},
 			view::ChangeView,
 			windowed::{
@@ -41,6 +42,7 @@ impl OperatorMetadata for OtherCounter {
 	const NAME: &'static str = Counter::NAME;
 	const VERSION: &'static str = "9.9.9";
 	const DESCRIPTION: &'static str = "takes the name of the counter";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

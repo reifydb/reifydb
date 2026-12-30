@@ -12,6 +12,7 @@ use reifydb_sdk::{
 		MountedOperator, OperatorMetadata,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Target, Windowed},
+		parameter::OperatorParameter,
 		view::ChangeView,
 	},
 	row,
@@ -90,6 +91,7 @@ impl OperatorMetadata for EmitOpInsert {
 	const NAME: &'static str = "batch_op_insert";
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = BAR_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -168,6 +170,7 @@ impl OperatorMetadata for EmitOpEmpty {
 	const NAME: &'static str = "batch_op_empty";
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = BAR_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -196,6 +199,7 @@ impl OperatorMetadata for EmitOpUpdate {
 	const NAME: &'static str = "batch_op_update";
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = BAR_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -259,6 +263,7 @@ impl OperatorMetadata for EmitOpRemove {
 	const NAME: &'static str = "batch_op_remove";
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = BAR_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -310,6 +315,7 @@ impl OperatorMetadata for EmitOpBig {
 	const NAME: &'static str = "batch_op_big";
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = BAR_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -362,6 +368,7 @@ impl OperatorMetadata for EmitOpOptU64 {
 	const NAME: &'static str = "batch_op_opt_u64";
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
 		name: "v",
@@ -432,6 +439,7 @@ impl OperatorMetadata for EmitOpOptStr {
 	const NAME: &'static str = "batch_op_opt_str";
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
 		name: "s",
@@ -502,6 +510,7 @@ impl OperatorMetadata for EmitOpOptBlob {
 	const NAME: &'static str = "batch_op_opt_blob";
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[OperatorColumn {
 		name: "b",

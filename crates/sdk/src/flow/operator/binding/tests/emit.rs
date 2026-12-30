@@ -16,6 +16,7 @@ use crate::{
 			binding::context::PortContext,
 			column::{operator::OperatorColumn, row::Row, sink::RowSink},
 			context::{GuestEmit, GuestEmitContext, Target},
+			parameter::OperatorParameter,
 		},
 		port::HostPort,
 	},
@@ -31,6 +32,7 @@ impl OperatorMetadata for Declared {
 	const NAME: &'static str = "declared";
 	const VERSION: &'static str = "1";
 	const DESCRIPTION: &'static str = "declares two columns";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {

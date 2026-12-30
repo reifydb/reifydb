@@ -30,6 +30,7 @@ use reifydb_sdk::{
 		column::operator::OperatorColumn,
 		context::{GuestContext, Target, Unmanaged},
 		kind::{OperatorKind, UnmanagedKind},
+		parameter::OperatorParameter,
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 	row,
@@ -263,6 +264,7 @@ impl OperatorMetadata for SymIds {
 	const NAME: &'static str = "sym_ids";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test-only operator that reads sym as a dictionary id";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "id",

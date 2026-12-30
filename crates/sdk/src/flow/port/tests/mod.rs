@@ -47,6 +47,8 @@ macro_rules! for_each_leaf {
 			reifydb_model::common::OperatorClass,
 			reifydb_model::interface::flow::OperatorCapability,
 			reifydb_model::common::WindowRequirements,
+			reifydb_model::flow::parameter::ParameterKind,
+			reifydb_model::flow::parameter::DeclaredParameter,
 			reifydb_model::metrics::heap::OperatorSample,
 			reifydb_codec::row::layout::RowLayout,
 			crate::flow::operator::context::Target,

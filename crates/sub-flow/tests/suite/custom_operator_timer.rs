@@ -10,6 +10,7 @@ use std::path::Path;
 use reifydb::SqliteConfig;
 use reifydb_codec::{frame::Frame, key::encoded::EncodedKey};
 use reifydb_model::{
+	flow::parameter::ParameterKind,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::state::{group::GroupId, range::unmanaged_key_in},
 	operator_with::ApplyWith,
@@ -22,6 +23,7 @@ use reifydb_sdk::{
 		column::operator::OperatorColumn,
 		context::{ClassState, GuestContext, Target, Unmanaged},
 		kind::{OperatorKind, UnmanagedKind},
+		parameter::OperatorParameter,
 		timer::Timer,
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
@@ -74,6 +76,7 @@ impl OperatorMetadata for Alarm {
 	const NAME: &'static str = "alarm";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test-only operator that emits solely from timer callbacks";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = ALARM_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = ALARM_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -282,6 +285,12 @@ impl OperatorMetadata for Snooze {
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str =
 		"test-only operator that re-arms one timer per group, cancelling the instant it armed before";
+	const PARAMETERS: &'static [OperatorParameter] = &[OperatorParameter {
+		name: "disarm_offset",
+		kind: ParameterKind::Integer,
+		required: false,
+		description: "Milliseconds between the due time and the disarmed one, 0 when left out",
+	}];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = ALARM_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = ALARM_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

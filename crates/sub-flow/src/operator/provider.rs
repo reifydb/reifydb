@@ -3,7 +3,9 @@
 
 use reifydb_flow::error::FlowGraphError;
 use reifydb_flow_async::operator::{BoxedHostOperator, provider::OperatorProvider};
-use reifydb_model::{interface::catalog::flow::OperatorId, operator_with::ApplyWith};
+use reifydb_model::{
+	flow::parameter::DeclaredParameter, interface::catalog::flow::OperatorId, operator_with::ApplyWith,
+};
 use reifydb_value::{config::ExtensionParams, error::ValueError};
 
 use crate::operator::registry::CustomOperators;
@@ -21,6 +23,10 @@ impl StandardOperatorProvider {
 }
 
 impl OperatorProvider for StandardOperatorProvider {
+	fn parameters(&self, operator: &str) -> Option<&[DeclaredParameter]> {
+		self.custom.get(operator).map(|entry| entry.descriptor.parameters.as_slice())
+	}
+
 	fn provide(
 		&self,
 		operator_id: OperatorId,

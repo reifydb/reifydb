@@ -70,6 +70,7 @@ impl CustomOperatorEntry {
 			abi,
 			self.descriptor.version.clone(),
 			self.descriptor.description.clone(),
+			self.descriptor.parameters.clone(),
 			event_columns(&self.descriptor.input),
 			event_columns(&self.descriptor.output),
 			to_bitmask(&self.descriptor.capabilities),

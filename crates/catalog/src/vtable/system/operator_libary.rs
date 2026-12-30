@@ -7,7 +7,10 @@ use reifydb_core::event::{
 	EventListener,
 	operator::{OperatorLoadedEvent, OperatorShim},
 };
-use reifydb_model::common::{OperatorClass, WindowRequirements};
+use reifydb_model::{
+	common::{OperatorClass, WindowRequirements},
+	flow::parameter::DeclaredParameter,
+};
 use reifydb_runtime::sync::rwlock::RwLock;
 use reifydb_value::value::constraint::TypeConstraint;
 
@@ -25,6 +28,7 @@ pub struct OperatorLibraryInfo {
 	pub shim: OperatorShim,
 	pub abi: Option<u64>,
 	pub capabilities: u32,
+	pub parameters: Vec<DeclaredParameter>,
 	pub input_columns: Vec<OperatorLibraryColumnInfo>,
 	pub output_columns: Vec<OperatorLibraryColumnInfo>,
 	pub class: OperatorClass,
@@ -82,6 +86,7 @@ impl EventListener<OperatorLoadedEvent> for OperatorLibraryEventListener {
 			shim: *event.shim(),
 			abi: *event.abi(),
 			capabilities: *event.capabilities(),
+			parameters: event.parameters().clone(),
 			input_columns: event
 				.input()
 				.iter()

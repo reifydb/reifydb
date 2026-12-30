@@ -15,6 +15,7 @@ use reifydb_model::{
 	actors::pending::PendingWrite,
 	common::{OnEmpty, OperatorClass, WindowKind, WindowNeeds, WindowRequirements, WindowSize, WindowSizeDomain},
 	delta::RemoveVisibility,
+	flow::parameter::{DeclaredParameter, ParameterKind},
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId, mask::KeyspaceMask},
 	metrics::heap::{DropCounts, OperatorSample, StateMemory},
@@ -193,6 +194,44 @@ impl PortSample for OperatorCapability {
 		let mut samples = OperatorCapability::ALL.to_vec();
 		samples.reverse();
 		samples
+	}
+}
+
+impl PortSample for ParameterKind {
+	fn samples() -> Vec<Self> {
+		vec![
+			ParameterKind::Text,
+			ParameterKind::Bool,
+			ParameterKind::Integer,
+			ParameterKind::Number,
+			ParameterKind::Duration,
+			ParameterKind::Column,
+			ParameterKind::List(&ParameterKind::Text),
+			ParameterKind::List(&ParameterKind::Bool),
+			ParameterKind::List(&ParameterKind::Integer),
+			ParameterKind::List(&ParameterKind::Number),
+			ParameterKind::List(&ParameterKind::Duration),
+			ParameterKind::List(&ParameterKind::Column),
+		]
+	}
+}
+
+impl PortSample for DeclaredParameter {
+	fn samples() -> Vec<Self> {
+		vec![
+			DeclaredParameter {
+				name: "value".to_string(),
+				kind: ParameterKind::Column,
+				required: true,
+				description: "the column that is read".to_string(),
+			},
+			DeclaredParameter {
+				name: "targets".to_string(),
+				kind: ParameterKind::List(&ParameterKind::Number),
+				required: false,
+				description: String::new(),
+			},
+		]
 	}
 }
 

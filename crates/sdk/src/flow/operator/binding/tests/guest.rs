@@ -6,6 +6,7 @@ use std::{collections::HashMap, num::NonZeroUsize};
 use reifydb_codec::row::{layout::RowLayout, shape::RowShapeField};
 use reifydb_model::{
 	common::{OnEmpty, OperatorClass, WindowKind, WindowSize},
+	flow::parameter::{DeclaredParameter, ParameterKind},
 	interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability},
 	metrics::heap::OperatorSample,
 	operator_with::{ApplyWith, MemberWith, Windows, WithSpan},
@@ -30,11 +31,14 @@ use crate::{
 	error::SdkError,
 	flow::{
 		operator::{
-			ManagedMount, MountedOperator, NostateMount, OperatorMetadata, UnmanagedMount,
+			ManagedMount, MountedOperator, NostateMount, NostateOperator, OperatorMetadata, UnmanagedMount,
 			binding::OperatorGuest,
-			context::Target,
+			column::operator::OperatorColumn,
+			context::{GuestContext, Nostate, Target},
+			parameter::OperatorParameter,
 			sample::{Bars, CarriedBars, Counter, Latest, NAMES, Rename, RollingBars, Sides, TopRows, at},
 			timer::Timer,
+			view::ChangeView,
 			windowed::{
 				row::{Carry, RowDriver},
 				top_k::TopKDriver,
@@ -501,4 +505,47 @@ fn assert_sides(mut guest: impl GuestPort, layout: &RowLayout, change: &Change, 
 		cells(&host),
 		[(Target::All, "insert", counted("before", 0)), (Target::All, "insert", counted("after", 1))]
 	);
+}
+
+struct Reads;
+
+impl OperatorMetadata for Reads {
+	const NAME: &'static str = "reads";
+	const VERSION: &'static str = "1";
+	const DESCRIPTION: &'static str = "reads one parameter it declares and one it does not";
+	const PARAMETERS: &'static [OperatorParameter] = &[OperatorParameter {
+		name: "price",
+		kind: ParameterKind::List(&ParameterKind::Column),
+		required: true,
+		description: "declared",
+	}];
+	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
+	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
+}
+
+impl NostateOperator for Reads {
+	fn create(_: OperatorId, params: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
+		params.str("price")?;
+		params.str("min_change")?;
+		Ok(Self)
+	}
+
+	fn apply(&mut self, _: &mut impl GuestContext<Nostate>, _: impl ChangeView) -> Result<(), SdkError> {
+		Ok(())
+	}
+}
+
+fn describes_and_refuses(mut guest: impl GuestPort) {
+	let declared: Vec<DeclaredParameter> = Reads::PARAMETERS.iter().map(DeclaredParameter::from).collect();
+	assert_eq!(guest.describe().unwrap().parameters, declared);
+	let error = text(guest.create(NODE, &params(), &ApplyWith::default()));
+	assert!(error.contains("reads the param 'min_change'"), "{error}");
+}
+
+#[test]
+fn every_wire_tells_the_parameters_and_refuses_an_undeclared_read() {
+	// The declaration lives with the guest, a check on the host side alone would miss reads behind a wire.
+	describes_and_refuses(InProcess.guest::<NostateMount<Reads>>());
+	describes_and_refuses(loopback(page(1)).guest::<NostateMount<Reads>>());
 }

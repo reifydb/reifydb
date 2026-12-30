@@ -70,6 +70,7 @@ pub const BINDINGS: VTableId = VTableId(70);
 pub const FUNCTIONS: VTableId = VTableId(71);
 pub const GENERATORS: VTableId = VTableId(72);
 pub const ROW_SEQUENCES: VTableId = VTableId(73);
+pub const OPERATOR_LIBRARY_PARAMETERS: VTableId = VTableId(74);
 
 pub const METRICS_STORAGE_TABLE: VTableId = VTableId(1024);
 pub const METRICS_STORAGE_VIEW: VTableId = VTableId(1025);
@@ -81,7 +82,7 @@ pub const METRICS_STORAGE_FLOW: VTableId = VTableId(1030);
 pub const METRICS_STORAGE_OPERATOR: VTableId = VTableId(1031);
 pub const METRICS_STORAGE_SYSTEM: VTableId = VTableId(1032);
 
-pub const ALL: [VTableId; 69] = [
+pub const ALL: [VTableId; 70] = [
 	SEQUENCES,
 	ROW_SEQUENCES,
 	EPHEMERAL_SUBSCRIPTION_POSITIONS,
@@ -103,6 +104,7 @@ pub const ALL: [VTableId; 69] = [
 	OPERATOR_TYPES,
 	OPERATOR_LIBRARY_INPUTS,
 	OPERATOR_LIBRARY_OUTPUTS,
+	OPERATOR_LIBRARY_PARAMETERS,
 	RINGBUFFERS,
 	QUEUES,
 	QUEUE_PARTITIONS,

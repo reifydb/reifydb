@@ -31,7 +31,7 @@ use crate::error::{
 			binary_operator_not_applicable, division_by_zero, logical_operator_not_applicable,
 			text_too_large,
 		},
-		param::{param_missing, param_out_of_range, param_type_mismatch},
+		param::{param_missing, param_out_of_range, param_type_mismatch, param_undeclared},
 		temporal::temporal,
 	},
 };
@@ -165,6 +165,10 @@ impl IntoDiagnostic for TypeError {
 				value,
 				target,
 			} => param_out_of_range(operator, key, value, target),
+			TypeError::ParamUndeclared {
+				operator,
+				key,
+			} => param_undeclared(operator, key),
 			TypeError::DictionaryCapacityExceeded {
 				id_type,
 				value,

@@ -29,6 +29,7 @@ pub(crate) fn native_entry(name: &str, factory: OperatorFactory) -> CustomOperat
 			name: name.to_string(),
 			version: "0.0.1".to_string(),
 			description: "test-only operator".to_string(),
+			parameters: Vec::new(),
 			input: Vec::new(),
 			output: Vec::new(),
 			capabilities: OperatorCapability::STANDARD.to_vec(),

@@ -15,6 +15,7 @@ use reifydb_sdk::{
 		column::operator::OperatorColumn,
 		context::{GuestContext, Windowed},
 		kind::{OperatorKind, WindowedKind},
+		parameter::OperatorParameter,
 		view::{ColumnsView, RowView},
 		windowed::operator::{AllKinds, Emit, WindowedOperator},
 	},
@@ -145,6 +146,7 @@ impl OperatorMetadata for FoldWindowProbe {
 	const NAME: &'static str = "fold_window_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Counts and sums v per k over each window and reports the window start";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "k",

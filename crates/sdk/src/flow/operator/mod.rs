@@ -6,6 +6,7 @@ pub mod column;
 pub mod context;
 pub mod export;
 pub mod kind;
+pub mod parameter;
 #[cfg(any(test, feature = "testing"))]
 pub mod sample;
 pub mod state;
@@ -27,6 +28,7 @@ use crate::{
 	flow::operator::{
 		column::operator::OperatorColumn,
 		context::{ClassValue, GuestContext, Managed, Nostate, Unmanaged},
+		parameter::OperatorParameter,
 		timer::Timer,
 		view::ChangeView,
 	},
@@ -36,6 +38,7 @@ pub trait OperatorMetadata {
 	const NAME: &'static str;
 	const VERSION: &'static str;
 	const DESCRIPTION: &'static str;
+	const PARAMETERS: &'static [OperatorParameter];
 	const INPUT_COLUMNS: &'static [OperatorColumn];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn];
 	const CAPABILITIES: &'static [OperatorCapability];
@@ -116,6 +119,7 @@ impl<T: OperatorMetadata> OperatorMetadata for ManagedMount<T> {
 	const NAME: &'static str = T::NAME;
 	const VERSION: &'static str = T::VERSION;
 	const DESCRIPTION: &'static str = T::DESCRIPTION;
+	const PARAMETERS: &'static [OperatorParameter] = T::PARAMETERS;
 	const INPUT_COLUMNS: &'static [OperatorColumn] = T::INPUT_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = T::OUTPUT_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = T::CAPABILITIES;
@@ -165,6 +169,7 @@ impl<T: OperatorMetadata> OperatorMetadata for UnmanagedMount<T> {
 	const NAME: &'static str = T::NAME;
 	const VERSION: &'static str = T::VERSION;
 	const DESCRIPTION: &'static str = T::DESCRIPTION;
+	const PARAMETERS: &'static [OperatorParameter] = T::PARAMETERS;
 	const INPUT_COLUMNS: &'static [OperatorColumn] = T::INPUT_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = T::OUTPUT_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = T::CAPABILITIES;
@@ -211,6 +216,7 @@ impl<T: OperatorMetadata> OperatorMetadata for NostateMount<T> {
 	const NAME: &'static str = T::NAME;
 	const VERSION: &'static str = T::VERSION;
 	const DESCRIPTION: &'static str = T::DESCRIPTION;
+	const PARAMETERS: &'static [OperatorParameter] = T::PARAMETERS;
 	const INPUT_COLUMNS: &'static [OperatorColumn] = T::INPUT_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = T::OUTPUT_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = T::CAPABILITIES;

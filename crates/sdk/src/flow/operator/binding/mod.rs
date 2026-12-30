@@ -8,6 +8,7 @@ use std::num::NonZeroUsize;
 
 use reifydb_codec::row::layout::RowLayout;
 use reifydb_model::{
+	flow::parameter::DeclaredParameter,
 	interface::{catalog::flow::OperatorId, change::Change},
 	metrics::heap::OperatorSample,
 	operator_with::ApplyWith,
@@ -98,6 +99,7 @@ where
 			name: M::NAME.to_string(),
 			version: M::VERSION.to_string(),
 			description: M::DESCRIPTION.to_string(),
+			parameters: M::PARAMETERS.iter().map(DeclaredParameter::from).collect(),
 			input: port_columns(M::INPUT_COLUMNS),
 			output: port_columns(M::OUTPUT_COLUMNS),
 			capabilities: M::CAPABILITIES.to_vec(),
@@ -117,7 +119,11 @@ where
 		}
 		self.created = Some(Created {
 			operator,
-			logic: M::create(operator, params, with)?,
+			logic: M::create(
+				operator,
+				&params.declaring(M::PARAMETERS.iter().map(|parameter| parameter.name)),
+				with,
+			)?,
 		});
 		Ok(())
 	}

@@ -14,6 +14,7 @@ use crate::{
 			binding::context::PortContext,
 			column::operator::OperatorColumn,
 			context::{GuestContext, GuestState, Windowed},
+			parameter::OperatorParameter,
 		},
 		port::{CallInfo, HostPort},
 	},
@@ -46,6 +47,7 @@ impl OperatorMetadata for Plain {
 	const NAME: &'static str = "plain";
 	const VERSION: &'static str = "1";
 	const DESCRIPTION: &'static str = "declares no columns";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = &[];

@@ -11,6 +11,7 @@ use reifydb_flow_window::state::forget_pass_outcome::ForgetPassOutcome;
 use reifydb_macro::operator_port;
 use reifydb_model::{
 	common::{OperatorClass, WindowRequirements},
+	flow::parameter::DeclaredParameter,
 	interface::{
 		catalog::flow::OperatorId,
 		change::{Change, Diff},
@@ -229,6 +230,7 @@ pub struct OperatorDescriptor {
 	pub name: String,
 	pub version: String,
 	pub description: String,
+	pub parameters: Vec<DeclaredParameter>,
 	pub input: Vec<PortColumn>,
 	pub output: Vec<PortColumn>,
 	pub capabilities: Vec<OperatorCapability>,

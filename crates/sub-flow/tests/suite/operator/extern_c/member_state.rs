@@ -27,6 +27,7 @@ use reifydb_sdk::{
 		MountedOperator, OperatorMetadata,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Windowed},
+		parameter::OperatorParameter,
 		view::ChangeView,
 		windowed::member_store::MemberStore,
 	},
@@ -62,6 +63,7 @@ impl OperatorMetadata for MemberProbe {
 	const NAME: &'static str = "member_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Writes one row and arms one timer through a member store";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

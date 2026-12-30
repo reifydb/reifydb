@@ -49,6 +49,7 @@ macro_rules! probe {
 			const NAME: &'static str = "probe";
 			const VERSION: &'static str = "0";
 			const DESCRIPTION: &'static str = "probe";
+			const PARAMETERS: &'static [OperatorParameter] = &[];
 			const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 			const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 			const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -299,6 +300,7 @@ impl OperatorMetadata for SpanProbe {
 	const NAME: &'static str = "span_probe";
 	const VERSION: &'static str = "0";
 	const DESCRIPTION: &'static str = "span probe";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -443,6 +445,7 @@ impl OperatorMetadata for TallyProbe {
 	const NAME: &'static str = "tally";
 	const VERSION: &'static str = "0";
 	const DESCRIPTION: &'static str = "tally";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

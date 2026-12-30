@@ -40,6 +40,7 @@ use crate::{
 		OperatorMetadata,
 		column::{operator::OperatorColumn, row::Row},
 		context::{GuestContext, Target},
+		parameter::OperatorParameter,
 		windowed::{
 			member::Scope,
 			operator::{Contribution, Emit, WindowedOperator},
@@ -215,6 +216,7 @@ where
 	const NAME: &'static str = A::NAME;
 	const VERSION: &'static str = A::VERSION;
 	const DESCRIPTION: &'static str = A::DESCRIPTION;
+	const PARAMETERS: &'static [OperatorParameter] = A::PARAMETERS;
 	const INPUT_COLUMNS: &'static [OperatorColumn] = A::INPUT_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = A::OUTPUT_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = A::CAPABILITIES;

@@ -10,7 +10,7 @@ use reifydb_codec::{
 use reifydb_model::{interface::catalog::flow::OperatorId, operator_with::ApplyWith};
 use reifydb_value::{
 	config::ExtensionParams,
-	error::{Diagnostic, DiagnosticColumn, OperatorChainEntry, ValueError},
+	error::{Diagnostic, DiagnosticColumn, ValueError, operator_chain::OperatorChainEntry},
 	fragment::{Fragment, StatementColumn, StatementLine},
 	value::value_type::ValueType,
 };

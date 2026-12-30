@@ -253,6 +253,19 @@ pub mod operator_library_inputs {
 	pub const ALL: [ColumnId; 5] = [OPERATOR_NAME, ORDINAL, NAME, TYPE, DESCRIPTION];
 }
 
+pub mod operator_library_parameters {
+	use reifydb_model::interface::catalog::id::column::ColumnId;
+
+	pub const OPERATOR_NAME: ColumnId = ColumnId(1);
+	pub const ORDINAL: ColumnId = ColumnId(2);
+	pub const NAME: ColumnId = ColumnId(3);
+	pub const KIND: ColumnId = ColumnId(4);
+	pub const REQUIRED: ColumnId = ColumnId(5);
+	pub const DESCRIPTION: ColumnId = ColumnId(6);
+
+	pub const ALL: [ColumnId; 6] = [OPERATOR_NAME, ORDINAL, NAME, KIND, REQUIRED, DESCRIPTION];
+}
+
 pub mod operator_library_outputs {
 	use reifydb_model::interface::catalog::id::column::ColumnId;
 

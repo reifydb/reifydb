@@ -13,6 +13,7 @@ use reifydb::{
 			column::operator::OperatorColumn,
 			context::{GuestContext, Windowed},
 			kind::{CarryKind, OperatorKind, WindowedKind},
+			parameter::OperatorParameter,
 			view::{ColumnsView, RowView},
 			windowed::operator::{CarryEmit, Emit, NoRolling, WindowedOperator},
 		},
@@ -113,6 +114,7 @@ impl OperatorMetadata for GroupPlain {
 	const NAME: &'static str = "group_plain";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Sums v per g over tumbling windows";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "g",
@@ -241,6 +243,7 @@ impl OperatorMetadata for GroupCarry {
 	const NAME: &'static str = "group_carry";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Sums v per g over tumbling windows, carrying the running total";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "g",

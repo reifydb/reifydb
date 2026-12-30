@@ -25,6 +25,7 @@ use reifydb_sdk::{
 		OperatorMetadata,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Windowed},
+		parameter::OperatorParameter,
 		view::{ColumnsView, RowView},
 		windowed::{
 			operator::{Emit, NoRolling, WindowedOperator},
@@ -127,6 +128,7 @@ impl OperatorMetadata for TestVolume {
 	const NAME: &'static str = "test_volume";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
@@ -225,6 +227,7 @@ impl OperatorMetadata for SealedVolume {
 	const NAME: &'static str = "sealed_volume";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
@@ -351,6 +354,7 @@ impl OperatorMetadata for TestMin {
 	const NAME: &'static str = "test_min";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {

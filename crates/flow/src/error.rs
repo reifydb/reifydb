@@ -7,6 +7,10 @@ use reifydb_model::{
 		flow_operator_input_arity, flow_parent_operator_not_found, flow_unknown_diff_origin,
 		flow_unknown_operator, flow_unsupported_operator,
 		operator::flow_operator_row_without_time,
+		parameter::{
+			flow_parameter_column_not_found, flow_parameter_invalid_duration, flow_parameter_missing,
+			flow_parameter_unknown, flow_parameter_wrong_kind,
+		},
 		sink::{
 			flow_sink_dictionary_entry_not_found, flow_sink_dictionary_not_found,
 			flow_sink_enum_column_mismatch, flow_sink_missing_series_key, flow_sink_missing_system_column,
@@ -14,11 +18,12 @@ use reifydb_model::{
 			flow_sink_unknown_dictionary,
 		},
 	},
+	flow::parameter::ParameterKind,
 	interface::catalog::flow::OperatorId,
 };
 use reifydb_value::{
 	error::{Diagnostic, IntoDiagnostic, ValueError},
-	value::row_number::RowNumber,
+	value::{row_number::RowNumber, value_type::ValueType},
 };
 
 use crate::operator::sink::dictionaries::OmittedDictionary;
@@ -231,6 +236,86 @@ impl IntoDiagnostic for FlowOperatorError {
 
 impl From<FlowOperatorError> for ValueError {
 	fn from(err: FlowOperatorError) -> Self {
+		ValueError(Box::new(err.into_diagnostic()))
+	}
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum FlowParameterError {
+	#[error("{operator} has no parameter '{parameter}'")]
+	Unknown {
+		operator: String,
+		parameter: String,
+		known: Vec<String>,
+	},
+
+	#[error("parameter '{parameter}' of {operator} is {found}")]
+	WrongKind {
+		operator: String,
+		parameter: String,
+		expected: ParameterKind,
+		found: ValueType,
+	},
+
+	#[error("{operator} needs the parameter '{parameter}'")]
+	Missing {
+		operator: String,
+		parameter: String,
+		expected: ParameterKind,
+	},
+
+	#[error("parameter '{parameter}' of {operator} is '{text}', which is not a duration")]
+	InvalidDuration {
+		operator: String,
+		parameter: String,
+		text: String,
+	},
+
+	#[error("parameter '{parameter}' of {operator} names the column '{column}', which its input does not have")]
+	ColumnNotFound {
+		operator: String,
+		parameter: String,
+		column: String,
+		columns: Vec<String>,
+	},
+}
+
+impl IntoDiagnostic for FlowParameterError {
+	fn into_diagnostic(self) -> Diagnostic {
+		match self {
+			FlowParameterError::Unknown {
+				operator,
+				parameter,
+				known,
+			} => flow_parameter_unknown(&operator, &parameter, &known),
+			FlowParameterError::WrongKind {
+				operator,
+				parameter,
+				expected,
+				found,
+			} => flow_parameter_wrong_kind(&operator, &parameter, expected, &found),
+			FlowParameterError::Missing {
+				operator,
+				parameter,
+				expected,
+			} => flow_parameter_missing(&operator, &parameter, expected),
+			FlowParameterError::InvalidDuration {
+				operator,
+				parameter,
+				text,
+			} => flow_parameter_invalid_duration(&operator, &parameter, &text),
+			FlowParameterError::ColumnNotFound {
+				operator,
+				parameter,
+				column,
+				columns,
+			} => flow_parameter_column_not_found(&operator, &parameter, &column, &columns),
+		}
+	}
+}
+
+impl From<FlowParameterError> for ValueError {
+	fn from(err: FlowParameterError) -> Self {
 		ValueError(Box::new(err.into_diagnostic()))
 	}
 }

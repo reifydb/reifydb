@@ -15,6 +15,7 @@ use reifydb::{
 			column::operator::OperatorColumn,
 			context::{GuestContext, Windowed},
 			kind::{OperatorKind, WindowedKind},
+			parameter::OperatorParameter,
 			view::{ColumnsView, RowView},
 			windowed::operator::{Emit, NoRolling, WindowedOperator},
 		},
@@ -117,6 +118,7 @@ impl OperatorMetadata for GuestTumbling {
 	const NAME: &'static str = "tumbling_guest";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Sums v per g over one-second tumbling windows";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
 			name: "g",

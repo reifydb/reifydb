@@ -11,6 +11,7 @@ use reifydb_codec::{
 };
 use reifydb_model::{
 	common::{OperatorClass, WindowNeeds, WindowRequirements, WindowSizeDomain},
+	flow::parameter::ParameterKind,
 	interface::flow::OperatorCapability,
 	key::operator::state::{GroupStateKey, KeyspaceId, group::GroupId},
 	operator_with::ApplyWith,
@@ -149,6 +150,14 @@ fn an_unknown_tag_is_named_with_its_place() {
 		decode_all::<OperatorCapability>(&8u32.to_le_bytes()),
 		invalid("unknown operator capability bit 0x8")
 	);
+}
+
+#[test]
+fn a_parameter_kind_that_is_not_known_is_refused() {
+	// Reading it as a text would switch the check of that parameter off.
+	assert_eq!(decode_all::<ParameterKind>(&[7]), invalid("unknown parameter kind tag 7 at byte 0"));
+	assert_eq!(decode_all::<ParameterKind>(&[6, 7]), invalid("unknown parameter kind tag 7 at byte 1"));
+	assert_eq!(decode_all::<ParameterKind>(&[6, 6]), invalid("unknown parameter kind tag 6 at byte 1"));
 }
 
 #[test]

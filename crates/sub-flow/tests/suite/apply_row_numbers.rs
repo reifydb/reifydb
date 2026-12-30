@@ -14,6 +14,7 @@ use reifydb_sdk::{
 		column::operator::OperatorColumn,
 		context::{GuestContext, Target, Unmanaged},
 		kind::{OperatorKind, UnmanagedKind},
+		parameter::OperatorParameter,
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 	row,
@@ -63,6 +64,7 @@ impl OperatorMetadata for RownumProbe {
 	const NAME: &'static str = "rownum_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test-only operator that reports the row number of every inserted row";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = PROBE_INPUT;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = PROBE_OUTPUT;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

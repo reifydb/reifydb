@@ -43,6 +43,7 @@ use reifydb_sdk::{
 		column::operator::OperatorColumn,
 		context::{ClassState, GuestContext, Managed},
 		kind::{ManagedKind, OperatorKind},
+		parameter::OperatorParameter,
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 	},
 };
@@ -1835,6 +1836,7 @@ impl OperatorMetadata for Tally {
 	const NAME: &'static str = "tally";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test-only managed operator that keeps one key per group and one in ROOT";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = G_COLUMNS;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

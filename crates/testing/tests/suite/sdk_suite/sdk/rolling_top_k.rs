@@ -24,6 +24,7 @@ use reifydb_sdk::{
 		MountedOperator, OperatorMetadata,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Windowed},
+		parameter::OperatorParameter,
 		view::{ColumnsView, RowView},
 		windowed::{
 			operator::{AllKinds, Emit, WindowedOperator},
@@ -75,6 +76,7 @@ impl OperatorMetadata for TestTopVolume {
 	const NAME: &'static str = "test_top_volume";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
@@ -430,6 +432,7 @@ impl OperatorMetadata for SealedTopVolume {
 	const NAME: &'static str = "sealed_top_volume";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {

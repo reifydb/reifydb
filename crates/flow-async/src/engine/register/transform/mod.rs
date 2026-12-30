@@ -10,8 +10,8 @@ use reifydb_flow::{
 	error::FlowGraphError,
 	operator::{
 		append::AppendOperator, check_conditions, check_expressions, extend::ExtendOperator,
-		filter::FilterOperator, first_input, layout_context, map::MapOperator, sort::SortOperator,
-		source::expand_enum_groups,
+		filter::FilterOperator, first_input, layout_context, map::MapOperator, parameters::check_parameters,
+		sort::SortOperator, source::expand_enum_groups,
 	},
 };
 use reifydb_model::{
@@ -320,11 +320,15 @@ impl FlowEngineInner {
 		with: ApplyWith,
 	) -> Result<(), ValueError> {
 		let values = evaluate_operator_params(params.as_slice(), &self.routines, &self.runtime_context)?;
-		let params = ExtensionParams::new(operator.as_str(), values);
 		let input_layout = self.parent_layout(flow_id, first_input(inputs)?)?;
 		let parent_layout = input_layout.as_ref().map(RowLayout::user_layout).transpose()?;
 
 		let provider = self.operator_provider.clone();
+		let values = match provider.parameters(&operator) {
+			Some(declared) => check_parameters(&operator, declared, values, parent_layout.as_ref())?,
+			None => values,
+		};
+		let params = ExtensionParams::new(operator.as_str(), values);
 		let inner = provider.provide(operator_id, &params, &with)?;
 		let layout = output_layout_of(
 			parent_layout,

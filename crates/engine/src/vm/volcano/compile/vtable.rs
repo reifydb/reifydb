@@ -23,8 +23,8 @@ use reifydb_catalog::vtable::{
 		flow_positions::SystemFlowPositions,
 		flow_units::SystemFlowUnits,
 		flows::SystemFlowFlows,
-		functions::{FunctionRow, SystemFunctions},
-		generators::{GeneratorRow, SystemGenerators},
+		functions::SystemFunctions,
+		generators::SystemGenerators,
 		granted_roles::SystemGrantedRoles,
 		handlers::SystemHandlers,
 		identities::SystemIdentities,
@@ -35,6 +35,7 @@ use reifydb_catalog::vtable::{
 		operator_libraries::SystemOperatorLibraries,
 		operator_library_inputs::SystemOperatorLibraryInputs,
 		operator_library_outputs::SystemOperatorLibraryOutputs,
+		operator_library_parameters::SystemOperatorLibraryParameters,
 		operator_types::SystemOperatorTypes,
 		operators::SystemOperators,
 		policies::SystemPolicies,
@@ -76,19 +77,15 @@ use reifydb_model::{
 	error::diagnostic::catalog::virtual_table_not_found,
 	interface::{catalog::id::object::NamespaceId, resolved::table::ResolvedTableVirtual},
 };
-use reifydb_routine_abi::{
-	Arity, FunctionKind, Generator,
-	registry::{FunctionEntry, Routines},
-};
+use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_plan::nodes::{TableVirtualPushdownContext, TableVirtualScanNode};
 use reifydb_transaction::transaction::Transaction;
-use reifydb_value::{
-	error::ValueError,
-	return_error,
-	value::{constraint::arg_count::ArgCount, value_type::field::FieldType},
-};
+use reifydb_value::{error::ValueError, return_error, value::value_type::field::FieldType};
 
-use super::Mode;
+use super::{
+	Mode,
+	routine_rows::{function_rows, generator_rows},
+};
 use crate::vm::volcano::{
 	generator::GeneratorNode,
 	layout::NO_COLUMNS,
@@ -275,6 +272,9 @@ fn compile_flow_operator_library_vtable(name: &str, context: &QueryContext) -> O
 		"outputs" => VTables::OperatorLibraryOutputs(SystemOperatorLibraryOutputs::new(
 			context.services.operators.clone(),
 		)),
+		"parameters" => VTables::OperatorLibraryParameters(SystemOperatorLibraryParameters::new(
+			context.services.operators.clone(),
+		)),
 		_ => return None,
 	})
 }
@@ -393,85 +393,6 @@ fn compile_windowed_view_group_vtable(name: &str) -> Option<VTables> {
 		"members" => VTables::WindowedViewGroupMembers(SystemWindowedViewGroupMembers::new()),
 		_ => return None,
 	})
-}
-
-type ArgCounts = (ArgCount, Option<ArgCount>);
-
-fn arg_counts(arity: Arity) -> ArgCounts {
-	match arity {
-		Arity::Exact(count) => (ArgCount::new(count), Some(ArgCount::new(count))),
-		Arity::Range(min, max) => (ArgCount::new(min), Some(ArgCount::new(max))),
-		Arity::AtLeast(count) => (ArgCount::new(count), None),
-		Arity::Any => (ArgCount::new(0), None),
-	}
-}
-
-fn function_rows(routines: &Routines) -> Vec<FunctionRow> {
-	let mut rows = Vec::new();
-	for entry in routines.list_functions() {
-		add_function(&mut rows, &entry);
-	}
-	sort_functions(&mut rows);
-	rows
-}
-
-fn add_function(rows: &mut Vec<FunctionRow>, entry: &FunctionEntry) {
-	let arity = entry.function.arity();
-	let counts = arg_counts(arity);
-	push_function_kinds(rows, entry, counts);
-}
-
-fn push_function_kinds(rows: &mut Vec<FunctionRow>, entry: &FunctionEntry, (args_min, args_max): ArgCounts) {
-	let namespace = entry.name.rsplit_once("::").map(|(ns, _)| ns.to_string());
-	let description = entry.function.info().description.clone();
-	for kind in entry.function.kinds() {
-		rows.push(FunctionRow {
-			name: entry.name.clone(),
-			namespace: namespace.clone(),
-			kind: match kind {
-				FunctionKind::Scalar => "scalar",
-				FunctionKind::Aggregate => "aggregate",
-			},
-			args_min,
-			args_max,
-			description: description.clone(),
-			alias_of: entry.alias_of.clone(),
-		});
-	}
-}
-
-fn sort_functions(rows: &mut [FunctionRow]) {
-	rows.sort_by(|a, b| a.name.cmp(&b.name).then(a.kind.cmp(b.kind)));
-}
-
-fn generator_rows(routines: &Routines) -> Vec<GeneratorRow> {
-	let mut rows = Vec::new();
-	for (name, generator) in routines.list_generators() {
-		add_generator(&mut rows, name, &*generator);
-	}
-	sort_generators(&mut rows);
-	rows
-}
-
-fn add_generator(rows: &mut Vec<GeneratorRow>, name: String, generator: &dyn Generator) {
-	let arity = generator.arity();
-	let counts = arg_counts(arity);
-	let row = build_generator_row(name, generator, counts);
-	rows.push(row);
-}
-
-fn build_generator_row(name: String, generator: &dyn Generator, (args_min, args_max): ArgCounts) -> GeneratorRow {
-	GeneratorRow {
-		namespace: name.rsplit_once("::").map(|(ns, _)| ns.to_string()),
-		description: generator.info().description.clone(),
-		name,
-		args_min,
-		args_max,
-	}
-}
-
-fn sort_generators(rows: &mut [GeneratorRow]) {
-	rows.sort_by(|a, b| a.name.cmp(&b.name));
 }
 
 struct UnknownVirtualScanNode {

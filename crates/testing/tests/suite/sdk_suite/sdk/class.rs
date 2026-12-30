@@ -18,6 +18,7 @@ use reifydb_sdk::{
 		UnmanagedOperator,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Managed, Nostate, Unmanaged},
+		parameter::OperatorParameter,
 		view::ChangeView,
 	},
 };
@@ -38,6 +39,7 @@ impl OperatorMetadata for NostateProbe {
 	const NAME: &'static str = "nostate_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Holds no state";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -59,6 +61,7 @@ impl OperatorMetadata for ManagedProbe {
 	const NAME: &'static str = "managed_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Holds managed state";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -80,6 +83,7 @@ impl OperatorMetadata for UnmanagedProbe {
 	const NAME: &'static str = "unmanaged_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Holds unmanaged state";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

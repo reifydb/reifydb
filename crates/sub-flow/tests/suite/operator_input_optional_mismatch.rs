@@ -15,6 +15,7 @@ use reifydb_sdk::{
 		column::operator::OperatorColumn,
 		context::{GuestContext, Nostate},
 		kind::{NostateKind, OperatorKind},
+		parameter::OperatorParameter,
 		view::ChangeView,
 	},
 };
@@ -47,6 +48,7 @@ impl OperatorMetadata for LenientProbe {
 	const NAME: &'static str = "input_probe";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test-only operator declaring an optional input column";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = OPTIONAL_G;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = OPTIONAL_G;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;
@@ -72,6 +74,7 @@ impl OperatorMetadata for StrictProbe {
 	const NAME: &'static str = "input_probe";
 	const VERSION: &'static str = "0.0.2";
 	const DESCRIPTION: &'static str = "test-only operator declaring a required input column";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = REQUIRED_G;
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = OPTIONAL_G;
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

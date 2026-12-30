@@ -12,6 +12,7 @@ use reifydb_sdk::{
 		ManagedMount, ManagedOperator,
 		column::operator::OperatorColumn,
 		context::{ClassState, GuestContext, Managed},
+		parameter::OperatorParameter,
 		view::ChangeView,
 	},
 };
@@ -26,6 +27,7 @@ impl OperatorMetadata for ManagedWriter {
 	const NAME: &'static str = "managed_writer";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "Writes one managed key per apply";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

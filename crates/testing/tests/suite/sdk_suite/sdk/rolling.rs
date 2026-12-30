@@ -20,6 +20,7 @@ use reifydb_sdk::{
 		MountedOperator, OperatorMetadata,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Windowed},
+		parameter::OperatorParameter,
 		view::{ColumnsView, RowView},
 		windowed::{
 			operator::{AllKinds, Emit, WindowedOperator},
@@ -117,6 +118,7 @@ impl OperatorMetadata for TestRollingSum {
 	const NAME: &'static str = "test_rolling_sum";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
@@ -414,6 +416,7 @@ impl OperatorMetadata for SealedRollingSum {
 	const NAME: &'static str = "sealed_rolling_sum";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {
@@ -557,6 +560,7 @@ impl OperatorMetadata for CarriedRollingSum {
 	const NAME: &'static str = "carried_rolling_sum";
 	const VERSION: &'static str = "0.0.1";
 	const DESCRIPTION: &'static str = "test fixture";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[
 		OperatorColumn {

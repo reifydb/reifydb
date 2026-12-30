@@ -52,3 +52,18 @@ pub(crate) fn param_out_of_range(operator: String, key: String, value: String, t
 		operator_chain: None,
 	}
 }
+
+pub(crate) fn param_undeclared(operator: String, key: String) -> Diagnostic {
+	Diagnostic {
+		code: "CONV_010".to_string(),
+		rql: None,
+		message: format!("{} reads the param '{}', but does not declare it", operator, key),
+		column: None,
+		fragment: Fragment::None,
+		label: None,
+		help: Some("Add the param to the PARAMETERS of the operator".to_string()),
+		notes: vec![],
+		cause: None,
+		operator_chain: None,
+	}
+}

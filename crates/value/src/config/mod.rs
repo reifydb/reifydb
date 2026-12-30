@@ -38,6 +38,7 @@ pub mod usize;
 pub struct ExtensionParams {
 	name: String,
 	values: HashMap<String, Value>,
+	declared: Option<Vec<String>>,
 }
 
 impl ExtensionParams {
@@ -45,6 +46,14 @@ impl ExtensionParams {
 		Self {
 			name: name.into(),
 			values,
+			declared: None,
+		}
+	}
+
+	pub fn declaring<'a>(&self, names: impl IntoIterator<Item = &'a str>) -> Self {
+		Self {
+			declared: Some(names.into_iter().map(str::to_string).collect()),
+			..self.clone()
 		}
 	}
 
@@ -52,12 +61,13 @@ impl ExtensionParams {
 		&self.name
 	}
 
-	pub fn get(&self, key: &str) -> Option<&Value> {
-		self.values.get(key)
+	pub fn get(&self, key: &str) -> Result<Option<&Value>, ValueError> {
+		self.check_declared(key)?;
+		Ok(self.values.get(key))
 	}
 
-	pub fn contains(&self, key: &str) -> bool {
-		self.values.contains_key(key)
+	pub fn contains(&self, key: &str) -> Result<bool, ValueError> {
+		Ok(self.get(key)?.is_some())
 	}
 
 	pub fn iter(&self) -> hash_map::Iter<'_, String, Value> {
@@ -65,7 +75,7 @@ impl ExtensionParams {
 	}
 
 	fn opt<T: TryFromValue>(&self, key: &str, expected: &'static str) -> Result<Option<T>, ValueError> {
-		match self.values.get(key) {
+		match self.get(key)? {
 			None
 			| Some(Value::None {
 				..
@@ -81,7 +91,7 @@ impl ExtensionParams {
 		key: &str,
 		expected: &'static str,
 	) -> Result<Option<T>, ValueError> {
-		match self.values.get(key) {
+		match self.get(key)? {
 			None
 			| Some(Value::None {
 				..
@@ -89,6 +99,17 @@ impl ExtensionParams {
 			Some(value) => T::try_from_value_coerce(value)
 				.map(Some)
 				.map_err(|error| self.invalid(key, expected, value, error)),
+		}
+	}
+
+	fn check_declared(&self, key: &str) -> Result<(), ValueError> {
+		match &self.declared {
+			Some(declared) if !declared.iter().any(|name| name == key) => Err(TypeError::ParamUndeclared {
+				operator: self.name.clone(),
+				key: key.to_string(),
+			}
+			.into()),
+			_ => Ok(()),
 		}
 	}
 

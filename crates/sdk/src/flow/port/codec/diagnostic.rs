@@ -10,7 +10,7 @@ use reifydb_codec::{
 	writer::Writer,
 };
 use reifydb_value::{
-	error::{Diagnostic, DiagnosticColumn, OperatorChainEntry},
+	error::{Diagnostic, DiagnosticColumn, operator_chain::OperatorChainEntry},
 	fragment::{Fragment, StatementColumn, StatementLine},
 };
 

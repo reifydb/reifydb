@@ -137,6 +137,9 @@ impl VTableRegistry {
 			OPERATOR_TYPES => Some(SystemCatalog::get_system_operator_types_table()),
 			OPERATOR_LIBRARY_INPUTS => Some(SystemCatalog::get_system_operator_library_inputs_table()),
 			OPERATOR_LIBRARY_OUTPUTS => Some(SystemCatalog::get_system_operator_library_outputs_table()),
+			OPERATOR_LIBRARY_PARAMETERS => {
+				Some(SystemCatalog::get_system_operator_library_parameters_table())
+			}
 			DICTIONARIES => Some(SystemCatalog::get_system_dictionaries_table()),
 			RINGBUFFERS => Some(SystemCatalog::get_system_ringbuffers_table()),
 			QUEUES => Some(SystemCatalog::get_system_queues_table()),
@@ -193,6 +196,7 @@ impl VTableRegistry {
 			SystemCatalog::get_system_operator_types_table(),
 			SystemCatalog::get_system_operator_library_inputs_table(),
 			SystemCatalog::get_system_operator_library_outputs_table(),
+			SystemCatalog::get_system_operator_library_parameters_table(),
 			SystemCatalog::get_system_dictionaries_table(),
 			SystemCatalog::get_system_ringbuffers_table(),
 			SystemCatalog::get_system_queues_table(),

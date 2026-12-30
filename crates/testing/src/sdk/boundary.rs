@@ -120,6 +120,7 @@ impl GuestPort for RawEcho {
 			name: "raw_echo".to_string(),
 			version: "1.0.0".to_string(),
 			description: "emits every diff exactly as it arrived".to_string(),
+			parameters: Vec::new(),
 			input: Vec::new(),
 			output: Vec::new(),
 			capabilities: OperatorCapability::STANDARD.to_vec(),

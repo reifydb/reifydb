@@ -9,6 +9,7 @@ use reifydb_sdk::{
 		NostateMount, NostateOperator, OperatorMetadata,
 		column::operator::OperatorColumn,
 		context::{GuestContext, Nostate},
+		parameter::OperatorParameter,
 		view::ChangeView,
 	},
 };
@@ -23,6 +24,7 @@ impl OperatorMetadata for NoOpOperator {
 	const NAME: &'static str = "noop";
 	const VERSION: &'static str = "1.0.0";
 	const DESCRIPTION: &'static str = "no-op operator for chaos builder tests";
+	const PARAMETERS: &'static [OperatorParameter] = &[];
 	const INPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const OUTPUT_COLUMNS: &'static [OperatorColumn] = &[];
 	const CAPABILITIES: &'static [OperatorCapability] = OperatorCapability::STANDARD;

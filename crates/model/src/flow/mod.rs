@@ -4,3 +4,4 @@
 pub mod dag;
 pub mod graph;
 pub mod operator;
+pub mod parameter;

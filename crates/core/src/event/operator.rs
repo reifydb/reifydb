@@ -3,7 +3,10 @@
 
 use std::path::PathBuf;
 
-use reifydb_model::common::{OperatorClass, WindowRequirements};
+use reifydb_model::{
+	common::{OperatorClass, WindowRequirements},
+	flow::parameter::DeclaredParameter,
+};
 use reifydb_value::value::constraint::TypeConstraint;
 
 use crate::define_event;
@@ -49,6 +52,8 @@ define_event! {
 		pub version: String,
 
 		pub description: String,
+
+		pub parameters: Vec<DeclaredParameter>,
 
 		pub input: Vec<OperatorColumn>,
 

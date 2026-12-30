@@ -34,6 +34,7 @@ pub mod operator_libary;
 pub mod operator_libraries;
 pub mod operator_library_inputs;
 pub mod operator_library_outputs;
+pub mod operator_library_parameters;
 pub mod operator_types;
 pub mod operators;
 pub mod policies;

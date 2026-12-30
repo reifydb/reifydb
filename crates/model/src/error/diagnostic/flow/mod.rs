@@ -6,6 +6,7 @@ use reifydb_value::{error::Diagnostic, fragment::Fragment};
 pub mod aggregate;
 pub mod external;
 pub mod operator;
+pub mod parameter;
 pub mod sink;
 pub mod state;
 

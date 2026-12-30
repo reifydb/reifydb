@@ -14,6 +14,7 @@ use reifydb_flow_window::{
 	state::seal::coord::Coord,
 };
 use reifydb_model::{
+	flow::parameter::ParameterKind,
 	interface::{catalog::flow::OperatorId, flow::OperatorCapability},
 	key::operator::state::{
 		ManagedKey, UnmanagedKey,
@@ -39,6 +40,7 @@ use crate::{
 		column::operator::OperatorColumn,
 		context::{ClassState, GuestContext, Managed, Nostate, Target, Unmanaged, Windowed},
 		kind::{CarryKind, ManagedKind, NostateKind, OperatorKind, TopKKind, UnmanagedKind, WindowedKind},
+		parameter::OperatorParameter,
 		timer::Timer,
 		view::{ChangeView, ColumnsView, DiffView, RowView},
 		windowed::operator::{AllKinds, CarryEmit, Emit, WindowedOperator},
@@ -66,10 +68,14 @@ const fn column(name: &'static str, value_type: ValueType) -> OperatorColumn {
 
 macro_rules! metadata {
 	($operator:ty, $name:literal, $output:expr) => {
+		metadata!($operator, $name, $output, &[]);
+	};
+	($operator:ty, $name:literal, $output:expr, $parameters:expr) => {
 		impl OperatorMetadata for $operator {
 			const NAME: &'static str = $name;
 			const VERSION: &'static str = "1.2.3";
 			const DESCRIPTION: &'static str = "a guest of the binding tests";
+			const PARAMETERS: &'static [OperatorParameter] = $parameters;
 			const INPUT_COLUMNS: &'static [OperatorColumn] =
 				&[column("name", ValueType::Utf8), column("price", ValueType::Float64)];
 			const OUTPUT_COLUMNS: &'static [OperatorColumn] = $output;
@@ -219,7 +225,17 @@ impl UnmanagedOperator for Latest {
 
 pub struct Rename;
 
-metadata!(Rename, "rename", COUNTED);
+metadata!(
+	Rename,
+	"rename",
+	COUNTED,
+	&[OperatorParameter {
+		name: "refuse",
+		kind: ParameterKind::Text,
+		required: false,
+		description: "refuses to be created",
+	}]
+);
 
 impl OperatorKind for Rename {
 	type Kind = NostateKind;
@@ -227,7 +243,7 @@ impl OperatorKind for Rename {
 
 impl NostateOperator for Rename {
 	fn create(_: OperatorId, params: &ExtensionParams, _: &ApplyWith) -> Result<Self, SdkError> {
-		match params.get("refuse") {
+		match params.get("refuse")? {
 			Some(reason) => Err(SdkError::Configuration(format!("{} refuses {reason:?}", params.name()))),
 			None => Ok(Self),
 		}
