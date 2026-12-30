@@ -70,6 +70,22 @@ impl<T: Debug + Clone + Send + Sync + 'static> MultiVersionContainer<T> {
 		}
 	}
 
+	pub fn trim(&self, cutoff: CommitVersion) -> usize {
+		let inner = self.inner.write();
+		let Some(visible) = inner.versions.range(..=cutoff).next_back() else {
+			return 0;
+		};
+		let mut unneeded: Vec<CommitVersion> =
+			inner.versions.range(..*visible.key()).map(|entry| *entry.key()).collect();
+		if visible.value().is_none() {
+			unneeded.push(*visible.key());
+		}
+		for version in &unneeded {
+			inner.versions.remove(version);
+		}
+		unneeded.len()
+	}
+
 	pub fn len(&self) -> usize {
 		let inner = self.inner.read();
 		inner.versions.len()

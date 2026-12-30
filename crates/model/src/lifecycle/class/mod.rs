@@ -144,6 +144,8 @@ pub enum LifecycleClass {
 	CommitMerge,
 
 	DroppedStorage,
+
+	CatalogTrim,
 }
 
 impl LifecycleClass {
@@ -157,6 +159,7 @@ impl LifecycleClass {
 			LifecycleClass::EpochLog,
 			LifecycleClass::CommitMerge,
 			LifecycleClass::DroppedStorage,
+			LifecycleClass::CatalogTrim,
 		]
 	}
 
@@ -170,6 +173,7 @@ impl LifecycleClass {
 			LifecycleClass::EpochLog => "epoch-log",
 			LifecycleClass::CommitMerge => "commit-merge",
 			LifecycleClass::DroppedStorage => "dropped-storage",
+			LifecycleClass::CatalogTrim => "catalog-trim",
 		}
 	}
 
@@ -180,7 +184,8 @@ impl LifecycleClass {
 			| LifecycleClass::PersistentFlush
 			| LifecycleClass::EpochLog
 			| LifecycleClass::QueueDoneTtl
-			| LifecycleClass::DroppedStorage => true,
+			| LifecycleClass::DroppedStorage
+			| LifecycleClass::CatalogTrim => true,
 			LifecycleClass::QueueLeaseTimeout | LifecycleClass::CommitMerge => false,
 		}
 	}
@@ -191,9 +196,9 @@ impl LifecycleClass {
 			LifecycleClass::BufferHistoricalGc => {
 				&[FloorTerm::QueryDoneUntil, FloorTerm::LeaseMin, FloorTerm::ConsumerPosition]
 			}
-			LifecycleClass::PersistentFlush | LifecycleClass::DroppedStorage => {
-				&[FloorTerm::QueryDoneUntil, FloorTerm::LeaseMin, FloorTerm::ConsumerPosition]
-			}
+			LifecycleClass::PersistentFlush
+			| LifecycleClass::DroppedStorage
+			| LifecycleClass::CatalogTrim => &[FloorTerm::QueryDoneUntil, FloorTerm::LeaseMin, FloorTerm::ConsumerPosition],
 			LifecycleClass::QueueLeaseTimeout | LifecycleClass::CommitMerge => &[],
 			LifecycleClass::QueueDoneTtl => &[FloorTerm::RowExpiry],
 			LifecycleClass::EpochLog => &[FloorTerm::Horizon],

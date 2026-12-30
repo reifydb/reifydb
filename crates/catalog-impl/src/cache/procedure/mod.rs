@@ -65,7 +65,11 @@ impl CatalogCache {
 			{
 				let mut ids = ids_entry.value().get_latest().unwrap_or_default();
 				ids.retain(|existing| *existing != id);
-				ids_entry.value().insert(version, ids);
+				if ids.is_empty() {
+					ids_entry.value().remove(version);
+				} else {
+					ids_entry.value().insert(version, ids);
+				}
 			}
 		}
 

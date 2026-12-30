@@ -184,4 +184,8 @@ impl CatalogCacheApi for CatalogCache {
 	) {
 		CatalogCache::set_identity_attribute_value(self, identity, attribute, version, value)
 	}
+
+	fn trim(&self, cutoff: CommitVersion) -> usize {
+		CatalogCache::trim(self, cutoff)
+	}
 }

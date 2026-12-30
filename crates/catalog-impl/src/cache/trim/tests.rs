@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use reifydb_model::interface::catalog::{
+	id::{object::NamespaceId, routine::ProcedureId},
+	procedure::{Procedure, RqlTrigger, RunAs},
+};
+use reifydb_value::value::sumtype::{SumTypeId, VariantRef};
+
+use super::*;
+
+const VARIANT: VariantRef = VariantRef {
+	sumtype_id: SumTypeId(7),
+	variant_tag: 0,
+};
+
+fn event_procedure(id: ProcedureId) -> Procedure {
+	Procedure::Rql {
+		id,
+		namespace: NamespaceId(1),
+		name: "p".to_string(),
+		params: vec![],
+		return_type: None,
+		body: String::new(),
+		trigger: RqlTrigger::Event {
+			variant: VARIANT,
+		},
+		run_as: RunAs::Caller,
+	}
+}
+
+#[test]
+fn a_dropped_event_procedure_leaves_no_empty_entry() {
+	// An empty entry per dropped id, name or event is small, but without a removal they add up for good.
+	let cache = CatalogCache::new();
+	let id = ProcedureId::from_raw(1);
+	cache.set_procedure(id, CommitVersion(1), Some(event_procedure(id)));
+	cache.set_procedure(id, CommitVersion(2), None);
+
+	cache.trim(CommitVersion(1));
+	assert_eq!(cache.procedures.len(), 1, "a reader at 1 still sees the procedure");
+	assert_eq!(cache.list_procedures_for_variant_at(VARIANT, CommitVersion(1)).len(), 1);
+
+	cache.trim(CommitVersion(2));
+	assert!(cache.procedures.is_empty(), "the entry of the id stays");
+	assert!(cache.procedures_by_name.is_empty(), "the entry of the name stays");
+	assert!(cache.procedures_by_variant.is_empty(), "the empty list of the event stays");
+}

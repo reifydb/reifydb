@@ -121,4 +121,6 @@ pub trait CatalogCacheApi: Send + Sync {
 		version: CommitVersion,
 		value: Option<IdentityAttributeValue>,
 	);
+
+	fn trim(&self, cutoff: CommitVersion) -> usize;
 }

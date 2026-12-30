@@ -32,6 +32,7 @@ pub mod source;
 pub mod sumtype;
 pub mod table;
 pub mod test;
+mod trim;
 pub mod view;
 mod vtable_user;
 pub mod windowed_view_group;
