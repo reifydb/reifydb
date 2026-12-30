@@ -57,14 +57,21 @@ pub struct TestDbBuilder {
 
 impl TestDbBuilder {
 	pub(crate) fn new() -> Self {
+		let mut options = DatabaseOptions::default();
+		options.without_metrics();
 		Self {
 			clock: TestClock::Mock(DateTime::from_nanos(MOCK_EPOCH_NANOS)),
 			seed: None,
 			schedule: None,
 			fatal_armed: false,
 			lifecycle_manual: true,
-			options: DatabaseOptions::default(),
+			options,
 		}
+	}
+
+	pub fn with_metrics(mut self) -> Self {
+		self.options.with_metrics();
+		self
 	}
 
 	pub fn mock_time(mut self, at: DateTime) -> Self {

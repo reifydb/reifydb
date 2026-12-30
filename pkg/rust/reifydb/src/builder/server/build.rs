@@ -315,6 +315,10 @@ impl<E: Engine> ServerBuilder<E> {
 			};
 		}
 
+		if self.metrics_offline {
+			database_builder = database_builder.without_metrics();
+		}
+
 		for factory in self.subsystem_factories {
 			database_builder = database_builder.add_subsystem_factory(factory);
 		}

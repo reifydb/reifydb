@@ -1,15 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use reifydb_core::event::EventBus;
 use reifydb_model::interface::catalog::id::{buffer::SeriesId, column::ColumnId, object::NamespaceId};
-use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
-use reifydb_transaction::{
-	interceptor::interceptors::Interceptors, multi::transaction::MultiTransaction, single::SingleTransaction,
-	transaction::admin::AdminTransaction,
-};
+use reifydb_transaction::transaction::admin::AdminTransaction;
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 use super::{ensure_namespace, metric::ensure_snapshot_series, series_col, series_col_optional};
@@ -18,25 +11,11 @@ use crate::{
 	catalog::{Catalog, series::SeriesColumnToCreate},
 };
 
-pub fn bootstrap_lifecycle(
-	multi: &MultiTransaction,
-	single: &SingleTransaction,
-	catalog: &CatalogCache,
-	eventbus: &EventBus,
-	runtime: &RuntimeContext,
-) -> Result<(), ValueError> {
+pub fn bootstrap_lifecycle(catalog: &CatalogCache, admin: &mut AdminTransaction) -> Result<(), ValueError> {
 	let catalog_api = Catalog::new(catalog.clone());
-	let mut admin = AdminTransaction::new(
-		multi.begin_command(multi.generate_transaction_id())?,
-		single.clone(),
-		eventbus.clone(),
-		Interceptors::default(),
-		Arc::new(TransactionContext::system(runtime.clone())),
-	);
-
 	let ns = ensure_namespace(
 		&catalog_api,
-		&mut admin,
+		&mut *admin,
 		NamespaceId::SYSTEM_METRIC_LIFECYCLE,
 		"system::metric::lifecycle",
 		"lifecycle",
@@ -44,7 +23,7 @@ pub fn bootstrap_lifecycle(
 	)?;
 	ensure_snapshot_series(
 		&catalog_api,
-		&mut admin,
+		&mut *admin,
 		ns,
 		"system::metric::lifecycle",
 		SeriesId::LIFECYCLE_SNAPSHOTS,
@@ -53,14 +32,13 @@ pub fn bootstrap_lifecycle(
 	)?;
 	ensure_namespace(
 		&catalog_api,
-		&mut admin,
+		&mut *admin,
 		NamespaceId::SYSTEM_METRIC_LIFECYCLE_EVENT_TIME,
 		"system::metric::lifecycle::event_time",
 		"event_time",
 		NamespaceId::SYSTEM_METRIC_LIFECYCLE,
 	)?;
 
-	admin.commit()?;
 	Ok(())
 }
 

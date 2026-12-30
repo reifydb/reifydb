@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use reifydb_core::event::EventBus;
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
@@ -11,13 +8,7 @@ use reifydb_model::{
 		series::{Series, SeriesKey, TimestampPrecision},
 	},
 };
-use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
-use reifydb_transaction::{
-	interceptor::interceptors::Interceptors,
-	multi::transaction::MultiTransaction,
-	single::SingleTransaction,
-	transaction::{Transaction, admin::AdminTransaction},
-};
+use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, fragment::Fragment, value::value_type::ValueType};
 use tracing::info;
 
@@ -30,25 +21,11 @@ use crate::{
 	},
 };
 
-pub fn bootstrap_profiler(
-	multi: &MultiTransaction,
-	single: &SingleTransaction,
-	catalog: &CatalogCache,
-	eventbus: &EventBus,
-	runtime: &RuntimeContext,
-) -> Result<(), ValueError> {
+pub fn bootstrap_profiler(catalog: &CatalogCache, admin: &mut AdminTransaction) -> Result<(), ValueError> {
 	let catalog_api = Catalog::new(catalog.clone());
-	let mut admin = AdminTransaction::new(
-		multi.begin_command(multi.generate_transaction_id())?,
-		single.clone(),
-		eventbus.clone(),
-		Interceptors::default(),
-		Arc::new(TransactionContext::system(runtime.clone())),
-	);
-
 	ensure_namespace(
 		&catalog_api,
-		&mut admin,
+		&mut *admin,
 		NamespaceId::SYSTEM_METRIC_PROFILER,
 		"system::metric::profiler",
 		"profiler",
@@ -57,7 +34,7 @@ pub fn bootstrap_profiler(
 
 	let spans_ns = ensure_namespace(
 		&catalog_api,
-		&mut admin,
+		&mut *admin,
 		NamespaceId::SYSTEM_METRIC_PROFILER_SPAN,
 		"system::metric::profiler::span",
 		"span",
@@ -65,11 +42,11 @@ pub fn bootstrap_profiler(
 	)?;
 
 	let columns = spans_snapshot_columns();
-	let existing = catalog_api.find_series_by_name(&mut Transaction::Admin(&mut admin), spans_ns, "snapshots")?;
+	let existing = catalog_api.find_series_by_name(&mut Transaction::Admin(&mut *admin), spans_ns, "snapshots")?;
 	let create = match existing {
 		Some(series) if matches_columns(&series, &columns) => false,
 		Some(series) => {
-			catalog_api.drop_series(&mut admin, series)?;
+			catalog_api.drop_series(&mut *admin, series)?;
 			info!("Dropped system::metric::profiler::span::snapshots series with drifted columns");
 			true
 		}
@@ -78,7 +55,7 @@ pub fn bootstrap_profiler(
 
 	if create {
 		catalog_api.create_series_with_id(
-			&mut admin,
+			&mut *admin,
 			SeriesId::PROFILER_SPANS_SNAPSHOTS,
 			SeriesToCreate {
 				name: Fragment::internal("snapshots"),
@@ -98,9 +75,8 @@ pub fn bootstrap_profiler(
 		)?;
 		info!("Created system::metric::profiler::span::snapshots series");
 	}
-	ensure_snapshot_ttl(&catalog_api, &mut admin, SeriesId::PROFILER_SPANS_SNAPSHOTS)?;
+	ensure_snapshot_ttl(&catalog_api, &mut *admin, SeriesId::PROFILER_SPANS_SNAPSHOTS)?;
 
-	admin.commit()?;
 	Ok(())
 }
 

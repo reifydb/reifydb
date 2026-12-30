@@ -14,6 +14,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(10);
 #[test]
 fn snapshots_append_readings_when_the_interval_is_set() {
 	let db = TestDb::builder()
+		.with_metrics()
 		.running_clock()
 		.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 		.with_config(ConfigKey::MetricsSnapshotInterval, Value::duration_milliseconds(40))
@@ -34,6 +35,7 @@ fn snapshots_stay_empty_when_the_interval_is_none() {
 	// ::current has published, the sampler has ticked, so an unwritten series is a decision,
 	// not a race.
 	let db = TestDb::builder()
+		.with_metrics()
 		.running_clock()
 		.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(20))
 		.memory();

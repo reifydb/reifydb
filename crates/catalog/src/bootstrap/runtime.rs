@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use reifydb_core::event::EventBus;
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
@@ -11,13 +8,7 @@ use reifydb_model::{
 		series::{SeriesKey, TimestampPrecision},
 	},
 };
-use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
-use reifydb_transaction::{
-	interceptor::interceptors::Interceptors,
-	multi::transaction::MultiTransaction,
-	single::SingleTransaction,
-	transaction::{Transaction, admin::AdminTransaction},
-};
+use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -58,25 +49,11 @@ const RUNTIME_DOMAINS: [(NamespaceId, &str, &str, SeriesId, &[ColumnId]); 3] = [
 	),
 ];
 
-pub fn bootstrap_runtime(
-	multi: &MultiTransaction,
-	single: &SingleTransaction,
-	catalog: &CatalogCache,
-	eventbus: &EventBus,
-	runtime: &RuntimeContext,
-) -> Result<(), ValueError> {
+pub fn bootstrap_runtime(catalog: &CatalogCache, admin: &mut AdminTransaction) -> Result<(), ValueError> {
 	let catalog_api = Catalog::new(catalog.clone());
-	let mut admin = AdminTransaction::new(
-		multi.begin_command(multi.generate_transaction_id())?,
-		single.clone(),
-		eventbus.clone(),
-		Interceptors::default(),
-		Arc::new(TransactionContext::system(runtime.clone())),
-	);
-
 	ensure_namespace(
 		&catalog_api,
-		&mut admin,
+		&mut *admin,
 		NamespaceId::SYSTEM_METRIC_RUNTIME,
 		"system::metric::runtime",
 		"runtime",
@@ -86,16 +63,16 @@ pub fn bootstrap_runtime(
 	for (ns_id, path, local_name, series_id, column_ids) in RUNTIME_DOMAINS {
 		let ns = ensure_namespace(
 			&catalog_api,
-			&mut admin,
+			&mut *admin,
 			ns_id,
 			path,
 			local_name,
 			NamespaceId::SYSTEM_METRIC_RUNTIME,
 		)?;
 
-		if catalog_api.find_series_by_name(&mut Transaction::Admin(&mut admin), ns, "snapshots")?.is_none() {
+		if catalog_api.find_series_by_name(&mut Transaction::Admin(&mut *admin), ns, "snapshots")?.is_none() {
 			catalog_api.create_series_with_id(
-				&mut admin,
+				&mut *admin,
 				series_id,
 				SeriesToCreate {
 					name: Fragment::internal("snapshots"),
@@ -115,10 +92,9 @@ pub fn bootstrap_runtime(
 			)?;
 			info!("Created {path}::snapshots series");
 		}
-		ensure_snapshot_ttl(&catalog_api, &mut admin, series_id)?;
+		ensure_snapshot_ttl(&catalog_api, &mut *admin, series_id)?;
 	}
 
-	admin.commit()?;
 	Ok(())
 }
 

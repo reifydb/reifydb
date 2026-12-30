@@ -70,18 +70,26 @@ pub fn bootstrap_system_objects(
 	identity::bootstrap_identities(multi, single, catalog, eventbus, runtime)?;
 	token::bootstrap_token_value_keys(multi, single, eventbus, runtime)?;
 	procedure::bootstrap_system_procedures(multi, single, catalog, eventbus, runtime)?;
-	binding::bootstrap_system_bindings(multi, single, catalog, eventbus, runtime)?;
-	authentication::bootstrap_system_authentication(multi, single, catalog, eventbus, runtime)?;
-	metric::bootstrap_metric_ringbuffers(multi, single, catalog, eventbus, runtime)?;
-	profiler::bootstrap_profiler(multi, single, catalog, eventbus, runtime)?;
-	runtime::bootstrap_runtime(multi, single, catalog, eventbus, runtime)?;
-	proc::bootstrap_proc(multi, single, catalog, eventbus, runtime)?;
-	store::bootstrap_store(multi, single, catalog, eventbus, runtime)?;
-	instruments::bootstrap_instruments(multi, single, catalog, eventbus, runtime)?;
-	epoch::bootstrap_epoch(multi, single, catalog, eventbus, runtime)?;
-	lifecycle::bootstrap_lifecycle(multi, single, catalog, eventbus, runtime)?;
-	flow::bootstrap_flow(multi, single, catalog, eventbus, runtime)?;
-	completeness::bootstrap_completeness(multi, single, catalog, eventbus, runtime)?;
+	let mut admin = AdminTransaction::new(
+		multi.begin_command(multi.generate_transaction_id())?,
+		single.clone(),
+		eventbus.clone(),
+		Interceptors::default(),
+		Arc::new(TransactionContext::system(runtime.clone())),
+	);
+	binding::bootstrap_system_bindings(catalog, &mut admin)?;
+	authentication::bootstrap_system_authentication(catalog, &mut admin)?;
+	metric::bootstrap_metric_ringbuffers(catalog, &mut admin)?;
+	profiler::bootstrap_profiler(catalog, &mut admin)?;
+	runtime::bootstrap_runtime(catalog, &mut admin)?;
+	proc::bootstrap_proc(catalog, &mut admin)?;
+	store::bootstrap_store(catalog, &mut admin)?;
+	instruments::bootstrap_instruments(catalog, &mut admin)?;
+	epoch::bootstrap_epoch(catalog, &mut admin)?;
+	lifecycle::bootstrap_lifecycle(catalog, &mut admin)?;
+	flow::bootstrap_flow(catalog, &mut admin)?;
+	completeness::bootstrap_completeness(catalog, &mut admin)?;
+	admin.commit()?;
 	policy::bootstrap_call_policies(multi, single, eventbus, runtime)?;
 	load_catalog_cache(multi, single, catalog, runtime)?;
 	leftover::remove_dropped_leftovers(multi, single, runtime)?;

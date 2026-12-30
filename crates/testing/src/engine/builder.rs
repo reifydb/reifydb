@@ -4,7 +4,11 @@
 use std::sync::Arc;
 
 use reifydb_auth::registry::AuthenticationRegistry;
-use reifydb_catalog::{bootstrap::bootstrap_root_namespaces, cache::CatalogCache, catalog::Catalog};
+use reifydb_catalog::{
+	bootstrap::{bootstrap_root_namespaces, load_catalog_cache},
+	cache::CatalogCache,
+	catalog::Catalog,
+};
 use reifydb_core::{
 	commit::queue::{CommitQueue, FlowQueuePosition},
 	event::{EventBus, transaction::PostCommitEvent},
@@ -171,6 +175,8 @@ impl TestEngineBuilder {
 			.build();
 		bootstrap_root_namespaces(&multi, &single, &catalog_cache, &eventbus, &runtime_context)
 			.unwrap_or_else(|error| panic!("test engine root namespaces failed to bootstrap: {error}"));
+		load_catalog_cache(&multi, &single, &catalog_cache, &runtime_context)
+			.unwrap_or_else(|error| panic!("test engine catalog cache failed to load: {error}"));
 
 		let ioc_for_queue = ioc.clone();
 		ioc_for_queue.register_service::<FlowRegistrationCheckRef>(Arc::new(AcceptAnyFlow));

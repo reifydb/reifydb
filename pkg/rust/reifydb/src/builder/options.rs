@@ -47,6 +47,7 @@ pub struct DatabaseOptions {
 	pub(crate) flow_configurator: Option<Box<dyn FnOnce(FlowConfigurator) -> FlowConfigurator + Send + 'static>>,
 	#[cfg(feature = "sub_flow")]
 	pub(crate) flow: bool,
+	pub(crate) metrics: bool,
 	pub(crate) auth_configurator: Option<Box<dyn FnOnce(AuthConfigurator) -> AuthConfigurator + Send + 'static>>,
 	pub(crate) wal_configurator: Option<Box<dyn FnOnce(WalConfigurator) -> WalConfigurator + Send + 'static>>,
 	pub(crate) auth_providers: Vec<Box<dyn AuthenticationProvider>>,
@@ -76,6 +77,7 @@ impl Default for DatabaseOptions {
 			flow_configurator: None,
 			#[cfg(feature = "sub_flow")]
 			flow: true,
+			metrics: true,
 			auth_configurator: None,
 			wal_configurator: None,
 			auth_providers: Vec::new(),
@@ -199,6 +201,15 @@ impl DatabaseOptions {
 		self.flow = true;
 	}
 
+	pub fn without_metrics(&mut self) {
+		self.metrics = false;
+	}
+
+	#[cfg(feature = "testing")]
+	pub fn with_metrics(&mut self) {
+		self.metrics = true;
+	}
+
 	#[cfg(feature = "sub_flow")]
 	pub fn without_flow(&mut self) {
 		self.flow_configurator = None;
@@ -277,6 +288,10 @@ impl DatabaseOptions {
 				true => builder.with_flow(self.flow_configurator.unwrap_or_else(|| Box::new(|f| f))),
 				false => builder.without_flow(),
 			};
+		}
+
+		if !self.metrics {
+			builder = builder.without_metrics();
 		}
 
 		for factory in self.subsystem_factories {

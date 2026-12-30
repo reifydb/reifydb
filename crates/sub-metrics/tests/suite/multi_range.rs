@@ -13,7 +13,7 @@ use reifydb_testing::{db::TestDb, prelude::*};
 
 #[test]
 fn multi_range_current_and_total_are_queryable_after_bootstrap() {
-	let db = TestDb::builder().running_clock().memory();
+	let db = TestDb::builder().with_metrics().running_clock().memory();
 
 	for table in ["current", "total"] {
 		assert_eq!(

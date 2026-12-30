@@ -334,7 +334,7 @@ impl DatabaseBuilder {
 		self.ioc = self.ioc.register(Arc::clone(&health_monitor));
 		let mut subsystems = Subsystems::new(Arc::clone(&health_monitor));
 
-		{
+		if !self.metrics_offline {
 			let factory = Box::new(MetricsSubsystemFactory::new());
 			let subsystem = factory.create(&self.ioc)?;
 			all_versions.push(subsystem.version());

@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::sync::Arc;
-
-use reifydb_core::event::EventBus;
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
@@ -19,13 +16,7 @@ use reifydb_model::{
 	},
 	row::{RowSettings, Ttl},
 };
-use reifydb_runtime::context::{RuntimeContext, transaction::TransactionContext};
-use reifydb_transaction::{
-	interceptor::interceptors::Interceptors,
-	multi::transaction::MultiTransaction,
-	single::SingleTransaction,
-	transaction::{Transaction, admin::AdminTransaction},
-};
+use reifydb_transaction::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
@@ -47,34 +38,22 @@ use crate::{
 pub const REQUEST_HISTORY_CAPACITY: u64 = 10_000;
 pub const STATEMENT_STATS_CAPACITY: u64 = 5_000;
 
-pub fn bootstrap_metric_ringbuffers(
-	multi: &MultiTransaction,
-	single: &SingleTransaction,
-	catalog: &CatalogCache,
-	eventbus: &EventBus,
-	runtime: &RuntimeContext,
-) -> Result<(), ValueError> {
+pub fn bootstrap_metric_ringbuffers(catalog: &CatalogCache, admin: &mut AdminTransaction) -> Result<(), ValueError> {
 	let catalog_api = Catalog::new(catalog.clone());
-	let mut admin = AdminTransaction::new(
-		multi.begin_command(multi.generate_transaction_id())?,
-		single.clone(),
-		eventbus.clone(),
-		Interceptors::default(),
-		Arc::new(TransactionContext::system(runtime.clone())),
-	);
-
 	let ns_id = ensure_namespace(
 		&catalog_api,
-		&mut admin,
+		&mut *admin,
 		NamespaceId::SYSTEM_METRIC,
 		"system::metric",
 		"metric",
 		NamespaceId::SYSTEM,
 	)?;
-	if catalog_api.find_ringbuffer_by_name(&mut Transaction::Admin(&mut admin), ns_id, "request_history")?.is_none()
+	if catalog_api
+		.find_ringbuffer_by_name(&mut Transaction::Admin(&mut *admin), ns_id, "request_history")?
+		.is_none()
 	{
 		catalog_api.create_ringbuffer_with_id(
-			&mut admin,
+			&mut *admin,
 			RingBufferId::REQUEST_HISTORY,
 			request_history_schema(ns_id),
 			&[
@@ -91,10 +70,12 @@ pub fn bootstrap_metric_ringbuffers(
 		info!("Created system::metric::request_history ring buffer");
 	}
 
-	if catalog_api.find_ringbuffer_by_name(&mut Transaction::Admin(&mut admin), ns_id, "statement_stats")?.is_none()
+	if catalog_api
+		.find_ringbuffer_by_name(&mut Transaction::Admin(&mut *admin), ns_id, "statement_stats")?
+		.is_none()
 	{
 		catalog_api.create_ringbuffer_with_id(
-			&mut admin,
+			&mut *admin,
 			RingBufferId::STATEMENT_STATS,
 			statement_stats_schema(ns_id),
 			&[
@@ -111,8 +92,6 @@ pub fn bootstrap_metric_ringbuffers(
 		)?;
 		info!("Created system::metric::statement_stats ring buffer");
 	}
-
-	admin.commit()?;
 
 	Ok(())
 }

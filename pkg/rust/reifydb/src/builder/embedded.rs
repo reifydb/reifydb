@@ -167,6 +167,11 @@ impl<E: Engine> EmbeddedBuilder<E> {
 		self
 	}
 
+	pub fn without_metrics(mut self) -> Self {
+		self.options.without_metrics();
+		self
+	}
+
 	pub fn build(self) -> Result<Database, ValueError> {
 		build_database(self.engine, self.runtime_config, self.options)
 	}

@@ -18,6 +18,7 @@ const TIMEOUT: Duration = Duration::from_seconds_const(5);
 
 fn db_with_fast_sampler() -> TestDb {
 	TestDb::builder()
+		.with_metrics()
 		.running_clock()
 		.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))
 		.memory()

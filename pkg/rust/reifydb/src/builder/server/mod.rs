@@ -139,6 +139,7 @@ pub struct ServerBuilder<E: Engine> {
 	profiler_configurator: Option<Box<dyn FnOnce(ProfilerConfigurator) -> ProfilerConfigurator + Send + 'static>>,
 	#[cfg(feature = "sub_flow")]
 	options: DatabaseOptions,
+	metrics_offline: bool,
 	#[cfg(all(feature = "sub_tracing", feature = "sub_server_otel", not(reifydb_single_threaded)))]
 	otel_tracing_config: Option<OtelTracingConfig>,
 	auth_configurator: Option<Box<dyn FnOnce(AuthConfigurator) -> AuthConfigurator + Send + 'static>>,
@@ -172,6 +173,7 @@ impl<E: Engine> ServerBuilder<E> {
 			profiler_configurator: None,
 			#[cfg(feature = "sub_flow")]
 			options: DatabaseOptions::default(),
+			metrics_offline: false,
 			#[cfg(all(
 				feature = "sub_tracing",
 				feature = "sub_server_otel",
@@ -188,6 +190,11 @@ impl<E: Engine> ServerBuilder<E> {
 
 	pub fn with_runtime_config(mut self, config: ServerRuntimeConfig) -> Self {
 		self.runtime_config = Some(config);
+		self
+	}
+
+	pub fn without_metrics(mut self) -> Self {
+		self.metrics_offline = true;
 		self
 	}
 

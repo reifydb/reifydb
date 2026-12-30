@@ -49,6 +49,7 @@ fn take_covers_every_sample_window_since_the_last_take() {
 	// Each span is published in its own sample window before the next one is recorded. A reader over the live
 	// window would have lost the slow first span, which is exactly the spike the profile log must show.
 	let db = TestDb::builder()
+		.with_metrics()
 		.running_clock()
 		.with_profiler(|c| c)
 		.with_config(ConfigKey::MetricsSampleInterval, Value::duration_milliseconds(10))

@@ -213,8 +213,7 @@ impl Catalog {
 				if let Some(ns) = self.cache.find_child_namespace_at(parent_id, name, cmd.version()) {
 					return Ok(Some(ns));
 				}
-				let all = CatalogStore::list_namespaces_all(&mut Transaction::Command(&mut *cmd))?;
-				Ok(all.into_iter().find(|ns| ns.local_name() == name && ns.parent_id() == parent_id))
+				Ok(None)
 			}
 			Transaction::Admin(admin) => {
 				if let Some(ns) = admin.changes.namespace.iter().rev().find_map(|change| {
@@ -227,15 +226,13 @@ impl Catalog {
 				if let Some(ns) = self.cache.find_child_namespace_at(parent_id, name, admin.version()) {
 					return Ok(Some(ns));
 				}
-				let all = CatalogStore::list_namespaces_all(&mut Transaction::Admin(&mut *admin))?;
-				Ok(all.into_iter().find(|ns| ns.local_name() == name && ns.parent_id() == parent_id))
+				Ok(None)
 			}
 			Transaction::Query(qry) => {
 				if let Some(ns) = self.cache.find_child_namespace_at(parent_id, name, qry.version()) {
 					return Ok(Some(ns));
 				}
-				let all = CatalogStore::list_namespaces_all(&mut Transaction::Query(&mut *qry))?;
-				Ok(all.into_iter().find(|ns| ns.local_name() == name && ns.parent_id() == parent_id))
+				Ok(None)
 			}
 			Transaction::Test(t) => {
 				if let Some(ns) = t.inner.changes.namespace.iter().rev().find_map(|change| {
@@ -249,8 +246,7 @@ impl Catalog {
 				{
 					return Ok(Some(ns));
 				}
-				let all = CatalogStore::list_namespaces_all(&mut Transaction::Admin(&mut *t.inner))?;
-				Ok(all.into_iter().find(|ns| ns.local_name() == name && ns.parent_id() == parent_id))
+				Ok(None)
 			}
 		}
 	}
