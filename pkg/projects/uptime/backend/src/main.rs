@@ -21,8 +21,8 @@ use std::{
 use clap::Parser;
 use libc::{SIGHUP, SIGINT, SIGQUIT, SIGTERM, c_int, sighandler_t, signal};
 use reifydb::{
-	Clock, Database, Engine, ServerBuilder, SqliteConfig, WithSubsystem, allocator, runtime::context::rng::Rng,
-	server, system, value::value::duration::Duration,
+	Clock, Database, Engine, ServerBuilder, SqliteConfig, WithSubsystem, runtime::context::rng::Rng, server,
+	system, value::value::duration::Duration,
 };
 use reifydb_client::{WireFormat, WsClient};
 use reifydb_uptime::migration_path;
@@ -34,8 +34,6 @@ use tracing::info;
 use crate::{checks::CheckContext, cli::RunArgs, state::AppState, store::ProbeBackend};
 
 const PROBES: [(&str, &str); 2] = [("probe-a", "US East"), ("probe-b", "EU West")];
-
-allocator::set_global_allocator!();
 
 fn region_for_probe(name: &str) -> Option<&'static str> {
 	PROBES.iter().find(|(n, _)| *n == name).map(|(_, region)| *region)
@@ -85,7 +83,6 @@ fn serve<E: Engine>(builder: ServerBuilder<E>, args: &RunArgs) -> Database {
 }
 
 fn main() {
-	allocator::verify();
 	system::raise_fd_limit();
 	default_provider().install_default().expect("failed to install rustls ring crypto provider");
 

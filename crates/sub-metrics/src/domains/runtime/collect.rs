@@ -3,7 +3,6 @@
 
 #[cfg(all(target_os = "linux", target_env = "gnu"))]
 use libc::mallinfo2;
-use reifydb_allocator::{JemallocStats, jemalloc_stats};
 use reifydb_core::metrics::registry::MetricsRegistry;
 use reifydb_engine::engine::StandardEngine;
 use reifydb_model::metrics::sample::MetricsSample;
@@ -24,20 +23,14 @@ pub fn collect_memory(c: &Collectors) -> Vec<MetricsSample> {
 	let mut out = Vec::with_capacity(32);
 
 	let proc_mem = process_status();
-	let jemalloc = jemalloc_stats();
-	let alloc = if jemalloc.is_some() {
-		None
-	} else {
-		collect_allocator()
-	};
+	let alloc = collect_allocator();
 
-	push_allocator_samples(&mut out, &jemalloc, &alloc);
+	push_allocator_samples(&mut out, &alloc);
 	push_subsystem_samples(c, &mut out);
 	push_operator_rollup(c, &mut out);
 	push_operator_buffer(c, &mut out);
 	push_sqlite_samples(&mut out);
-	let named_heap = out.iter().filter_map(|sample| sample.reading.heap_bytes()).sum::<u64>();
-	push_derived_samples(&mut out, named_heap, &proc_mem, &jemalloc, &alloc);
+	push_derived_samples(&mut out, &proc_mem, &alloc);
 
 	out
 }
@@ -51,31 +44,8 @@ fn push_sqlite_samples(out: &mut Vec<MetricsSample>) {
 fn push_sqlite_samples(_out: &mut Vec<MetricsSample>) {}
 
 #[inline]
-fn push_allocator_samples(out: &mut Vec<MetricsSample>, jemalloc: &Option<JemallocStats>, alloc: &Option<AllocMem>) {
-	if let Some(j) = jemalloc {
-		out.push(MetricsSample::bytes(
-			"allocator",
-			"jemalloc_allocated_bytes",
-			ByteSize::from_bytes(j.allocated),
-		));
-		out.push(MetricsSample::bytes("allocator", "jemalloc_active_bytes", ByteSize::from_bytes(j.active)));
-		out.push(MetricsSample::bytes(
-			"allocator",
-			"jemalloc_resident_bytes",
-			ByteSize::from_bytes(j.resident),
-		));
-		out.push(MetricsSample::bytes("allocator", "jemalloc_mapped_bytes", ByteSize::from_bytes(j.mapped)));
-		out.push(MetricsSample::bytes(
-			"allocator",
-			"jemalloc_retained_bytes",
-			ByteSize::from_bytes(j.retained),
-		));
-		out.push(MetricsSample::bytes(
-			"allocator",
-			"jemalloc_metadata_bytes",
-			ByteSize::from_bytes(j.metadata),
-		));
-	} else if let Some(a) = alloc {
+fn push_allocator_samples(out: &mut Vec<MetricsSample>, alloc: &Option<AllocMem>) {
+	if let Some(a) = alloc {
 		out.push(MetricsSample::bytes("allocator", "heap_live_bytes", ByteSize::from_bytes(a.heap_live)));
 		out.push(MetricsSample::bytes("allocator", "heap_free_bytes", ByteSize::from_bytes(a.heap_free)));
 		out.push(MetricsSample::bytes("allocator", "heap_arena_bytes", ByteSize::from_bytes(a.heap_arena)));
@@ -110,13 +80,7 @@ fn push_operator_buffer(c: &Collectors, out: &mut Vec<MetricsSample>) {
 }
 
 #[inline]
-fn push_derived_samples(
-	out: &mut Vec<MetricsSample>,
-	named_heap: u64,
-	proc_mem: &Option<ProcessStatus>,
-	jemalloc: &Option<JemallocStats>,
-	alloc: &Option<AllocMem>,
-) {
+fn push_derived_samples(out: &mut Vec<MetricsSample>, proc_mem: &Option<ProcessStatus>, alloc: &Option<AllocMem>) {
 	let Some(p) = proc_mem else {
 		return;
 	};
@@ -125,33 +89,7 @@ fn push_derived_samples(
 		out.push(MetricsSample::ratio("derived", "mmap_share", p.rss_file as f64 / p.rss_total as f64));
 	}
 
-	out.push(MetricsSample::bytes("derived", "named_bytes", ByteSize::from_bytes(named_heap)));
-
-	if let Some(j) = jemalloc {
-		let dark = j.allocated.saturating_sub(named_heap);
-		out.push(MetricsSample::bytes("derived", "dark_bytes", ByteSize::from_bytes(dark)));
-		if j.allocated > 0 {
-			out.push(MetricsSample::ratio("derived", "dark_share", dark as f64 / j.allocated as f64));
-		}
-		out.push(MetricsSample::bytes(
-			"derived",
-			"allocator_fragmentation_bytes",
-			ByteSize::from_bytes(j.resident.saturating_sub(j.allocated)),
-		));
-		if p.rss_anon > 0 {
-			let non_jemalloc = p.rss_anon.saturating_sub(j.resident);
-			out.push(MetricsSample::bytes(
-				"derived",
-				"non_jemalloc_anon_bytes",
-				ByteSize::from_bytes(non_jemalloc),
-			));
-			out.push(MetricsSample::ratio(
-				"derived",
-				"heap_unused_ratio",
-				(p.rss_anon as f64 - j.allocated as f64) / p.rss_anon as f64,
-			));
-		}
-	} else if let Some(a) = alloc
+	if let Some(a) = alloc
 		&& p.rss_anon > 0
 	{
 		out.push(MetricsSample::ratio(

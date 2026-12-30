@@ -4,15 +4,12 @@
 mod cli;
 
 use clap::Parser;
-use reifydb::{WithSubsystem, allocator, server, system};
+use reifydb::{WithSubsystem, server, system};
 use reifydb_canvas::{configs, migration_path, routines, seed};
 
 use crate::cli::RunArgs;
 
-allocator::set_global_allocator!();
-
 fn main() {
-	allocator::verify();
 	system::raise_fd_limit();
 	let args = RunArgs::parse();
 	let ws_bind = args.ws_bind.clone();

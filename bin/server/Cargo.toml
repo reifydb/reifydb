@@ -13,7 +13,7 @@ path = "src/main.rs"
 test = false
 
 [dependencies]
-reifydb = { workspace = true, features = ["alloc-jemalloc", "server", "sub_flow"] }
+reifydb = { workspace = true, features = ["server", "sub_flow"] }
 
 [build-dependencies]
 reifydb-build = { workspace = true }

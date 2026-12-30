@@ -17,7 +17,7 @@ name = "ohlcv_bench"
 path = "src/ohlcv/main.rs"
 
 [dependencies]
-reifydb = { workspace = true, features = ["alloc-jemalloc", "column"] }
+reifydb = { workspace = true, features = ["column"] }
 vortex-array = { workspace = true }
 
 [build-dependencies]

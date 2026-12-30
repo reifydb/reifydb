@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-pub use reifydb_allocator as allocator;
 pub use reifydb_auth as auth;
 pub use reifydb_auth::error::AuthError;
 pub use reifydb_catalog as catalog;

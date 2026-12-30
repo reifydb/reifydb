@@ -15,7 +15,7 @@ name = "reifydb-load-test"
 path = "src/main.rs"
 
 [dependencies]
-reifydb = { workspace = true, features = ["alloc-jemalloc"] }
+reifydb = { workspace = true }
 reifydb-client = { workspace = true, features = ["http", "ws"] }
 reifydb-testing = { workspace = true, features = ["scenario"] }
 reifydb-value = { workspace = true }

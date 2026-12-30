@@ -18,7 +18,7 @@ mod transform;
 
 use std::{env::args, process::exit};
 
-use reifydb::{allocator, column::compress::CompressionProfile};
+use reifydb::column::compress::CompressionProfile;
 
 use crate::{
 	data::{Dataset, Variant},
@@ -44,8 +44,6 @@ const SOL_FLAT: &str = "CREATE SERIES bench::sol_flat { slot: uint64, pool: uint
 const EQ_ENC: &str = "CREATE SERIES bench::eq_enc { ts: int64, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: ts, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
 const SOL_PART_ENC: &str = "CREATE SERIES bench::sol_part_enc { slot: uint64, pool: uint32, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: slot, partition: { by: { pool } }, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
 const SOL_FLAT_ENC: &str = "CREATE SERIES bench::sol_flat_enc { slot: uint64, pool: uint32, open: int64, high: int64, low: int64, close: int64, volume: uint64 } WITH { key: slot, column: { encoding: { ohlcv: { open: open, high: high, low: low, close: close } } } }";
-
-allocator::set_global_allocator!();
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Phase {

@@ -27,19 +27,15 @@ use metrics::Metrics;
 use num_cpus::get as get_num_cpus;
 use output::{clear_progress, print_header, print_progress, print_scenarios, print_summary};
 use rand::random;
-use reifydb::allocator;
 use reifydb_testing::scenario::{profile::StopCondition, registry};
 use reifydb_value::value::duration::Duration;
 use reqwest::Client as ReqwestClient;
-use rustls::crypto::ring::default_provider;
-
-allocator::set_global_allocator!();
 use runner::{Runner, select_query};
+use rustls::crypto::ring::default_provider;
 use tokio::{runtime::Builder, spawn, task::JoinSet, time};
 use worker::Worker;
 
 fn main() {
-	allocator::verify();
 	let _ = default_provider().install_default();
 
 	Builder::new_multi_thread()

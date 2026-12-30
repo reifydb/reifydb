@@ -4,9 +4,7 @@
 use crate::rule::{SourceFile, position::Line};
 
 const BANNED: [&str; 2] = ["null", "nil"];
-const FREE_CRATES: [&str; 38] = [
-	"crates/allocator/",
-	"crates/allocator-jemalloc/",
+const FREE_CRATES: [&str; 36] = [
 	"crates/benches/",
 	"crates/build/",
 	"crates/codec/",

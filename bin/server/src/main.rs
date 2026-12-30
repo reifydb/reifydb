@@ -3,16 +3,13 @@
 #![cfg_attr(not(debug_assertions), deny(clippy::disallowed_methods))]
 #![cfg_attr(debug_assertions, warn(clippy::disallowed_methods))]
 
-use reifydb::{WithSubsystem, allocator, server, sub_tracing::builder::TracingConfigurator, system};
-
-allocator::set_global_allocator!();
+use reifydb::{WithSubsystem, server, sub_tracing::builder::TracingConfigurator, system};
 
 fn tracing_configuration(tracing: TracingConfigurator) -> TracingConfigurator {
 	tracing.with_console(|console| console.color(true).stderr_for_errors(true)).with_filter("debug,reifydb=trace")
 }
 
 fn main() {
-	allocator::verify();
 	system::raise_fd_limit();
 
 	let mut db = server::memory()

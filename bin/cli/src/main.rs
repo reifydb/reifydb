@@ -9,9 +9,6 @@ mod ws;
 use std::{error::Error, thread};
 
 use clap::{Parser, Subcommand};
-use reifydb::allocator;
-
-allocator::set_global_allocator!();
 
 #[derive(Parser)]
 #[command(name = "reifydb")]
@@ -191,8 +188,6 @@ struct ReplArgs {
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn Error>> {
-	allocator::verify();
-
 	let cli = Cli::parse();
 
 	match cli.protocol {

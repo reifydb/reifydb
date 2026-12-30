@@ -4,7 +4,6 @@
 use std::thread;
 
 use reifydb::{Database, embedded};
-use reifydb_allocator::set_global_allocator;
 use reifydb_benches::{BenchReport, env_list_u64, env_select, env_u64, latency_histogram};
 use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_runtime::context::clock::Clock;
@@ -20,8 +19,6 @@ const TTL_LONG_SECONDS: u64 = 300;
 const EVICT_INTERVAL_MILLIS: i64 = 200;
 const EVICT_BATCH_SIZE: u64 = 1_024;
 const EVICT_MAX_BATCHES_PER_TICK: u64 = 8;
-
-set_global_allocator!();
 
 #[derive(Clone, Copy, PartialEq)]
 enum Workload {

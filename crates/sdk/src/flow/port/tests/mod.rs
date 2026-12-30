@@ -7,7 +7,6 @@ use reifydb_codec::{error::DecodeError, writer::Writer};
 
 use crate::{error::SdkError, flow::port::codec::PortEncode};
 
-mod allocation;
 mod change;
 mod conformance;
 mod golden;
@@ -15,7 +14,6 @@ mod hash;
 mod leaf;
 mod macro_port;
 mod message;
-mod mutated;
 
 macro_rules! for_each_leaf {
 	($check:ident $(, $argument:expr)?) => {

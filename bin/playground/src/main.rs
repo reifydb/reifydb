@@ -6,11 +6,9 @@
 #![allow(clippy::tabs_in_doc_comments)]
 
 use reifydb::{
-	Database, IdentityId, ResultSet, ValueError, allocator, server,
-	transaction::transaction::command::CommandTransaction, value::params::Params,
+	Database, IdentityId, ResultSet, ValueError, server, transaction::transaction::command::CommandTransaction,
+	value::params::Params,
 };
-
-allocator::set_global_allocator!();
 
 fn show(label: &str, rql: &str, outcome: Result<Vec<ResultSet>, ValueError>) {
 	println!("\n--- {label} ---");
@@ -47,8 +45,6 @@ fn in_txn(txn: &mut CommandTransaction, label: &str, rql: &str) {
 }
 
 fn main() {
-	allocator::verify();
-
 	let db = server::memory().build().unwrap();
 
 	admin(&db, "1. Create namespace", "CREATE NAMESPACE shop");

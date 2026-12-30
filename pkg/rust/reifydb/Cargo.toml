@@ -11,7 +11,6 @@ description = "A modern, real-time database with streaming and analytical capabi
 doctest = false
 
 [dependencies]
-reifydb-allocator = { workspace = true, optional = true }
 reifydb-auth = { workspace = true, optional = true }
 reifydb-catalog = { workspace = true, optional = true }
 reifydb-store-column = { workspace = true, optional = true }
@@ -97,7 +96,6 @@ reifydb-build = { workspace = true }
 default = ["host"]
 
 host = [
-    "dep:reifydb-allocator",
     "dep:reifydb-auth",
     "dep:reifydb-catalog",
     "dep:reifydb-core",
@@ -139,8 +137,6 @@ host = [
 ]
 guest = []
 
-# Allocator selection - forwards to the reifydb-allocator facade's backend gate.
-alloc-jemalloc = ["host", "reifydb-allocator/alloc-jemalloc"]
 wasm = ["host", "reifydb-extension/wasm", "reifydb-sub-flow?/wasm"]
 
 # Subsystem features

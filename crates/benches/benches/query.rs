@@ -14,7 +14,6 @@ use std::{
 use hdrhistogram::Histogram;
 use rand::{SeedableRng, rngs::StdRng};
 use reifydb::{Database, embedded, engine::engine::StandardEngine, server};
-use reifydb_allocator::set_global_allocator;
 use reifydb_benches::{
 	BenchReport, env_list_u64, env_list_usize, env_opt, env_u64, latency_histogram, median_by_throughput, merge,
 };
@@ -41,8 +40,6 @@ const ITERATIONS_DEFAULT: u64 = 20_000;
 const BUDGET_SECONDS_DEFAULT: u64 = 3;
 const WARMUP_DEFAULT: u64 = 200;
 const OVERRUN_FACTOR: u32 = 2;
-
-set_global_allocator!();
 
 struct Sample {
 	ops: u64,

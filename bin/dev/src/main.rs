@@ -10,9 +10,6 @@ use std::{
 };
 
 use clap::{Parser, Subcommand};
-use reifydb::allocator;
-
-allocator::set_global_allocator!();
 
 #[derive(Parser)]
 #[command(name = "reifydb-dev", about = "ReifyDB developer/debug tools", version)]
@@ -40,7 +37,6 @@ struct QueryArgs {
 }
 
 fn main() {
-	allocator::verify();
 	let cli = Cli::parse();
 	let result = match cli.command {
 		Command::Catalog(args) => catalog_dump(args),

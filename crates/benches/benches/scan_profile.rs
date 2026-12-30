@@ -5,7 +5,6 @@ use std::{cell::RefCell, cmp::Reverse, collections::HashMap, sync::Arc};
 
 use rand::{SeedableRng, rngs::StdRng};
 use reifydb::{Database, embedded};
-use reifydb_allocator::set_global_allocator;
 use reifydb_benches::{BenchReport, env_opt, env_u64};
 use reifydb_model::interface::catalog::config::ConfigKey;
 use reifydb_runtime::{
@@ -27,8 +26,6 @@ const BATCH_SIZE_DEFAULT: u64 = 128;
 const SCALE_DEFAULT: u64 = 100_000;
 const ITERATIONS_DEFAULT: u64 = 20;
 const WARMUP_DEFAULT: u64 = 3;
-
-set_global_allocator!();
 
 #[derive(Default, Clone, Copy)]
 struct Stat {

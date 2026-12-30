@@ -12,7 +12,6 @@ use std::{
 };
 
 use hdrhistogram::Histogram;
-use reifydb_allocator::set_global_allocator;
 use reifydb_benches::{
 	BenchReport, env_flag, env_list_usize, env_opt, env_select, env_u64, env_usize, latency_histogram,
 	median_by_throughput, merge,
@@ -49,8 +48,6 @@ const TXNS_PER_THREAD_DEFAULT: u64 = 50_000;
 const REPEATS_DEFAULT: usize = 5;
 const KEY_STRIDE: u64 = 1_000_000;
 const STALL_THREAD_ID: u64 = 1_000;
-
-set_global_allocator!();
 
 #[derive(Clone, Copy, PartialEq)]
 enum TableLayout {

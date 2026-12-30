@@ -16,7 +16,6 @@ use std::{
 
 use hdrhistogram::Histogram;
 use reifydb::{Database, embedded, engine::engine::StandardEngine, server};
-use reifydb_allocator::set_global_allocator;
 use reifydb_benches::{BenchReport, env_list_usize, env_opt, env_u64, latency_histogram, median_by_throughput, merge};
 use reifydb_client::WireFormat;
 use reifydb_codec::result_set::ResultSet;
@@ -43,8 +42,6 @@ const WAIT_MILLIS_DEFAULT: u64 = 1_000;
 const INSERT_BATCH: u64 = 50;
 const ALL_MODES: [Mode; 2] = [Mode::Drain, Mode::Steady];
 const ALL_CLAIMS: [Claim; 2] = [Claim::Poll, Claim::LongPoll];
-
-set_global_allocator!();
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Mode {

@@ -2,7 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use std::{
-	alloc::{GlobalAlloc, Layout},
+	alloc::{GlobalAlloc, Layout, System},
 	hint::black_box,
 	sync::{
 		Arc,
@@ -11,7 +11,6 @@ use std::{
 };
 
 use reifydb::{Database, embedded};
-use reifydb_allocator::backend::ALLOCATOR as BACKEND;
 use reifydb_benches::{BenchReport, env_flag, env_usize};
 use reifydb_runtime::context::clock::Clock;
 use reifydb_store_column::{
@@ -46,29 +45,30 @@ fn count(size: usize) {
 	ALLOCATED_BYTES.fetch_add(size as u64, Ordering::Relaxed);
 }
 
-// SAFETY: every method forwards its arguments unchanged to jemalloc, which upholds the GlobalAlloc contract.
+// SAFETY: every method forwards its arguments unchanged to the system allocator, which upholds the GlobalAlloc
+// contract.
 unsafe impl GlobalAlloc for Counting {
 	unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
 		count(layout.size());
-		// SAFETY: the caller's layout guarantees are passed to jemalloc unchanged.
-		unsafe { BACKEND.alloc(layout) }
+		// SAFETY: the caller's layout guarantees are passed to the system allocator unchanged.
+		unsafe { System.alloc(layout) }
 	}
 
 	unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
 		count(layout.size());
-		// SAFETY: the caller's layout guarantees are passed to jemalloc unchanged.
-		unsafe { BACKEND.alloc_zeroed(layout) }
+		// SAFETY: the caller's layout guarantees are passed to the system allocator unchanged.
+		unsafe { System.alloc_zeroed(layout) }
 	}
 
 	unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
 		// SAFETY: ptr was returned by this allocator for exactly this layout, as the caller guarantees.
-		unsafe { BACKEND.dealloc(ptr, layout) }
+		unsafe { System.dealloc(ptr, layout) }
 	}
 
 	unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
 		count(new_size);
 		// SAFETY: ptr, layout and new_size satisfy the realloc contract, as the caller guarantees.
-		unsafe { BACKEND.realloc(ptr, layout, new_size) }
+		unsafe { System.realloc(ptr, layout, new_size) }
 	}
 }
 

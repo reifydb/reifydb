@@ -135,7 +135,7 @@ gimli = { version = "0.33", default-features = false, features = ["read", "std",
 hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["serde"] }
 hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16" }
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
-libc = { version = "0.2", features = ["extra_traits", "use_std"] }
+libc = { version = "0.2", features = ["extra_traits"] }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "if_ether", "ioctl", "net", "netlink", "no_std", "prctl", "xdp"] }
 lock_api = { version = "0.4", default-features = false, features = ["arc_lock"] }
 object = { version = "0.40", default-features = false, features = ["read", "unaligned", "write"] }
@@ -169,7 +169,7 @@ gimli = { version = "0.33", default-features = false, features = ["read", "std",
 hashbrown-9067fe90e8c1f593 = { package = "hashbrown", version = "0.17", default-features = false, features = ["serde"] }
 hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16" }
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
-libc = { version = "0.2", features = ["extra_traits", "use_std"] }
+libc = { version = "0.2", features = ["extra_traits"] }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "if_ether", "ioctl", "net", "netlink", "no_std", "prctl", "xdp"] }
 lock_api = { version = "0.4", default-features = false, features = ["arc_lock"] }
 object = { version = "0.40", default-features = false, features = ["read", "unaligned", "write"] }
@@ -195,7 +195,6 @@ wasmtime-internal-core = { version = "49", default-features = false, features = 
 [target.wasm32-unknown-unknown.dependencies]
 hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16" }
 js-sys = { version = "0.3" }
-libc = { version = "0.2", features = ["use_std"] }
 once_cell = { version = "1" }
 wasm-bindgen = { version = "0.2" }
 wasm-bindgen-futures = { version = "0.4" }
@@ -204,7 +203,6 @@ web-sys = { version = "0.3", features = ["AbortController", "AbortSignal", "Blob
 [target.wasm32-unknown-unknown.build-dependencies]
 hashbrown-986da7b5efc2b80e = { package = "hashbrown", version = "0.16" }
 js-sys = { version = "0.3" }
-libc = { version = "0.2", features = ["use_std"] }
 once_cell = { version = "1" }
 wasm-bindgen = { version = "0.2" }
 wasm-bindgen-futures = { version = "0.4" }
@@ -213,7 +211,7 @@ web-sys = { version = "0.3", features = ["AbortController", "AbortSignal", "Blob
 [target.wasm32-wasip1.dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
-libc = { version = "0.2", features = ["use_std"] }
+libc = { version = "0.2" }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
 tower = { version = "0.5", default-features = false, features = ["retry"] }
@@ -221,7 +219,7 @@ tower = { version = "0.5", default-features = false, features = ["retry"] }
 [target.wasm32-wasip1.build-dependencies]
 bitflags = { version = "2", default-features = false, features = ["std"] }
 hyper-util = { version = "0.1", default-features = false, features = ["client-proxy"] }
-libc = { version = "0.2", features = ["use_std"] }
+libc = { version = "0.2" }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 rustls-webpki = { version = "0.103", default-features = false, features = ["ring", "std"] }
 tower = { version = "0.5", default-features = false, features = ["retry"] }
