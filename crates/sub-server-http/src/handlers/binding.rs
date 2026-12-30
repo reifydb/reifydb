@@ -135,7 +135,7 @@ pub(crate) fn coerce_binding_params(
 	}
 }
 
-pub(crate) fn match_http_path(template: &str, request: &str) -> Option<HashMap<String, String>> {
+pub fn match_http_path(template: &str, request: &str) -> Option<HashMap<String, String>> {
 	let t_segments: Vec<&str> = template.split('/').filter(|s| !s.is_empty()).collect();
 	let r_segments: Vec<&str> = request.split('/').filter(|s| !s.is_empty()).collect();
 	if t_segments.len() != r_segments.len() {
@@ -153,7 +153,7 @@ pub(crate) fn match_http_path(template: &str, request: &str) -> Option<HashMap<S
 	Some(captures)
 }
 
-pub(crate) fn coerce_str_to_value(s: &str, ty: ValueType) -> Result<Value, String> {
+pub fn coerce_str_to_value(s: &str, ty: ValueType) -> Result<Value, String> {
 	match ty {
 		ValueType::Bool => match s {
 			"true" | "1" => Ok(Value::Bool(true)),

@@ -112,6 +112,7 @@ pub fn open_wal(fs: Fs, clock: Clock, dir: &Path, config: WalConfig) -> Result<C
 		});
 	}
 	let (wal, _) = Wal::open(CommitDevice::Log(log), scans, config.mode)?;
+	wal.gc()?;
 	Ok(wal)
 }
 

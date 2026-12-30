@@ -32,7 +32,7 @@ use tracing::{debug_span, instrument};
 
 use crate::{error::SubServerHttpError, state::HttpServerState};
 
-mod binding;
+pub mod binding;
 
 use crate::handlers::binding::{
 	coerce_binding_params, encode_binding_response, find_binding_targets, resolve_binding, resolve_http_method,
