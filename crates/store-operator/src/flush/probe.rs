@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use reifydb_model::interface::catalog::flow::OperatorId;
 use reifydb_wal::lsn::Lsn;
 
 use crate::flush::FlushProbe;
@@ -49,6 +50,14 @@ impl FlushProbe {
 		#[cfg(any(test, feature = "testing"))]
 		if let FlushProbe::Testing(hooks) = self {
 			crash_on("released", hooks.on_released());
+		}
+	}
+
+	#[cfg_attr(not(any(test, feature = "testing")), allow(unused_variables))]
+	pub(crate) fn on_queues_dropped(&self, operator: OperatorId) {
+		#[cfg(any(test, feature = "testing"))]
+		if let FlushProbe::Testing(hooks) = self {
+			crash_on("queues dropped", hooks.on_queues_dropped(operator));
 		}
 	}
 }

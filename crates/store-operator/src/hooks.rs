@@ -4,6 +4,7 @@
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use std::sync::Arc;
 
+use reifydb_model::interface::catalog::flow::OperatorId;
 use reifydb_wal::lsn::Lsn;
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
@@ -33,6 +34,10 @@ pub trait FlushHooks: Send + Sync {
 	}
 
 	fn on_released(&self) -> Continue {
+		Continue::Yes
+	}
+
+	fn on_queues_dropped(&self, _operator: OperatorId) -> Continue {
 		Continue::Yes
 	}
 }

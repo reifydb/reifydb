@@ -117,7 +117,7 @@ impl FlushCoordinator {
 		allow(unreachable_code, unused_variables)
 	)]
 	pub(crate) fn new(config: &BufferedDiskConfig, wiring: &BufferedDiskWiring) -> Self {
-		let operator_queues = OperatorQueueStore::default();
+		let operator_queues = OperatorQueueStore::with_probe(wiring.hooks.clone());
 		operator_queues.load(&wiring.persistent.storage);
 		Self {
 			global: Mutex::new(FlushGlobals::default()),

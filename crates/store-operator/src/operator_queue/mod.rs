@@ -18,10 +18,13 @@ use reifydb_model::{
 };
 use reifydb_runtime::sync::mutex::Mutex;
 
-use crate::operator_queue::{
-	coalesce::{OperatorQueueChanges, coalesce},
-	map::OperatorQueue,
-	metrics::OperatorQueueMetrics,
+use crate::{
+	flush::FlushProbe,
+	operator_queue::{
+		coalesce::{OperatorQueueChanges, coalesce},
+		map::OperatorQueue,
+		metrics::OperatorQueueMetrics,
+	},
 };
 
 #[derive(Default)]
@@ -29,6 +32,7 @@ pub struct OperatorQueueStore {
 	operators: DashMap<OperatorId, Mutex<OperatorQueueSet>>,
 	wheels: DashSet<OperatorId>,
 	dirty: DashSet<OperatorId>,
+	probe: FlushProbe,
 }
 
 pub struct OperatorQueueSet {
@@ -78,6 +82,13 @@ impl OperatorQueueSet {
 }
 
 impl OperatorQueueStore {
+	pub(crate) fn with_probe(probe: FlushProbe) -> Self {
+		Self {
+			probe,
+			..Self::default()
+		}
+	}
+
 	pub fn push(&self, operator: OperatorId, queue: KeyspaceId, key: &[u8], row: EncodedPodRow) {
 		self.insert(operator, queue, key, row);
 		self.dirty.insert(operator);
@@ -167,6 +178,7 @@ impl OperatorQueueStore {
 
 	pub fn drop_operator(&self, operator: OperatorId) {
 		self.operators.remove(&operator);
+		self.probe.on_queues_dropped(operator);
 		self.wheels.remove(&operator);
 		self.dirty.remove(&operator);
 	}

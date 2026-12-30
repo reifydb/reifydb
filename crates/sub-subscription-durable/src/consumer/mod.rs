@@ -9,6 +9,8 @@ mod state;
 
 pub mod limit;
 pub mod request;
+#[cfg(feature = "testing")]
+pub mod testing;
 
 use std::{
 	collections::{BTreeMap, HashMap},
@@ -33,6 +35,8 @@ use reifydb_value::{
 };
 use tokio::task::{JoinHandle, spawn_blocking};
 
+#[cfg(feature = "testing")]
+use self::testing::{ConsumerPoint, Continue, InstalledConsumerHooks};
 use self::{
 	connect::{CONSUMERS_HELP, Resolved, resolve},
 	limit::DurableConsumers,
@@ -197,6 +201,12 @@ impl DurableSubscriptionConsumers {
 			}
 			live
 		};
+		#[cfg(feature = "testing")]
+		if let Some(InstalledConsumerHooks(hooks)) = self.0.engine.ioc().try_resolve::<InstalledConsumerHooks>()
+			&& hooks.on_point(ConsumerPoint::ConnectionRemoved(connection)) == Continue::Crash
+		{
+			panic!("simulated crash after connection {:?} left the registry", connection);
+		}
 		for shared in live {
 			shared.close(CloseCause::Disconnected);
 		}

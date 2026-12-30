@@ -88,6 +88,10 @@ pub trait TestingHooks: Send + Sync {
 		OpenOutcome::Honest
 	}
 
+	fn on_open_mut(&self, _path: &Path) -> OpenOutcome {
+		OpenOutcome::Honest
+	}
+
 	fn on_create(&self, _path: &Path) {}
 
 	fn on_rename(&self, _from: &Path, _to: &Path) -> MetaOutcome {
@@ -324,6 +328,9 @@ impl Open for TestingFs {
 impl OpenMut for TestingFs {
 	fn open_mut(&self, path: &Path) -> Result<TestingFileMut, FsError> {
 		self.0.syscall();
+		if let OpenOutcome::Err(error) = self.0.hooks.on_open_mut(path) {
+			return Err(error);
+		}
 		let inner = self.0.inner.open_mut(path)?;
 		Ok(TestingFileMut {
 			id: self.0.next_id(),
