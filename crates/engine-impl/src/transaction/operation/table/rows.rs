@@ -16,7 +16,7 @@ use reifydb_model::{
 		catalog::{object::ObjectId, table::Table},
 		change::{Change, ChangeOrigin, Diff},
 	},
-	key::any::TaggedKey,
+	key::{any::TaggedKey, catalog::object::TableKey},
 	partition::{PartitionError, partition_col_indices, stored_partitions_of_rows},
 	row::row_shape_from_columns,
 };
@@ -298,6 +298,7 @@ pub(crate) fn insert_rows<T: TableDml>(
 	if ids.is_empty() {
 		return Ok(());
 	}
+	txn.transaction().mark_read(&TableKey::new(table.id).into())?;
 
 	let target = TableRows {
 		namespace,
@@ -409,6 +410,7 @@ pub(crate) fn update_rows<T: TableDml>(
 	if ids.is_empty() {
 		return Ok(Vec::new());
 	}
+	txn.transaction().mark_read(&TableKey::new(table.id).into())?;
 
 	let shape = row_shape_from_columns(RowFamily::Table, &table.columns);
 	let target = TableRows {
@@ -443,6 +445,7 @@ pub(crate) fn remove_rows<T: TableDml>(
 	if ids.is_empty() {
 		return Ok(Vec::new());
 	}
+	txn.transaction().mark_read(&TableKey::new(table.id).into())?;
 
 	let removal = TableRemoval {
 		namespace,

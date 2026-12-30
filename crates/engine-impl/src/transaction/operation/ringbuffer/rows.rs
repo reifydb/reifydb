@@ -15,7 +15,7 @@ use reifydb_model::{
 		catalog::{object::ObjectId, ringbuffer::RingBuffer},
 		change::{Change, ChangeOrigin, Diff, Diffs},
 	},
-	key::any::TaggedKey,
+	key::{any::TaggedKey, ringbuffer::RingBufferKey},
 	partition::PartitionError,
 	ring::Evicted,
 	row::row_shape_from_columns,
@@ -31,7 +31,10 @@ use reifydb_value::{
 use smallvec::smallvec;
 
 use crate::transaction::operation::{
-	ringbuffer::{ringbuffer_key, stored_partitions},
+	ringbuffer::{
+		removal::{RingRemoval, run_post_delete, run_pre_delete},
+		ringbuffer_key, stored_partitions,
+	},
 	storage::DmlTransaction,
 	table::TableDml,
 };
@@ -300,60 +303,6 @@ impl RingUpdate<'_> {
 	}
 }
 
-struct RingRemoval<'a> {
-	namespace: &'a str,
-	ringbuffer: &'a RingBuffer,
-	partitions: &'a [Partition],
-	ids: &'a [RowNumber],
-	displayed: &'a [EncodedBytes],
-}
-
-impl RingRemoval<'_> {
-	fn remove<T>(&self, transaction: &mut T) -> Result<(), ValueError>
-	where
-		T: TableDml,
-	{
-		let keys = self.keys();
-		let removed = transaction.get_committed_or(&keys, self.displayed)?;
-		run_pre_delete(transaction, self.namespace, self.ringbuffer, self.ids)?;
-		let removed = delete_rows(transaction, keys, removed)?;
-		run_post_delete(transaction, self.namespace, self.ringbuffer, self.ids, &removed)?;
-		self.track(transaction, &removed);
-		Ok(())
-	}
-
-	fn keys(&self) -> Vec<TaggedKey> {
-		self.ids.iter()
-			.enumerate()
-			.map(|(index, &id)| ringbuffer_key(self.ringbuffer, self.partitions.get(index).cloned(), id))
-			.collect()
-	}
-
-	fn track<T>(&self, transaction: &mut T, removed: &[EncodedBytes])
-	where
-		T: TableDml,
-	{
-		let object = ObjectId::ringbuffer(self.ringbuffer.id);
-		transaction.touch_flow_object(object);
-		if transaction.wants_flow_diff(object) {
-			self.track_diffs(transaction, removed);
-		}
-	}
-
-	fn track_diffs<T>(&self, transaction: &mut T, removed: &[EncodedBytes])
-	where
-		T: TableDml,
-	{
-		let diffs = self.build_diffs(removed);
-		track_ringbuffer_change(transaction, self.ringbuffer, diffs);
-	}
-
-	fn build_diffs(&self, removed: &[EncodedBytes]) -> Diffs {
-		let shape = row_shape_from_columns(RowFamily::RingBuffer, &self.ringbuffer.columns);
-		smallvec![Diff::remove(lifted_rows(&shape, self.ids, removed, CommitVersion(0), false))]
-	}
-}
-
 pub(crate) fn write_rows<T: TableDml>(
 	txn: &mut T,
 	namespace: &str,
@@ -369,6 +318,7 @@ pub(crate) fn write_rows<T: TableDml>(
 	if ids.is_empty() {
 		return Ok(Vec::new());
 	}
+	txn.transaction().mark_read(&RingBufferKey::new(ringbuffer.id).into())?;
 
 	let write = RingWrite {
 		namespace,
@@ -394,6 +344,9 @@ pub(crate) fn update_rows<T: TableDml>(
 ) -> Result<Vec<EncodedBytes>, ValueError> {
 	assert_eq!(ids.len(), rows.len(), "ids/rows length mismatch");
 	assert_eq!(ids.len(), pres.len(), "ids/pres length mismatch");
+	if !ids.is_empty() {
+		txn.transaction().mark_read(&RingBufferKey::new(ringbuffer.id).into())?;
+	}
 	let shape = row_shape_from_columns(RowFamily::RingBuffer, &ringbuffer.columns);
 
 	let update = RingUpdate {
@@ -428,6 +381,8 @@ pub(crate) fn remove_rows<T: TableDml>(
 	if ids.is_empty() {
 		return Ok(());
 	}
+	txn.transaction().mark_read(&RingBufferKey::new(ringbuffer.id).into())?;
+
 	let removal = RingRemoval {
 		namespace,
 		ringbuffer,
@@ -438,52 +393,7 @@ pub(crate) fn remove_rows<T: TableDml>(
 	removal.remove(txn)
 }
 
-fn run_pre_delete<T>(
-	transaction: &mut T,
-	namespace: &str,
-	ringbuffer: &RingBuffer,
-	ids: &[RowNumber],
-) -> Result<(), ValueError>
-where
-	T: TableDml,
-{
-	let hooks = transaction.ringbuffer_row_pre_delete_interceptors();
-	if hooks.is_empty() {
-		return Ok(());
-	}
-	RingBufferRowInterceptor::pre_delete(transaction, namespace, ringbuffer, ids)
-}
-
-fn run_post_delete<T>(
-	transaction: &mut T,
-	namespace: &str,
-	ringbuffer: &RingBuffer,
-	ids: &[RowNumber],
-	removed: &[EncodedBytes],
-) -> Result<(), ValueError>
-where
-	T: TableDml,
-{
-	let hooks = transaction.ringbuffer_row_post_delete_interceptors();
-	if hooks.is_empty() {
-		return Ok(());
-	}
-	RingBufferRowInterceptor::post_delete(transaction, namespace, ringbuffer, ids, removed)
-}
-
-fn delete_rows<T>(
-	transaction: &mut T,
-	keys: Vec<TaggedKey>,
-	removed: Vec<EncodedBytes>,
-) -> Result<Vec<EncodedBytes>, ValueError>
-where
-	T: TableDml,
-{
-	let mut dml = DmlTransaction::over(transaction.transaction());
-	Ok(RingWriter::new(&mut dml).delete(keys.into_iter().zip(removed).collect())?.replaced)
-}
-
-fn track_ringbuffer_change<T>(transaction: &mut T, ringbuffer: &RingBuffer, diffs: Diffs)
+pub(crate) fn track_ringbuffer_change<T>(transaction: &mut T, ringbuffer: &RingBuffer, diffs: Diffs)
 where
 	T: TableDml,
 {

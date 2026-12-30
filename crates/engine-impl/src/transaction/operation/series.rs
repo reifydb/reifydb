@@ -16,7 +16,7 @@ use reifydb_model::{
 		catalog::{object::ObjectId, series::Series},
 		change::{Change, ChangeOrigin, Diff},
 	},
-	key::any::TaggedKey,
+	key::{any::TaggedKey, series::SeriesKey},
 	partition::{PartitionError, layout::PartitionLayout, stored_partitions_of_rows},
 };
 use reifydb_transaction_api::{
@@ -95,6 +95,7 @@ pub(crate) fn write_series_rows(
 	if write.rows.is_empty() {
 		return Ok(Vec::new());
 	}
+	txn.mark_read(&SeriesKey::new(series.id).into())?;
 
 	write.run_pre_insert(txn, series, shape)?;
 
@@ -188,6 +189,8 @@ pub(crate) fn remove_series_rows(
 	if ids.is_empty() {
 		return Ok(());
 	}
+	txn.mark_read(&SeriesKey::new(series.id).into())?;
+
 	if !txn.series_row_pre_delete_interceptors().is_empty() {
 		SeriesRowInterceptor::pre_delete(txn, series, ids)?;
 	}

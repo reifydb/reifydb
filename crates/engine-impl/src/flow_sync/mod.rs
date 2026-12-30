@@ -35,7 +35,7 @@ use reifydb_model::{
 		change::{Change, ChangeOrigin, Diff},
 	},
 	internal_err,
-	key::any::TaggedKey,
+	key::{any::TaggedKey, catalog::object::ViewKey},
 };
 use reifydb_runtime::context::RuntimeContext;
 use reifydb_transaction_api::transaction::Transaction;
@@ -215,6 +215,7 @@ impl Emit for FlowTransaction<'_> {
 	where
 		F: FnOnce(&mut Self) -> Result<Diff, ValueError>,
 	{
+		self.tx.mark_read(&ViewKey::new(view).into())?;
 		let diff = build(self)?;
 		let object = ObjectId::view(view);
 		self.tx.touch_flow_object(object);

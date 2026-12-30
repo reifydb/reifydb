@@ -173,6 +173,15 @@ impl<'a> Transaction<'a> {
 		}
 	}
 
+	pub fn mark_read(&mut self, key: &TaggedKey) -> Result<(), ValueError> {
+		match self {
+			Transaction::Command(txn) => txn.mark_read(key),
+			Transaction::Admin(txn) => txn.mark_read(key),
+			Transaction::Query(_) => Ok(()),
+			Transaction::Test(t) => t.inner.mark_read(key),
+		}
+	}
+
 	pub fn mark_range(&mut self, range: TaggedKeyBoundRange) -> Result<(), ValueError> {
 		match self {
 			Transaction::Command(txn) => txn.mark_range(range),

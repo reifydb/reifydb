@@ -10,7 +10,7 @@ use reifydb_model::{
 		AttemptOutcome, Queue, QueueAttemptRecord, QueueFailure, QueueItemState, QueueItemStatus,
 		decode_queue_attempt, decode_queue_item_state, encode_queue_attempt, on_failure,
 	},
-	key::queue::{QueueAttemptKey, QueueItemStateKey},
+	key::queue::{QueueAttemptKey, QueueItemStateKey, QueueKey},
 };
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
@@ -230,6 +230,7 @@ fn existing_attempt(tx: &mut Transaction<'_>, token: &ClaimToken) -> Result<Opti
 }
 
 fn write_attempt(tx: &mut Transaction<'_>, token: &ClaimToken, record: QueueAttemptRecord) -> Result<(), RoutineError> {
+	tx.mark_read(&QueueKey::new(token.queue).into())?;
 	let key = QueueAttemptKey::new(token.queue, token.row, token.attempt);
 	tx.set(vec![(key.clone().into(), encode_queue_attempt(&record).into())])?;
 	Ok(())

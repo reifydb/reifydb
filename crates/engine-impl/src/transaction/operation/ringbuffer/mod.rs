@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub(crate) mod removal;
 pub(crate) mod rows;
 
 use reifydb_catalog_api::catalog::Catalog;

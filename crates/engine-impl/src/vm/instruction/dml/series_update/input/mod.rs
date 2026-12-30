@@ -25,7 +25,7 @@ use reifydb_model::{
 		},
 		change::{Change, ChangeOrigin, Diff},
 	},
-	key::any::TaggedKey,
+	key::{any::TaggedKey, series::SeriesKey},
 	partition::PartitionError,
 };
 use reifydb_policy::enforce::CompiledPolicies;
@@ -343,6 +343,9 @@ impl UpdateInput<'_> {
 		let series = self.target.series;
 		let posts = intercept_pre_update(transaction, series, stamped.builders)?;
 		self.refuse_moved_partitions(transaction, &rows.partitions, &posts)?;
+		if !posts.is_empty() {
+			transaction.mark_read(&SeriesKey::new(series.id).into())?;
+		}
 		let posts = write_posts(transaction, rows.storage_keys, posts, &stamped.pres)?;
 		track_event_time(transaction, series, self.shape, &posts);
 		intercept_post_update(transaction, series, &posts, &stamped.pres)?;
