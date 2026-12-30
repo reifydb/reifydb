@@ -5,6 +5,7 @@ use std::sync::{Arc, mpsc};
 
 use reifydb_codec::row::bytes::EncodedBytes;
 use reifydb_core::commit::tracker::WriteTracker;
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_flow_async::{
 	operator::{metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider},
 	transaction::{FlowTransaction, substrate::FlowSubstrate},

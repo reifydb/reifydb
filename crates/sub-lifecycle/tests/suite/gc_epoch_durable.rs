@@ -9,7 +9,7 @@
 
 use reifydb_codec::row::pod::EncodedPodRow;
 use reifydb_core::lifecycle::gate::LifecycleStartupGate;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	epoch::EpochSeconds,
 	interface::catalog::config::{ConfigKey, GetConfig},

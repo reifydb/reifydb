@@ -30,6 +30,7 @@ use reifydb_codec::{
 	result_set::ResultSet,
 	row::{layout::RowLayout, view::Row},
 };
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_sub_subscription_ephemeral::store::store_capacity::StoreCapacity;
 use reifydb_testing::db::TestDb;
 use reifydb_transaction_api::staged::{StagedBatch, StagedCommit};

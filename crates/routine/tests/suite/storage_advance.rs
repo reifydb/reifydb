@@ -9,6 +9,7 @@ use reifydb_codec::{
 	row::view::{RowOverlayIndex, RowSlot},
 };
 use reifydb_core::event::EventBus;
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_routine::procedure::storage::advance::StorageAdvanceProcedure;
 use reifydb_routine_abi::{
 	Routine, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,

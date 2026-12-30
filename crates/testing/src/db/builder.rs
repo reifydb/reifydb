@@ -16,7 +16,7 @@ use reifydb::{
 	sub_flow::builder::FlowConfigurator,
 };
 use reifydb_core::interface::auth::AuthenticationProvider;
-use reifydb_engine::flow_check::FlowRegistrationCheckRef;
+use reifydb_engine_api::flow_check::FlowRegistrationCheckRef;
 #[cfg(feature = "column")]
 use reifydb_extension::block_encoding::registry::BlockEncodingsConfigurator;
 use reifydb_model::interface::catalog::config::ConfigKey;

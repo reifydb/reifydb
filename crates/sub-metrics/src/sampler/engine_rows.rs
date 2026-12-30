@@ -4,7 +4,7 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use reifydb_core::marker::{LatencyReader, MarkerSweep, ViewLatency};
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{id::object::ViewId, storage::StorageId},

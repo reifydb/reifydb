@@ -5,7 +5,7 @@ use std::num::NonZeroU64;
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::interface::store::WalkStep;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_flow::txn::FlowBatch;
 use reifydb_flow_async::transaction::{FlowTransaction, deferred::DeferredTransaction};
 use reifydb_model::{

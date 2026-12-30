@@ -3,7 +3,7 @@
 
 use std::{panic::resume_unwind, sync::Arc};
 
-use reifydb_engine::ephemeral_subscription::HydrateError;
+use reifydb_engine_api::ephemeral_subscription::HydrateError;
 use reifydb_model::{
 	error::diagnostic::ephemeral_subscription::ephemeral_subscription_catalog_changed,
 	interface::catalog::{

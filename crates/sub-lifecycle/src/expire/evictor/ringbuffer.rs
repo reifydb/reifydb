@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use reifydb_codec::row::shape::RowFamily;
-use reifydb_engine::transaction::operation::ringbuffer::{release_ring_rows, ringbuffer_key, save_ring};
+use reifydb_flow::writer::ring::ring_row_tagged;
 use reifydb_model::{
 	interface::catalog::{id::buffer::RingBufferId, ringbuffer::EvictionVisibility, storage::StorageId},
 	key::{
@@ -115,8 +115,7 @@ impl Evictor {
 		let mut ring = Ring::new(ringbuffer.capacity);
 		let mut evicted = 0u64;
 		let groups: Vec<(Option<Partition>, Vec<RowNumber>)> = groups.into_iter().collect();
-		let released = release_ring_rows(
-			&catalog,
+		let released = self.engine.release_ring_rows(
 			&mut Transaction::Command(&mut txn),
 			&ringbuffer,
 			&mut ring,
@@ -127,12 +126,12 @@ impl Evictor {
 				.iter()
 				.zip(removed)
 				.filter(|(_, removed)| removed.is_some())
-				.map(|(&row, _)| ringbuffer_key(&ringbuffer, partition.clone(), row))
+				.map(|(&row, _)| ring_row_tagged(ringbuffer.id.into(), partition.clone(), row))
 				.collect();
 			remove_expired(&mut txn, &keys, eviction)?;
 			evicted += keys.len() as u64;
 		}
-		save_ring(&catalog, &mut Transaction::Command(&mut txn), &ringbuffer, &ring)?;
+		self.engine.save_ring(&mut Transaction::Command(&mut txn), &ringbuffer, &ring)?;
 
 		txn.commit()?;
 		Ok((evicted, drained))

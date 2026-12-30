@@ -5,7 +5,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::layout::RowLayout;
-use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionContext;
+use reifydb_engine_api::ephemeral_subscription::EphemeralSubscriptionContext;
 use reifydb_flow::context::FlowContext;
 use reifydb_flow_async::{engine::FlowEngineInner, operator::apply::ApplyOperator};
 use reifydb_model::{

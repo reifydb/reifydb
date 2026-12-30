@@ -7,9 +7,9 @@ use std::sync::Arc;
 #[cfg(feature = "sub_flow")]
 use reifydb_codec::result_set::ResultSet;
 #[cfg(feature = "sub_flow")]
-use reifydb_engine::{
-	engine::StandardEngine,
-	ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease},
+use reifydb_engine_api::{
+	engine::StandardEngine, ephemeral_subscription::EphemeralSubscriptionServiceRef,
+	ephemeral_subscription::HydrateError, ephemeral_subscription::acquire_hand_off_lease,
 };
 #[cfg(feature = "sub_flow")]
 use reifydb_model::{

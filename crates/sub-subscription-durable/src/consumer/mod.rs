@@ -19,7 +19,7 @@ use std::{
 	sync::{Arc, OnceLock, atomic::AtomicBool},
 };
 
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	error::diagnostic::durable_subscription::{consumer_taken_over, identity_changed, over_limit},
 	interface::catalog::{

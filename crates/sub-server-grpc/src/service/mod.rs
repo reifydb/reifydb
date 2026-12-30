@@ -5,7 +5,7 @@ use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 
 use reifydb_codec::result_set::{ResultSet, encode::encode_result_sets, options::EncodeOptions};
 use reifydb_core::actors::server::Operation;
-use reifydb_engine::ephemeral_subscription::HydrateError;
+use reifydb_engine_api::ephemeral_subscription::HydrateError;
 use reifydb_model::{
 	interface::catalog::{binding::Binding, namespace::Namespace, procedure::Procedure},
 	metrics::execution::ExecutionMetrics,

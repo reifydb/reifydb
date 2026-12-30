@@ -11,7 +11,7 @@ use reifydb_core::actors::server::{
 	ServerAuthError, ServerAuthResponse, ServerEphemeralSubscribeResponse, ServerLogoutResponse, ServerMessage,
 	ServerResponse, Unclaimed,
 };
-use reifydb_engine::{call::call_rql, engine::StandardEngine};
+use reifydb_engine_api::{call::call_rql, engine::StandardEngine};
 use reifydb_model::{
 	execution::ExecutionResult,
 	interface::catalog::{

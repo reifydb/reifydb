@@ -11,7 +11,7 @@ use reifydb_core::{
 		store::{SingleVersionBatch, SingleVersionRange},
 	},
 };
-use reifydb_engine::{engine::StandardEngine, queue::wake::QueueWakeRegistry};
+use reifydb_engine_api::{engine::StandardEngine, queue::wake::QueueWakeRegistry};
 use reifydb_model::common::CommitVersion;
 use reifydb_runtime::{
 	context::{RuntimeContext, clock::Clock, transaction::TransactionContext},

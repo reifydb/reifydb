@@ -12,7 +12,7 @@ use std::{
 
 use reifydb::{ConfigKey, SqliteConfig, WalMode};
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_engine::{
+use reifydb_engine_api::{
 	engine::StandardEngine,
 	flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef},
 	lift::entry_changed_objects,

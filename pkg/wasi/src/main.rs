@@ -32,7 +32,8 @@ use reifydb_core::{
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,
 };
-use reifydb_engine::{EngineVersion, engine::StandardEngine, vm::services::EngineConfig};
+use reifydb_engine_api::engine::StandardEngine;
+use reifydb_engine_impl::{EngineVersion, new_engine, vm::services::EngineConfig};
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_model::{
 	common::CommitVersion,
@@ -194,7 +195,7 @@ impl Bridge {
 		};
 
 		let eventbus_clone = eventbus.clone();
-		let engine = StandardEngine::new(
+		let engine = new_engine(
 			multi,
 			single.clone(),
 			eventbus,

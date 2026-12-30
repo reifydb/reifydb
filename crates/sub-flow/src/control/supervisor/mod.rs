@@ -32,7 +32,7 @@ use reifydb_core::{
 	},
 	wal::lsn::Lsn,
 };
-use reifydb_engine::{engine::StandardEngine, vm::flow_lineage::ViewLineage};
+use reifydb_engine_api::{engine::StandardEngine, flow_lineage::ViewLineage};
 use reifydb_flow::analyzer::FlowGraphAnalyzer;
 use reifydb_flow_async::{operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate};
 use reifydb_model::{

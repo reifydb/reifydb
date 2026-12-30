@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use reifydb_auth::service::AuthService;
 use reifydb_core::util::ioc::IocContainer;
-use reifydb_engine::{engine::StandardEngine, ephemeral_subscription::EphemeralSubscriptionServiceRef};
+use reifydb_engine_api::{engine::StandardEngine, ephemeral_subscription::EphemeralSubscriptionServiceRef};
 use reifydb_runtime::{
 	actor::system::ActorSpawner,
 	context::{clock::Clock, rng::Rng},

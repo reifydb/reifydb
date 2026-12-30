@@ -21,7 +21,7 @@ reifydb-build = { workspace = true }
 reifydb-codec = { workspace = true }
 reifydb-core = { workspace = true }
 reifydb-catalog-api = { workspace = true }
-reifydb-engine = { workspace = true }
+reifydb-engine-api = { workspace = true }
 reifydb-model = { workspace = true }
 reifydb-routine = { workspace = true }
 reifydb-routine-abi = { workspace = true }
@@ -35,7 +35,8 @@ tokio = { workspace = true }
 tracing = { workspace = true }
 
 [dev-dependencies]
-reifydb-engine = { workspace = true, features = ["testing"] }
+reifydb-engine-api = { workspace = true, features = ["testing"] }
+reifydb-engine-impl = { workspace = true, features = ["testing"] }
 reifydb-model = { workspace = true, features = ["testing"] }
 reifydb = { workspace = true, features = ["sub_flow", "testing"] }
 reifydb-testing = { workspace = true, features = ["engine", "db"] }

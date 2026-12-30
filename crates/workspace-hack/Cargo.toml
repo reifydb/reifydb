@@ -38,6 +38,7 @@ memchr = { version = "2" }
 miniz_oxide = { version = "0.9", features = ["simd"] }
 nu-ansi-term = { version = "0.50" }
 num-traits = { version = "0.2", features = ["i128", "libm"] }
+parking_lot = { version = "0.12", features = ["nightly"] }
 parking_lot_core = { version = "0.9", default-features = false, features = ["nightly"] }
 proc-macro2 = { version = "1" }
 quote = { version = "1" }
@@ -96,6 +97,7 @@ memchr = { version = "2" }
 miniz_oxide = { version = "0.9", features = ["simd"] }
 nu-ansi-term = { version = "0.50" }
 num-traits = { version = "0.2", features = ["i128", "libm"] }
+parking_lot = { version = "0.12", features = ["nightly"] }
 parking_lot_core = { version = "0.9", default-features = false, features = ["nightly"] }
 proc-macro2 = { version = "1" }
 quote = { version = "1" }
@@ -141,7 +143,7 @@ libc = { version = "0.2", features = ["extra_traits"] }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "if_ether", "ioctl", "net", "netlink", "no_std", "prctl", "xdp"] }
 lock_api = { version = "0.4", default-features = false, features = ["arc_lock"] }
 object = { version = "0.40", default-features = false, features = ["read", "unaligned", "write"] }
-parking_lot = { version = "0.12", features = ["arc_lock", "nightly"] }
+parking_lot = { version = "0.12", default-features = false, features = ["arc_lock"] }
 percent-encoding = { version = "2" }
 postcard = { version = "1", features = ["use-std"] }
 pulley-interpreter = { version = "49", default-features = false, features = ["disas", "interp", "std"] }
@@ -175,7 +177,7 @@ libc = { version = "0.2", features = ["extra_traits"] }
 linux-raw-sys = { version = "0.12", default-features = false, features = ["auxvec", "elf", "errno", "general", "if_ether", "ioctl", "net", "netlink", "no_std", "prctl", "xdp"] }
 lock_api = { version = "0.4", default-features = false, features = ["arc_lock"] }
 object = { version = "0.40", default-features = false, features = ["read", "unaligned", "write"] }
-parking_lot = { version = "0.12", features = ["arc_lock", "nightly"] }
+parking_lot = { version = "0.12", default-features = false, features = ["arc_lock"] }
 percent-encoding = { version = "2" }
 postcard = { version = "1", features = ["use-std"] }
 pulley-interpreter = { version = "49", default-features = false, features = ["disas", "interp", "std"] }

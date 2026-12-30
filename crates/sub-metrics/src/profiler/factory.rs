@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_core::{event::EventBus, metrics::registry::MetricsRegistry, util::ioc::IocContainer};
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::interface::catalog::{
 	config::{ConfigKey, GetConfig},
 	id::object::NamespaceId,

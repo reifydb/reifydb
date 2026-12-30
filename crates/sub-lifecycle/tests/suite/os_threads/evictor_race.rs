@@ -8,7 +8,7 @@ use std::{
 };
 
 use reifydb_core::retry::is_conflict;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	interface::catalog::config::ConfigKey,
 	lifecycle::{class::LifecycleClass, metrics::LifecycleMetrics, task::LifecycleTask},

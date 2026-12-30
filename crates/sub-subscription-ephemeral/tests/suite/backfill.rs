@@ -5,12 +5,13 @@ use std::{collections::BTreeMap, sync::Arc, thread};
 
 use reifydb::{EphemeralSubscription, Params, ResultSet};
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_engine::{
+use reifydb_engine_api::{
 	engine::StandardEngine,
 	ephemeral_subscription::{
 		EphemeralSubscriptionServiceRef, HandOffHooks, HydrateError, HydrateOutcome, InstalledHandOffHooks,
 	},
 };
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_flow::backfill::testing::{InstalledScanHooks, NoFaults, ScanHooks};
 use reifydb_model::{
 	common::CommitVersion,

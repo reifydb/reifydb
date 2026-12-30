@@ -4,17 +4,9 @@
 use std::{
 	collections::{HashMap, HashSet},
 	ops::Range,
-	sync::Arc,
 };
 
 use reifydb_catalog_api::catalog::Catalog;
-use reifydb_engine::vm::volcano::{
-	query::{Next, QueryContext, QueryNode, query_budget},
-	scan::{
-		column_encode::{compress_columns, encode_series_block},
-		series::SeriesScanNode,
-	},
-};
 use reifydb_model::{
 	interface::{
 		catalog::{series::Series, storage::StorageId},
@@ -27,10 +19,10 @@ use reifydb_model::{
 	},
 	lifecycle::floor::QueryFloor,
 };
-use reifydb_rql_evaluate::stack::SymbolTable;
 use reifydb_store_column::{
 	bucket::{Bucket, is_closed},
 	device::BlockFileKey,
+	encode::{compress_columns, encode_series_block},
 	native::{ColumnWriter, NativeColumn, nullable, with_nullable},
 	stats::build_column_stats,
 };
@@ -41,7 +33,6 @@ use reifydb_transaction_api::{
 use reifydb_value::{
 	error::ValueError,
 	fragment::Fragment,
-	params::Params,
 	reifydb_assertions,
 	value::{
 		Value,
@@ -228,54 +219,19 @@ impl SeriesMaterializationActor {
 		tags: &[Option<u8>],
 	) -> Result<Option<(Vec<NativeColumn>, DateTime)>, ValueError> {
 		let version = admin.version();
-		let services = self.engine.services();
-		let memory = query_budget(&services);
-		let context = Arc::new(QueryContext {
-			services,
-			source: None,
-			batch_size: 1024,
-			params: Params::None,
-			symbols: SymbolTable::new(),
-			identity: IdentityId::system(),
-			memory,
-			statement: admin.context().statement,
-			io: None,
-			returning: None,
-		});
-
 		let scan_partition = if series.partition_by.is_empty() {
 			None
 		} else {
-			Some(partition)
+			Some(&partition)
 		};
-		let mut tx = Transaction::Admin(admin);
-		let mut ctx = (*context).clone();
-		let mut rows = Vec::new();
-		let mut layout = None;
-		for tag in tags {
-			let mut scan = SeriesScanNode::new(
-				resolved_series.clone(),
-				Some(bucket.start),
-				Some(bucket.end),
-				*tag,
-				scan_partition.clone(),
-				Arc::clone(&context),
-			)?
-			.keep_dictionary_ids();
-			while let Some(row) = match scan.next(&mut tx, &mut ctx)? {
-				Next::Row(row) => Some(row),
-				Next::Done => None,
-				Next::Pending(wait) => {
-					panic!("volcano returned pending {wait:?} without an async shell")
-				}
-			} {
-				rows.push(row);
-			}
-			if layout.is_none() {
-				layout = Some(scan.layout().clone());
-			}
-		}
-		let Some(layout) = layout.filter(|_| !rows.is_empty()) else {
+		let Some((rows, layout)) = self.engine.series_bucket_rows(
+			admin,
+			&resolved_series,
+			bucket.start..bucket.end,
+			scan_partition,
+			tags,
+		)?
+		else {
 			return Ok(None);
 		};
 		let time = SystemColumn::Time.name();

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_profiler::{
 	callsite,
 	category::ProfilerCategory,

@@ -5,10 +5,7 @@ use std::collections::BTreeSet;
 
 use reifydb_codec::row::shape::RowFamily;
 use reifydb_core::retry::is_conflict;
-use reifydb_engine::{
-	partition::forget_empty_partitions,
-	vm::instruction::dml::primary_key::{PrimaryKeyIndex, get_primary_key},
-};
+use reifydb_flow::writer::primary_key::{PrimaryKeyIndex, get_primary_key};
 use reifydb_model::{
 	interface::catalog::{ringbuffer::EvictionVisibility, storage::StorageId},
 	key::{
@@ -131,7 +128,11 @@ impl Evictor {
 		}
 		for _ in 0..FORGET_ATTEMPTS {
 			let mut txn = self.engine.begin_command(IdentityId::system())?;
-			forget_empty_partitions(&mut Transaction::Command(&mut txn), storage, touched.iter().cloned())?;
+			self.engine.forget_empty_partitions(
+				&mut Transaction::Command(&mut txn),
+				storage,
+				touched.iter().cloned().collect(),
+			)?;
 			match txn.commit() {
 				Err(error) if is_conflict(&error) => continue,
 				other => return other.map(|_| ()),

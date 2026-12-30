@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_engine::lift::entry_changed_objects;
+use reifydb_engine_api::lift::entry_changed_objects;
 use reifydb_model::{common::SourceVersion, interface::catalog::object::ObjectId};
 use reifydb_testing::db::TestDb;
 

@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use reifydb_core::util::ioc::IocContainer;
 #[cfg(feature = "column")]
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 #[cfg(feature = "column")]
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 #[cfg(feature = "column")]

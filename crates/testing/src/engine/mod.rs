@@ -24,7 +24,7 @@ use reifydb_core::{
 	interface::commit::{CommitEntry, CommitLog},
 	wal::lsn::Lsn,
 };
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	common::{CommitVersion, TimeSource},
 	default::wal::SEGMENT_BYTES,

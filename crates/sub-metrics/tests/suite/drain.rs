@@ -9,6 +9,7 @@ use std::{
 	time::{Duration as StdDuration, Instant},
 };
 
+use reifydb::engine_impl::engine::EngineInternals;
 use reifydb_catalog_impl::{bootstrap::bootstrap_system_objects, cache_of};
 use reifydb_core::event::{
 	EventBus,

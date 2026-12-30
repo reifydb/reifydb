@@ -36,7 +36,7 @@ subtle = { workspace = true }
 thiserror = { workspace = true }
 
 [dev-dependencies]
-reifydb-engine = { workspace = true, features = ["tokio"] }
+reifydb-engine-impl = { workspace = true, features = ["tokio"] }
 reifydb-model = { workspace = true, features = ["testing"] }
 reifydb-testing = { workspace = true, features = ["engine", "flow"] }
 test_each_file = { workspace = true }

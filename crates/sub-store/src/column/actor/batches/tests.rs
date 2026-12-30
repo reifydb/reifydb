@@ -5,7 +5,6 @@ use std::ops::Range;
 
 use reifydb_catalog_api::catalog::encoding::serialize_encoding_config;
 use reifydb_codec::row::shape::id::RowShapeId;
-use reifydb_engine::vm::volcano::scan::column_encode::encode_series_block;
 use reifydb_extension::block_encoding::{
 	BlockEncoding, BlockField, BoundBlockEncoding, Lookback, registry::BlockEncodings,
 };
@@ -20,6 +19,7 @@ use reifydb_model::{
 use reifydb_store_column::{
 	block::BlockData,
 	compress::Compressor,
+	encode::encode_series_block,
 	native::{ColumnWriter, NativeColumn, with_nullable},
 	session::new_session,
 };

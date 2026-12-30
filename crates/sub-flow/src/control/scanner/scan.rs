@@ -8,7 +8,7 @@ use reifydb_core::{
 	actors::flow::{CellsScanned, ForgetScanned, ScannedRows},
 	interface::store::RowLimit,
 };
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_flow_window::state::cell_close::{cell_keyspaces, scanned_cells};
 use reifydb_model::{
 	interface::catalog::flow::OperatorId,

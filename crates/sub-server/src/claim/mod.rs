@@ -57,7 +57,7 @@ pub mod native {
 
 	use reifydb_codec::result_set::ResultSet;
 	use reifydb_core::actors::server::Operation;
-	use reifydb_engine::queue::{lookup::find_queue_id, wake::QueueWakeRegistry};
+	use reifydb_engine_api::queue::{lookup::find_queue_id, wake::QueueWakeRegistry};
 	use reifydb_model::{interface::catalog::id::buffer::QueueId, metrics::execution::ExecutionMetrics};
 	use reifydb_runtime::sync::waiter::WaiterHandle;
 	use reifydb_value::{

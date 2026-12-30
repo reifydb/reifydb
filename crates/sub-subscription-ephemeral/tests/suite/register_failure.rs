@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb::Params;
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_model::interface::catalog::{
 	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},
 	id::ephemeral_subscription::EphemeralSubscriptionId,

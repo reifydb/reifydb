@@ -5,7 +5,7 @@ use reifydb_catalog_api::{
 	catalog::Catalog,
 	error::{CatalogError, kind::CatalogObjectKind},
 };
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	error::diagnostic::durable_subscription::{not_positive, over_limit},
 	interface::catalog::{

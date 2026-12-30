@@ -11,7 +11,7 @@ use std::{
 };
 
 use reifydb_core::{actors::flow::FlowActorMessage, interface::operator::FlowCheckpoint};
-use reifydb_engine::lift::entry_changed_objects;
+use reifydb_engine_api::lift::entry_changed_objects;
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	flow::dag::FlowDag,

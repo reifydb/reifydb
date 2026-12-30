@@ -5,7 +5,8 @@ use std::thread;
 
 use reifydb::Params;
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
+use reifydb_engine_api::ephemeral_subscription::EphemeralSubscriptionServiceRef;
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_model::interface::catalog::{
 	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows},
 	id::ephemeral_subscription::EphemeralSubscriptionId,

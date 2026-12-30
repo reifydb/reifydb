@@ -9,7 +9,7 @@ use reifydb_codec::result_set::ResultSet;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_core::actors::server::Operation;
 #[cfg(not(reifydb_single_threaded))]
-use reifydb_engine::call::call_rql;
+use reifydb_engine_api::call::call_rql;
 #[cfg(not(reifydb_single_threaded))]
 use reifydb_model::metrics::execution::ExecutionMetrics;
 #[cfg(not(reifydb_single_threaded))]

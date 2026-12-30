@@ -7,7 +7,7 @@ pub mod resolver;
 
 use std::sync::Arc;
 
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	common::CommitVersion,
 	lifecycle::{

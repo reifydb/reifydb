@@ -7,7 +7,7 @@ use std::sync::{
 };
 
 use reifydb_core::interface::commit::CommitEntry;
-use reifydb_engine::{
+use reifydb_engine_api::{
 	engine::StandardEngine,
 	lift::{entry_lifted_objects, lift_entry_changes},
 };

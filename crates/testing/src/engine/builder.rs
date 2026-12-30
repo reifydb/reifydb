@@ -15,11 +15,8 @@ use reifydb_core::{
 	util::ioc::IocContainer,
 	wal::{lsn::Lsn, sync::WalMode},
 };
-use reifydb_engine::{
-	engine::StandardEngine,
-	flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef},
-	vm::services::EngineConfig,
-};
+use reifydb_engine_api::flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef};
+use reifydb_engine_impl::{new_engine, vm::services::EngineConfig};
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_model::{
 	common::CommitVersion,
@@ -186,7 +183,7 @@ impl TestEngineBuilder {
 		let ioc_for_queue = ioc.clone();
 		ioc_for_queue.register_service::<FlowRegistrationCheckRef>(Arc::new(AcceptAnyFlow));
 
-		let engine = StandardEngine::new(
+		let engine = new_engine(
 			multi,
 			single.clone(),
 			eventbus.clone(),

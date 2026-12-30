@@ -22,7 +22,8 @@ reifydb-client = { path = "../reifydb-client" }
 reifydb-codec = { path = "../../../crates/codec" }
 reifydb-console-protocol = { path = "../../../crates/console-protocol" }
 reifydb-core = { path = "../../../crates/core" }
-reifydb-engine = { path = "../../../crates/engine" }
+reifydb-engine-api = { path = "../../../crates/engine-api" }
+reifydb-engine-impl = { path = "../../../crates/engine-impl" }
 reifydb-export = { path = "../../../crates/export" }
 reifydb-extension = { path = "../../../crates/extension" }
 reifydb-filter = { path = "../../../crates/filter" }

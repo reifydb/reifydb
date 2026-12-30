@@ -12,7 +12,7 @@ use std::{
 };
 
 use reifydb_core::lifecycle::coverage::LifecycleCoverage;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	interface::version::{ComponentType, HasVersion, SystemVersion},
 	lifecycle::class::LifecycleClass,

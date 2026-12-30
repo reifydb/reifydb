@@ -12,7 +12,7 @@ use std::{
 };
 
 use reifydb_core::util::ioc::IocContainer;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::interface::{
 	catalog::durable_subscription::DurableSubscriptionInspectorRef,
 	version::{ComponentType, HasVersion, SystemVersion},

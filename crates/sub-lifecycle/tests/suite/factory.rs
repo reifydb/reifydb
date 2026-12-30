@@ -13,7 +13,7 @@ use reifydb_core::{
 	lifecycle::{coverage::LifecycleCoverage, registry::LifecycleRegistry},
 	util::ioc::IocContainer,
 };
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::lifecycle::{class::LifecycleClass, metrics::LifecycleMetrics};
 use reifydb_runtime::sync::waiter::WaiterHandle;
 use reifydb_sub_api::subsystem::{Subsystem, SubsystemFactory};

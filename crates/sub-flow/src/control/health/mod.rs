@@ -9,7 +9,7 @@ use std::{
 	},
 };
 
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::flow::{FlowId, FlowStatus},

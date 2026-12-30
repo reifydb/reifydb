@@ -8,7 +8,7 @@ use reifydb_auth::{
 	registry::AuthenticationRegistry,
 	service::{AuthConfigurator, AuthEngine, AuthResponse, AuthService},
 };
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_runtime::context::{clock::Clock, rng::Rng};
 use reifydb_value::value::identity::IdentityId;
 

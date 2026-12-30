@@ -15,7 +15,7 @@ use reifydb_core::{
 	interface::{commit::CommitEntry, operator::FlowCheckpoint},
 	wal::lsn::Lsn,
 };
-use reifydb_engine::{backfill::BackfillCursor, engine::StandardEngine, lift::entry_changed_objects};
+use reifydb_engine_api::{backfill::BackfillScan, engine::StandardEngine, lift::entry_changed_objects};
 use reifydb_flow_async::{
 	engine::{FlowEngineInner, output_watermark_hold::OutputWatermarkHolds},
 	operator::InputOrder,
@@ -223,7 +223,7 @@ pub(crate) struct BackfillProgress {
 }
 
 struct OpenRead {
-	cursor: BackfillCursor,
+	cursor: Box<dyn BackfillScan>,
 	query: QueryTransaction,
 }
 
@@ -409,7 +409,7 @@ fn next_batch(
 					engine.acquire_version_lease(at)?
 				};
 				progress.open.insert(OpenRead {
-					cursor: BackfillCursor::new(&engine.services(), &sources),
+					cursor: engine.backfill_cursor(&sources),
 					query: engine.begin_query_at_version(&lease, IdentityId::system())?,
 				})
 			}

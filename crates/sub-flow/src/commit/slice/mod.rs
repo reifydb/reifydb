@@ -15,7 +15,7 @@ use reifydb_core::{
 	interface::{commit::CommitEntry, operator::FlowCheckpoint},
 	wal::lsn::Lsn,
 };
-use reifydb_engine::{
+use reifydb_engine_api::{
 	engine::StandardEngine,
 	lift::{entry_changed_objects, lift_entry_changes},
 };

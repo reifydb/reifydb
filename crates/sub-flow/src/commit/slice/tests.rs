@@ -225,6 +225,7 @@ use reifydb_core::{
 	util::ioc::IocContainer,
 	wal::sync::WalMode,
 };
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_flow::txn::FlowGet;
 use reifydb_flow_async::{
 	engine::output_watermark_hold::OutputWatermarkHold,

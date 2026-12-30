@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_engine::{engine::StandardEngine, ephemeral_subscription::EphemeralSubscriptionServiceRef};
+use reifydb_engine_api::{engine::StandardEngine, ephemeral_subscription::EphemeralSubscriptionServiceRef};
 use reifydb_model::{
 	error::diagnostic::internal::internal, interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,
 };

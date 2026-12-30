@@ -3,7 +3,7 @@
 
 use reifydb::Params;
 use reifydb_core::interface::store::WalkStep;
-use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
+use reifydb_engine_api::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_model::{
 	interface::catalog::{
 		ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome},

@@ -3,6 +3,7 @@
 
 use reifydb_catalog_api::catalog::windowed_view_group::WindowedViewGroupToCreate;
 use reifydb_catalog_impl::{bootstrap::load_catalog_cache, cache::CatalogCache, cache_of};
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_model::{
 	common::CommitVersion,
 	interface::catalog::{

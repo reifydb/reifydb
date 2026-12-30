@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
-use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease};
+use reifydb_engine_api::ephemeral_subscription::{
+	EphemeralSubscriptionServiceRef, HydrateError, acquire_hand_off_lease,
+};
 use reifydb_model::{common::CommitVersion, interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId};
 use reifydb_subscription::delivery::EphemeralSubscriptionDelivery;
 use reifydb_transaction_api::{multi::lease::VersionLeaseGuard, staged::StagedCommit};
@@ -104,7 +106,7 @@ async fn run_ephemeral_subscription_hydrate<S: WireSink>(
 	lease: VersionLeaseGuard,
 	format: S::Format,
 ) -> Result<Result<(), EphemeralSubscriptionHydrateError>, ValueError> {
-	let service: EphemeralSubscriptionServiceRef = match ctx.engine().services().ioc.resolve() {
+	let service: EphemeralSubscriptionServiceRef = match ctx.engine().ioc().resolve() {
 		Ok(s) => s,
 		Err(e) => {
 			abort_warming(ctx.engine(), registry, ephemeral_subscription_id).await?;

@@ -12,7 +12,7 @@ use std::{
 };
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
-use reifydb_engine::ephemeral_subscription::{
+use reifydb_engine_api::ephemeral_subscription::{
 	EphemeralSubscriptionContext, EphemeralSubscriptionService, HydrateError, HydrateOutcome,
 };
 use reifydb_model::flow::dag::FlowDag;

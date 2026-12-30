@@ -3,7 +3,7 @@
 
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::pod::EncodedPodRow;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	common::CommitVersion,
 	epoch::{BUCKET_WIDTH, EpochSeconds, EpochSpan},

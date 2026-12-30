@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::sync::Arc;
+
 use reifydb_core::interface::store::WalkStep;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
+use reifydb_engine_impl::{
+	engine::EngineInternals,
+	vm::{executor::Executor, services::Services},
+};
 use reifydb_model::{
 	interface::catalog::{flow::OperatorId, identity::Identity},
 	key::operator::state::{KeyspaceId, range::node_range},
@@ -13,6 +19,16 @@ use reifydb_value::value::{Value, identity::IdentityId};
 
 use super::{AsEngine, TestEngine};
 use crate::{auth::AuthServiceFactory, clock::AsSpawner};
+
+impl TestEngine {
+	pub fn services(&self) -> Arc<Services> {
+		self.inner().services()
+	}
+
+	pub fn executor(&self) -> Executor {
+		self.inner().executor()
+	}
+}
 
 pub trait EngineExt: AsEngine {
 	fn state_keys(&self, operator: OperatorId, keyspace: Option<KeyspaceId>) -> u64 {

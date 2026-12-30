@@ -27,7 +27,7 @@ use reifydb_core::{
 	util::ioc::IocContainer,
 	wal::lsn::Lsn,
 };
-use reifydb_engine::{engine::StandardEngine, ephemeral_subscription::EphemeralSubscriptionServiceRef};
+use reifydb_engine_api::{engine::StandardEngine, ephemeral_subscription::EphemeralSubscriptionServiceRef};
 use reifydb_flow_async::{
 	engine::FlowEngineInner,
 	operator::{metrics::OperatorMetricsRegistry, provider::EmptyOperatorProvider},
@@ -219,7 +219,7 @@ impl EphemeralSubscriptionSubsystem {
 			Vec::with_capacity(num_workers);
 		for i in 0..num_workers {
 			let cat = catalog.clone();
-			let routines = engine.executor().routines.clone();
+			let routines = engine.routines().clone();
 			let rc = RuntimeContext::builder(engine.runtime_context().spawner.clone())
 				.clock(clock.clone())
 				.rng(engine.runtime_context().rng.fork(b"sub-subscription-ephemeral/worker-pool"))

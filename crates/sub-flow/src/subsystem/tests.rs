@@ -7,7 +7,7 @@ use reifydb_core::{
 	commit::queue::{CommitQueue, FlowQueuePosition},
 	util::ioc::IocContainer,
 };
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_flow_async::operator::{BoxedHostOperator, HostOperator, OperatorOutput, host::HostContext};
 use reifydb_model::interface::{catalog::flow::OperatorId, change::Change, flow::OperatorCapability};
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem, SubsystemFactory};

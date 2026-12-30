@@ -8,7 +8,7 @@ use std::{
 };
 
 use reifydb_core::{actors::flow::FlowActorMessage, interface::commit::CommitEntry};
-use reifydb_engine::lift::entry_changed_objects;
+use reifydb_engine_api::lift::entry_changed_objects;
 use reifydb_flow_async::{engine::FlowEngineInner, transaction::LookupContext};
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
@@ -255,7 +255,7 @@ impl FlowActor {
 	pub(crate) fn build_flow_engine(&self) -> FlowEngineInner {
 		FlowEngineInner::new(
 			self.engine.catalog(),
-			self.engine.executor().routines.clone(),
+			self.engine.routines().clone(),
 			RuntimeContext::builder(self.engine.runtime_context().spawner.clone())
 				.clock(self.engine.runtime_context().clock.clone())
 				.rng(self.engine.runtime_context().rng.fork(b"sub-flow/build-flow-engine"))

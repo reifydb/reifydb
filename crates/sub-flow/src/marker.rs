@@ -17,7 +17,7 @@ use reifydb_core::{
 	},
 	util::ioc::IocContainer,
 };
-use reifydb_engine::lift::{RowTarget, tagged_row_target};
+use reifydb_engine_api::lift::{RowTarget, tagged_row_target};
 use reifydb_model::{
 	actors::pending::{Pending, PendingWrite},
 	common::CommitVersion,

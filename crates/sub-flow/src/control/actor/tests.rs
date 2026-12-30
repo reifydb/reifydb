@@ -23,7 +23,7 @@ use reifydb_core::{
 	},
 	wal::sync::WalMode,
 };
-use reifydb_engine::lift::{entry_changed_objects, lift_entry_changes, tagged_row_target};
+use reifydb_engine_api::lift::{entry_changed_objects, lift_entry_changes, tagged_row_target};
 use reifydb_flow_async::{
 	operator::provider::EmptyOperatorProvider,
 	transaction::{
@@ -1886,7 +1886,8 @@ use std::{
 };
 
 use reifydb_codec::key::encoded::EncodedKey;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_flow_async::{
 	operator::{
 		BoxedHostOperator, HostOperator, OperatorOutput,

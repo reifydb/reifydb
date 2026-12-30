@@ -23,7 +23,7 @@ use reifydb_core::{
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,
 };
-use reifydb_engine::{engine::StandardEngine, flow_check::FlowRegistrationCheckRef, vm::flow_lineage::ViewLineage};
+use reifydb_engine_api::{engine::StandardEngine, flow_check::FlowRegistrationCheckRef, flow_lineage::ViewLineage};
 use reifydb_flow_async::{
 	operator::metrics::{OperatorMetricsCollector, OperatorMetricsRegistry},
 	transaction::substrate::FlowSubstrate,

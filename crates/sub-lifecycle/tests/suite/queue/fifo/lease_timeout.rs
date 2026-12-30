@@ -13,7 +13,7 @@ use reifydb_codec::{
 	row::{pod::EncodedPodRow, queue_attempt::EncodedQueueAttemptRow},
 };
 use reifydb_core::interface::store::{SingleVersionGet, SingleVersionRange};
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},

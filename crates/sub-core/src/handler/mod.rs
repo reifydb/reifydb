@@ -3,7 +3,7 @@
 
 use std::{collections::HashMap, sync::Arc};
 
-use reifydb_engine::{
+use reifydb_engine_api::{
 	engine::StandardEngine,
 	ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError},
 };

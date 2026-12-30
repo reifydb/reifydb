@@ -3,6 +3,7 @@
 
 use reifydb_catalog_api::catalog::durable_subscription::DurableSubscriptionToCreate;
 use reifydb_catalog_impl::{bootstrap::load_catalog_cache, cache::CatalogCache, cache_of};
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_model::interface::catalog::id::object::{NamespaceId, ViewId};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction_api::transaction::Transaction;

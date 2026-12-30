@@ -5,7 +5,7 @@ use std::{path::Path, sync::Arc};
 
 use reifydb::{SqliteConfig, WalMode};
 use reifydb_codec::{key::encoded::EncodedKey, result_set::ResultSet};
-use reifydb_engine::{
+use reifydb_engine_api::{
 	flow_check::{FlowRegistrationCheck, FlowRegistrationCheckRef},
 	lift::entry_changed_objects,
 };

@@ -8,7 +8,7 @@ use reifydb_codec::row::{
 	view::{RowOverlayIndex, RowSlot},
 };
 use reifydb_core::retry::RetryStrategy;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	error::diagnostic::durable_subscription::{
 		connect_revoked, records_not_encodable, source_flow_failed, subscription_dropped,

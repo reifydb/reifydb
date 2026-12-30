@@ -5,7 +5,7 @@ use std::{collections::HashMap, ops::Range, sync::Arc};
 
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::retry::is_conflict;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 use reifydb_model::{
 	common::CommitVersion,

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_codec::wire::WireFormat as ClientWireFormat;
-use reifydb_engine::ephemeral_subscription::HydrateError;
+use reifydb_engine_api::ephemeral_subscription::HydrateError;
 use reifydb_model::interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId;
 use reifydb_runtime::{
 	context::{

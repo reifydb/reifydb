@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use reifydb_core::lifecycle::registry::LifecycleRegistry;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	interface::catalog::{id::object::TableId, object::ObjectId},
 	lifecycle::{

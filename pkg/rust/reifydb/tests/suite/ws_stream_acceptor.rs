@@ -8,6 +8,7 @@ use reifydb::{
 	server,
 	sub_server_ws::acceptor::{Access, WsStreamAcceptor},
 };
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_value::{
 	params::Params,
 	value::{duration::Duration, server::connections::Connections},

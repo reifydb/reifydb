@@ -5,10 +5,8 @@ use std::sync::{Arc, mpsc};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::RowBuilder};
 use reifydb_core::{actors::flow::FlowActorMessage, interface::store::SingleVersionRange};
-use reifydb_engine::{
-	engine::StandardEngine,
-	transaction::operation::queue::{QueueInsertRow, QueueOperations},
-};
+use reifydb_engine_api::engine::StandardEngine;
+use reifydb_engine_impl::transaction::operation::queue::{QueueInsertRow, QueueOperations};
 use reifydb_model::{
 	delta::{Delta, RemoveVisibility},
 	interface::catalog::{

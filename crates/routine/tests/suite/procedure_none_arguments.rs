@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_codec::row::view::{Row, RowOverlayIndex, RowSlot};
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_routine_abi::{
 	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };

@@ -4,7 +4,6 @@
 use std::{cmp::Ordering, collections::BTreeMap, ops::Range, sync::Arc};
 
 use reifydb_catalog_api::catalog::column_block::ColumnBlockToCreate;
-use reifydb_engine::vm::volcano::scan::column_decode::BlockDecoder;
 use reifydb_model::{
 	interface::catalog::{
 		column_block::{ColumnBlock, ColumnBlockSource},
@@ -16,6 +15,7 @@ use reifydb_model::{
 use reifydb_store_column::{
 	block::BlockData,
 	bucket::{Bucket, is_closed},
+	decode::BlockDecoder,
 	device::BlockFileKey,
 	native::{ColumnWriter, NativeColumn, nullable, with_nullable},
 	reader::BlockReader,

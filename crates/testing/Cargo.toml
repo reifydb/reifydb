@@ -40,7 +40,8 @@ engine = [
     "dep:reifydb-auth",
     "dep:reifydb-catalog-api",
     "dep:reifydb-catalog-impl",
-    "dep:reifydb-engine",
+    "dep:reifydb-engine-api",
+    "dep:reifydb-engine-impl",
     "dep:reifydb-extension",
     "dep:reifydb-routine",
     "dep:reifydb-routine-abi",
@@ -101,7 +102,8 @@ reifydb-auth = { workspace = true, optional = true }
 reifydb-catalog-api = { workspace = true, optional = true }
 reifydb-catalog-impl = { workspace = true, optional = true }
 reifydb-client = { workspace = true, optional = true }
-reifydb-engine = { workspace = true, optional = true }
+reifydb-engine-api = { workspace = true, optional = true }
+reifydb-engine-impl = { workspace = true, optional = true }
 reifydb-extension = { workspace = true, optional = true }
 reifydb-flow = { workspace = true, optional = true }
 reifydb-flow-async = { workspace = true, optional = true }

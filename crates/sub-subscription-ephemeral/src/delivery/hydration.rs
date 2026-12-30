@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use reifydb_engine::ephemeral_subscription::HydrateError;
+use reifydb_engine_api::ephemeral_subscription::HydrateError;
 use reifydb_model::{
 	flow::{dag::FlowDag, operator::OperatorDef},
 	interface::catalog::object::ObjectId,

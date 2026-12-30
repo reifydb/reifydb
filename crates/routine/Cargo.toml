@@ -41,7 +41,7 @@ sha2 = { workspace = true }
 [dev-dependencies]
 reifydb-catalog-impl = { workspace = true }
 reifydb-testing = { workspace = true, features = ["engine", "flow"] }
-reifydb-engine = { workspace = true, features = ["tokio"] }
+reifydb-engine-impl = { workspace = true, features = ["tokio"] }
 reifydb-model = { workspace = true, features = ["testing"] }
 
 [target.'cfg(not(any(target_arch = "wasm32", fuzzing)))'.dependencies]

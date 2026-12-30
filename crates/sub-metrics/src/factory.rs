@@ -10,7 +10,7 @@ use reifydb_core::{
 	metrics::registry::MetricsRegistry,
 	util::ioc::IocContainer,
 };
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	interface::catalog::config::{ConfigKey, GetConfig},
 	internal,

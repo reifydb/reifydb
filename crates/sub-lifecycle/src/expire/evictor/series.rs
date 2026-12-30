@@ -4,8 +4,6 @@
 use std::collections::HashMap;
 
 use reifydb_codec::row::shape::RowFamily;
-#[cfg(feature = "column")]
-use reifydb_engine::vm::volcano::scan::column_sealed::sealed_series_block;
 use reifydb_flow::writer::series::{SeriesDeleteTally, apply_series_metadata_after_delete};
 #[cfg(not(feature = "column"))]
 use reifydb_model::internal_err;
@@ -131,8 +129,7 @@ impl Evictor {
 		series: &Series,
 		block: &ColumnBlock,
 	) -> Result<(), ValueError> {
-		let services = self.engine.services();
-		let rows = sealed_series_block(&services, &mut Transaction::Admin(&mut *admin), series, block)?;
+		let rows = self.engine.sealed_series_block(&mut Transaction::Admin(&mut *admin), series, block)?;
 		admin.remove(rows.into_iter().map(|(key, bytes)| (key, Some(bytes))).collect())
 	}
 

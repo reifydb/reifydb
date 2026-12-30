@@ -5,7 +5,7 @@ use std::{collections::VecDeque, mem, sync::Arc};
 
 use reifydb_catalog_api::catalog::metric::REQUEST_HISTORY_CAPACITY;
 use reifydb_core::actors::metrics::MetricsMessage;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::interface::catalog::config::{ConfigKey, GetConfig};
 use reifydb_runtime::{
 	actor::{

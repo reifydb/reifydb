@@ -15,7 +15,7 @@ use reifydb_core::{
 	interface::store::SingleVersionRange,
 	lifecycle::gate::{Gated, LifecycleStartupGate},
 };
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	interface::catalog::{
 		config::{ConfigKey, GetConfig},

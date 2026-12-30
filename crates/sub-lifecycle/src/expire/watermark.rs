@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	interface::catalog::object::ObjectId, key::event_time_watermark::EventTimeWatermarkKey,
 	lifecycle::event_time::EventTimeReader,

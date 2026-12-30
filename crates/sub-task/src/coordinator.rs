@@ -3,7 +3,7 @@
 
 use std::{cmp::Ordering, collections::BinaryHeap, error::Error, future, sync::Arc};
 
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::interface::catalog::task::TaskId;
 use reifydb_runtime::context::clock::{Clock, Instant};
 use reifydb_value::{reifydb_assertions, value::duration::Duration};

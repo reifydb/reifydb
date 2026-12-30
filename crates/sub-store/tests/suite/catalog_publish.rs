@@ -4,7 +4,7 @@
 use std::{mem::take, sync::Arc};
 
 use reifydb::WithInterceptorBuilder;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{common::CommitVersion, interface::catalog::policy::PolicyId};
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_sub_store::subsystem::StorageConfig;

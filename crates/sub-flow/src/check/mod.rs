@@ -3,7 +3,7 @@
 
 use std::{collections::BTreeMap, sync::Arc};
 
-use reifydb_engine::{engine::StandardEngine, flow_check::FlowRegistrationCheck};
+use reifydb_engine_api::{engine::StandardEngine, flow_check::FlowRegistrationCheck};
 use reifydb_flow_async::{
 	engine::FlowEngineInner, operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate,
 };
@@ -28,7 +28,7 @@ impl FlowRegistrationCheck for FlowRegistrationProbe {
 	fn check(&self, txn: &mut AdminTransaction, dag: &FlowDag) -> Result<(), ValueError> {
 		let mut probe = FlowEngineInner::new(
 			self.engine.catalog(),
-			self.engine.executor().routines.clone(),
+			self.engine.routines().clone(),
 			RuntimeContext::builder(self.engine.runtime_context().spawner.clone())
 				.clock(self.engine.runtime_context().clock.clone())
 				.rng(self.engine.runtime_context().rng.fork(b"sub-flow/check"))

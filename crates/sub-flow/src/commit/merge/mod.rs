@@ -9,7 +9,7 @@ use std::{
 };
 
 use reifydb_core::interface::commit::CommitEntry;
-use reifydb_engine::lift::entry_changed_objects;
+use reifydb_engine_api::lift::entry_changed_objects;
 use reifydb_model::{
 	common::{CommitVersion, SourceVersion},
 	interface::catalog::{flow::FlowId, object::ObjectId},

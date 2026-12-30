@@ -9,6 +9,7 @@ use std::{
 use reifydb::{
 	IdentityId,
 	core::interface::auth::{AuthStep, AuthenticationProvider},
+	engine_impl::engine::EngineInternals,
 	runtime::context::rng::Rng,
 	value::error::{Diagnostic, ValueError},
 };

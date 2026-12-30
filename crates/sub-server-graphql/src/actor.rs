@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{interface::catalog::policy::SessionOp, metrics::execution::ExecutionMetrics};
 use reifydb_rql_graphql::{parse::parse_document, plan_query};
 use reifydb_runtime::{

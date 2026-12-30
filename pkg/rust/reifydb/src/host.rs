@@ -17,8 +17,9 @@ pub use reifydb_core::actors::server::Operation;
 pub use reifydb_core::event::EventBus;
 pub use reifydb_derive as derive;
 pub use reifydb_derive::FromRows;
-pub use reifydb_engine as engine;
-pub use reifydb_engine::error::EngineError;
+pub use reifydb_engine_api as engine;
+pub use reifydb_engine_api::error::EngineError;
+pub use reifydb_engine_impl as engine_impl;
 pub use reifydb_export as export;
 pub use reifydb_export::{
 	error::ExportError,

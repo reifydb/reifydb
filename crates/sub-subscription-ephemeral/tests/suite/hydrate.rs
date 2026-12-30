@@ -11,7 +11,8 @@ use reifydb_codec::{
 	result_set::ResultSet,
 	row::{layout::RowLayout, view::Row},
 };
-use reifydb_engine::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError};
+use reifydb_engine_api::ephemeral_subscription::{EphemeralSubscriptionServiceRef, HydrateError};
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_model::interface::catalog::{
 	ephemeral_subscription::{EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows},
 	id::ephemeral_subscription::EphemeralSubscriptionId,

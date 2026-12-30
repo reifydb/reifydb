@@ -3,7 +3,7 @@
 
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::actors::flow::{CellsScanned, ForgetScanned, ScannedRows};
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{interface::catalog::flow::OperatorId, key::operator::state::group::GroupId};
 use reifydb_runtime::actor::{
 	context::Context,

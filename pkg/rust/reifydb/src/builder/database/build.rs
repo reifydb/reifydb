@@ -26,8 +26,8 @@ use reifydb_core::{
 	wal::sync::WalMode,
 };
 #[cfg(not(reifydb_single_threaded))]
-use reifydb_engine::remote::RemoteRegistry;
-use reifydb_engine::{EngineVersion, engine::StandardEngine, vm::services::EngineConfig};
+use reifydb_engine_impl::remote::RemoteRegistry;
+use reifydb_engine_impl::{EngineVersion, engine::EngineInternals, new_engine, vm::services::EngineConfig};
 use reifydb_extension::block_encoding::registry::BlockEncodings;
 #[cfg(feature = "wasm")]
 use reifydb_extension::function::extern_wasm::loader::register_extern_wasm_scalar_functions_from_dir;
@@ -247,7 +247,7 @@ impl DatabaseBuilder {
 		};
 
 		let hook_targets = self.interceptors.targets().to_vec();
-		let engine = StandardEngine::new(
+		let engine = new_engine(
 			multi.clone(),
 			single.clone(),
 			eventbus.clone(),

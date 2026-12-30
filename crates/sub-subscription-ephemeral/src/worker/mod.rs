@@ -8,7 +8,7 @@ use std::{
 
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
-use reifydb_engine::{
+use reifydb_engine_api::{
 	engine::StandardEngine,
 	ephemeral_subscription::{EphemeralSubscriptionContext, HydrateError, HydrateOutcome},
 };

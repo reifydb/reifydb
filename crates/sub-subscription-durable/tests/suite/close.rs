@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, atomic::Ordering};
 
-use reifydb_engine::queue::lookup::find_queue_id;
+use reifydb_engine_api::queue::lookup::find_queue_id;
 use reifydb_model::interface::catalog::id::object::NamespaceId;
 use reifydb_runtime::sync::waiter::WaiterHandle;
 use reifydb_subscription::delivery::DurableConsumerId;

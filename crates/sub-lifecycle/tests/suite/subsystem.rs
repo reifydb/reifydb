@@ -7,7 +7,7 @@
 //! stopped is worse than one reporting nothing at all.
 
 use reifydb_core::lifecycle::registry::LifecycleRegistry;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{interface::version::ComponentType, lifecycle::metrics::LifecycleMetrics};
 use reifydb_sub_api::subsystem::{HealthStatus, Subsystem, SubsystemFactory};
 use reifydb_sub_lifecycle::{factory::LifecycleSubsystemFactory, subsystem::LifecycleSubsystem};

@@ -4,8 +4,8 @@
 use std::{mem, num::NonZeroU64, ops::ControlFlow, sync::Arc};
 
 use reifydb_catalog_api::catalog::Catalog;
-use reifydb_engine::{
-	backfill::{self, ScanOrder},
+use reifydb_engine_api::{
+	backfill::ScanOrder,
 	ephemeral_subscription::{HydrateError, HydrateOutcome},
 };
 use reifydb_flow_async::engine::FlowEngineInner;
@@ -87,13 +87,12 @@ impl EphemeralSubscriptionWorkerActor {
 			} = &mut *state;
 			let flow_state = flows.get_mut(&flow_id).expect("hydrated flow registered");
 			let buffer = flow_state.buffer.clone();
-			backfill::run_partitioned(
-				&self.engine.services(),
+			self.engine.backfill_partitioned(
 				Transaction::Query(&mut scan),
 				&partitioned,
 				batch_size,
 				ScanOrder::NewestFirst,
-				|_, change, _| {
+				&mut |change, _| {
 					self.apply_chunk(flow_engine, flow_state, &base_query, change, flow_id)?;
 					if !reads_everything && buffer.lock().start_is_full() {
 						return Ok(ControlFlow::Break(()));

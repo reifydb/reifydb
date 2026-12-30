@@ -17,7 +17,7 @@ use reifydb_core::{
 	interface::commit::{CommitEntry, Loaded},
 	wal::lsn::Lsn,
 };
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	commit::position::ReaderPosition,
 	common::CommitVersion,

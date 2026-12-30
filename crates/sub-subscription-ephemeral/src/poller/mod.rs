@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_engine::ephemeral_subscription::EphemeralSubscriptionServiceRef;
+use reifydb_engine_api::ephemeral_subscription::EphemeralSubscriptionServiceRef;
 use reifydb_model::{
 	error::diagnostic::ephemeral_subscription::ephemeral_subscription_lagged,
 	interface::catalog::id::ephemeral_subscription::EphemeralSubscriptionId,

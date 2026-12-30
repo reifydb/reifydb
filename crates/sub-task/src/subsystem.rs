@@ -13,7 +13,7 @@ use std::{
 use dashmap::DashMap;
 use mpsc::Sender;
 use reifydb_core::util::ioc::IocContainer;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::interface::version::{ComponentType, HasVersion, SystemVersion};
 use reifydb_runtime::{
 	context::clock::Clock,

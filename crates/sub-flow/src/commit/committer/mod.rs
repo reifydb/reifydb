@@ -10,7 +10,7 @@ use std::{
 };
 
 use reifydb_core::interface::operator::{FlowCheckpoint, OperatorSlice};
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_flow_async::transaction::{ViewLayers, substrate::operator_section};
 use reifydb_model::{
 	actors::pending::Pending,

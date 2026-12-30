@@ -3,7 +3,7 @@
 
 use reifydb_auth::service::AuthService;
 use reifydb_core::actors::server::ServerMessage;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_runtime::{
 	actor::{mailbox::ActorRef, system::ActorSpawner},
 	context::{clock::Clock, rng::Rng},

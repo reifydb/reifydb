@@ -9,7 +9,7 @@ use reifydb_client::{
 	Throttle as ClientThrottle,
 };
 #[cfg(not(reifydb_single_threaded))]
-use reifydb_engine::remote::position::remap;
+use reifydb_engine_api::remote::position::remap;
 use reifydb_model::interface::catalog::{
 	ephemeral_subscription::EphemeralSubscriptionRows, id::ephemeral_subscription::EphemeralSubscriptionId,
 };

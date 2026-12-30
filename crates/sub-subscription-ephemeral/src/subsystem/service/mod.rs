@@ -6,7 +6,7 @@ use std::{
 	sync::{Arc, mpsc},
 };
 
-use reifydb_engine::ephemeral_subscription::{
+use reifydb_engine_api::ephemeral_subscription::{
 	EphemeralSubscriptionContext, EphemeralSubscriptionService, HydrateError, HydrateOutcome,
 };
 use reifydb_model::{

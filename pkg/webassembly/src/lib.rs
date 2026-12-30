@@ -9,7 +9,7 @@ use std::{collections::HashMap, fmt::Write, thread};
 use js_sys::Reflect;
 use reifydb_auth::service::{AuthResponse, AuthService};
 use reifydb_codec::result_set::ResultSet;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::commit::position::FlowCaughtUpPosition;
 use reifydb_runtime::{
 	Runtime,

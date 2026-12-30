@@ -24,7 +24,7 @@ use reifydb_core::{
 	},
 	wal::{lsn::Lsn, sync::WalMode},
 };
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_flow_async::{operator::metrics::OperatorMetricsRegistry, transaction::substrate::FlowSubstrate};
 use reifydb_model::{
 	commit::position::ReaderPosition,

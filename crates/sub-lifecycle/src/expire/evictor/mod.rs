@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use reifydb_codec::{key::encoded::EncodedKey, row::shape::RowFamily};
 use reifydb_core::{interface::store::classify_range, retry::is_conflict};
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{

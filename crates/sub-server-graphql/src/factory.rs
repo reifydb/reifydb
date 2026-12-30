@@ -6,7 +6,7 @@ use std::sync::Arc;
 use axum::http::HeaderValue;
 use reifydb_auth::service::AuthService;
 use reifydb_core::{interface::WithEventBus, util::ioc::IocContainer};
-use reifydb_engine::{engine::StandardEngine, ephemeral_subscription::EphemeralSubscriptionServiceRef};
+use reifydb_engine_api::{engine::StandardEngine, ephemeral_subscription::EphemeralSubscriptionServiceRef};
 use reifydb_model::internal_error;
 use reifydb_runtime::{
 	actor::system::ActorSpawner,

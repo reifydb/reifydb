@@ -20,7 +20,7 @@ use reifydb_core::{
 	interface::commit::CommitEntry,
 	wal::lsn::Lsn,
 };
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_flow_async::{
 	engine::{FlowEngineInner, output_watermark_hold::OutputWatermarkHolds},
 	operator::metrics::OperatorMetricsRegistry,

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use reifydb_engine::queue::wake::QueueWakeRegistry;
+use reifydb_engine_api::queue::wake::QueueWakeRegistry;
 use reifydb_model::interface::catalog::id::buffer::QueueId;
 use reifydb_runtime::sync::waiter::WaiterHandle;
 

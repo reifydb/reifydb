@@ -15,7 +15,7 @@ use libc::{SIGHUP, SIGINT, SIGQUIT, SIGTERM, c_int, sighandler_t, signal};
 use reifydb_auth::service::AuthService;
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::result_set::ResultSet;
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_runtime::{
 	Runtime, RuntimeHandle,
 	actor::{mailbox::ActorRef, system::ActorSpawner},

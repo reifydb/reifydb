@@ -12,7 +12,8 @@ members = [
     "crates/catalog-impl",
     "crates/codec",
     "crates/core",
-    "crates/engine",
+    "crates/engine-api",
+    "crates/engine-impl",
     "crates/rql-evaluate",
     "crates/rql-expression",
     "crates/rql-expression-compile",
@@ -112,7 +113,8 @@ default-members = [
     "crates/catalog-impl",
     "crates/codec",
     "crates/core",
-    "crates/engine",
+    "crates/engine-api",
+    "crates/engine-impl",
     "crates/rql-evaluate",
     "crates/rql-expression",
     "crates/rql-expression-compile",
@@ -269,7 +271,8 @@ reifydb-catalog-api = { version = "0.10.6", path = "crates/catalog-api" }
 reifydb-catalog-impl = { version = "0.10.6", path = "crates/catalog-impl" }
 reifydb-codec = { version = "0.10.6", path = "crates/codec" }
 reifydb-core = { version = "0.10.6", path = "crates/core" }
-reifydb-engine = { version = "0.10.6", path = "crates/engine" }
+reifydb-engine-api = { version = "0.10.6", path = "crates/engine-api" }
+reifydb-engine-impl = { version = "0.10.6", path = "crates/engine-impl" }
 reifydb-rql-evaluate = { version = "0.10.6", path = "crates/rql-evaluate" }
 reifydb-export = { version = "0.10.6", path = "crates/export" }
 reifydb-extension = { version = "0.10.6", path = "crates/extension" }

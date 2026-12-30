@@ -3,7 +3,7 @@
 
 use std::fmt::{self, Display, Formatter};
 
-use reifydb::engine::{engine::StandardEngine, session::Session};
+use reifydb::{engine::engine::StandardEngine, engine_impl::session::Session};
 use reifydb_client::{GrpcClient, HttpClient, QueueClaimRequest, WireFormat, WsClient};
 use reifydb_codec::result_set::ResultSet;
 use reifydb_testing::scenario::query::OperationKind;

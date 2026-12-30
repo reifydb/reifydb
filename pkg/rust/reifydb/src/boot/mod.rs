@@ -5,7 +5,8 @@ mod start;
 
 use std::sync::Arc;
 
-use reifydb_engine::{engine::StandardEngine, queue::hydrate::hydrate_queues};
+use reifydb_engine_api::engine::StandardEngine;
+use reifydb_engine_impl::queue::hydrate::hydrate_queues;
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_value::error::ValueError;
 

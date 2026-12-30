@@ -8,7 +8,7 @@ use reifydb_codec::row::{
 	layout::RowLayout,
 	view::{Row, value_heap_size},
 };
-use reifydb_engine::engine::StandardEngine;
+use reifydb_engine_api::engine::StandardEngine;
 use reifydb_transaction_api::wal::commit_record_limit;
 use reifydb_value::{error::ValueError, params::Params, value::Value};
 

@@ -9,6 +9,7 @@ use reifydb_catalog_api::catalog::{
 };
 use reifydb_catalog_impl::{bootstrap::bootstrap_system_objects, cache_of, catalog::CatalogImpl};
 use reifydb_core::event::EventBus;
+use reifydb_engine_impl::engine::EngineInternals;
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::id::{
