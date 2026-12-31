@@ -25,6 +25,15 @@ fi
 
 log=target/testcontainer-ts.log
 
+exec 9> "${XDG_RUNTIME_DIR:-/tmp}/reifydb-testcontainer.lock"
+until flock -w 1 9; do
+	echo "waiting for another test run to free the test server"
+done
+if (echo > /dev/tcp/127.0.0.1/18090) 2>/dev/null; then
+	echo "port 18090 is held by something that is not a test run, stop it first"
+	exit 1
+fi
+
 ./target/gate/testcontainer > "$log" 2>&1 &
 server=$!
 trap 'kill "$server" 2>/dev/null || true' EXIT
