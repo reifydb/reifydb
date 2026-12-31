@@ -259,8 +259,6 @@ fn extend_on_a_dropped_plain_queue_answers_queue_not_found() {
 	);
 	let ack = refused_as(&db, IdentityId::root(), &format!(r#"call queue::ack("{token}")"#));
 
-	let extend_cause = extend.cause.expect("extend must carry the catalog error as its cause");
-	let ack_cause = ack.cause.expect("ack must carry the catalog error as its cause");
-	assert_eq!(extend_cause.code, "CA_096", "{}", extend_cause.message);
-	assert_eq!(extend_cause.message, ack_cause.message, "extend must answer as ack does");
+	assert_eq!(extend.code, "CA_096", "{}", extend.message);
+	assert_eq!(extend.message, ack.message, "extend must answer as ack does");
 }

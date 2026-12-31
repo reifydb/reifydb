@@ -10,4 +10,5 @@ mod duration_field_order;
 mod ordered_float_canonical;
 mod ordered_float_deserialize;
 mod ordered_float_nan;
+mod render_graphql_text;
 mod render_underline_column;

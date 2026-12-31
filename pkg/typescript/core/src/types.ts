@@ -19,6 +19,7 @@ export interface Fragment {
     text: string
     line?: number,
     column?: number,
+    source?: string,
 }
 
 export interface Diagnostic {

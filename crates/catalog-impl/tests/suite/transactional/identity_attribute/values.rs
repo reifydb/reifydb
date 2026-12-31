@@ -604,8 +604,7 @@ fn call_set_unknown_attribute_is_rejected() {
 	let r = txn.rql("CALL identity::set_attribute('iav_alice_ag', 'iav_undeclared_ag', 'x')", Params::None);
 	let error = r.error.expect("undeclared attribute must be rejected");
 	let diagnostic = error.diagnostic();
-	assert_eq!(diagnostic.code, "PROCEDURE_003");
-	assert_eq!(diagnostic.cause.as_ref().expect("wrapped catalog cause").code, "CA_091");
+	assert_eq!(diagnostic.code, "CA_091");
 }
 
 #[test]
@@ -617,8 +616,7 @@ fn call_set_unknown_user_is_rejected() {
 	let r = txn.rql("CALL identity::set_attribute('iav_ghost_ah', 'iav_org_ah', 'x')", Params::None);
 	let error = r.error.expect("unknown user must be rejected");
 	let diagnostic = error.diagnostic();
-	assert_eq!(diagnostic.code, "PROCEDURE_003");
-	assert_eq!(diagnostic.cause.as_ref().expect("wrapped catalog cause").code, "CA_043");
+	assert_eq!(diagnostic.code, "CA_043");
 }
 
 #[test]

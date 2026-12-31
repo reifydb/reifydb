@@ -25,5 +25,5 @@ export {
     asTypedResults
 } from './types';
 export type {SourcedDiagnostic, SourcedDiagnosticValue, SourcedFragment, ByteRange} from './diagnostic';
-export {readDiagnostic} from './diagnostic';
+export {isGraphql, readDiagnostic} from './diagnostic';
 

@@ -119,14 +119,7 @@ impl<'a> Tokens<'a> {
 		let (taken, rest) = self.rest.split_at(length);
 		let mut characters = taken.chars().peekable();
 		while let Some(character) = characters.next() {
-			match character {
-				'\r' if characters.peek() == Some(&'\n') => {}
-				'\r' | '\n' => {
-					self.pos.line += 1;
-					self.pos.column = 1;
-				}
-				_ => self.pos.column += 1,
-			}
+			step(&mut self.pos, character, characters.peek().copied());
 		}
 		self.rest = rest;
 		taken
@@ -207,6 +200,33 @@ impl<'a> Tokens<'a> {
 		}
 		Err(ParseError::at("the block string is never closed", self.pos))
 	}
+}
+
+pub(crate) fn step(pos: &mut Pos, character: char, next: Option<char>) {
+	match character {
+		'\r' if next == Some('\n') => {}
+		'\r' | '\n' => {
+			pos.line += 1;
+			pos.column = 1;
+		}
+		_ => pos.column += 1,
+	}
+}
+
+pub(crate) fn word_length(text: &str) -> usize {
+	let Some(first) = text.chars().next() else {
+		return 0;
+	};
+	let mut tokens = Tokens::new(text);
+	if is_ignored(first) || first == '#' || tokens.next().is_err() {
+		return first.len_utf8();
+	}
+	let name = match first {
+		'@' | '$' => tokens.rest.bytes().take_while(|byte| is_name_byte(*byte)).count(),
+		_ => 0,
+	};
+	let length = text.len() - tokens.rest.len() + name;
+	text[..length].find(['\r', '\n']).unwrap_or(length)
 }
 
 fn is_name_byte(byte: u8) -> bool {

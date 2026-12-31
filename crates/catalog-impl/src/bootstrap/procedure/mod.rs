@@ -210,6 +210,15 @@ pub fn bootstrap_system_procedures(
 		param_type: TypeConstraint::of(ValueType::Utf8),
 	};
 
+	let graphql_import_params = || {
+		["graphql", "namespace"]
+			.map(|name| ProcedureParam {
+				name: name.to_string(),
+				param_type: TypeConstraint::of(ValueType::Utf8),
+			})
+			.to_vec()
+	};
+
 	let graphql_namespace = ensure_namespace(
 		&catalog_api,
 		&mut admin,
@@ -303,6 +312,20 @@ pub fn bootstrap_system_procedures(
 			}],
 			return_type: None,
 			handler_name: "graphql::explain".to_string(),
+		},
+		EphemeralProcedureDescriptor::InProcess {
+			namespace: graphql_namespace,
+			name: "explain_import".to_string(),
+			params: graphql_import_params(),
+			return_type: None,
+			handler_name: "graphql::explain_import".to_string(),
+		},
+		EphemeralProcedureDescriptor::InProcess {
+			namespace: graphql_namespace,
+			name: "import".to_string(),
+			params: graphql_import_params(),
+			return_type: None,
+			handler_name: "graphql::import".to_string(),
 		},
 	];
 

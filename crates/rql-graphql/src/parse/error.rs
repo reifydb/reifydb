@@ -32,6 +32,19 @@ pub enum ParseError {
 }
 
 impl ParseError {
+	pub fn position(&self) -> Pos {
+		match self {
+			ParseError::Syntax {
+				start,
+				..
+			} => *start,
+			ParseError::TooDeep {
+				pos,
+				..
+			} => *pos,
+		}
+	}
+
 	pub(crate) fn at(message: impl Display, pos: Pos) -> Self {
 		ParseError::Syntax {
 			message: format!("{message} at {pos}"),

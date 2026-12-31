@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+import { isGraphql } from '@reifydb/core';
 import type { Diagnostic } from '../../types';
 
 interface ResultsErrorProps {
@@ -12,6 +13,16 @@ function getLine(source: string, line: number): string {
   return source.split('\n')[line - 1] ?? '';
 }
 
+function fragmentStart(line: string, fragment: string, column: number): number {
+  const characters = Array.from(line);
+  const start = Math.max(column - 1, 0);
+  if (fragment !== '' && characters.slice(start).join('').startsWith(fragment)) {
+    return start;
+  }
+  const found = line.indexOf(fragment);
+  return found === -1 ? start : Array.from(line.slice(0, found)).length;
+}
+
 function renderFlat(d: Diagnostic): string {
   const lines: string[] = [];
 
@@ -21,7 +32,7 @@ function renderFlat(d: Diagnostic): string {
 
   if (d.fragment?.line != null && d.fragment.column != null) {
     const { text: fragment, line, column } = d.fragment;
-    const statement = d.rql ?? '';
+    const statement = d.fragment.source ?? d.rql ?? '';
 
     lines.push('LOCATION');
     lines.push(`  line ${line}, column ${column}`);
@@ -29,17 +40,15 @@ function renderFlat(d: Diagnostic): string {
 
     const lineContent = getLine(statement, line);
 
-    lines.push('RQL');
+    lines.push(isGraphql(d) ? 'GRAPHQL' : 'RQL');
     lines.push(`  ${line} \u2502 ${lineContent}`);
-    const fragmentStart = lineContent.indexOf(fragment) !== -1
-      ? lineContent.indexOf(fragment)
-      : column;
-    lines.push(`    \u2502 ${' '.repeat(fragmentStart)}${'~'.repeat(fragment.length)}`);
+    const start = fragmentStart(lineContent, fragment, column);
+    lines.push(`    \u2502 ${' '.repeat(start)}${'~'.repeat(fragment.length)}`);
     lines.push('    \u2502');
 
     const labelText = d.label ?? '';
     if (labelText) {
-      const fragmentCenter = fragmentStart + Math.floor(fragment.length / 2);
+      const fragmentCenter = start + Math.floor(fragment.length / 2);
       const labelHalf = Math.floor(labelText.length / 2);
       const labelOffset = labelHalf > fragmentCenter ? 0 : fragmentCenter - labelHalf;
       lines.push(`    \u2502 ${' '.repeat(labelOffset)}${labelText}`);
@@ -72,7 +81,7 @@ function renderNested(d: Diagnostic, depth: number): string {
 
   if (d.fragment?.line != null && d.fragment.column != null) {
     const { text: fragment, line, column } = d.fragment;
-    const statement = d.rql ?? '';
+    const statement = d.fragment.source ?? d.rql ?? '';
 
     const atText = statement ? `"${fragment}"` : 'unknown';
     lines.push(`${indent}  at ${atText} (line ${line}, column ${column})`);
@@ -80,14 +89,12 @@ function renderNested(d: Diagnostic, depth: number): string {
 
     const lineContent = getLine(statement, line);
     lines.push(`${indent}  ${line} \u2502 ${lineContent}`);
-    const fragmentStart = lineContent.indexOf(fragment) !== -1
-      ? lineContent.indexOf(fragment)
-      : column;
-    lines.push(`${indent}    \u2502 ${' '.repeat(fragmentStart)}${'~'.repeat(fragment.length)}`);
+    const start = fragmentStart(lineContent, fragment, column);
+    lines.push(`${indent}    \u2502 ${' '.repeat(start)}${'~'.repeat(fragment.length)}`);
 
     const labelText = d.label ?? '';
     if (labelText) {
-      const fragmentCenter = fragmentStart + Math.floor(fragment.length / 2);
+      const fragmentCenter = start + Math.floor(fragment.length / 2);
       const labelHalf = Math.floor(labelText.length / 2);
       const labelOffset = labelHalf > fragmentCenter ? 0 : fragmentCenter - labelHalf;
       lines.push(`${indent}    \u2502 ${' '.repeat(labelOffset)}${labelText}`);

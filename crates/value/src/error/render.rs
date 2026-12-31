@@ -4,12 +4,36 @@
 use std::fmt::Write;
 
 use super::Diagnostic;
+use crate::fragment::Fragment;
+
+const GRAPHQL_CODES: &str = "GRAPHQL_";
 
 pub trait DiagnosticRenderer {
 	fn render(&self, diagnostic: &Diagnostic) -> String;
 }
 
 pub struct DefaultRenderer;
+
+fn is_graphql(diagnostic: &Diagnostic) -> bool {
+	diagnostic.code.starts_with(GRAPHQL_CODES)
+}
+
+fn own_text(fragment: &Fragment) -> &str {
+	match fragment {
+		Fragment::Statement {
+			source,
+			..
+		} => source,
+		Fragment::Derived {
+			origin,
+			..
+		} => &origin.source,
+		Fragment::Internal {
+			..
+		}
+		| Fragment::None => "",
+	}
+}
 
 pub fn get_line(source: &str, line: u32) -> &str {
 	source.lines().nth((line - 1) as usize).unwrap_or("")
@@ -34,7 +58,7 @@ impl DiagnosticRenderer for DefaultRenderer {
 		if diagnostic.cause.is_none() {
 			self.render_flat(&mut output, diagnostic);
 		} else {
-			self.render_nested(&mut output, diagnostic, 0);
+			self.render_nested(&mut output, diagnostic, 0, is_graphql(diagnostic));
 		}
 
 		output
@@ -62,15 +86,18 @@ impl DefaultRenderer {
 			let fragment = located.text();
 			let line = located.line().0;
 			let col = located.column().0;
-			let rql = diagnostic.rql.as_deref().unwrap_or("");
+			let (heading, text) = match is_graphql(diagnostic) {
+				true => ("GRAPHQL", own_text(&located)),
+				false => ("RQL", diagnostic.rql.as_deref().unwrap_or("")),
+			};
 
 			let _ = writeln!(output, "LOCATION");
 			let _ = writeln!(output, "  line {}, column {}", line, col);
 			let _ = writeln!(output);
 
-			let line_content = get_line(rql, line);
+			let line_content = get_line(text, line);
 
-			let _ = writeln!(output, "RQL");
+			let _ = writeln!(output, "{heading}");
 			let _ = writeln!(output, "  {} │ {}", line, line_content);
 			let fragment_start = fragment_start(line_content, fragment, col);
 			let _ = writeln!(output, "    │ {}{}", " ".repeat(fragment_start), "~".repeat(fragment.len()));
@@ -133,7 +160,7 @@ impl DefaultRenderer {
 		}
 	}
 
-	fn render_nested(&self, output: &mut String, diagnostic: &Diagnostic, depth: usize) {
+	fn render_nested(&self, output: &mut String, diagnostic: &Diagnostic, depth: usize, in_graphql: bool) {
 		let indent = if depth == 0 {
 			""
 		} else {
@@ -146,10 +173,10 @@ impl DefaultRenderer {
 		};
 
 		self.render_nested_header(output, diagnostic, indent, prefix);
-		self.render_nested_location(output, diagnostic, indent);
+		self.render_nested_location(output, diagnostic, indent, in_graphql);
 
 		if let Some(cause) = &diagnostic.cause {
-			self.render_nested(output, cause, depth + 1);
+			self.render_nested(output, cause, depth + 1, in_graphql || is_graphql(cause));
 		}
 
 		self.render_nested_trailing(output, diagnostic, indent, depth);
@@ -161,18 +188,21 @@ impl DefaultRenderer {
 	}
 
 	#[inline]
-	fn render_nested_location(&self, output: &mut String, diagnostic: &Diagnostic, indent: &str) {
+	fn render_nested_location(&self, output: &mut String, diagnostic: &Diagnostic, indent: &str, in_graphql: bool) {
 		if let Some(located) = diagnostic.fragment() {
 			let fragment = located.text();
 			let line = located.line().0;
 			let col = located.column().0;
-			let rql = diagnostic.rql.as_deref().unwrap_or("");
+			let text = match in_graphql {
+				true => own_text(&located),
+				false => diagnostic.rql.as_deref().unwrap_or(""),
+			};
 
 			let _ = writeln!(
 				output,
 				"{}  at {} (line {}, column {})",
 				indent,
-				if rql.is_empty() {
+				if text.is_empty() {
 					"unknown".to_string()
 				} else {
 					format!("\"{}\"", fragment)
@@ -182,7 +212,7 @@ impl DefaultRenderer {
 			);
 			let _ = writeln!(output);
 
-			let line_content = get_line(rql, line);
+			let line_content = get_line(text, line);
 
 			let _ = writeln!(output, "{}  {} │ {}", indent, line, line_content);
 			let fragment_start = fragment_start(line_content, fragment, col);

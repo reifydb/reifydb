@@ -7,6 +7,7 @@ extern crate reifydb_test_dylib;
 pub mod check;
 mod collect;
 pub mod compiler;
+pub mod describe;
 pub mod document;
 pub mod parse;
 pub mod schema;

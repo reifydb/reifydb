@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+pub mod graphql;
+
 use std::fmt::{self, Display, Formatter};
 
 use reifydb_catalog_api::error::CatalogError;
@@ -13,6 +15,8 @@ use reifydb_value::{
 		value_type::{ValueType, type_spec::TypeSpec},
 	},
 };
+
+use crate::error::graphql::GraphqlError;
 
 #[derive(Debug, thiserror::Error)]
 pub enum QueueError {
@@ -198,6 +202,9 @@ pub enum RoutineError {
 
 	#[error(transparent)]
 	Queue(#[from] QueueError),
+
+	#[error(transparent)]
+	Graphql(#[from] GraphqlError),
 
 	#[error(transparent)]
 	Wrapped(Box<ValueError>),
@@ -423,6 +430,7 @@ impl IntoDiagnostic for RoutineError {
 				}
 			}
 			RoutineError::Queue(err) => err.into_diagnostic(),
+			RoutineError::Graphql(err) => err.into_diagnostic(),
 			RoutineError::Wrapped(err) => *err.0,
 		}
 	}
@@ -431,31 +439,23 @@ impl IntoDiagnostic for RoutineError {
 impl RoutineError {
 	pub fn with_context(self, fragment: Fragment, is_procedure: bool) -> ValueError {
 		match self {
+			RoutineError::Wrapped(inner) if is_procedure => {
+				let mut error = *inner.0;
+				error.with_fragment(fragment);
+				ValueError(Box::new(error))
+			}
 			RoutineError::Wrapped(inner) => {
 				let name = fragment.text().to_string();
 				let mut cause = *inner.0;
 				cause.with_fragment(fragment.clone());
-				let (code, message, help) = if is_procedure {
-					(
-						"PROCEDURE_003",
-						format!("Procedure {} execution failed", name),
-						"Check procedure arguments and context",
-					)
-				} else {
-					(
-						"FUNCTION_007",
-						format!("Function {} execution failed", name),
-						"Check function arguments and data",
-					)
-				};
 				ValueError(Box::new(Diagnostic {
-					code: code.to_string(),
+					code: "FUNCTION_007".to_string(),
 					rql: None,
-					message,
+					message: format!("Function {} execution failed", name),
 					column: None,
 					fragment,
 					label: Some("execution failed".to_string()),
-					help: Some(help.to_string()),
+					help: Some("Check function arguments and data".to_string()),
 					notes: vec![],
 					cause: Some(Box::new(cause)),
 					operator_chain: None,

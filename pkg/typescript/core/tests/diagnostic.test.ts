@@ -53,4 +53,46 @@ describe('readDiagnostic', () => {
 
         expect(readDiagnostic(raw).fragment).toEqual({text: 'sum'});
     });
+
+    it('keeps the whole text of a graphql error and of its causes', () => {
+        // The query text of these errors is the call, so without the source the printer has no right line to show.
+        const file = 'type Trade @table {\n  é: Huge!\n}';
+        const created = 'create table demo::trade { x: huge }';
+        const raw: SourcedDiagnostic = {
+            sources: [file, created],
+            value: {
+                code: 'GRAPHQL_003',
+                message: 'refused',
+                notes: [],
+                fragment: {Statement: {sourceId: 0, range: {start: 26, end: 30}, line: 2, column: 6}},
+                cause: {
+                    code: 'CA_001',
+                    message: 'unknown type',
+                    notes: [],
+                    fragment: {Statement: {sourceId: 1, range: {start: 30, end: 34}, line: 1, column: 31}},
+                },
+            },
+        };
+
+        const diagnostic = readDiagnostic(raw);
+
+        expect(diagnostic.fragment).toEqual({text: 'Huge', line: 2, column: 6, source: file});
+        expect(diagnostic.cause?.fragment).toEqual({text: 'huge', line: 1, column: 31, source: created});
+    });
+
+    it('does not repeat the text of an rql error', () => {
+        // Every query error would carry its text twice, once in rql and once in the fragment.
+        const raw: SourcedDiagnostic = {
+            sources: ['from t'],
+            value: {
+                code: 'CA_001',
+                message: 'unknown table',
+                rql: 'from t',
+                notes: [],
+                fragment: {Statement: {sourceId: 0, range: {start: 5, end: 6}, line: 1, column: 6}},
+            },
+        };
+
+        expect(readDiagnostic(raw).fragment).not.toHaveProperty('source');
+    });
 });

@@ -41,7 +41,9 @@ pub fn in_process_procedures_default(builder: RoutinesConfigurator) -> RoutinesC
 		.register_builtin_procedure(Arc::new(rql::logical::RqlLogical::new()))
 		.register_builtin_procedure(Arc::new(rql::explain::RqlExplain::new()))
 		.register_builtin_procedure(Arc::new(rql::explain_analyze::RqlExplainAnalyze::new()))
-		.register_builtin_procedure(Arc::new(graphql::explain::GraphqlExplain::new()));
+		.register_builtin_procedure(Arc::new(graphql::explain::GraphqlExplain::new()))
+		.register_builtin_procedure(Arc::new(graphql::explain_import::GraphqlExplainImport::new()))
+		.register_builtin_procedure(Arc::new(graphql::import::GraphqlImport::new()));
 	testing::register_testing_native_procedures(builder)
 }
 

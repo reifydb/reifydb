@@ -2,6 +2,7 @@
 // Copyright (c) 2026 ReifyDB
 
 pub mod error;
+pub mod fragment;
 mod parser;
 mod string;
 mod token;

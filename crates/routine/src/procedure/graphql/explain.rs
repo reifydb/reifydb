@@ -11,9 +11,9 @@ use reifydb_routine_abi::{
 	output::ProcedureOutput,
 };
 use reifydb_rql_graphql::{
+	RqlGraphqlError,
 	compiler::compiler::plan::{KEYS_PARAM, PlanLimits, ReadPlan},
 	document::{Definition, Document},
-	parse::{ParseLimits, parse_document},
 	plan_query,
 	schema::{Schema, catalog::Visibility},
 	values::RequestError,
@@ -27,7 +27,10 @@ use reifydb_value::{
 	},
 };
 
-use crate::procedure::{named_columns, overlay_row, rql::check_source};
+use crate::procedure::{
+	graphql::{read_document, wrong},
+	named_columns, overlay_row,
+};
 
 const WHOLE_TABLE_NOTE: &str = "reads the whole table";
 
@@ -93,34 +96,17 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 			}
 		};
 
-		check_source(&query).map_err(|reason| RoutineError::ProcedureExecutionFailed {
-			procedure: Fragment::internal("graphql::explain"),
-			reason,
-		})?;
-		let document = parse_document(&query, ParseLimits::default()).map_err(|e| {
-			RoutineError::ProcedureExecutionFailed {
-				procedure: Fragment::internal("graphql::explain"),
-				reason: format!("{e}"),
-			}
-		})?;
+		let document = read_document(&query, "graphql::explain")?;
 		let visibility = match ctx.identity.is_privileged() {
 			true => Visibility::Everything,
 			false => Visibility::WithReadPolicy,
 		};
 		let schema = Schema::from_catalog(ctx.catalog, ctx.tx, visibility)?;
-		let plan =
-			plan_query(&schema, &document, None, &HashMap::new(), PlanLimits::default()).map_err(|e| {
-				RoutineError::ProcedureExecutionFailed {
-					procedure: Fragment::internal("graphql::explain"),
-					reason: format!("{e}"),
-				}
-			})?;
+		let plan = plan_query(&schema, &document, None, &HashMap::new(), PlanLimits::default())
+			.map_err(|error| wrong(&query, error.to_string(), &error.faults()))?;
 
-		if let Some(error) = missing_variable(&document) {
-			return Err(RoutineError::ProcedureExecutionFailed {
-				procedure: Fragment::internal("graphql::explain"),
-				reason: format!("{error}"),
-			});
+		if let Some(error) = missing_variable(&document).map(RqlGraphqlError::from) {
+			return Err(wrong(&query, error.to_string(), &error.faults()));
 		}
 
 		let rows = explain_rows(&plan);
