@@ -24,6 +24,10 @@ impl FloorSource for ScriptedFloors {
 	fn consumer_position(&self) -> CommitVersion {
 		CommitVersion(u64::MAX)
 	}
+
+	fn subscription_position(&self) -> CommitVersion {
+		CommitVersion(u64::MAX)
+	}
 }
 
 fn resolver() -> FloorResolver {
@@ -112,6 +116,10 @@ impl FloorSource for RacingFloors {
 	}
 
 	fn consumer_position(&self) -> CommitVersion {
+		CommitVersion(u64::MAX)
+	}
+
+	fn subscription_position(&self) -> CommitVersion {
 		CommitVersion(u64::MAX)
 	}
 }

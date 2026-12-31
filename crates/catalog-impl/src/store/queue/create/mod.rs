@@ -11,6 +11,7 @@ use reifydb_model::{
 		partition::{PartitionColumn, encode_partition_by},
 		property::ColumnPropertyKind,
 		queue::{Queue, QueueDeduplicate, QueueDispatch, QueueDone, QueueRetry},
+		storage::StorageId,
 	},
 	key::{namespace::NamespaceQueueKey, queue::QueueKey},
 };
@@ -70,8 +71,13 @@ impl CatalogStore {
 
 		let columns = Self::insert_queue_columns(txn, queue_id, to_create.clone())?;
 		let fields = Self::column_shape_fields(&mut Transaction::Admin(&mut *txn), &columns)?;
-		let row_shape =
-			Self::register_row_shape(&mut Transaction::Admin(&mut *txn), RowFamily::Queue, fields)?.id();
+		let row_shape = Self::register_row_shape(
+			&mut Transaction::Admin(&mut *txn),
+			StorageId::Queue(queue_id),
+			RowFamily::Queue,
+			fields,
+		)?
+		.id();
 		Self::store_queue(txn, queue_id, namespace_id, &to_create, row_shape)?;
 		Self::link_queue_to_namespace(txn, namespace_id, queue_id, to_create.name.text())?;
 

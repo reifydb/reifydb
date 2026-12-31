@@ -73,6 +73,15 @@ impl<D: PointDomain> PointTier<D> {
 		}
 	}
 
+	pub fn remove(&self, dimension: D::Dimension, keys: &[D::Key]) {
+		for key in keys {
+			let mut shard = self.shard_at(dimension, key).lock();
+			if let Some(slot) = find_slot(&shard, bucket_hash(&dimension, key), dimension, key) {
+				shard.remove_at(slot as usize);
+			}
+		}
+	}
+
 	pub fn invalidate_dimensions_where(&self, victim: impl Fn(&D::Dimension) -> bool) {
 		for shard in self.all_shards() {
 			let mut shard = shard.lock();

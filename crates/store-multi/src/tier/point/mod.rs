@@ -249,6 +249,19 @@ impl MultiPointTier {
 		self.blob.overwrite(table, blobs);
 	}
 
+	pub fn remove(&self, table: EntryKind, keys: &[EncodedKey]) {
+		assert!(table == EntryKind::Multi, "single keys are only removed from the shared table, got {table:?}");
+		let keys: Vec<TaggedKey> = keys
+			.iter()
+			.map(|key| {
+				TaggedKey::decode(key).expect(
+					"every key reaching the point tier came from encode and must decode back",
+				)
+			})
+			.collect();
+		self.blob.remove(table, &keys);
+	}
+
 	pub fn read_metrics(&self) -> Vec<MultiReadMetrics> {
 		self.reads
 			.iter()

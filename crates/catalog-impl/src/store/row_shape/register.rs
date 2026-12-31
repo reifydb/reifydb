@@ -3,7 +3,10 @@
 
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField, registered::RegisteredRowShape};
 use reifydb_model::{
-	interface::catalog::{change::CatalogTrackRowShapeChangeOperations, column::Column, series::SeriesKey},
+	interface::catalog::{
+		change::CatalogTrackRowShapeChangeOperations, column::Column, row_shape::OwnedRowShape,
+		series::SeriesKey, storage::StorageId,
+	},
 	internal_err, internal_error,
 };
 use reifydb_transaction_api::transaction::Transaction;
@@ -20,14 +23,16 @@ use crate::{
 impl CatalogStore {
 	pub(crate) fn register_row_shape(
 		txn: &mut Transaction<'_>,
+		owner: StorageId,
 		family: RowFamily,
 		fields: Vec<RowShapeField>,
 	) -> Result<RegisteredRowShape, ValueError> {
-		Self::register_shape(txn, RowShape::new(family, fields))
+		Self::register_shape(txn, owner, RowShape::new(family, fields))
 	}
 
 	pub(crate) fn register_shape(
 		txn: &mut Transaction<'_>,
+		owner: StorageId,
 		shape: RowShape,
 	) -> Result<RegisteredRowShape, ValueError> {
 		let registered = match txn.reborrow() {
@@ -41,13 +46,14 @@ impl CatalogStore {
 				);
 			}
 		};
-		create_row_shape(txn, &registered)?;
+		let owned = OwnedRowShape::new(owner, registered);
+		create_row_shape(txn, &owned)?;
 		match txn.reborrow() {
-			Transaction::Admin(admin) => admin.track_row_shape_created(registered.clone())?,
-			Transaction::Test(test) => test.inner.track_row_shape_created(registered.clone())?,
+			Transaction::Admin(admin) => admin.track_row_shape_created(owned.clone())?,
+			Transaction::Test(test) => test.inner.track_row_shape_created(owned.clone())?,
 			Transaction::Command(_) | Transaction::Query(_) => {}
 		}
-		Ok(registered)
+		Ok(owned.shape)
 	}
 
 	pub(crate) fn table_shape(txn: &mut Transaction<'_>, columns: &[Column]) -> Result<RowShape, ValueError> {

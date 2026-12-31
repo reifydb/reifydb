@@ -3,9 +3,12 @@
 
 use reifydb_catalog_impl::{cache::CatalogCache, catalog::CatalogImpl};
 use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
+use reifydb_model::interface::catalog::{id::object::TableId, storage::StorageId};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::value::{identity::IdentityId, value_type::ValueType};
+
+const OWNER: StorageId = StorageId::Table(TableId::persistent(1));
 
 fn fields(name: &str) -> Vec<RowShapeField> {
 	vec![RowShapeField::of(name, ValueType::Int64), RowShapeField::of("payload", ValueType::Utf8)]
@@ -18,12 +21,15 @@ fn different_shapes_get_different_ids() {
 	let catalog = t.catalog();
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 
-	let table =
-		catalog.register_row_shape(&mut Transaction::Admin(&mut txn), RowFamily::Table, fields("id")).unwrap();
-	let series =
-		catalog.register_row_shape(&mut Transaction::Admin(&mut txn), RowFamily::Series, fields("id")).unwrap();
-	let renamed =
-		catalog.register_row_shape(&mut Transaction::Admin(&mut txn), RowFamily::Table, fields("key")).unwrap();
+	let table = catalog
+		.register_row_shape(&mut Transaction::Admin(&mut txn), OWNER, RowFamily::Table, fields("id"))
+		.unwrap();
+	let series = catalog
+		.register_row_shape(&mut Transaction::Admin(&mut txn), OWNER, RowFamily::Series, fields("id"))
+		.unwrap();
+	let renamed = catalog
+		.register_row_shape(&mut Transaction::Admin(&mut txn), OWNER, RowFamily::Table, fields("key"))
+		.unwrap();
 
 	assert_ne!(table.id(), series.id(), "two families over the same fields are two shapes");
 	assert_ne!(table.id(), renamed.id(), "a renamed field is a new shape");
@@ -37,7 +43,8 @@ fn a_write_never_registers_a_shape() {
 	let catalog = t.catalog();
 
 	let mut txn = t.begin_command(IdentityId::system()).unwrap();
-	let created = catalog.register_row_shape(&mut Transaction::Command(&mut txn), RowFamily::Table, fields("id"));
+	let created =
+		catalog.register_row_shape(&mut Transaction::Command(&mut txn), OWNER, RowFamily::Table, fields("id"));
 	assert!(created.is_err(), "a command transaction must refuse to register a shape");
 	drop(txn);
 
@@ -59,7 +66,7 @@ fn a_shape_reloads_by_id_after_the_cache_is_cleared() {
 
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	let registered = catalog
-		.register_row_shape(&mut Transaction::Admin(&mut txn), RowFamily::RingBuffer, fields("id"))
+		.register_row_shape(&mut Transaction::Admin(&mut txn), OWNER, RowFamily::RingBuffer, fields("id"))
 		.unwrap();
 	txn.commit().unwrap();
 

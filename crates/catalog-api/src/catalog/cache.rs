@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::BTreeMap;
+
 use reifydb_codec::row::shape::{id::RowShapeId, registered::RegisteredRowShape};
 use reifydb_model::{
 	common::CommitVersion,
@@ -123,4 +125,8 @@ pub trait CatalogCacheApi: Send + Sync {
 	);
 
 	fn trim(&self, cutoff: CommitVersion) -> usize;
+
+	fn row_shapes_by_owner(&self) -> BTreeMap<StorageId, Vec<RowShapeId>>;
+
+	fn remove_row_shape(&self, id: RowShapeId);
 }

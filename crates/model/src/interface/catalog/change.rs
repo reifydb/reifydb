@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::shape::registered::RegisteredRowShape;
 use reifydb_value::error::ValueError;
 
 use crate::{
@@ -25,6 +24,7 @@ use crate::{
 		queue::Queue,
 		relationship::Relationship,
 		ringbuffer::RingBuffer,
+		row_shape::OwnedRowShape,
 		series::Series,
 		sink::Sink,
 		source::Source,
@@ -237,7 +237,7 @@ pub trait CatalogTrackDurableSubscriptionChangeOperations {
 }
 
 pub trait CatalogTrackRowShapeChangeOperations {
-	fn track_row_shape_created(&mut self, shape: RegisteredRowShape) -> Result<(), ValueError>;
+	fn track_row_shape_created(&mut self, shape: OwnedRowShape) -> Result<(), ValueError>;
 }
 
 pub trait CatalogTrackRowSettingsChangeOperations {

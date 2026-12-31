@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::{
-	constraint::encode_type_constraint_info, row::shape::registered::RegisteredRowShape, writer::Writer,
+use reifydb_codec::{constraint::encode_type_constraint_info, writer::Writer};
+use reifydb_model::{
+	interface::catalog::row_shape::OwnedRowShape,
+	key::row::meta::{RowShapeFieldKey, RowShapeKey},
 };
-use reifydb_model::key::row::meta::{RowShapeFieldKey, RowShapeKey};
 use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, reifydb_assertions};
 use tracing::instrument;
@@ -17,7 +18,7 @@ use super::shape::{shape_field, shape_header};
 	skip(txn, shape),
 	fields(id = %shape.id(), field_count = shape.field_count())
 )]
-pub(crate) fn create_row_shape(txn: &mut Transaction<'_>, shape: &RegisteredRowShape) -> Result<(), ValueError> {
+pub(crate) fn create_row_shape(txn: &mut Transaction<'_>, shape: &OwnedRowShape) -> Result<(), ValueError> {
 	let id = shape.id();
 
 	reifydb_assertions! {
@@ -29,7 +30,8 @@ pub(crate) fn create_row_shape(txn: &mut Transaction<'_>, shape: &RegisteredRowS
 	}
 	txn.set(vec![(
 		RowShapeKey::new(id).into(),
-		shape_header::encode(shape.family(), shape.field_count() as u16, shape.columns()).into_bytes(),
+		shape_header::encode(shape.owner, shape.family(), shape.field_count() as u16, shape.columns())
+			.into_bytes(),
 	)])?;
 
 	for (idx, field) in shape.fields().iter().enumerate() {

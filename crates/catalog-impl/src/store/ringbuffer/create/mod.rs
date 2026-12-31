@@ -11,6 +11,7 @@ use reifydb_model::{
 		partition::{PartitionColumn, encode_partition_by},
 		property::ColumnPropertyKind,
 		ringbuffer::{RingBuffer, RingBufferMetadata, encode_ringbuffer_metadata},
+		storage::StorageId,
 	},
 	key::{
 		namespace::NamespaceRingBufferKey,
@@ -75,9 +76,13 @@ impl CatalogStore {
 
 		let columns = Self::insert_ringbuffer_columns(txn, ringbuffer_id, to_create.clone())?;
 		let fields = Self::column_shape_fields(&mut Transaction::Admin(&mut *txn), &columns)?;
-		let row_shape =
-			Self::register_row_shape(&mut Transaction::Admin(&mut *txn), RowFamily::RingBuffer, fields)?
-				.id();
+		let row_shape = Self::register_row_shape(
+			&mut Transaction::Admin(&mut *txn),
+			StorageId::RingBuffer(ringbuffer_id),
+			RowFamily::RingBuffer,
+			fields,
+		)?
+		.id();
 		Self::store_ringbuffer(txn, ringbuffer_id, namespace_id, &to_create, row_shape)?;
 		Self::link_ringbuffer_to_namespace(txn, namespace_id, ringbuffer_id, to_create.name.text())?;
 		let built = Self::ringbuffer_without_columns(ringbuffer_id, &to_create, row_shape);
@@ -242,9 +247,13 @@ impl CatalogStore {
 		let columns =
 			Self::insert_ringbuffer_columns_with_ids(txn, ringbuffer_id, to_create.clone(), column_ids)?;
 		let fields = Self::column_shape_fields(&mut Transaction::Admin(&mut *txn), &columns)?;
-		let row_shape =
-			Self::register_row_shape(&mut Transaction::Admin(&mut *txn), RowFamily::RingBuffer, fields)?
-				.id();
+		let row_shape = Self::register_row_shape(
+			&mut Transaction::Admin(&mut *txn),
+			StorageId::RingBuffer(ringbuffer_id),
+			RowFamily::RingBuffer,
+			fields,
+		)?
+		.id();
 		Self::store_ringbuffer(txn, ringbuffer_id, namespace_id, &to_create, row_shape)?;
 		Self::link_ringbuffer_to_namespace(txn, namespace_id, ringbuffer_id, to_create.name.text())?;
 		let built = Self::ringbuffer_without_columns(ringbuffer_id, &to_create, row_shape);

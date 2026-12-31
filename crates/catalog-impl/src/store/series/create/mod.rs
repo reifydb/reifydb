@@ -13,6 +13,7 @@ use reifydb_model::{
 		series::{
 			Series, SeriesEncoding, SeriesKey, SeriesPartitionMetadata, encode_series_partition_metadata,
 		},
+		storage::StorageId,
 	},
 	key::{
 		namespace::NamespaceSeriesKey,
@@ -78,7 +79,7 @@ impl CatalogStore {
 
 		let series_id = SystemSequence::next_series_id(txn, to_create.durability)?;
 		let columns = Self::insert_series_columns(txn, series_id, &to_create)?;
-		let row_shape = Self::register_series_row_shape(txn, &to_create.key, &columns)?;
+		let row_shape = Self::register_series_row_shape(txn, series_id, &to_create.key, &columns)?;
 		Self::install_series(txn, series_id, namespace_id, &to_create, row_shape)?;
 		Self::initialize_series_metadata(txn, series_id)?;
 		Ok(Self::built_series(series_id, to_create, columns, row_shape))
@@ -86,11 +87,18 @@ impl CatalogStore {
 
 	fn register_series_row_shape(
 		txn: &mut AdminTransaction,
+		series_id: SeriesId,
 		key: &SeriesKey,
 		columns: &[Column],
 	) -> Result<RowShapeId, ValueError> {
 		let fields = Self::series_shape_fields(&mut Transaction::Admin(&mut *txn), key, columns)?;
-		Ok(Self::register_row_shape(&mut Transaction::Admin(&mut *txn), RowFamily::Series, fields)?.id())
+		Ok(Self::register_row_shape(
+			&mut Transaction::Admin(&mut *txn),
+			StorageId::Series(series_id),
+			RowFamily::Series,
+			fields,
+		)?
+		.id())
 	}
 
 	fn validate_series(to_create: &SeriesToCreate) -> Result<(), ValueError> {
@@ -269,7 +277,7 @@ impl CatalogStore {
 
 		let namespace_id = to_create.namespace;
 		let columns = Self::insert_series_columns_with_ids(txn, series_id, &to_create, column_ids)?;
-		let row_shape = Self::register_series_row_shape(txn, &to_create.key, &columns)?;
+		let row_shape = Self::register_series_row_shape(txn, series_id, &to_create.key, &columns)?;
 		Self::install_series(txn, series_id, namespace_id, &to_create, row_shape)?;
 		Self::initialize_series_metadata(txn, series_id)?;
 		Ok(Self::built_series(series_id, to_create, columns, row_shape))

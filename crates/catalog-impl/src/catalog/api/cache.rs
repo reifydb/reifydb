@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::collections::BTreeMap;
+
 use reifydb_catalog_api::catalog::cache::CatalogCacheApi;
 use reifydb_codec::row::shape::{id::RowShapeId, registered::RegisteredRowShape};
 use reifydb_model::{
@@ -187,5 +189,13 @@ impl CatalogCacheApi for CatalogCache {
 
 	fn trim(&self, cutoff: CommitVersion) -> usize {
 		CatalogCache::trim(self, cutoff)
+	}
+
+	fn row_shapes_by_owner(&self) -> BTreeMap<StorageId, Vec<RowShapeId>> {
+		CatalogCache::row_shapes_by_owner(self)
+	}
+
+	fn remove_row_shape(&self, id: RowShapeId) {
+		CatalogCache::remove_row_shape(self, id)
 	}
 }

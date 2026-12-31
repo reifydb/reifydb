@@ -72,6 +72,8 @@ pub enum FloorTerm {
 
 	ConsumerPosition,
 
+	SubscriptionPosition,
+
 	Horizon,
 }
 
@@ -82,6 +84,7 @@ impl FloorTerm {
 			FloorTerm::QueryDoneUntil => "an in-flight query reading at its snapshot version",
 			FloorTerm::LeaseMin => "a held operator-state lease",
 			FloorTerm::ConsumerPosition => "a live flow that has not yet consumed the version",
+			FloorTerm::SubscriptionPosition => "a live subscription that has not yet read the version",
 			FloorTerm::Horizon => "epoch samples still needed to resolve the longest declared ttl",
 		}
 	}
@@ -92,6 +95,7 @@ impl FloorTerm {
 			FloorTerm::QueryDoneUntil
 			| FloorTerm::LeaseMin
 			| FloorTerm::ConsumerPosition
+			| FloorTerm::SubscriptionPosition
 			| FloorTerm::Horizon => false,
 		}
 	}
@@ -102,6 +106,7 @@ impl FloorTerm {
 			FloorTerm::QueryDoneUntil,
 			FloorTerm::LeaseMin,
 			FloorTerm::ConsumerPosition,
+			FloorTerm::SubscriptionPosition,
 			FloorTerm::Horizon,
 		]
 	}
@@ -122,6 +127,7 @@ impl fmt::Display for FloorTerm {
 			FloorTerm::QueryDoneUntil => write!(f, "query-done-until"),
 			FloorTerm::LeaseMin => write!(f, "lease-min"),
 			FloorTerm::ConsumerPosition => write!(f, "consumer-position"),
+			FloorTerm::SubscriptionPosition => write!(f, "subscription-position"),
 			FloorTerm::Horizon => write!(f, "horizon"),
 		}
 	}
@@ -196,9 +202,15 @@ impl LifecycleClass {
 			LifecycleClass::BufferHistoricalGc => {
 				&[FloorTerm::QueryDoneUntil, FloorTerm::LeaseMin, FloorTerm::ConsumerPosition]
 			}
-			LifecycleClass::PersistentFlush
-			| LifecycleClass::DroppedStorage
-			| LifecycleClass::CatalogTrim => &[FloorTerm::QueryDoneUntil, FloorTerm::LeaseMin, FloorTerm::ConsumerPosition],
+			LifecycleClass::PersistentFlush | LifecycleClass::CatalogTrim => {
+				&[FloorTerm::QueryDoneUntil, FloorTerm::LeaseMin, FloorTerm::ConsumerPosition]
+			}
+			LifecycleClass::DroppedStorage => &[
+				FloorTerm::QueryDoneUntil,
+				FloorTerm::LeaseMin,
+				FloorTerm::ConsumerPosition,
+				FloorTerm::SubscriptionPosition,
+			],
 			LifecycleClass::QueueLeaseTimeout | LifecycleClass::CommitMerge => &[],
 			LifecycleClass::QueueDoneTtl => &[FloorTerm::RowExpiry],
 			LifecycleClass::EpochLog => &[FloorTerm::Horizon],

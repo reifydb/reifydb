@@ -46,7 +46,7 @@ use std::{
 
 use crossbeam_skiplist::SkipMap;
 use reifydb_catalog_api::error::CatalogError;
-use reifydb_codec::row::shape::{id::RowShapeId, registered::RegisteredRowShape};
+use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_core::util::multi::MultiVersionContainer;
 use reifydb_model::{
 	common::CommitVersion,
@@ -85,6 +85,7 @@ use reifydb_model::{
 		queue::Queue,
 		relationship::{Relationship, RelationshipObject},
 		ringbuffer::RingBuffer,
+		row_shape::OwnedRowShape,
 		series::Series,
 		sink::Sink,
 		source::Source,
@@ -290,7 +291,7 @@ pub struct CatalogCacheInner {
 
 	pub(crate) vtable_user_by_name: SkipMap<(NamespaceId, String), VTableId>,
 
-	pub(crate) row_shapes: SkipMap<RowShapeId, RegisteredRowShape>,
+	pub(crate) row_shapes: SkipMap<RowShapeId, OwnedRowShape>,
 	pub(crate) column_blocks: SkipMap<ColumnBlockId, MultiVersionColumnBlock>,
 	pub(crate) column_blocks_for_series: SkipMap<SeriesId, SeriesBlocks>,
 

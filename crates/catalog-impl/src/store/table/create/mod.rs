@@ -13,6 +13,7 @@ use reifydb_model::{
 		},
 		partition::{PartitionColumn, encode_partition_by},
 		property::ColumnPropertyKind,
+		storage::StorageId,
 		table::Table,
 	},
 	key::{catalog::object::TableKey, namespace::NamespaceTableKey},
@@ -84,7 +85,9 @@ impl CatalogStore {
 		time: TimeSource,
 	) -> Result<Table, ValueError> {
 		let shape = Self::table_shape(&mut Transaction::Admin(&mut *txn), &columns)?;
-		let row_shape = Self::register_shape(&mut Transaction::Admin(&mut *txn), shape)?.id();
+		let row_shape =
+			Self::register_shape(&mut Transaction::Admin(&mut *txn), StorageId::Table(table_id), shape)?
+				.id();
 		let table = Table {
 			id: table_id,
 			namespace: namespace_id,

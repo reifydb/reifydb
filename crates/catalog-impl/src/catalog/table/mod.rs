@@ -21,6 +21,7 @@ use reifydb_model::{
 			object::{NamespaceId, TableId},
 		},
 		object::ObjectId,
+		storage::StorageId,
 		table::Table,
 	},
 	internal,
@@ -74,7 +75,7 @@ impl CatalogImpl {
 		table: &Table,
 	) -> Result<RegisteredRowShape, ValueError> {
 		let wanted = CatalogStore::table_shape(txn, &table.columns)?;
-		self.current_or_registered_row_shape(txn, table.row_shape, wanted)
+		self.current_or_registered_row_shape(txn, StorageId::Table(table.id), table.row_shape, wanted)
 	}
 
 	#[instrument(name = "catalog::table::find", level = "trace", skip(self, txn))]

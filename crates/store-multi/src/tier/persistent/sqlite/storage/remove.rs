@@ -145,6 +145,73 @@ impl SqlitePersistentStorage {
 			Progress::Exhausted
 		})
 	}
+
+	#[instrument(name = "store::multi::persistent::sqlite::remove_ranges", level = "debug", skip(self, ranges), fields(table = ?table, ranges = ranges.len()))]
+	pub fn remove_ranges(
+		&self,
+		table: EntryKind,
+		ranges: &[EncodedKeyRange],
+	) -> Result<Vec<EncodedKey>, ValueError> {
+		let guard = self.lock_conn();
+		let Some(conn) = guard.as_ref() else {
+			return Err(shut_down());
+		};
+		let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)
+			.map_err(|e| error!(internal(format!("Failed to start persistent transaction: {}", e))))?;
+		let table_sql = self.table_sql(&tx, table)?;
+		assert!(
+			table_sql.schema == SqliteSchema::Blob,
+			"key ranges can only be removed from a table that stores whole keys, got {:?}",
+			table
+		);
+		let mut samples = self.inner.samples.lock();
+		let mut change = samples.change_of(&table);
+		let mut removed = Vec::new();
+		for range in ranges {
+			removed.extend(delete_range(&tx, &table_sql.table_name, range)?);
+		}
+		for key in &removed {
+			if let Some(hash) = change.pick(key.as_slice()) {
+				change.record(hash, None);
+			}
+		}
+		let mut changes = HashMap::from([(table, change)]);
+		let listed = samples.save(&tx, &mut changes)?;
+		tx.commit().map_err(|e| error!(internal(format!("Failed to commit persistent transaction: {}", e))))?;
+		samples.apply(changes, listed);
+		Ok(removed)
+	}
+}
+
+fn delete_range(tx: &Transaction<'_>, name: &str, range: &EncodedKeyRange) -> Result<Vec<EncodedKey>, ValueError> {
+	let bounds = [
+		match &range.start {
+			Bound::Included(key) => Some(("key >= ?", key)),
+			Bound::Excluded(key) => Some(("key > ?", key)),
+			Bound::Unbounded => None,
+		},
+		match &range.end {
+			Bound::Included(key) => Some(("key <= ?", key)),
+			Bound::Excluded(key) => Some(("key < ?", key)),
+			Bound::Unbounded => None,
+		},
+	];
+	let (conditions, params): (Vec<&str>, Vec<&[u8]>) =
+		bounds.into_iter().flatten().map(|(condition, key)| (condition, key.as_slice())).unzip();
+	let filter = if conditions.is_empty() {
+		String::new()
+	} else {
+		format!("WHERE {}", conditions.join(" AND "))
+	};
+	let mut stmt = tx
+		.prepare(&format!(r#"DELETE FROM "{name}" {filter} RETURNING key"#))
+		.map_err(|e| error!(internal(format!("Failed to prepare a range removal: {}", e))))?;
+	let keys = stmt
+		.query_map(params_from_iter(params), |row| row.get::<_, Vec<u8>>(0))
+		.map_err(|e| error!(internal(format!("Failed to remove a range of {}: {}", name, e))))?;
+	keys.map(|key| key.map(EncodedKey::new))
+		.collect::<Result<_, _>>()
+		.map_err(|e| error!(internal(format!("Failed to read a removed key: {}", e))))
 }
 
 fn shut_down() -> ValueError {

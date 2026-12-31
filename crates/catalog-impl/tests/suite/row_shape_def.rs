@@ -3,13 +3,15 @@
 
 use reifydb_catalog_impl::{cache::CatalogCache, catalog::CatalogImpl};
 use reifydb_codec::row::shape::{RowFamily, RowShapeField, id::RowShapeId};
-use reifydb_model::interface::catalog::{id::object::TableId, table::Table};
+use reifydb_model::interface::catalog::{id::object::TableId, storage::StorageId, table::Table};
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{
 	params::Params,
 	value::{identity::IdentityId, value_type::ValueType},
 };
+
+const OWNER: StorageId = StorageId::Table(TableId::persistent(1));
 
 fn table_id(t: &TestEngine, namespace: &str, name: &str) -> TableId {
 	let catalog = t.catalog();
@@ -54,10 +56,12 @@ fn register_row_shape_always_mints_a_fresh_id() {
 	let catalog = t.catalog();
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 
-	let first =
-		catalog.register_row_shape(&mut Transaction::Admin(&mut txn), RowFamily::Table, fields("id")).unwrap();
-	let second =
-		catalog.register_row_shape(&mut Transaction::Admin(&mut txn), RowFamily::Table, fields("id")).unwrap();
+	let first = catalog
+		.register_row_shape(&mut Transaction::Admin(&mut txn), OWNER, RowFamily::Table, fields("id"))
+		.unwrap();
+	let second = catalog
+		.register_row_shape(&mut Transaction::Admin(&mut txn), OWNER, RowFamily::Table, fields("id"))
+		.unwrap();
 
 	assert_ne!(first.id(), second.id());
 	assert_eq!(first.fields(), second.fields());
@@ -69,8 +73,12 @@ fn a_command_never_registers_a_shape() {
 	let t = TestEngine::new();
 	let mut txn = t.begin_command(IdentityId::system()).unwrap();
 
-	let refused =
-		t.catalog().register_row_shape(&mut Transaction::Command(&mut txn), RowFamily::Table, fields("id"));
+	let refused = t.catalog().register_row_shape(
+		&mut Transaction::Command(&mut txn),
+		OWNER,
+		RowFamily::Table,
+		fields("id"),
+	);
 
 	assert!(refused.is_err());
 }

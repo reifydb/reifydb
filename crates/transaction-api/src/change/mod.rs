@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_codec::row::{
-	bytes::EncodedBytes,
-	shape::{RowShape, registered::RegisteredRowShape},
-};
+use reifydb_codec::row::{bytes::EncodedBytes, shape::RowShape};
 use reifydb_model::{
 	common::TimeSource,
 	interface::catalog::{
@@ -37,6 +34,7 @@ use reifydb_model::{
 		queue::Queue,
 		relationship::Relationship,
 		ringbuffer::RingBuffer,
+		row_shape::OwnedRowShape,
 		series::Series,
 		sink::Sink,
 		source::Source,
@@ -399,7 +397,7 @@ pub struct TransactionalCatalogChanges {
 
 	pub row_settings: Vec<Change<(StorageId, RowSettings)>>,
 
-	pub row_shape: Vec<RegisteredRowShape>,
+	pub row_shape: Vec<OwnedRowShape>,
 
 	pub primary_key: Vec<Change<(ObjectId, PrimaryKey)>>,
 

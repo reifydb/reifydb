@@ -104,7 +104,13 @@ impl CatalogStore {
 			} => RowFamily::Queue,
 		};
 		let fields = row_shape_from_columns(family, &columns).fields().to_vec();
-		let row_shape = Self::register_row_shape(&mut Transaction::Admin(&mut *txn), family, fields)?.id();
+		let row_shape = Self::register_row_shape(
+			&mut Transaction::Admin(&mut *txn),
+			StorageId::View(view_id),
+			family,
+			fields,
+		)?
+		.id();
 		Self::store_view(txn, view_id, namespace_id, &to_create, &sort, kind, row_shape)?;
 		Self::link_view_to_namespace(txn, namespace_id, view_id, to_create.name.text())?;
 		Self::initialize_view_family_metadata(txn, view_id, &to_create.storage)?;

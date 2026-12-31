@@ -3,30 +3,39 @@
 
 pub(crate) mod shape_header {
 	use reifydb_codec::row::{pod::EncodedPodRow, shape::RowFamily};
-	use reifydb_model::return_internal_error;
+	use reifydb_model::{interface::catalog::storage::StorageId, return_internal_error};
 	use reifydb_value::error::ValueError;
 
-	pub(crate) fn encode(family: RowFamily, field_count: u16, columns: &[u64]) -> EncodedPodRow {
-		let mut body = vec![family as u8];
+	pub(crate) fn encode(owner: StorageId, family: RowFamily, field_count: u16, columns: &[u64]) -> EncodedPodRow {
+		let mut body = vec![owner.type_tag()];
+		body.extend(owner.as_u64().to_be_bytes());
+		body.push(family as u8);
 		body.extend(field_count.to_be_bytes());
 		body.extend(columns.iter().flat_map(|column| column.to_be_bytes()));
 		EncodedPodRow::new(&body)
 	}
 
-	pub(crate) fn decode(row: &EncodedPodRow) -> Result<(RowFamily, u16, Vec<u64>), ValueError> {
-		let Some((bytes, columns)) = row.body().split_first_chunk::<3>() else {
+	pub(crate) fn decode(row: &EncodedPodRow) -> Result<(StorageId, RowFamily, u16, Vec<u64>), ValueError> {
+		let Some((bytes, columns)) = row.body().split_first_chunk::<12>() else {
 			return_internal_error!(
-				"Row-shape header is {} bytes wide, expected at least 3. This indicates a corrupt shape header.",
+				"Row-shape header is {} bytes wide, expected at least 12. This indicates a corrupt shape header.",
 				row.len()
 			)
 		};
-		let Some(family) = RowFamily::from_u8(bytes[0]) else {
+		let [tag, id @ .., family, high, low] = *bytes;
+		let Some(owner) = StorageId::from_type_tag(tag, u64::from_be_bytes(id)) else {
 			return_internal_error!(
-				"Row-shape header carries unknown family tag {}. This indicates a corrupt shape header.",
-				bytes[0]
+				"Row-shape header carries unknown owner tag {}. This indicates a corrupt shape header.",
+				tag
 			)
 		};
-		let field_count = u16::from_be_bytes([bytes[1], bytes[2]]);
+		let Some(family) = RowFamily::from_u8(family) else {
+			return_internal_error!(
+				"Row-shape header carries unknown family tag {}. This indicates a corrupt shape header.",
+				family
+			)
+		};
+		let field_count = u16::from_be_bytes([high, low]);
 		let (columns, rest) = columns.as_chunks::<8>();
 		if !rest.is_empty() || !(columns.is_empty() || columns.len() == usize::from(field_count)) {
 			return_internal_error!(
@@ -35,7 +44,7 @@ pub(crate) mod shape_header {
 				field_count
 			)
 		}
-		Ok((family, field_count, columns.iter().map(|column| u64::from_be_bytes(*column)).collect()))
+		Ok((owner, family, field_count, columns.iter().map(|column| u64::from_be_bytes(*column)).collect()))
 	}
 }
 

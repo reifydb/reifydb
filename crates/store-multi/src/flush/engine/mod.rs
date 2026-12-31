@@ -6,7 +6,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
-use reifydb_codec::key::encoded::EncodedKey;
+use reifydb_codec::{key::encoded::EncodedKey, row::shape::id::RowShapeId};
 #[cfg(all(feature = "sqlite", not(target_arch = "wasm32")))]
 use reifydb_core::interface::store::EntryKind;
 use reifydb_core::interface::store::WalCheckpoint;
@@ -169,6 +169,11 @@ impl FlushEngine {
 		{}
 	}
 
+	pub fn sync_commit_log(&self) -> Result<(), ValueError> {
+		self.checkpoint().make_durable()?;
+		Ok(())
+	}
+
 	#[instrument(name = "store::multi::flush::remove_storage", level = "debug", skip(self), fields(storage = ?storage, batch = batch))]
 	pub fn remove_storage(&self, storage: StorageId, batch: usize) -> Result<Progress, ValueError> {
 		let mut state = self.sweep_lock.lock();
@@ -210,6 +215,33 @@ impl FlushEngine {
 			}
 		}
 		Ok(Progress::Exhausted)
+	}
+
+	#[instrument(name = "store::multi::flush::remove_row_shapes", level = "debug", skip_all, fields(shapes = shapes.len()))]
+	pub fn remove_row_shapes(&self, shapes: &[RowShapeId]) -> Result<(), ValueError> {
+		let _state = self.sweep_lock.lock();
+		match self.remove_persistent_row_shapes(shapes) {
+			Ok(()) => {}
+			Err(_) if self.persistent.is_shut_down() => return Ok(()),
+			Err(e) => return Err(e),
+		}
+		StandardMultiStore::remove_buffered_row_shapes(&self.commit, shapes);
+		Ok(())
+	}
+
+	fn remove_persistent_row_shapes(&self, shapes: &[RowShapeId]) -> Result<(), ValueError> {
+		let sqlite = self.persistent.sqlite_storage();
+		if !sqlite.list_current_entries()?.contains(&EntryKind::Multi) {
+			return Ok(());
+		}
+		for shape in shapes {
+			let removed =
+				sqlite.remove_ranges(EntryKind::Multi, &StandardMultiStore::row_shape_ranges(*shape))?;
+			if let Some(point) = &self.point {
+				point.remove(EntryKind::Multi, &removed);
+			}
+		}
+		Ok(())
 	}
 
 	fn eviction_cutoff(&self) -> Option<CommitVersion> {

@@ -65,6 +65,10 @@ impl FloorSource for Unpinned {
 	fn consumer_position(&self) -> CommitVersion {
 		CommitVersion(u64::MAX)
 	}
+
+	fn subscription_position(&self) -> CommitVersion {
+		CommitVersion(u64::MAX)
+	}
 }
 
 struct StaticFlushFloor(CommitVersion);

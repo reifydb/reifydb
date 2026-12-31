@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
+	commit::position::ReaderPosition,
 	common::CommitVersion,
 	lifecycle::{
 		class::{Floor, FloorTerm, LifecycleClass},
@@ -24,6 +25,8 @@ pub trait FloorSource: Send + Sync + 'static {
 	fn lease_min(&self) -> CommitVersion;
 
 	fn consumer_position(&self) -> CommitVersion;
+
+	fn subscription_position(&self) -> CommitVersion;
 }
 
 pub struct FloorResolver {
@@ -51,6 +54,7 @@ impl FloorResolver {
 			FloorTerm::QueryDoneUntil => Some(Floor::Version(self.source.query_done_until())),
 			FloorTerm::LeaseMin => Some(Floor::Version(self.source.lease_min())),
 			FloorTerm::ConsumerPosition => Some(Floor::Version(self.source.consumer_position())),
+			FloorTerm::SubscriptionPosition => Some(Floor::Version(self.source.subscription_position())),
 		}
 	}
 
@@ -123,6 +127,14 @@ impl FloorSource for EngineFloors {
 			.unwrap_or_else(|e| panic!("lifecycle cannot read the saved lookup positions: {e}"))
 			.unwrap_or(CommitVersion(u64::MAX));
 		running.min(saved)
+	}
+
+	fn subscription_position(&self) -> CommitVersion {
+		self.engine
+			.ioc()
+			.try_resolve::<ReaderPosition>()
+			.map(|position| position.get())
+			.unwrap_or(CommitVersion(u64::MAX))
 	}
 }
 

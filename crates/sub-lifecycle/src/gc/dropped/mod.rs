@@ -6,6 +6,7 @@ use std::{
 	sync::Arc,
 };
 
+use reifydb_codec::row::shape::id::RowShapeId;
 use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{
 	common::CommitVersion,
@@ -73,8 +74,13 @@ impl DroppedStorageTask {
 		let batch = (self.config.get_config_uint64(ConfigKey::HistoricalGcBatchSize) as usize).max(1);
 		let mut removed = 0;
 		let mut backlog = 0;
+		if !removable.is_empty() {
+			self.store.sync_commit_log()?;
+		}
+		let shapes = self.engine.catalog().cache().row_shapes_by_owner();
 		for storage in removable {
-			match self.store.remove_storage(storage, batch)? {
+			let owned = shapes.get(&storage).map(Vec::as_slice).unwrap_or_default();
+			match self.remove(storage, owned, batch)? {
 				Progress::Yielded => backlog += 1,
 				Progress::Exhausted => {
 					self.first_seen.remove(&storage);
@@ -93,9 +99,22 @@ impl DroppedStorageTask {
 		})
 	}
 
-	fn unknown_storages(&self) -> Result<BTreeSet<StorageId>, ValueError> {
-		let stored = self.store.list_storages()?;
+	fn remove(&self, storage: StorageId, shapes: &[RowShapeId], batch: usize) -> Result<Progress, ValueError> {
+		if self.store.remove_storage(storage, batch)?.is_yielded() {
+			return Ok(Progress::Yielded);
+		}
+		let progress = self.store.remove_row_shapes(shapes, batch)?;
 		let catalog = self.engine.catalog();
+		for shape in shapes.iter().take(batch) {
+			catalog.cache().remove_row_shape(*shape);
+		}
+		Ok(progress)
+	}
+
+	fn unknown_storages(&self) -> Result<BTreeSet<StorageId>, ValueError> {
+		let catalog = self.engine.catalog();
+		let mut stored = self.store.list_storages()?;
+		stored.extend(catalog.cache().row_shapes_by_owner().into_keys());
 		let mut query = self.engine.begin_query(IdentityId::system())?;
 		let mut txn = Transaction::Query(&mut query);
 		let mut unknown = BTreeSet::new();
