@@ -95,6 +95,9 @@ impl CatalogImpl {
 		txn: &mut AdminTransaction,
 		to_create: PolicyToCreate,
 	) -> Result<(Policy, Vec<PolicyOperation>), ValueError> {
+		if let Some(path) = &to_create.target_namespace {
+			self.rely_on_namespace_named(txn, path)?;
+		}
 		let (policy, ops) = CatalogStore::create_policy(txn, to_create)?;
 		txn.track_policy_created(policy.clone(), ops.clone())?;
 		Ok((policy, ops))

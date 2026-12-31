@@ -11,6 +11,7 @@ use reifydb_model::{
 	key::{
 		catalog::object::{TableKey, ViewKey},
 		column::ColumnKey,
+		namespace::NamespaceKey,
 		queue::QueueKey,
 		ringbuffer::RingBufferKey,
 		series::SeriesKey,
@@ -65,6 +66,13 @@ impl CatalogImpl {
 		};
 		for column in &table.columns {
 			txn.mark_read(&ColumnKey::new(id, column.id).into())?;
+		}
+		Ok(())
+	}
+
+	pub(crate) fn rely_on_namespace_named(&self, txn: &mut AdminTransaction, path: &str) -> Result<(), ValueError> {
+		if let Some(namespace) = self.find_namespace_by_path(&mut Transaction::Admin(&mut *txn), path)? {
+			txn.mark_read(&NamespaceKey::new(namespace.id()).into())?;
 		}
 		Ok(())
 	}
