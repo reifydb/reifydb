@@ -125,19 +125,33 @@ fn render_steps(computed: &Computed) -> String {
 		ColumnValue::SameName => None,
 		ColumnValue::Expression(rql) => Some(format!("{}: {}", named(&computed.column), rql.rql())),
 	});
-	let Some(Step::Window(window)) = computed.steps.first() else {
-		return format!(
-			"map {}",
-			braced(computed.columns.iter().map(|computed| match &computed.value {
-				ColumnValue::SameName => named(&computed.column),
-				ColumnValue::Expression(rql) => {
-					format!("{}: {}", named(&computed.column), rql.rql())
-				}
-			}))
-		);
+	let step = match computed.steps.first() {
+		None => {
+			return format!(
+				"map {}",
+				braced(computed.columns.iter().map(|computed| match &computed.value {
+					ColumnValue::SameName => named(&computed.column),
+					ColumnValue::Expression(rql) => {
+						format!("{}: {}", named(&computed.column), rql.rql())
+					}
+				}))
+			);
+		}
+		Some(Step::Window(window)) => render_window(window, braced(calculated)),
+		Some(Step::Aggregate {
+			by,
+		}) => render_aggregate(by, braced(calculated)),
 	};
 	let map = braced(computed.columns.iter().map(|computed| named(&computed.column)));
-	format!("{} map {map}", render_window(window, braced(calculated)))
+	format!("{step} map {map}")
+}
+
+fn render_aggregate(by: &[String], calculated: String) -> String {
+	let by = match by.is_empty() {
+		true => String::new(),
+		false => format!(" by {}", braced(by.iter().map(|column| quoted_name(column)))),
+	};
+	format!("aggregate {calculated}{by}")
 }
 
 fn render_window(window: &Window, calculated: String) -> String {

@@ -5,7 +5,7 @@ use crate::{
 	describe::{
 		error::{DescribeError, DescribeFault},
 		expression::{Expression, ExpressionPlace},
-		model::{Window, WindowKind},
+		model::{Step, Window, WindowKind},
 		name::quoted_name,
 		read::{
 			reader::Reader,
@@ -58,19 +58,35 @@ impl<'a> Reader<'a> {
 		&self,
 		word: ShortWord,
 		directive: &'a Positioned<Directive>,
-		window: Option<&Window>,
+		step: Option<&Step>,
 		source: &Columns<'_>,
 	) -> Result<Expression, DescribeError> {
-		let missing = match (word, window.map(|window| &window.kind)) {
+		let annotation = directive.node.name.node.0.clone();
+		let missing = match (word, step) {
 			(
 				ShortWord::WindowStart,
 				None
-				| Some(WindowKind::Rolling {
+				| Some(Step::Aggregate {
+					..
+				})
+				| Some(Step::Window(Window {
+					kind: WindowKind::Rolling {
+						..
+					},
+					..
+				})),
+			) => Some(DescribeFault::MissingWindowStart),
+			(
+				ShortWord::First | ShortWord::Last,
+				None
+				| Some(Step::Aggregate {
 					..
 				}),
-			) => Some(DescribeFault::MissingWindowStart),
+			) => Some(DescribeFault::MissingWindow {
+				annotation,
+			}),
 			(_, None) => Some(DescribeFault::MissingGroup {
-				annotation: directive.node.name.node.0.clone(),
+				annotation,
 			}),
 			_ => None,
 		};

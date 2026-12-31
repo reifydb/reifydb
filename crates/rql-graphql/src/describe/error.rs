@@ -101,7 +101,16 @@ pub enum DescribeFault {
 	MissingGroup {
 		annotation: String,
 	},
+	MissingWindow {
+		annotation: String,
+	},
 	MissingWindowStart,
+	SeveralGroups {
+		name: String,
+	},
+	MissingCalculation {
+		annotation: String,
+	},
 	MaybeNone {
 		field: String,
 		column: String,
@@ -259,6 +268,19 @@ impl Display for DescribeFault {
 				annotation,
 			} => {
 				write!(f, "'@{annotation}' needs @window or @aggregate on the type")
+			}
+			DescribeFault::MissingWindow {
+				annotation,
+			} => write!(f, "'@{annotation}' needs @window on the type"),
+			DescribeFault::SeveralGroups {
+				name,
+			} => {
+				write!(f, "the type '{name}' takes only one of @window and @aggregate")
+			}
+			DescribeFault::MissingCalculation {
+				annotation,
+			} => {
+				write!(f, "'@{annotation}' needs at least one calculated field")
 			}
 			DescribeFault::MissingWindowStart => {
 				write!(f, "'@windowStart' needs a tumbling, sliding or session window")

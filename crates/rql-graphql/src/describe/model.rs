@@ -80,6 +80,20 @@ pub(crate) struct Computed {
 #[derive(Debug)]
 pub(crate) enum Step {
 	Window(Window),
+	Aggregate {
+		by: Vec<String>,
+	},
+}
+
+impl Step {
+	pub(crate) fn by(&self) -> &[String] {
+		match self {
+			Step::Window(window) => &window.by,
+			Step::Aggregate {
+				by,
+			} => by,
+		}
+	}
 }
 
 #[derive(Debug)]

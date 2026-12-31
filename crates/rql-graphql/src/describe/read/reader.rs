@@ -34,7 +34,7 @@ const WINDOW_KINDS: [&str; 4] = ["tumbling", "sliding", "rolling", "session"];
 struct Annotations<'a> {
 	storage: Option<&'a Positioned<Directive>>,
 	from: Option<&'a Positioned<Directive>>,
-	window: Option<&'a Positioned<Directive>>,
+	group: Option<&'a Positioned<Directive>>,
 }
 
 pub(crate) struct ReadField<'a> {
@@ -73,8 +73,8 @@ impl<'a> Reader<'a> {
 				name.pos,
 			));
 		}
-		if let (None, Some(window)) = (annotations.from, annotations.window) {
-			return Err(self.source.stray(window));
+		if let (None, Some(group)) = (annotations.from, annotations.group) {
+			return Err(self.source.stray(group));
 		}
 		let columns = Columns::of(ty);
 		let settings = self.storage_settings(&annotations)?;
@@ -83,7 +83,7 @@ impl<'a> Reader<'a> {
 		let fields = self.fields(ty)?;
 		let content = match annotations.from {
 			None => Content::Written(self.written(settings.as_ref(), &columns, fields)?),
-			Some(from) => Content::Computed(self.computed(from, annotations.window, fields)?),
+			Some(from) => Content::Computed(self.computed(from, annotations.group, fields)?),
 		};
 		let object = Object {
 			type_name: name.node.0.clone(),
@@ -111,7 +111,7 @@ impl<'a> Reader<'a> {
 			let name = directive.node.name.node.0.as_str();
 			let slot = match name {
 				"from" => &mut annotations.from,
-				"window" => &mut annotations.window,
+				"window" | "aggregate" => &mut annotations.group,
 				_ if STORAGES.contains(&name) => &mut annotations.storage,
 				_ => return Err(self.source.stray(directive)),
 			};
@@ -119,13 +119,16 @@ impl<'a> Reader<'a> {
 				if earlier.node.name.node.0 == name {
 					return Err(self.source.repeated_annotation(directive));
 				}
-				let name = ty.name.node.0.clone();
-				return Err(self.source.error(
-					DescribeFault::SeveralStorages {
-						name,
+				let name_of_type = ty.name.node.0.clone();
+				let fault = match name {
+					"window" | "aggregate" => DescribeFault::SeveralGroups {
+						name: name_of_type,
 					},
-					directive.pos,
-				));
+					_ => DescribeFault::SeveralStorages {
+						name: name_of_type,
+					},
+				};
+				return Err(self.source.error(fault, directive.pos));
 			}
 		}
 		Ok(annotations)
@@ -294,19 +297,60 @@ impl<'a> Reader<'a> {
 	fn computed(
 		&self,
 		from: &'a Positioned<Directive>,
-		window: Option<&'a Positioned<Directive>>,
+		group: Option<&'a Positioned<Directive>>,
 		fields: Vec<ReadField<'a>>,
 	) -> Result<Computed, DescribeError> {
 		let source = self.target(Settings::of(self.source, from, &["type"])?.required_text("type")?)?;
 		let source_columns = Columns::of(source);
-		let window = window.map(|window| self.window(window, &source_columns)).transpose()?;
-		let columns =
-			fields.into_iter().map(|field| self.computed_column(field, window.as_ref(), &source_columns));
+		let step = group.map(|group| self.group(group, &source_columns)).transpose()?;
+		let columns = fields
+			.into_iter()
+			.map(|field| self.computed_column(field, step.as_ref(), &source_columns))
+			.collect::<Result<Vec<_>, _>>()?;
+		if let (
+			Some(group),
+			Some(Step::Aggregate {
+				..
+			}),
+		) = (group, &step)
+		{
+			self.refuse_without_calculation(group, &columns)?;
+		}
 		Ok(Computed {
 			source_type: source.name.node.0.clone(),
-			columns: columns.collect::<Result<_, _>>()?,
-			steps: window.map(Step::Window).into_iter().collect(),
+			columns,
+			steps: step.into_iter().collect(),
 		})
+	}
+
+	fn group(&self, group: &'a Positioned<Directive>, source: &Columns<'_>) -> Result<Step, DescribeError> {
+		match group.node.name.node.0.as_str() {
+			"aggregate" => self.aggregate(group, source),
+			_ => self.window(group, source).map(Step::Window),
+		}
+	}
+
+	fn aggregate(&self, aggregate: &'a Positioned<Directive>, source: &Columns<'_>) -> Result<Step, DescribeError> {
+		Ok(Step::Aggregate {
+			by: Settings::of(self.source, aggregate, &["by"])?.columns("by", source)?,
+		})
+	}
+
+	fn refuse_without_calculation(
+		&self,
+		aggregate: &Positioned<Directive>,
+		columns: &[ComputedColumn],
+	) -> Result<(), DescribeError> {
+		if columns.iter().any(|column| matches!(column.value, ColumnValue::Expression(_))) {
+			return Ok(());
+		}
+		let annotation = aggregate.node.name.node.0.clone();
+		Err(self.source.error(
+			DescribeFault::MissingCalculation {
+				annotation,
+			},
+			aggregate.pos,
+		))
 	}
 
 	pub(crate) fn target(&self, (name, at): Located<'_>) -> Result<&'a TypeDefinition, DescribeError> {
@@ -323,16 +367,16 @@ impl<'a> Reader<'a> {
 	fn computed_column(
 		&self,
 		field: ReadField<'a>,
-		window: Option<&Window>,
+		step: Option<&Step>,
 		source: &Columns<'_>,
 	) -> Result<ComputedColumn, DescribeError> {
 		let name = &field.column.name;
-		let value = match (field.calculation, window) {
+		let value = match (field.calculation, step) {
 			(Some(calculation), _) => ColumnValue::Expression(match calculation.word {
 				None => self.calculation(calculation.directive, ExpressionPlace::View)?,
-				Some(word) => self.short_calculation(word, calculation.directive, window, source)?,
+				Some(word) => self.short_calculation(word, calculation.directive, step, source)?,
 			}),
-			(None, Some(window)) if !window.by.contains(name) => {
+			(None, Some(step)) if !step.by().contains(name) => {
 				let field_name = name.clone();
 				return Err(self.source.error(
 					DescribeFault::MissingExpression {

@@ -19,12 +19,13 @@ use crate::{
 	},
 };
 
-const ANNOTATIONS: [&str; 15] = [
+const ANNOTATIONS: [&str; 16] = [
 	"table",
 	"series",
 	"ringbuffer",
 	"from",
 	"window",
+	"aggregate",
 	"expr",
 	"policy",
 	"alias",
