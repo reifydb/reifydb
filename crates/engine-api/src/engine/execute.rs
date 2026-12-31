@@ -51,7 +51,11 @@ use tracing::instrument;
 
 use crate::{
 	backfill::{BackfillScan, ScanOrder},
-	engine::{StandardEngine, run::RunTransaction, runtime::ConsumeChange},
+	engine::{
+		StandardEngine,
+		run::RunTransaction,
+		runtime::{ConsumeChange, EphemeralSubscribeDone},
+	},
 };
 
 impl StandardEngine {
@@ -172,16 +176,39 @@ impl StandardEngine {
 		options: EphemeralSubscribeOptions,
 		stop: &StopSignal,
 	) -> Result<EphemeralSubscribeOutcome, ValueError> {
-		self.begin_query(identity)
-			.and_then(|mut txn| {
-				let context = txn.context().with_stop(stop.clone());
-				Transaction::Query(&mut txn).set_context(context);
-				self.runtime.ephemeral_subscribe(&mut txn, query, params, options)
-			})
-			.map_err(|mut e| {
-				e.with_rql(query.to_string());
-				e
-			})
+		self.begin_stoppable_query(identity, stop)
+			.and_then(|mut txn| self.runtime.ephemeral_subscribe(&mut txn, query, params, options))
+			.map_err(|error| name_rql(error, query))
+	}
+
+	#[instrument(name = "engine::ephemeral_subscribe_then", level = "debug", skip(self, params, options, stop, done), fields(query = %query))]
+	pub fn ephemeral_subscribe_then(
+		&self,
+		identity: IdentityId,
+		query: &str,
+		params: Params,
+		options: EphemeralSubscribeOptions,
+		stop: &StopSignal,
+		done: impl FnOnce(Result<EphemeralSubscribeOutcome, ValueError>) + Send + 'static,
+	) {
+		let rql = query.to_string();
+		let done: EphemeralSubscribeDone =
+			Box::new(move |outcome| done(outcome.map_err(|error| name_rql(error, &rql))));
+		match self.begin_stoppable_query(identity, stop) {
+			Ok(txn) => self.runtime.ephemeral_subscribe_then(txn, query, params, options, done),
+			Err(error) => done(Err(error)),
+		}
+	}
+
+	fn begin_stoppable_query(
+		&self,
+		identity: IdentityId,
+		stop: &StopSignal,
+	) -> Result<QueryTransaction, ValueError> {
+		let mut txn = self.begin_query(identity)?;
+		let context = txn.context().with_stop(stop.clone());
+		Transaction::Query(&mut txn).set_context(context);
+		Ok(txn)
 	}
 
 	#[instrument(name = "engine::durable_subscription_authorize_connect", level = "debug", skip(self))]
@@ -296,9 +323,13 @@ impl StandardEngine {
 	}
 }
 
-fn fail_begin(mut error: ValueError, rql: &str) -> ExecutionResult {
+fn fail_begin(error: ValueError, rql: &str) -> ExecutionResult {
+	ExecutionResult::from_error(name_rql(error, rql))
+}
+
+fn name_rql(mut error: ValueError, rql: &str) -> ValueError {
 	error.with_rql(rql.to_string());
-	ExecutionResult::from_error(error)
+	error
 }
 
 fn reject_counter_column(namespace: NamespaceId, name: &str, columns: &[UserVTableColumn]) -> Result<(), ValueError> {

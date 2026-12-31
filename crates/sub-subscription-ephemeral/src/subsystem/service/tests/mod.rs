@@ -28,6 +28,7 @@ use crate::reset::Resets;
 
 mod os_threads;
 mod overtaken;
+mod register_then;
 
 const SUBSCRIPTION: EphemeralSubscriptionId = EphemeralSubscriptionId(4242);
 const WORKER: &str = "subscription-worker-0";

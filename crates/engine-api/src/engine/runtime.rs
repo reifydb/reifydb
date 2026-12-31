@@ -51,6 +51,8 @@ use crate::{
 
 pub type ConsumeChange<'a> = dyn FnMut(Change, &RowLayout) -> Result<ControlFlow<()>, ValueError> + 'a;
 
+pub type EphemeralSubscribeDone = Box<dyn FnOnce(Result<EphemeralSubscribeOutcome, ValueError>) + Send>;
+
 pub trait EngineRuntime: Any + Send + Sync {
 	fn rql_executor(&self) -> Arc<dyn RqlExecutor>;
 
@@ -65,6 +67,15 @@ pub trait EngineRuntime: Any + Send + Sync {
 		params: Params,
 		options: EphemeralSubscribeOptions,
 	) -> Result<EphemeralSubscribeOutcome, ValueError>;
+
+	fn ephemeral_subscribe_then(
+		&self,
+		txn: QueryTransaction,
+		query: &str,
+		params: Params,
+		options: EphemeralSubscribeOptions,
+		done: EphemeralSubscribeDone,
+	);
 
 	fn durable_subscription_authorize_connect(
 		&self,

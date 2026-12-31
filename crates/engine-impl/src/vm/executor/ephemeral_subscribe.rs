@@ -3,10 +3,14 @@
 
 use std::sync::Arc;
 
-use reifydb_engine_api::ephemeral_subscription::{EphemeralSubscriptionContext, EphemeralSubscriptionServiceRef};
+use reifydb_engine_api::{
+	engine::runtime::EphemeralSubscribeDone,
+	ephemeral_subscription::{EphemeralSubscriptionContext, EphemeralSubscriptionServiceRef},
+};
 use reifydb_flow::compiler::compile_subscription_flow_ephemeral;
 use reifydb_model::{
 	error::diagnostic::ephemeral_subscription,
+	flow::dag::FlowDag,
 	interface::catalog::{
 		ephemeral_subscription::{
 			EphemeralSubscribeOptions, EphemeralSubscribeOutcome, EphemeralSubscriptionRows,
@@ -34,6 +38,17 @@ use crate::{
 	vm::{executor::Executor, volcano::partition_parameter::scan_partitions},
 };
 
+enum Prepared {
+	Remote(EphemeralSubscribeOutcome),
+	Local(Box<Registration>),
+}
+
+struct Registration {
+	service: EphemeralSubscriptionServiceRef,
+	flow_dag: FlowDag,
+	ctx: EphemeralSubscriptionContext,
+}
+
 impl Executor {
 	#[instrument(name = "executor::ephemeral_subscribe", level = "debug", skip(self, txn, params, options), fields(query = %query))]
 	pub fn ephemeral_subscribe(
@@ -43,6 +58,54 @@ impl Executor {
 		params: Params,
 		options: EphemeralSubscribeOptions,
 	) -> Result<EphemeralSubscribeOutcome, ValueError> {
+		match self.prepare_ephemeral_subscribe(txn, query, params, options)? {
+			Prepared::Remote(outcome) => Ok(outcome),
+			Prepared::Local(registration) => {
+				let id = registration.ctx.id;
+				registration.service.register_ephemeral_subscription(
+					registration.flow_dag,
+					registration.ctx,
+					&mut Transaction::Query(txn),
+				)?;
+				Ok(EphemeralSubscribeOutcome::Local {
+					id,
+				})
+			}
+		}
+	}
+
+	#[instrument(name = "executor::ephemeral_subscribe_then", level = "debug", skip(self, txn, params, options, done), fields(query = %query))]
+	pub fn ephemeral_subscribe_then(
+		&self,
+		mut txn: QueryTransaction,
+		query: &str,
+		params: Params,
+		options: EphemeralSubscribeOptions,
+		done: EphemeralSubscribeDone,
+	) {
+		match self.prepare_ephemeral_subscribe(&mut txn, query, params, options) {
+			Err(error) => done(Err(error)),
+			Ok(Prepared::Remote(outcome)) => done(Ok(outcome)),
+			Ok(Prepared::Local(registration)) => registration.service.register_then(
+				registration.flow_dag,
+				registration.ctx,
+				txn,
+				Box::new(move |registered| {
+					done(registered.map(|id| EphemeralSubscribeOutcome::Local {
+						id,
+					}))
+				}),
+			),
+		}
+	}
+
+	fn prepare_ephemeral_subscribe(
+		&self,
+		txn: &mut QueryTransaction,
+		query: &str,
+		params: Params,
+		options: EphemeralSubscribeOptions,
+	) -> Result<Prepared, ValueError> {
 		refuse_zero_rows(&options.rows)?;
 		if let Some(throttle) = options.throttle.filter(Duration::is_negative) {
 			return Err(ValueError(Box::new(ephemeral_subscription::negative_throttle(throttle))));
@@ -77,19 +140,19 @@ impl Executor {
 		let plan = match plan {
 			QueryPlan::RemoteScan(remote) => {
 				let (body, map) = print_mapped(&remote.query)?;
-				return Ok(EphemeralSubscribeOutcome::Remote {
+				return Ok(Prepared::Remote(EphemeralSubscribeOutcome::Remote {
 					address: remote.address,
 					body,
 					map,
 					token: remote.token,
-				});
+				}));
 			}
 			plan => plan,
 		};
 
 		let partitions = scan_partitions(&plan, &self.catalog, &mut tx, &symbols)?;
-		let sub_service = self.ioc.resolve::<EphemeralSubscriptionServiceRef>()?;
-		let id = sub_service.next_id();
+		let service = self.ioc.resolve::<EphemeralSubscriptionServiceRef>()?;
+		let id = service.next_id();
 		let flow_dag = compile_subscription_flow_ephemeral(
 			&self.catalog,
 			&self.routines,
@@ -108,10 +171,11 @@ impl Executor {
 			rows: options.rows,
 		};
 		tx.start_saving()?;
-		sub_service.register_ephemeral_subscription(flow_dag, ctx, &mut tx)?;
-		Ok(EphemeralSubscribeOutcome::Local {
-			id,
-		})
+		Ok(Prepared::Local(Box::new(Registration {
+			service,
+			flow_dag,
+			ctx,
+		})))
 	}
 }
 

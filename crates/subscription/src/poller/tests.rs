@@ -13,13 +13,13 @@ use std::{
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_engine_api::ephemeral_subscription::{
-	EphemeralSubscriptionContext, EphemeralSubscriptionService, HydrateError, HydrateOutcome,
+	EphemeralSubscriptionContext, EphemeralSubscriptionService, HydrateError, HydrateOutcome, RegistrationDone,
 };
 use reifydb_model::flow::dag::FlowDag;
 use reifydb_transaction_api::{
 	multi::lease::VersionLeaseGuard,
 	staged::{StagedBatch, StagedCommit},
-	transaction::Transaction,
+	transaction::{Transaction, query::QueryTransaction},
 };
 use reifydb_value::{
 	error::{Diagnostic, ValueError},
@@ -106,6 +106,16 @@ impl EphemeralSubscriptionService for RecordingService {
 		unreachable!("the poller never subscribes")
 	}
 
+	fn register_then(
+		&self,
+		_flow_dag: FlowDag,
+		_ctx: EphemeralSubscriptionContext,
+		_txn: QueryTransaction,
+		_done: RegistrationDone,
+	) {
+		unreachable!("the poller never subscribes")
+	}
+
 	fn unregister_ephemeral_subscription(&self, id: &EphemeralSubscriptionId) -> Result<bool, ValueError> {
 		let store = self.store.clone();
 		let (wrote, written) = mpsc::channel();
@@ -116,6 +126,10 @@ impl EphemeralSubscriptionService for RecordingService {
 		let writer_was_free = written.recv_timeout(Duration::from_seconds(5).unwrap().to_std()).is_ok();
 		self.cleaned_up.lock().push((*id, writer_was_free));
 		Ok(true)
+	}
+
+	fn give_back(&self, id: EphemeralSubscriptionId) {
+		self.unregister_ephemeral_subscription(&id).expect("the cleanup is recorded");
 	}
 
 	fn hydrate(

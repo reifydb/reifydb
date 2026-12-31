@@ -12,7 +12,11 @@ use reifydb_model::{
 	},
 };
 use reifydb_rql_evaluate::stack::SymbolTable;
-use reifydb_transaction_api::{multi::lease::VersionLeaseGuard, staged::StagedCommit, transaction::Transaction};
+use reifydb_transaction_api::{
+	multi::lease::VersionLeaseGuard,
+	staged::StagedCommit,
+	transaction::{Transaction, query::QueryTransaction},
+};
 use reifydb_value::{
 	error::ValueError,
 	params::Params,
@@ -89,6 +93,8 @@ pub struct HydrateOutcome {
 	pub total: Duration,
 }
 
+pub type RegistrationDone = Box<dyn FnOnce(Result<EphemeralSubscriptionId, ValueError>) + Send>;
+
 pub trait EphemeralSubscriptionService: Send + Sync {
 	fn next_id(&self) -> EphemeralSubscriptionId;
 
@@ -99,7 +105,17 @@ pub trait EphemeralSubscriptionService: Send + Sync {
 		txn: &mut Transaction<'_>,
 	) -> Result<(), ValueError>;
 
+	fn register_then(
+		&self,
+		flow_dag: FlowDag,
+		ctx: EphemeralSubscriptionContext,
+		txn: QueryTransaction,
+		done: RegistrationDone,
+	);
+
 	fn unregister_ephemeral_subscription(&self, id: &EphemeralSubscriptionId) -> Result<bool, ValueError>;
+
+	fn give_back(&self, id: EphemeralSubscriptionId);
 
 	fn hydrate(
 		&self,

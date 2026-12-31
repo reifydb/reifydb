@@ -11,7 +11,7 @@ use reifydb_engine_api::{
 	engine::{
 		StandardEngine,
 		run::RunTransaction,
-		runtime::{ConsumeChange, EngineRuntime},
+		runtime::{ConsumeChange, EngineRuntime, EphemeralSubscribeDone},
 	},
 };
 #[cfg(not(feature = "column"))]
@@ -100,6 +100,17 @@ impl EngineRuntime for EngineRuntimeImpl {
 		options: EphemeralSubscribeOptions,
 	) -> Result<EphemeralSubscribeOutcome, ValueError> {
 		self.executor.ephemeral_subscribe(txn, query, params, options)
+	}
+
+	fn ephemeral_subscribe_then(
+		&self,
+		txn: QueryTransaction,
+		query: &str,
+		params: Params,
+		options: EphemeralSubscribeOptions,
+		done: EphemeralSubscribeDone,
+	) {
+		self.executor.ephemeral_subscribe_then(txn, query, params, options, done)
 	}
 
 	fn durable_subscription_authorize_connect(

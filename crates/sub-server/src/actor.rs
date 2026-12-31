@@ -11,7 +11,9 @@ use reifydb_core::actors::server::{
 	ServerAuthError, ServerAuthResponse, ServerEphemeralSubscribeResponse, ServerLogoutResponse, ServerMessage,
 	ServerResponse, Unclaimed,
 };
-use reifydb_engine_api::{call::call_rql, engine::StandardEngine};
+use reifydb_engine_api::{
+	call::call_rql, engine::StandardEngine, ephemeral_subscription::EphemeralSubscriptionServiceRef,
+};
 use reifydb_model::{
 	execution::ExecutionResult,
 	interface::catalog::{
@@ -29,14 +31,11 @@ use reifydb_runtime::{
 	},
 	context::{clock::Clock, stop::StopSignal},
 };
-use reifydb_sub_core::cleanup::cleanup_ephemeral_subscription_sync;
 use reifydb_value::{
-	error::Diagnostic,
+	error::{Diagnostic, ValueError},
 	params::Params,
 	value::{duration::Duration, identity::IdentityId},
 };
-#[cfg(not(reifydb_single_threaded))]
-use tokio::runtime::Handle;
 use tracing::error;
 
 pub struct ServerActor {
@@ -140,28 +139,21 @@ impl ServerActor {
 		reply: Reply<ServerEphemeralSubscribeResponse>,
 	) {
 		let t = self.clock.instant();
-		match self.engine.ephemeral_subscribe_until(identity, &rql, params, options, &reply.stop_signal()) {
-			Err(err) => reply.send(ServerEphemeralSubscribeResponse::EngineError {
-				diagnostic: Box::new(err.diagnostic()),
-				rql,
-			}),
-			Ok(outcome) => reply.send(ServerEphemeralSubscribeResponse::EphemeralSubscribed {
-				outcome: self.unclaimed(outcome),
-				duration: Duration::from_std(t.elapsed()),
-			}),
-		}
-	}
-
-	fn unclaimed(&self, outcome: EphemeralSubscribeOutcome) -> Unclaimed<EphemeralSubscribeOutcome> {
 		let engine = self.engine.clone();
-		Unclaimed::new(outcome, move |outcome| {
-			if let EphemeralSubscribeOutcome::Local {
-				id,
-			} = outcome
-			{
-				unregister_unclaimed(engine, id);
-			}
-		})
+		let query = rql.clone();
+		let stop = reply.stop_signal();
+		self.engine.ephemeral_subscribe_then(identity, &query, params, options, &stop, move |outcome| {
+			reply.send(match outcome {
+				Err(err) => ServerEphemeralSubscribeResponse::EngineError {
+					diagnostic: Box::new(err.diagnostic()),
+					rql,
+				},
+				Ok(outcome) => ServerEphemeralSubscribeResponse::EphemeralSubscribed {
+					outcome: unclaimed(engine, outcome),
+					duration: Duration::from_std(t.elapsed()),
+				},
+			})
+		});
 	}
 
 	#[inline]
@@ -221,17 +213,20 @@ impl ServerActor {
 	}
 }
 
-fn unregister_unclaimed(engine: StandardEngine, id: EphemeralSubscriptionId) {
-	let unregister = move || {
-		cleanup_ephemeral_subscription_sync(&engine, id)
-			.expect("a subscription that nobody claimed must be unregistered")
-	};
-	#[cfg(not(reifydb_single_threaded))]
-	if let Ok(handle) = Handle::try_current() {
-		handle.spawn_blocking(unregister);
-		return;
-	}
-	unregister()
+fn unclaimed(engine: StandardEngine, outcome: EphemeralSubscribeOutcome) -> Unclaimed<EphemeralSubscribeOutcome> {
+	Unclaimed::new(outcome, move |outcome| {
+		if let EphemeralSubscribeOutcome::Local {
+			id,
+		} = outcome
+		{
+			give_back(&engine, id).expect("a subscription that nobody claimed must be given back")
+		}
+	})
+}
+
+fn give_back(engine: &StandardEngine, id: EphemeralSubscriptionId) -> Result<(), ValueError> {
+	engine.ioc().resolve::<EphemeralSubscriptionServiceRef>()?.give_back(id);
+	Ok(())
 }
 
 impl Actor for ServerActor {
