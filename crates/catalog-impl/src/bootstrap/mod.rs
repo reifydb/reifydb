@@ -26,7 +26,7 @@ use crate::{
 	CatalogStore,
 	cache::{
 		CatalogCache,
-		load::{CatalogCacheLoader, config::load_configs},
+		load::{CatalogCacheLoader, config::load_configs, namespace::load_namespaces},
 	},
 	catalog::CatalogImpl,
 };
@@ -224,6 +224,12 @@ pub fn bootstrap_root_namespaces(
 		NamespaceId::SYSTEM,
 	)?;
 	admin.commit()?;
+	let mut qt = QueryTransaction::new(
+		multi.begin_query(multi.generate_transaction_id())?,
+		single.clone(),
+		Arc::new(TransactionContext::system(runtime.clone())),
+	);
+	load_namespaces(&mut Transaction::Query(&mut qt), catalog)?;
 	Ok(())
 }
 

@@ -4,7 +4,10 @@
 use std::sync::Arc;
 
 use reifydb_core::event::EventBus;
-use reifydb_model::{interface::catalog::token::Token, key::identity::TokenByValueKey};
+use reifydb_model::{
+	interface::catalog::{namespace::Namespace, token::Token},
+	key::identity::TokenByValueKey,
+};
 use reifydb_runtime::context::transaction::TransactionContext;
 use reifydb_testing::engine::create_test_transactions;
 use reifydb_transaction_api::{
@@ -15,8 +18,10 @@ use reifydb_transaction_api::{
 };
 use reifydb_value::value::{datetime::DateTime, identity::IdentityId};
 
-use super::token::bootstrap_token_value_keys;
-use crate::{CatalogStore, store::token::token_value_hash};
+use super::{
+	bootstrap_root_namespaces, bootstrap_system_objects, load_catalog_cache, token::bootstrap_token_value_keys,
+};
+use crate::{CatalogStore, cache::CatalogCache, store::token::token_value_hash};
 
 fn admin_of(multi: &MultiTransaction, single: &SingleTransaction, eventbus: &EventBus) -> AdminTransaction {
 	AdminTransaction::new(
@@ -35,6 +40,55 @@ fn find_in(multi: &MultiTransaction, single: &SingleTransaction, value: &str) ->
 		Arc::new(TransactionContext::system(multi.runtime_context())),
 	);
 	CatalogStore::find_token_by_value(&mut Transaction::Query(&mut qt), value).unwrap()
+}
+
+fn stored_namespaces(multi: &MultiTransaction, single: &SingleTransaction) -> Vec<Namespace> {
+	let mut qt = QueryTransaction::new(
+		multi.begin_query(multi.generate_transaction_id()).unwrap(),
+		single.clone(),
+		Arc::new(TransactionContext::system(multi.runtime_context())),
+	);
+	CatalogStore::list_namespaces_all(&mut Transaction::Query(&mut qt)).unwrap()
+}
+
+fn assert_caches_every_stored_namespace(multi: &MultiTransaction, single: &SingleTransaction, catalog: &CatalogCache) {
+	let version = multi.version().unwrap();
+	for namespace in stored_namespaces(multi, single) {
+		let cached = catalog.find_namespace_by_name_at(namespace.name(), version);
+		assert_eq!(cached, Some(namespace));
+	}
+}
+
+#[test]
+fn a_first_start_caches_the_root_namespaces_it_creates() {
+	// Without the cached copy every later bootstrap lookup scans all stored namespaces.
+	let (multi, single, eventbus, runtime, _scope) = create_test_transactions();
+	let catalog = CatalogCache::new();
+
+	bootstrap_root_namespaces(&multi, &single, &catalog, &eventbus, &runtime).unwrap();
+
+	assert!(!stored_namespaces(&multi, &single).is_empty(), "a first start must create the root namespaces");
+	assert_caches_every_stored_namespace(&multi, &single, &catalog);
+}
+
+#[test]
+fn a_restart_keeps_the_namespaces_of_the_first_start() {
+	// A restart must find the stored namespaces, otherwise it would create or rename them again.
+	let (multi, single, eventbus, runtime, _scope) = create_test_transactions();
+	let first = CatalogCache::new();
+	bootstrap_system_objects(&multi, &single, &first, &eventbus, &runtime).unwrap();
+	assert_caches_every_stored_namespace(&multi, &single, &first);
+	let stored = stored_namespaces(&multi, &single);
+
+	let restarted = CatalogCache::new();
+	load_catalog_cache(&multi, &single, &restarted, &runtime).unwrap();
+	let before = multi.version().unwrap();
+	bootstrap_root_namespaces(&multi, &single, &restarted, &eventbus, &runtime).unwrap();
+	assert_eq!(multi.version().unwrap(), before, "a restart must not write the root namespaces again");
+	bootstrap_system_objects(&multi, &single, &restarted, &eventbus, &runtime).unwrap();
+
+	assert_eq!(stored_namespaces(&multi, &single), stored);
+	assert_caches_every_stored_namespace(&multi, &single, &restarted);
 }
 
 #[test]

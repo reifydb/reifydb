@@ -106,12 +106,9 @@ impl FileData {
 	}
 
 	fn sync(&mut self) {
-		for state in self.sectors.iter_mut() {
-			if *state == SectorState::Dirty {
-				*state = SectorState::Durable;
-			}
+		while let Some((sector, _)) = self.shadow.pop_first() {
+			self.sectors[sector] = SectorState::Durable;
 		}
-		self.shadow.clear();
 	}
 
 	#[cfg(any(test, feature = "testing"))]

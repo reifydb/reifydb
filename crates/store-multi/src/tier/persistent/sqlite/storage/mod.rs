@@ -14,7 +14,7 @@ mod write;
 
 use std::sync::{
 	Arc, OnceLock,
-	atomic::{AtomicU64, Ordering},
+	atomic::{AtomicBool, AtomicU64, Ordering},
 };
 
 use reifydb_core::interface::store::EntryKind;
@@ -105,6 +105,7 @@ struct SqlitePersistentStorageInner {
 
 	written_high_water: AtomicU64,
 	opened_high_water: OnceLock<u64>,
+	table_seen: AtomicBool,
 }
 
 pub(crate) struct TableSql {
@@ -198,6 +199,7 @@ impl SqlitePersistentStorage {
 				samples: Mutex::new(samples),
 				written_high_water: AtomicU64::new(0),
 				opened_high_water: OnceLock::new(),
+				table_seen: AtomicBool::new(false),
 			}),
 		}
 	}
@@ -305,6 +307,23 @@ impl SqlitePersistentStorage {
 		let built = Arc::new(TableSql::build(table, resolve_schema(conn, table)?));
 		self.inner.table_sql.insert(table, built.clone());
 		Ok(built)
+	}
+
+	fn has_no_tables(&self, conn: &Connection) -> Result<bool, ValueError> {
+		if self.inner.table_seen.load(Ordering::Relaxed) {
+			return Ok(false);
+		}
+		let mut probe = conn
+			.prepare_cached("SELECT EXISTS (SELECT 1 FROM sqlite_master)")
+			.map_err(|e| error!(internal(format!("Failed to prepare a table probe: {}", e))))?;
+		let seen: bool = probe
+			.query_row([], |row| row.get(0))
+			.map_err(|e| error!(internal(format!("Failed to probe for tables: {}", e))))?;
+		if seen {
+			self.inner.table_seen.store(true, Ordering::Relaxed);
+			probe.discard();
+		}
+		Ok(!seen)
 	}
 }
 

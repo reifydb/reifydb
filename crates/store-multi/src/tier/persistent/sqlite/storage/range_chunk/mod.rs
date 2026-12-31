@@ -63,6 +63,10 @@ impl SqlitePersistentStorage {
 
 		let raw: Vec<RawEntry> = match table_sql.schema {
 			SqliteSchema::Blob => {
+				if self.has_no_tables(conn)? {
+					cursor.finish_with(RangeStop::AbsentTable);
+					return Ok(RangeBatch::empty());
+				}
 				let (start, end) = resume_bounds(
 					req.start.map(<[u8]>::to_vec),
 					req.end.map(<[u8]>::to_vec),

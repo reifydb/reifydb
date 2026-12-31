@@ -289,3 +289,55 @@ fn a_cloned_handle_shares_one_filesystem() {
 	clone.mkdir(Path::new("/d")).unwrap();
 	assert_eq!(fs.read_dir(Path::new("/")).unwrap(), vec![PathBuf::from("/d")]);
 }
+
+#[test]
+fn a_sync_after_a_shrink_and_a_regrow_keeps_what_it_saw_and_nothing_later() {
+	// A sync that misses a dirty sector loses saved data in a crash, one that promotes too much keeps unsaved data.
+	let fs = MemoryFs::new();
+	let file = fs.create(Path::new("/a"), 2048).unwrap();
+	file.pwrite(0, &[1u8; 2048]).unwrap();
+	file.truncate(512).unwrap();
+	file.pwrite(1536, &[2u8; 512]).unwrap();
+	file.sync_data().unwrap();
+	let synced = [SectorState::Durable, SectorState::Unwritten, SectorState::Unwritten, SectorState::Durable];
+	assert_eq!(file.sector_states(), synced);
+	let saved = read_all(&file);
+
+	file.pwrite(0, &[3u8; 1024]).unwrap();
+	fs.crash();
+
+	assert_eq!(read_all(&file), saved);
+	assert_eq!(file.sector_states(), synced);
+}
+
+#[test]
+fn the_shadow_holds_exactly_the_dirty_sectors_after_every_operation() {
+	// Sync visits only shadowed sectors, so a dirty sector outside the shadow would never become durable.
+	let fs = MemoryFs::with_sector_bytes(8);
+	let file = fs.create(Path::new("/a"), 64).unwrap();
+	let mut seed = 7u64;
+	let mut pick = |limit: u64| {
+		seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+		(seed >> 33) % limit
+	};
+	for step in 0..20_000 {
+		let (offset, len) = (pick(120), pick(40) as usize);
+		match pick(8) {
+			0 => file.truncate(offset).unwrap(),
+			1 => file.sync_data().unwrap(),
+			2 => fs.crash(),
+			3 => {
+				let mut mask = SectorMask::full(sector_span(offset, len, 8));
+				mask.clear(pick(4) as usize);
+				file.write_masked(offset, &vec![step as u8; len], &mask).unwrap();
+			}
+			_ => {
+				file.pwrite(offset, &vec![step as u8; len]).unwrap();
+			}
+		}
+		let data = file.state.data.lock();
+		let dirty: Vec<usize> =
+			(0..data.sectors.len()).filter(|sector| data.sectors[*sector] == SectorState::Dirty).collect();
+		assert_eq!(data.shadow.keys().copied().collect::<Vec<_>>(), dirty, "step {step}");
+	}
+}

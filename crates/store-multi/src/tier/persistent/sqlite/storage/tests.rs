@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::HashMap, ops::Bound, ptr::null_mut, slice::from_ref, sync::Arc};
+use std::{collections::HashMap, ops::Bound, ptr::null_mut, slice::from_ref, sync::Arc, thread};
 
 use reifydb_codec::{
 	key::encoded::{EncodedKey, EncodedKeyRange},
@@ -1635,4 +1635,87 @@ fn a_deep_chunk_of_a_bounded_range_costs_what_the_first_chunk_costs() {
 			);
 		}
 	}
+}
+
+fn multi_rows(s: &SqlitePersistentStorage) -> (usize, Option<RangeStop>) {
+	let mut cursor = RangeCursor::default();
+	let scope = MultiVersionScope::AsOf {
+		read: CommitVersion(10),
+	};
+	let batch = s
+		.range_next(
+			&system_ctx(),
+			EntryKind::Multi,
+			&mut cursor,
+			Bound::Unbounded,
+			Bound::Unbounded,
+			scope,
+			100,
+		)
+		.unwrap();
+	(batch.entries.len(), cursor.stop().copied())
+}
+
+fn write_multi_row(s: &SqlitePersistentStorage) {
+	let entry = (EncodedKey::new(vec![1u8]), Some(row(b"v")));
+	s.set(CommitVersion(1), HashMap::from([(EntryKind::Multi, vec![entry])])).unwrap();
+}
+
+#[test]
+fn a_table_created_after_an_empty_read_is_read_at_once_on_every_thread() {
+	// An empty answer that outlives the creation would hide every committed row from later scans.
+	let (s, _guard) = SqlitePersistentStorage::in_memory();
+	thread::scope(|scope| {
+		scope.spawn(|| assert_eq!(multi_rows(&s), (0, Some(RangeStop::AbsentTable))));
+	});
+	assert_eq!(multi_rows(&s), (0, Some(RangeStop::AbsentTable)));
+
+	write_multi_row(&s);
+
+	thread::scope(|scope| {
+		scope.spawn(|| assert_eq!(multi_rows(&s), (1, Some(RangeStop::Scanned))));
+	});
+	assert_eq!(multi_rows(&s), (1, Some(RangeStop::Scanned)));
+}
+
+#[test]
+fn a_table_is_read_once_its_creation_commits_and_not_when_it_rolls_back() {
+	// A rolled back creation must leave the table missing, and must not hide the one that commits later.
+	let (s, _guard) = SqlitePersistentStorage::in_memory();
+	let create = build_create_current_sql(&current_table_name(EntryKind::Multi));
+	{
+		let guard = s.inner.conn.lock();
+		let conn = guard.as_ref().expect("write connection is present");
+		conn.execute_batch("BEGIN IMMEDIATE").unwrap();
+		conn.execute_batch(&create).unwrap();
+		assert_eq!(multi_rows(&s), (0, Some(RangeStop::AbsentTable)), "an uncommitted table is not there yet");
+		conn.execute_batch("ROLLBACK").unwrap();
+		assert_eq!(multi_rows(&s), (0, Some(RangeStop::AbsentTable)), "a rolled back table is not there");
+		conn.execute_batch(&create).unwrap();
+	}
+	assert_eq!(multi_rows(&s), (0, Some(RangeStop::Scanned)), "a committed table is there, even when empty");
+}
+
+#[test]
+fn a_table_another_handle_creates_is_read_at_once() {
+	// The file is the only thing two handles share, so an answer kept in memory alone would miss this table.
+	let (config, _guard) = SqliteConfig::in_memory();
+	let reader = SqlitePersistentStorage::new(config.clone());
+	let writer = SqlitePersistentStorage::new(config);
+	assert_eq!(multi_rows(&reader), (0, Some(RangeStop::AbsentTable)));
+
+	write_multi_row(&writer);
+
+	assert_eq!(multi_rows(&reader), (1, Some(RangeStop::Scanned)));
+}
+
+#[test]
+fn a_reopened_file_with_tables_is_read() {
+	// A new handle has seen no table yet, so it must ask the file and never assume a fresh one.
+	let (config, _guard) = SqliteConfig::in_memory();
+	let first = SqlitePersistentStorage::new(config.clone());
+	write_multi_row(&first);
+	first.shutdown().unwrap();
+
+	assert_eq!(multi_rows(&SqlitePersistentStorage::new(config)), (1, Some(RangeStop::Scanned)));
 }
