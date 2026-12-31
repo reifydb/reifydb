@@ -344,7 +344,7 @@ fn an_update_moving_time_back_inside_a_sliding_window_takes_back_the_old_time() 
 	source(&db);
 	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, l: datetime, x: int32 } AS {
 			FROM app::t
-				| window sliding { n: math::count(), l: window::last(), x: math::last(v) }
+				| window sliding { n: math::count(), l: window::last(), x: window::last_value(v) }
 					by { g } with { duration: 60s, slide: 30s, drop: 0s }
 		}"#);
 
@@ -375,7 +375,7 @@ fn an_aggregate_moving_time_inside_a_sliding_window_takes_back_the_old_time() {
 	);
 	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, l: datetime, x: int32 } AS {
 			FROM app::a
-				| window sliding { n: math::count(), l: window::last(), x: math::last(v) }
+				| window sliding { n: math::count(), l: window::last(), x: window::last_value(v) }
 					by { g } with { duration: 60s, slide: 30s, drop: 0s }
 		}"#);
 
@@ -436,7 +436,7 @@ fn an_update_moving_time_back_inside_a_session_takes_back_the_old_time() {
 	source(&db);
 	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, l: datetime, x: int32 } AS {
 			FROM app::t
-				| window session { n: math::count(), l: window::last(), x: math::last(v) }
+				| window session { n: math::count(), l: window::last(), x: window::last_value(v) }
 					by { g } with { gap: 30s, drop: 0s }
 		}"#);
 
@@ -467,7 +467,7 @@ fn an_aggregate_moving_time_inside_a_session_takes_back_the_old_time() {
 	);
 	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, l: datetime, x: int32 } AS {
 			FROM app::a
-				| window session { n: math::count(), l: window::last(), x: math::last(v) }
+				| window session { n: math::count(), l: window::last(), x: window::last_value(v) }
 					by { g } with { gap: 30s, drop: 0s }
 		}"#);
 
@@ -532,7 +532,7 @@ fn an_update_moving_time_forward_past_the_gap_from_the_remaining_row_splits_off_
 	source(&db);
 	db.admin(r#"CREATE DEFERRED VIEW app::w { g: int32, n: int64, e: datetime, x: int32 } AS {
 			FROM app::t
-				| window session { n: math::count(), e: window::end(), x: math::last(v) }
+				| window session { n: math::count(), e: window::end(), x: window::last_value(v) }
 					by { g } with { gap: 30s, drop: 1h }
 		}"#);
 

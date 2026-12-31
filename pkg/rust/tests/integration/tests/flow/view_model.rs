@@ -15,7 +15,7 @@ const RIGHT_TABLE: &str = "CREATE TABLE m::r { id: int32, k: Option(int32), v: i
 const KEYED_RIGHT_TABLE: &str = "CREATE TABLE m::r { id: int32, k: int32, v: int32 } WITH { partition: { by: { k } } }";
 
 const SESSION_VIEW: &str = "CREATE DEFERRED VIEW m::s { k: int32, n: int64, s: int64, lo: int32, hi: int32, f: int32, l: int32 } AS {
-	FROM m::e | window session { n: math::count(id), s: math::sum(v), lo: math::min(v), hi: math::max(v), f: math::first(v), l: math::last(v) } with { gap: 10s, drop: 1h } by { k } }";
+	FROM m::e | window session { n: math::count(id), s: math::sum(v), lo: math::min(v), hi: math::max(v), f: window::first_value(v), l: window::last_value(v) } with { gap: 10s, drop: 1h } by { k } }";
 
 const ROLLING_VIEW: &str = "CREATE DEFERRED VIEW m::s { k: int32, n: int64, s: int64, lo: int32, hi: int32 } AS {
 	FROM m::e | window rolling { n: math::count(id), s: math::sum(v), lo: math::min(v), hi: math::max(v) } with { duration: 20s, pane: 1s, drop: 1h } by { k } }";

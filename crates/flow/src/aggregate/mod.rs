@@ -84,6 +84,14 @@ fn window_slot_kind(name: &str) -> Option<SlotKind> {
 	}
 }
 
+fn window_value_kind(name: &str) -> Option<SlotKind> {
+	match name {
+		"window::first_value" => Some(SlotKind::First),
+		"window::last_value" => Some(SlotKind::Last),
+		_ => None,
+	}
+}
+
 fn slot_call(expr: &Expression) -> Option<&CallExpression> {
 	let inner = match expr {
 		Expression::Alias(alias) => alias.expression.as_ref(),
@@ -185,15 +193,14 @@ pub fn classify_slot(routines: &Routines, expr: &Expression, context: AggregateC
 			_ => None,
 		};
 	}
-	let short = name.rsplit("::").next().unwrap_or(&name);
-	let is_first_or_last = matches!(short, "first" | "last");
-	if is_first_or_last {
-		if context == AggregateContext::Grouped {
-			return None;
-		}
-	} else {
-		routines.get_aggregate_function(&name)?;
+	if let Some(kind) = window_value_kind(&name) {
+		return match (context, call.args.as_slice()) {
+			(AggregateContext::Windowed, [input]) => Some((kind, input_arg(input))),
+			_ => None,
+		};
 	}
+	routines.get_aggregate_function(&name)?;
+	let short = name.rsplit("::").next().unwrap_or(&name);
 	let arg = match call.args.as_slice() {
 		[] => SlotArg::Star,
 		[single] => input_arg(single),
@@ -208,8 +215,6 @@ pub fn classify_slot(routines: &Routines, expr: &Expression, context: AggregateC
 		"avg" if !is_star => SlotKind::Avg,
 		"min" if !is_star => SlotKind::Min,
 		"max" if !is_star => SlotKind::Max,
-		"first" if !is_star => SlotKind::First,
-		"last" if !is_star => SlotKind::Last,
 		_ => return None,
 	};
 	Some((kind, arg))

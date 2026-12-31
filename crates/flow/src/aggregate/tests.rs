@@ -39,18 +39,38 @@ fn window_last_is_not_swallowed_by_the_bare_last_aggregate() {
 }
 
 #[test]
-fn bare_last_keeps_its_own_slot_kind_and_column_argument() {
-	let (kind, arg) = classify("last", vec![column("price")]).expect("last(price) must classify");
+fn window_last_value_keeps_its_own_slot_kind_and_column_argument() {
+	let (kind, arg) =
+		classify("window::last_value", vec![column("price")]).expect("window::last_value(price) must classify");
 	assert_eq!(kind, SlotKind::Last);
 	match arg {
 		SlotArg::Column(name) => assert_eq!(name, "price"),
-		_ => panic!("last(price) must read its column"),
+		_ => panic!("window::last_value(price) must read its column"),
 	}
 }
 
 #[test]
-fn bare_last_without_an_argument_is_still_rejected() {
-	assert!(classify("last", vec![]).is_none());
+fn window_last_value_without_an_argument_is_still_rejected() {
+	assert!(classify("window::last_value", vec![]).is_none());
+}
+
+#[test]
+fn first_and_last_answer_only_to_their_full_name() {
+	// A lookup by the last part of the name also accepts groups that do not exist.
+	for name in ["first", "last", "math::first", "math::last", "window::first", "foo::first_value", "first_value"] {
+		assert!(classify(name, vec![column("price")]).is_none(), "{name}");
+	}
+	assert_eq!(classify("window::first_value", vec![column("price")]).unwrap().0, SlotKind::First);
+	assert_eq!(classify("window::last_value", vec![column("price")]).unwrap().0, SlotKind::Last);
+}
+
+#[test]
+fn first_value_and_last_value_are_rejected_in_a_grouped_aggregate() {
+	// A group without a window has no order of rows, so the result would depend on arrival.
+	for name in ["window::first_value", "window::last_value"] {
+		let expr = call(name, vec![column("price")]);
+		assert!(classify_slot(&Routines::empty(), &expr, AggregateContext::Grouped).is_none(), "{name}");
+	}
 }
 
 #[test]
