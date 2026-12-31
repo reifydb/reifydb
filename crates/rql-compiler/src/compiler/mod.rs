@@ -27,6 +27,7 @@ use compile_capacity::CompileCapacity;
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_core::event::catalog::CatalogStamp;
 use reifydb_model::{
+	common::CommitVersion,
 	error::diagnostic::ephemeral_subscription,
 	interface::catalog::namespace::Namespace,
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
@@ -127,9 +128,9 @@ impl Compiler {
 		self.0.stamp.may_store(tx.version(), tx.has_pending_catalog_changes())
 	}
 
-	fn find(&self, class: PlanClass, lex: &MaskedLex, index: usize) -> Found {
+	fn find(&self, tx_version: CommitVersion, class: PlanClass, lex: &MaskedLex, index: usize) -> Found {
 		let chunk = &lex.chunks[index];
-		let Some(cached) = self.0.plans.fresh(&self.0.stamp, class, chunk) else {
+		let Some(cached) = self.0.plans.fresh(&self.0.stamp, tx_version, class, chunk) else {
 			return Found::Missing;
 		};
 		let mut units = match instantiate(&cached, &lex.tokens, chunk) {
@@ -270,7 +271,7 @@ impl RqlCompiler for Compiler {
 		let found: Vec<Found> = (0..lex.chunks.len())
 			.map(|index| {
 				if may_read {
-					self.find(class, &lex, index)
+					self.find(tx.version(), class, &lex, index)
 				} else {
 					Found::Missing
 				}
@@ -328,7 +329,7 @@ impl RqlCompiler for Compiler {
 			class: PlanClass::of(tx.identity()),
 		};
 		let found = if self.may_read(tx) {
-			self.0.plans.exact.get(&key).filter(|entry| self.0.stamp.is_fresh(entry.stamp))
+			self.0.plans.exact.get(&key).filter(|entry| self.0.stamp.may_use(entry.stamp, tx.version()))
 		} else {
 			None
 		};

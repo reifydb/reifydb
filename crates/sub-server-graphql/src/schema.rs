@@ -62,7 +62,7 @@ impl SchemaCache {
 		let version = tx.version();
 		if self.stamp.may_read(version, false)
 			&& let Some((built, schema)) = self.built.lock().get(&start)
-			&& self.stamp.is_fresh(*built)
+			&& self.stamp.may_use(*built, version)
 		{
 			return Ok(schema.clone());
 		}

@@ -71,7 +71,8 @@ impl PolicyCache {
 		let version = tx.version();
 		let pending = tx.has_pending_catalog_changes();
 		if self.0.stamp.may_read(version, pending)
-			&& let Some(entry) = self.0.lru.get(&key).filter(|entry| self.0.stamp.is_fresh(entry.stamp))
+			&& let Some(entry) =
+				self.0.lru.get(&key).filter(|entry| self.0.stamp.may_use(entry.stamp, version))
 		{
 			self.0.hits.fetch_add(1, Ordering::Relaxed);
 			return Ok(entry.compiled);

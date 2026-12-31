@@ -143,6 +143,7 @@ impl PlanCache {
 	pub(crate) fn fresh(
 		&self,
 		stamp: &CatalogStamp,
+		tx_version: CommitVersion,
 		class: PlanClass,
 		chunk: &ChunkLex,
 	) -> Option<Arc<CachedPlan>> {
@@ -151,7 +152,7 @@ impl PlanCache {
 			class,
 		};
 		let guard = self.guards.get(&shape)?;
-		self.plans.get(&guard.key(shape, chunk)).filter(|plan| stamp.is_fresh(plan.stamp))
+		self.plans.get(&guard.key(shape, chunk)).filter(|plan| stamp.may_use(plan.stamp, tx_version))
 	}
 
 	pub(crate) fn clear(&self) {

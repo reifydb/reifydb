@@ -9,7 +9,7 @@ use reifydb_core::event::catalog::CatalogStamp;
 use reifydb_routine_abi::registry::Routines;
 use reifydb_rql_expression::{Expression, compound::ListItems};
 use reifydb_rql_plan::{
-	compile::RqlCompiler,
+	compile::{PolicyHook, RqlCompiler},
 	instruction::Instruction,
 	logical::{LogicalPlan, ScanPolicy},
 	nodes::inline::InlineRows,
@@ -17,7 +17,7 @@ use reifydb_rql_plan::{
 };
 use reifydb_rql_syntax::{print::printer::print, token::masked::lex_masked};
 use reifydb_testing::engine::TestEngine;
-use reifydb_transaction_api::transaction::Transaction;
+use reifydb_transaction_api::transaction::{Transaction, query::QueryTransaction};
 use reifydb_value::error::ValueError;
 
 use super::{
@@ -58,6 +58,33 @@ fn an_entry_stamped_before_the_last_catalog_change_is_not_served() {
 		assert!(new > old, "a newer snapshot must exist for the entry to be older than the change");
 		stamp.record(new);
 		assert_eq!(compile(), (new, 1, 2), "an entry stamped before the last change must not be served");
+	}
+}
+
+#[test]
+fn an_older_reader_never_gets_a_newer_plan_when_the_change_is_not_yet_recorded() {
+	let t = TestEngine::new();
+	t.admin("create namespace test");
+	let body = "from test::later";
+	for exact in [false, true] {
+		// A reader paused during a change passed the first check, so only the plan version protects it.
+		let compiler = Compiler::new(t.inner().catalog(), Routines::empty(), CatalogStamp::new());
+		let compile = |q: &mut QueryTransaction| {
+			let mut tx = Transaction::Query(q);
+			let hook: &PolicyHook<'_> = &|plans, _, _, _| Ok(plans.into_iter().map(privileged).collect());
+			if exact {
+				compiler.compile_exact(&mut tx, body, hook)
+			} else {
+				compiler.compile(&mut tx, body, hook)
+			}
+		};
+		let begin = || t.inner().begin_query(TestEngine::identity()).unwrap();
+
+		let mut older = begin();
+		t.admin("create table test::later { v: int32 }");
+		assert!(compile(&mut begin()).is_ok(), "exact {exact}: the newer reader must see the table");
+		assert!(compile(&mut older).is_err(), "exact {exact}: the table does not exist for the older reader");
+		t.admin("drop table test::later");
 	}
 }
 

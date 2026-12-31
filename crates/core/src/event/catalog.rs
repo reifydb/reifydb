@@ -40,6 +40,10 @@ impl CatalogStamp {
 		entry.0 >= self.0.load(Ordering::SeqCst)
 	}
 
+	pub fn may_use(&self, entry: CommitVersion, tx_version: CommitVersion) -> bool {
+		entry <= tx_version && self.is_fresh(entry)
+	}
+
 	pub fn may_store(&self, tx_version: CommitVersion, pending: bool) -> bool {
 		!pending && tx_version.0 >= self.0.load(Ordering::SeqCst)
 	}
