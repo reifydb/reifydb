@@ -325,7 +325,7 @@ test: sweep-live
 	@./scripts/check-leftover-test-databases.sh $(MAKE) --no-print-directory test-full
 	@$(MAKE) --no-print-directory sweep-green
 else
-test: sweep-live .WAIT build
+test: sweep-live .WAIT build-workspace
 	@./scripts/check-leftover-test-databases.sh ./scripts/run-lanes.sh $(MAKE) test-lane-one test-lane-two test-lane-three test-lane-four
 	@$(MAKE) --no-print-directory sweep-auto
 	@$(MAKE) --no-print-directory sweep-green
@@ -333,16 +333,16 @@ test: sweep-live .WAIT build
 endif
 
 .PHONY: test-lane-one
-test-lane-one: test-workspace test-sim test-pkg-rust test-examples test-crate test-graphql
+test-lane-one: test-sim test-workspace test-pkg-rust test-examples test-crate test-graphql
 
 .PHONY: test-lane-two
 test-lane-two: test-regression test-suite
 
 .PHONY: test-lane-three
-test-lane-three: test-chaos test-external test-pkg-typescript-run test-query
+test-lane-three: build-wasm build-pkg-typescript test-pkg-typescript-run test-projects test-external
 
 .PHONY: test-lane-four
-test-lane-four: test-projects test-fuzz
+test-lane-four: test-chaos test-fuzz test-query
 
 test-full: test-workspace test-sim test-pkg-rust test-examples test-suite test-crate test-regression test-query test-graphql test-chaos test-external test-pkg-typescript test-projects test-fuzz
 	@echo "✅ All tests completed successfully!"
