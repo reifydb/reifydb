@@ -13,21 +13,10 @@ use std::{collections::VecDeque, ops::Deref, sync::Arc};
 
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::{event::EventBus, interface::store::WalCheckpoint, wal::lsn::Lsn};
-use reifydb_model::{
-	common::{CommitVersion, progress::CommitProgress},
-	interface::catalog::config::GetConfig,
-	key::any::TaggedKey,
-	testing::ProfileConfig,
-};
+use reifydb_model::{common::CommitVersion, interface::catalog::config::GetConfig, key::any::TaggedKey};
 use reifydb_runtime::{
-	actor::system::{ActorSpawner, ActorSystem},
-	context::{
-		RuntimeContext,
-		clock::{Clock, MockClock},
-		rng::Rng,
-		spawner::Spawner,
-		transaction::TransactionContext,
-	},
+	actor::system::ActorSpawner,
+	context::{RuntimeContext, clock::Clock, rng::Rng, spawner::Spawner, transaction::TransactionContext},
 	version_epoch::VersionEpoch,
 };
 use reifydb_store_commit::VersionedGetResult;
@@ -46,11 +35,12 @@ use tracing::{instrument, warn};
 use version::{CommitProgressProvider, StandardVersionProvider};
 
 pub(crate) use crate::multi::oracle::Oracle;
-use crate::wal::{CommitWalAccess, CommitWalImpl, Recovery, StoreCheckpoint, memory_wal, replay};
+use crate::wal::{CommitWalAccess, CommitWalImpl, Recovery, StoreCheckpoint};
 
 pub mod api;
 pub mod manager;
 pub mod read;
+mod testing;
 pub mod version;
 pub mod write;
 
@@ -131,10 +121,6 @@ where
 	#[instrument(name = "transaction::manager::version", level = "trace", skip(self))]
 	pub fn version(&self) -> Result<CommitVersion, ValueError> {
 		self.inner.version()
-	}
-
-	pub fn progress(&self) -> Result<CommitProgress, ValueError> {
-		self.inner.versions.progress()
 	}
 }
 
@@ -286,34 +272,6 @@ impl MultiTransactionInner {
 
 	pub fn oracle_window_count(&self) -> usize {
 		self.tm.oracle().window_count()
-	}
-}
-
-impl MultiTransactionImpl {
-	pub fn testing() -> Self {
-		let actor_system = ActorSystem::testing(Clock::testing());
-		let spawner = actor_system.spawner();
-		actor_system.detach();
-		let multi_store = MultiStore::testing_memory_on(spawner.clone(), spawner.clock().clone());
-		let event_bus = EventBus::new(&spawner);
-
-		let config = Arc::new(ProfileConfig);
-		let clock = Clock::Mock(MockClock::from_millis(1000));
-		let wal = memory_wal(clock.clone()).expect("failed to create testing commit log");
-		let recovery = replay(&wal, multi_store.commit(), CommitVersion(0), CommitVersion(0));
-
-		Self::new(
-			multi_store,
-			event_bus,
-			spawner,
-			clock,
-			VersionEpoch::new(),
-			Rng::seeded(42),
-			config,
-			wal,
-			recovery,
-		)
-		.expect("failed to create testing MultiTransactionImpl")
 	}
 }
 

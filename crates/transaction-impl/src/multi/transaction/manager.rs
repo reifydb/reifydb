@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::common::CommitVersion;
+use reifydb_model::common::{CommitVersion, progress::CommitProgress};
 use reifydb_transaction_api::TransactionId;
 
 use crate::multi::transaction::{version::CommitProgressProvider, *};
+
+impl<L> TransactionManager<L>
+where
+	L: CommitProgressProvider,
+{
+	pub fn progress(&self) -> Result<CommitProgress, ValueError> {
+		self.inner.versions.progress()
+	}
+}
 
 #[derive(Clone)]
 pub enum TransactionKind {
