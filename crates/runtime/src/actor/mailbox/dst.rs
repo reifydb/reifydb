@@ -66,6 +66,8 @@ impl<M> ActorRefInner<M> {
 
 	pub(crate) fn mark_stopped(&self) {
 		self.alive.store(false, Ordering::SeqCst);
+		let unread = self.queue.take();
+		drop(unread);
 	}
 
 	pub(crate) fn set_notify(&self, f: Box<dyn Fn()>) {
