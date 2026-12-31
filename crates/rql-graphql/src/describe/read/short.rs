@@ -24,6 +24,8 @@ pub(crate) enum ShortWord {
 	Sum,
 	Count,
 	WindowStart,
+	WindowEnd,
+	WindowDuration,
 }
 
 impl ShortWord {
@@ -36,6 +38,8 @@ impl ShortWord {
 			"sum" => Some(ShortWord::Sum),
 			"count" => Some(ShortWord::Count),
 			"windowStart" => Some(ShortWord::WindowStart),
+			"windowEnd" => Some(ShortWord::WindowEnd),
+			"windowDuration" => Some(ShortWord::WindowDuration),
 			_ => None,
 		}
 	}
@@ -49,6 +53,8 @@ impl ShortWord {
 			ShortWord::Sum => "math::sum",
 			ShortWord::Count => "math::count",
 			ShortWord::WindowStart => "window::start",
+			ShortWord::WindowEnd => "window::end",
+			ShortWord::WindowDuration => "window::duration",
 		}
 	}
 }
@@ -64,7 +70,7 @@ impl<'a> Reader<'a> {
 		let annotation = directive.node.name.node.0.clone();
 		let missing = match (word, step) {
 			(
-				ShortWord::WindowStart,
+				ShortWord::WindowStart | ShortWord::WindowEnd | ShortWord::WindowDuration,
 				None
 				| Some(Step::Aggregate {
 					..
@@ -75,7 +81,9 @@ impl<'a> Reader<'a> {
 					},
 					..
 				})),
-			) => Some(DescribeFault::MissingWindowStart),
+			) => Some(DescribeFault::MissingWindowStart {
+				annotation,
+			}),
 			(
 				ShortWord::First | ShortWord::Last,
 				None
@@ -94,13 +102,16 @@ impl<'a> Reader<'a> {
 			return Err(self.source.error(fault, directive.pos));
 		}
 		let allowed: &[&str] = match word {
-			ShortWord::WindowStart => &[],
+			ShortWord::WindowStart | ShortWord::WindowEnd | ShortWord::WindowDuration => &[],
 			_ => &["of"],
 		};
 		let settings = Settings::of(self.source, directive, allowed)?;
 		let column = settings.column("of", source)?;
 		let column = match word {
-			ShortWord::Count | ShortWord::WindowStart => column,
+			ShortWord::Count
+			| ShortWord::WindowStart
+			| ShortWord::WindowEnd
+			| ShortWord::WindowDuration => column,
 			_ => Some(settings.required("of", column)?),
 		};
 		let argument = column.map(|column| quoted_name(&column)).unwrap_or_default();

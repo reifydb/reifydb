@@ -104,7 +104,9 @@ pub enum DescribeFault {
 	MissingWindow {
 		annotation: String,
 	},
-	MissingWindowStart,
+	MissingWindowStart {
+		annotation: String,
+	},
 	SeveralGroups {
 		name: String,
 	},
@@ -282,8 +284,10 @@ impl Display for DescribeFault {
 			} => {
 				write!(f, "'@{annotation}' needs at least one calculated field")
 			}
-			DescribeFault::MissingWindowStart => {
-				write!(f, "'@windowStart' needs a tumbling, sliding or session window")
+			DescribeFault::MissingWindowStart {
+				annotation,
+			} => {
+				write!(f, "'@{annotation}' needs a tumbling, sliding or session window")
 			}
 			DescribeFault::MaybeNone {
 				field,

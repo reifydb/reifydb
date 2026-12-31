@@ -19,7 +19,7 @@ use crate::{
 	},
 };
 
-const ANNOTATIONS: [&str; 16] = [
+const ANNOTATIONS: [&str; 18] = [
 	"table",
 	"series",
 	"ringbuffer",
@@ -36,6 +36,8 @@ const ANNOTATIONS: [&str; 16] = [
 	"sum",
 	"count",
 	"windowStart",
+	"windowEnd",
+	"windowDuration",
 ];
 
 #[derive(Clone, Copy)]
