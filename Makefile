@@ -40,6 +40,7 @@ export CARGO_TARGET_DIR := $(CURDIR)/target
 
 PROFILE := gate
 WASM :=
+DST :=
 ifdef REIFYDB_TEST_DYLIB
 TEST_DYLIB_FLAGS := --target x86_64-unknown-linux-gnu --target-dir $(CURDIR)/target/test-dylib --config $(CURDIR)/.cargo/test-dylib.toml
 endif
@@ -67,8 +68,8 @@ help:
 	@echo "  🧪 Testing"
 	@echo "  ───────────────────────────────────────────────────────────────"
 	@printf "  %-25s %s\n" "test-dev" "Fast development tests (db + embedded_blocking only)"
-	@printf "  %-25s %s\n" "test" "Full test suite (db + all test-suites + test clients), without test-wasm"
-	@printf "  %-25s %s\n" "test-full" "Same as 'make test' plus test-wasm, in one lane"
+	@printf "  %-25s %s\n" "test" "Full test suite (db + all test-suites + test clients), without test-wasm and test-dst"
+	@printf "  %-25s %s\n" "test-full" "Same as 'make test' plus test-wasm and test-dst, in one lane"
 	@printf "  %-25s %s\n" "test-workspace" "Run only workspace tests (REPEAT=K to repeat K times; SUITE=x to narrow)"
 	@printf "  %-25s %s\n" "test-mutant" "Mutate a crate against its own workspace tests (SUITE=x)"
 	@printf "  %-25s %s\n" "test-sim" "Run deterministic simulation tests (../testsim)"
@@ -98,6 +99,7 @@ help:
 	@printf "  %-25s %s\n" "test-reference-dev" "Run fast reference conformance tests"
 	@printf "  %-25s %s\n" "test-pkg-rust" "Run test packages (rust)"
 	@printf "  %-25s %s\n" "test-pkg-typescript" "Run test packages (typescript)"
+	@printf "  %-25s %s\n" "test-dst" "Run only the tests built with REIFYDB_DST=1 in the sibling repos, which test skips"
 	@printf "  %-25s %s\n" "test-wasm" "Run only the wasm builds and tests of reifydb and the sibling repos, which test skips"
 	@printf "  %-25s %s\n" "test-wasm-node" "Run reifydb-webassembly tests in Node.js (requires wasm-pack)"
 	@printf "  %-25s %s\n" "test-projects" "Run 'make test' in every pkg/projects/* directory"
@@ -325,18 +327,18 @@ push: check-workspace
 .PHONY: test test-full test-dev
 ifeq ($(LANES),1)
 test: sweep-live
-	@./scripts/check-leftover-test-databases.sh $(MAKE) --no-print-directory test-full WASM=skip
+	@./scripts/check-leftover-test-databases.sh $(MAKE) --no-print-directory test-full WASM=skip DST=skip
 	@$(MAKE) --no-print-directory sweep-green
 else
 test: sweep-live .WAIT build-workspace
-	@./scripts/check-leftover-test-databases.sh ./scripts/run-lanes.sh "$(MAKE) WASM=skip" test-lane-one test-lane-two test-lane-three test-lane-four test-lane-five
+	@./scripts/check-leftover-test-databases.sh ./scripts/run-lanes.sh "$(MAKE) WASM=skip DST=skip" test-lane-one test-lane-two test-lane-three test-lane-four test-lane-five
 	@$(MAKE) --no-print-directory sweep-auto
 	@$(MAKE) --no-print-directory sweep-green
 	@echo "✅ All tests completed successfully!"
 endif
 
 .PHONY: test-lane-one
-test-lane-one: test-sim test-workspace test-pkg-rust test-examples test-crate test-graphql
+test-lane-one: test-workspace test-pkg-rust test-examples test-crate test-graphql
 
 .PHONY: test-lane-two
 test-lane-two: test-regression test-suite
@@ -350,12 +352,12 @@ test-lane-three: build-pkg-typescript-js
 	@$(MAKE) --no-print-directory test-external
 
 .PHONY: test-lane-four
-test-lane-four: test-chaos test-fuzz-suites test-query
+test-lane-four: test-chaos test-fuzz-suites
 
 .PHONY: test-lane-five
 test-lane-five: build-crate-guests test-fuzz-replay
 
-test-full: test-workspace test-sim test-pkg-rust test-examples test-suite test-crate test-regression test-query test-graphql test-chaos test-external test-pkg-typescript test-projects test-fuzz
+test-full: test-workspace $(if $(filter skip,$(DST)),,test-sim) test-pkg-rust test-examples test-suite test-crate test-regression $(if $(filter skip,$(DST)),,test-query) test-graphql test-chaos test-external test-pkg-typescript test-projects test-fuzz
 	@echo "✅ All tests completed successfully!"
 
 test-full-local: test-workspace test-pkg-rust test-examples test-external test-pkg-typescript test-projects
@@ -376,6 +378,7 @@ include mk/test-external.mk
 include mk/test-pkg-rust.mk
 include mk/test-pkg-typescript.mk
 include mk/test-wasm.mk
+include mk/test-dst.mk
 include mk/test-projects.mk
 include mk/test-examples.mk
 include mk/test-chaos.mk
