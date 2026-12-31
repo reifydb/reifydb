@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 
 export interface CopyButtonProps {
   text: string;
@@ -14,10 +14,15 @@ export interface CopyButtonProps {
 export function CopyButton({ text, className = "", label, what, onCopy }: CopyButtonProps) {
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    if (!copied) return;
+    const reset = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(reset);
+  }, [copied]);
+
   const handleCopy = useCallback(async () => {
     await navigator.clipboard.writeText(text);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
     onCopy?.();
   }, [text, onCopy]);
 

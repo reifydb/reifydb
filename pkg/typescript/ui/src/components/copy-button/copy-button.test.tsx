@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { CopyButton } from "./copy-button.js";
@@ -56,6 +56,21 @@ describe("CopyButton", () => {
     render(<CopyButton text="test" onCopy={onCopy} />);
     await userEvent.click(screen.getByRole("button"));
     expect(onCopy).toHaveBeenCalledOnce();
+  });
+
+  it("leaves no timer behind when it is removed", async () => {
+    // A timer that outlives the button must never fire into a page that is already gone.
+    vi.useFakeTimers();
+    try {
+      const { unmount } = render(<CopyButton text="test" />);
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button"));
+      });
+      unmount();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("is large enough for a finger on a touch screen", () => {
