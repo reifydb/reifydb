@@ -10,7 +10,7 @@ use js_sys::Reflect;
 use reifydb_auth::service::{AuthResponse, AuthService};
 use reifydb_codec::result_set::ResultSet;
 use reifydb_engine_api::engine::StandardEngine;
-use reifydb_model::commit::position::FlowCaughtUpPosition;
+use reifydb_model::{commit::position::FlowCaughtUpPosition, common::CommitVersion};
 use reifydb_runtime::{
 	Runtime,
 	context::clock::{Clock, MockClock},
@@ -270,8 +270,7 @@ impl WasmDB {
 		let Some(caught_up) = self.inner.ioc().try_resolve::<FlowCaughtUpPosition>() else {
 			return Err(JsError::from_message("flow caught-up position not registered"));
 		};
-		caught_up.ensure_healthy().map_err(|e| JsError::from_error(&e))?;
-		Ok(caught_up.get().0 >= target)
+		caught_up.reached(CommitVersion(target)).map_err(|e| JsError::from_error(&e))
 	}
 
 	#[wasm_bindgen(js_name = queryText)]

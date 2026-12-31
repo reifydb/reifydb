@@ -64,7 +64,8 @@ impl FlowCaughtUpPosition {
 		(self.stalled)()
 	}
 
-	pub fn ensure_healthy(&self) -> Result<(), ValueError> {
+	pub fn reached(&self, version: CommitVersion) -> Result<bool, ValueError> {
+		let reached = self.get() >= version;
 		let poisoned = self.poisoned()?;
 		if !poisoned.is_empty() {
 			let flows: Vec<String> =
@@ -84,6 +85,6 @@ impl FlowCaughtUpPosition {
 				flows.join("; ")
 			)))));
 		}
-		Ok(())
+		Ok(reached)
 	}
 }

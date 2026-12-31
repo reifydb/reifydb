@@ -168,11 +168,9 @@ impl ReaderProgress<'_> {
 	/// [`Self::wait_for_ephemeral_subscription`].
 	pub fn wait_for_flow_caught_up(&self, version: CommitVersion, timeout: Duration) -> Result<bool, ValueError> {
 		let caught_up = self.db.engine().ioc().try_resolve::<FlowCaughtUpPosition>();
-		self.await_until(timeout, |reader| {
-			if let Some(caught_up) = &caught_up {
-				caught_up.ensure_healthy()?;
-			}
-			Ok(reader.flow_caught_up() >= version)
+		self.await_until(timeout, |reader| match &caught_up {
+			Some(caught_up) => caught_up.reached(version),
+			None => Ok(reader.flow_caught_up() >= version),
 		})
 	}
 
@@ -193,11 +191,9 @@ impl ReaderProgress<'_> {
 		timeout: Duration,
 	) -> Result<bool, ValueError> {
 		let caught_up = self.db.engine().ioc().try_resolve::<FlowCaughtUpPosition>();
-		self.advance_until(step, timeout, |reader| {
-			if let Some(caught_up) = &caught_up {
-				caught_up.ensure_healthy()?;
-			}
-			Ok(reader.flow_caught_up() >= version)
+		self.advance_until(step, timeout, |reader| match &caught_up {
+			Some(caught_up) => caught_up.reached(version),
+			None => Ok(reader.flow_caught_up() >= version),
 		})
 	}
 
