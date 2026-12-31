@@ -168,10 +168,11 @@ LANES ?= 2
 
 .PHONY: all
 ifeq ($(LANES),1)
-all: pull-siblings precheck precheck-all build test-full-local test-crate-loom all-siblings push
+all: pull-siblings precheck precheck-all build test-full-local test-crate-loom test-slow all-siblings push
 else ifeq ($(LANES),2)
 all: pull-siblings format-check check-workspace check-code-quality precheck-all build
 	@./scripts/run-lanes.sh $(MAKE) lane-one lane-two
+	@$(MAKE) --no-print-directory test-slow
 	@$(MAKE) --no-print-directory sweep-auto
 	@$(MAKE) --no-print-directory push-siblings
 	@$(MAKE) --no-print-directory push
