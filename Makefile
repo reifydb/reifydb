@@ -128,6 +128,7 @@ help:
 	@printf "  %-25s %s\n" "sweep-install" "Install cargo-sweep (one-time)"
 	@printf "  %-25s %s\n" "format" "Format all code with rustfmt ($(FORMAT_TOOLCHAIN))"
 	@printf "  %-25s %s\n" "format-check" "Format code and fail if files changed"
+	@printf "  %-25s %s\n" "generate-test-dylib" "Wire new test roots to the shared test library, here and in the sibling repos"
 	@printf "  %-25s %s\n" "build-wasm" "Build WebAssembly packages (requires wasm-pack)"
 	@echo ""
 	@echo "  📦 Release Management"
@@ -250,6 +251,13 @@ tidy:
 .PHONY: tidy-changed
 tidy-changed:
 	@cargo run -q --release -p tidy -- changed || true
+
+.PHONY: generate-test-dylib
+generate-test-dylib:
+	@./scripts/generate-test-dylib.py
+	@for dir in $(TEST_SUITE_DIR) $(TEST_CRATE_DIR) $(TEST_REGRESSION_DIR) $(TEST_CHAOS_DIR) $(TEST_QUERY_DIR) $(TEST_GRAPHQL_DIR) $(TEST_SIM_DIR); do \
+		./scripts/generate-test-dylib.py $$dir || exit 1; \
+	done
 
 .PHONY: check-code-quality
 check-code-quality:
