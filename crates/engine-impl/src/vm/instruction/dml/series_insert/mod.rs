@@ -9,6 +9,7 @@ pub(crate) mod variant_tag;
 use std::{collections::HashMap, sync::Arc};
 
 use reifydb_codec::row::{bytes::EncodedBytes, layout::RowLayout, view::Row};
+use reifydb_engine_api::lift::series_tag;
 use reifydb_model::{
 	error::diagnostic::catalog::{namespace_not_found, series_not_found},
 	interface::{
@@ -36,7 +37,7 @@ use crate::{
 			columns::{ColumnPipeline, sumtype_variant_tags},
 			context::SeriesTarget,
 			input::DmlInput,
-			returning::{PreImage, image_rows, run_returning, same_shape_images, series_tag},
+			returning::{PreImage, image_rows, run_returning, same_shape_images},
 			series_insert::{
 				input::SeriesInput, keys::build_insert_series_query_context,
 				metadata::insert_series_result,
@@ -142,7 +143,7 @@ impl SeriesInsertWrite {
 			rows: prepared.builders,
 		};
 		let written = write_series_rows(txn, series, &shape, series_rows)?;
-		insert.track_written(txn, &prepared.row_numbers, &written);
+		insert.track_written(txn, &cast, &prepared.row_numbers, &written);
 		let inserted_count = count_inserted(&written);
 		let returned_rows = collect_returned_rows(&self.returning, &prepared.row_numbers, &written);
 		insert.write_metadata(txn, prepared.tallies)?;

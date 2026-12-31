@@ -38,7 +38,7 @@ pub(crate) fn decode_table_rows(
 				Some((last_id, shape)) if last_id == shape_id => shape,
 				_ => stored_shape(shape_id)?,
 			};
-			let row = lifted_row(shape.clone(), *id, bytes.clone(), CommitVersion(0), false);
+			let row = lifted_row(shape.clone(), *id, bytes.clone(), CommitVersion(0));
 			last = Some((shape_id, shape));
 			Ok(row)
 		})

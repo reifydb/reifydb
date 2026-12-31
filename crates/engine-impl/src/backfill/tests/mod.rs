@@ -693,8 +693,8 @@ fn a_series_backfill_equals_from_after_updates_and_deletes() {
 }
 
 #[test]
-fn a_tagged_series_backfill_drops_the_tag_column_that_live_changes_never_carry() {
-	// snapshot rows must have the live change shape; live series inserts carry key and data columns, no tag.
+fn a_tagged_series_backfill_keeps_the_tag_column_that_live_changes_carry() {
+	// Without the tag in the first load, a flow that filters by it never sees the rows stored before it.
 	let db = Db::new();
 	db.commit(&[
 		"CREATE NAMESPACE ns",
@@ -705,10 +705,14 @@ fn a_tagged_series_backfill_drops_the_tag_column_that_live_changes_never_carry()
 	db.commit(&["DELETE ns::m FILTER { val == 3 }"]);
 	let mut q = db.query();
 	let m = db.id(&mut Transaction::Query(&mut q), Kind::Series, "m");
-	let (v, changes) = db.snapshot(Transaction::Query(&mut q), &[m], 1);
-	let from = db.from(&mut Transaction::Query(&mut q), "ns::m");
-	assert!(names(&from[0]).contains(&"tag".to_string()), "the fixture relies on `from` showing the tag column");
-	assert_matches_from(&changes, m, v, &from, &["#commit_version", "#partition", "tag"]);
+	let (_, changes) = db.snapshot(Transaction::Query(&mut q), &[m], 1);
+	assert_eq!(names(post(&changes[0]))[..3], ["ts", "tag", "val"], "the tag must follow the key");
+	let tags_and_values: Vec<Vec<Value>> = user_values(&changes).into_iter().map(|row| row[1..].to_vec()).collect();
+	assert_eq!(
+		tags_and_values,
+		[[Value::Uint8(0), Value::Int32(1)], [Value::Uint8(1), Value::Int32(2)]],
+		"a live change carries the number of the tag, so the first load must too"
+	);
 	assert_eq!(chunk_sizes(&changes), vec![1, 1]);
 }
 

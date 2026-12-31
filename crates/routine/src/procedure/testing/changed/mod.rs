@@ -170,7 +170,7 @@ fn resolve_object(
 			let ns = catalog
 				.find_namespace(txn, table.namespace)?
 				.ok_or_else(|| internal_error!("namespace not found"))?;
-			Ok((format!("{}::{}", ns.name(), table.name), source_layout(None, &table.columns, &[])?))
+			Ok((format!("{}::{}", ns.name(), table.name), source_layout(None, None, &table.columns, &[])?))
 		}
 		ObjectId::View(view_id) => {
 			let view = catalog
@@ -179,7 +179,7 @@ fn resolve_object(
 			let ns = catalog
 				.find_namespace(txn, view.namespace())?
 				.ok_or_else(|| internal_error!("namespace not found"))?;
-			Ok((format!("{}::{}", ns.name(), view.name()), source_layout(None, view.columns(), &[])?))
+			Ok((format!("{}::{}", ns.name(), view.name()), source_layout(None, None, view.columns(), &[])?))
 		}
 		ObjectId::RingBuffer(rb_id) => {
 			let rb = catalog
@@ -188,7 +188,7 @@ fn resolve_object(
 			let ns = catalog
 				.find_namespace(txn, rb.namespace)?
 				.ok_or_else(|| internal_error!("namespace not found"))?;
-			Ok((format!("{}::{}", ns.name(), rb.name), source_layout(None, &rb.columns, &[])?))
+			Ok((format!("{}::{}", ns.name(), rb.name), source_layout(None, None, &rb.columns, &[])?))
 		}
 		ObjectId::Series(series_id) => {
 			let series = catalog
@@ -198,7 +198,7 @@ fn resolve_object(
 				.find_namespace(txn, series.namespace)?
 				.ok_or_else(|| internal_error!("namespace not found"))?;
 			let data: Vec<Column> = series.data_columns().cloned().collect();
-			let layout = source_layout(Some(series.key_field()), &data, &[])?;
+			let layout = source_layout(Some(series.key_field()), series.tag_field(), &data, &[])?;
 			Ok((format!("{}::{}", ns.name(), series.name), layout))
 		}
 		ObjectId::Dictionary(dict_id) => {

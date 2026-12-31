@@ -170,5 +170,11 @@ fn resolve_relationship_source(
 	if let Some(view) = compiler.catalog.find_view_by_name(rx, namespace.id(), name)? {
 		return Ok(view.id().into());
 	}
+	if let Some(series) = compiler.catalog.find_series_by_name(rx, namespace.id(), name)? {
+		return Ok(series.id.into());
+	}
+	if let Some(ringbuffer) = compiler.catalog.find_ringbuffer_by_name(rx, namespace.id(), name)? {
+		return Ok(ringbuffer.id.into());
+	}
 	return_error!(table_not_found(source.name.to_owned(), namespace.name(), name));
 }

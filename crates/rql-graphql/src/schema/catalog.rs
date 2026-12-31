@@ -4,6 +4,7 @@
 use std::fmt::{self, Display, Formatter};
 
 use reifydb_catalog_api::catalog::Catalog;
+use reifydb_model::interface::catalog::id::object::NamespaceId;
 use reifydb_transaction_api::transaction::Transaction;
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
@@ -28,6 +29,7 @@ pub enum LeftOutReason {
 	ReservedName,
 	RemoteNamespace,
 	EnumRelationship,
+	OutsideAddress,
 	NoType(ValueType),
 }
 
@@ -46,6 +48,9 @@ impl Display for LeftOut {
 			LeftOutReason::EnumRelationship => {
 				write!(f, "'{object}': a relationship on an enum column is not supported")
 			}
+			LeftOutReason::OutsideAddress => {
+				write!(f, "'{object}': a relationship that leaves the address is not shown")
+			}
 			LeftOutReason::NoType(ty) => write!(f, "'{object}': the type {ty} has no GraphQL type"),
 		}
 	}
@@ -56,7 +61,8 @@ impl Schema {
 		catalog: &Catalog,
 		tx: &mut Transaction<'_>,
 		visibility: Visibility,
+		start: NamespaceId,
 	) -> Result<Self, ValueError> {
-		build(catalog, tx, visibility)
+		build(catalog, tx, visibility, start)
 	}
 }

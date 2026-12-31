@@ -8,7 +8,9 @@ use reifydb_rql_plan::nodes::drop::DropRingBufferNode;
 use reifydb_transaction_api::transaction::{Transaction, admin::AdminTransaction};
 use reifydb_value::{error::ValueError, value::Value};
 
-use super::dependent::{Target, find_connector_dependents, find_flow_dependents, refuse_if_in_use};
+use super::dependent::{
+	Target, find_connector_dependents, find_flow_dependents, find_relationship_dependents, refuse_if_in_use,
+};
 use crate::vm::{instruction::result::result_rows, services::Services};
 
 pub(crate) fn drop_ringbuffer(
@@ -35,6 +37,9 @@ pub(crate) fn drop_ringbuffer(
 		matches!(node_type, OperatorDef::SourceRingBuffer { ringbuffer, .. } if *ringbuffer == ringbuffer_id)
 			|| matches!(node_type, OperatorDef::Lookup { right: LookupObject::RingBuffer(ringbuffer), .. } if *ringbuffer == ringbuffer_id)
 	})?;
+	dependents.extend(find_relationship_dependents(&services.catalog, txn, |relationship| {
+		relationship.joins(ringbuffer_id)
+	})?);
 	dependents.extend(find_connector_dependents(&services.catalog, txn, |connection| {
 		connection.namespace == def.namespace && connection.name == def.name
 	})?);

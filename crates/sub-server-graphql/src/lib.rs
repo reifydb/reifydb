@@ -12,6 +12,8 @@ extern crate reifydb_test_dylib;
 #[cfg(not(reifydb_single_threaded))]
 pub mod actor;
 #[cfg(not(reifydb_single_threaded))]
+mod address;
+#[cfg(not(reifydb_single_threaded))]
 pub mod factory;
 #[cfg(not(reifydb_single_threaded))]
 pub mod graphiql;

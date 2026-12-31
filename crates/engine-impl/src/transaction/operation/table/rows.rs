@@ -158,7 +158,7 @@ impl TableRows<'_> {
 		T: TableDml,
 	{
 		let changed_at = transaction.transaction().context().statement.time;
-		let rows = lifted_rows(self.shape, self.ids, frozen, CommitVersion(0), false);
+		let rows = lifted_rows(self.shape, self.ids, frozen, CommitVersion(0));
 		transaction.track_flow_change(Change {
 			origin: ChangeOrigin::Object(ObjectId::Table(self.table.id)),
 			version: ChangeVersion::from(CommitVersion(0)),
@@ -255,7 +255,7 @@ impl TableRows<'_> {
 			let pres = decode_table_rows(self.ids, versions.pres, |shape_id| {
 				stored_shape(transaction, shape_id)
 			})?;
-			let posts = lifted_rows(self.shape, self.ids, versions.posts, CommitVersion(0), false);
+			let posts = lifted_rows(self.shape, self.ids, versions.posts, CommitVersion(0));
 			transaction.track_flow_change(Change {
 				origin: ChangeOrigin::Object(object),
 				version: ChangeVersion::from(CommitVersion(0)),

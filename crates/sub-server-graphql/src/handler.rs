@@ -5,12 +5,13 @@ use axum::{
 	body::Bytes,
 	extract::{Path, State},
 	http::{
-		HeaderMap, HeaderName, StatusCode,
+		HeaderMap, HeaderName, StatusCode, Uri,
 		header::{ACCEPT, CONTENT_ENCODING, CONTENT_TYPE},
 	},
 	response::{IntoResponse, Response},
 };
 use reifydb_core::actors::server::Operation;
+use reifydb_rql_graphql::schema::address::Address;
 use reifydb_runtime::context::clock::Instant;
 use reifydb_sub_server::{
 	auth::extract_identity,
@@ -25,6 +26,7 @@ use reifydb_value::{
 
 use crate::{
 	actor::GraphqlMessage,
+	address::address_of,
 	graphiql::{Asset, assets, page},
 	media::{MediaType, is_json},
 	read::ReadStop,
@@ -33,7 +35,12 @@ use crate::{
 	state::GraphqlServerState,
 };
 
-pub async fn handle_query(State(state): State<GraphqlServerState>, headers: HeaderMap, body: Bytes) -> Response {
+pub async fn handle_query(
+	State(state): State<GraphqlServerState>,
+	uri: Uri,
+	headers: HeaderMap,
+	body: Bytes,
+) -> Response {
 	if !is_json(joined(&headers, CONTENT_TYPE).as_deref()) {
 		return refuse(StatusCode::UNSUPPORTED_MEDIA_TYPE, "the Content-Type must be application/json");
 	}
@@ -51,18 +58,16 @@ pub async fn handle_query(State(state): State<GraphqlServerState>, headers: Head
 		Ok(request) => request,
 		Err(error) => return into_http(&error.into(), media),
 	};
-	into_http(&run_query(&state, identity, request, metadata(&headers)).await, media)
+	into_http(&run_query(&state, identity, address_of(uri.path()), request, metadata(&headers)).await, media)
 }
 
 pub async fn run_query(
 	state: &GraphqlServerState,
 	identity: IdentityId,
+	address: Address,
 	request: GraphqlRequest,
 	metadata: RequestMetadata,
 ) -> GraphqlResponse {
-	if request.query.len() > state.limits.query_bytes_max {
-		return GraphqlResponse::too_long(state.limits.query_bytes_max);
-	}
 	let ctx = RequestContext {
 		identity,
 		operation: Operation::Query,
@@ -74,6 +79,7 @@ pub async fn run_query(
 		let (actor, handle) = state.spawn_actor();
 		let message = GraphqlMessage::Execute {
 			identity: ctx.identity,
+			address,
 			request: GraphqlRequest {
 				query: ctx.rql.clone(),
 				..request
@@ -129,6 +135,7 @@ pub fn into_http(response: &GraphqlResponse, media: MediaType) -> Response {
 		Outcome::NotReadable => StatusCode::BAD_REQUEST,
 		Outcome::Refused => StatusCode::UNPROCESSABLE_ENTITY,
 		Outcome::Denied => StatusCode::FORBIDDEN,
+		Outcome::NotFound => StatusCode::NOT_FOUND,
 		Outcome::Unidentified(error) => error.refusal().status,
 		Outcome::TimedOut => StatusCode::GATEWAY_TIMEOUT,
 		Outcome::Unavailable => StatusCode::SERVICE_UNAVAILABLE,

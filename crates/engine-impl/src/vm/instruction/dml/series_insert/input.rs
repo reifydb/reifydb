@@ -292,6 +292,7 @@ impl SeriesInput<'_> {
 	pub(crate) fn track_written(
 		&self,
 		transaction: &mut Transaction<'_>,
+		input: &CastSeriesRows,
 		row_numbers: &[RowNumber],
 		written: &[EncodedBytes],
 	) {
@@ -301,7 +302,14 @@ impl SeriesInput<'_> {
 		let series = self.target.series;
 		transaction.touch_flow_object(ObjectId::series(series.id));
 		if self.wants_diff {
-			track_series_insert_flow_change(transaction, series, self.shape, row_numbers, written);
+			track_series_insert_flow_change(
+				transaction,
+				series,
+				self.shape,
+				row_numbers,
+				&input.tags,
+				written,
+			);
 		}
 	}
 

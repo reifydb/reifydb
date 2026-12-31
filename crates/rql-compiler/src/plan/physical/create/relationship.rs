@@ -131,6 +131,10 @@ fn resolve_object_column(
 			(table.id.into(), compiler.catalog.list_columns(rx, table.id)?)
 		} else if let Some(view) = compiler.catalog.find_view_by_name(rx, namespace, object_name)? {
 			(view.id().into(), view.columns().to_vec())
+		} else if let Some(series) = compiler.catalog.find_series_by_name(rx, namespace, object_name)? {
+			(series.id.into(), series.columns)
+		} else if let Some(ringbuffer) = compiler.catalog.find_ringbuffer_by_name(rx, namespace, object_name)? {
+			(ringbuffer.id.into(), ringbuffer.columns)
 		} else {
 			return Err(CatalogError::NotFound {
 				kind: CatalogObjectKind::Table,

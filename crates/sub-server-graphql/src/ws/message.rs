@@ -88,6 +88,26 @@ impl ClientMessage {
 	}
 }
 
+pub enum Outgoing {
+	Message(ServerMessage),
+	Close(CloseReason),
+}
+
+impl From<ServerMessage> for Outgoing {
+	fn from(message: ServerMessage) -> Self {
+		Outgoing::Message(message)
+	}
+}
+
+impl Outgoing {
+	pub(crate) fn id(&self) -> Option<&str> {
+		match self {
+			Outgoing::Message(message) => message.id(),
+			Outgoing::Close(_) => None,
+		}
+	}
+}
+
 impl ServerMessage {
 	pub(crate) fn id(&self) -> Option<&str> {
 		match self {

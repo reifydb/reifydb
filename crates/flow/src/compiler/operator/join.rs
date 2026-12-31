@@ -101,6 +101,7 @@ fn output_column_names(plan: &QueryPlan) -> Option<Vec<String>> {
 		QueryPlan::SeriesScan(node) => {
 			let series = node.source.def();
 			let mut names = vec![series.key.column().to_string()];
+			names.extend(series.tag_field().map(|(name, _)| name));
 			names.extend(series.data_columns().map(|col| col.name.clone()));
 			Some(names)
 		}

@@ -93,7 +93,7 @@ impl SourceOperator {
 
 pub fn series_layout(series: &Series) -> Result<RowLayout, ValueError> {
 	let data: Vec<Column> = series.data_columns().cloned().collect();
-	source_layout(Some(series.key_field()), &data, &source_system_columns(RowFamily::Series))
+	source_layout(Some(series.key_field()), series.tag_field(), &data, &source_system_columns(RowFamily::Series))
 }
 
 fn stamp_commit_version(layout: &RowLayout, rows: &[Row], commit: &Value) -> Result<Vec<Row>, ValueError> {

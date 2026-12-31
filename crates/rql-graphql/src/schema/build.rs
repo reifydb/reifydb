@@ -5,25 +5,39 @@ use std::collections::{HashMap, HashSet};
 
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_model::interface::catalog::{
-	column::Column, id::object::NamespaceId, namespace::Namespace, policy::PolicyTargetType,
+	column::Column,
+	id::{column::ColumnId, object::NamespaceId},
+	namespace::Namespace,
+	partition::PartitionColumn,
+	policy::PolicyTargetType,
 	relationship::RelationshipObject,
+	ringbuffer::EvictionVisibility,
+	storage::StorageId,
 };
 use reifydb_policy::visible::ReadPolicies;
 use reifydb_transaction_api::transaction::Transaction;
-use reifydb_value::error::ValueError;
+use reifydb_value::{
+	error::ValueError,
+	value::{
+		constraint::{Constraint, TypeConstraint},
+		sumtype::SumTypeId,
+		value_type::ValueType,
+	},
+};
 
 use crate::schema::{
 	Schema,
-	builtin::{OWN_SCALARS, type_of},
+	builtin::{own_scalars, type_of},
 	catalog::{LeftOut, LeftOutReason, Visibility},
 	changes::{CHANGE_OP, SUBSCRIPTION, change_op_type, change_type, change_type_name, changes_field},
-	names::{TypeNames, field_name, type_name},
+	names::{Start, TypeNames, field_name},
 	objects::{Objects, read_field},
 	types::{FieldEntry, FieldOrigin, ObjectId, TypeEntry, TypeShape, TypeSystem},
 };
 
 pub(crate) const QUERY: &str = "Query";
 pub(crate) const ORDER_DIRECTION: &str = "OrderDirection";
+const SERIES_TAG: &str = "tag";
 
 #[derive(Clone)]
 pub(crate) struct Candidate {
@@ -33,13 +47,34 @@ pub(crate) struct Candidate {
 	pub name: String,
 	pub columns: Vec<Column>,
 	pub partition: Option<String>,
+	pub ttl_is_silent: bool,
 	pub field: String,
 	pub ty: String,
 }
 
 impl Candidate {
-	pub(crate) fn own_type_names(&self) -> [String; 4] {
-		[self.ty.clone(), format!("{}Where", self.ty), format!("{}OrderBy", self.ty), change_type_name(self)]
+	fn new(
+		id: impl Into<RelationshipObject>,
+		namespace: NamespaceId,
+		name: &str,
+		columns: Vec<Column>,
+		partition_by: &[PartitionColumn],
+	) -> Self {
+		Self {
+			id: id.into(),
+			namespace,
+			path: String::new(),
+			name: name.to_string(),
+			columns,
+			partition: partition_by.first().map(|column| column.name.clone()),
+			ttl_is_silent: false,
+			field: String::new(),
+			ty: String::new(),
+		}
+	}
+
+	fn is_below(&self, start: &Start) -> bool {
+		start.below(&self.path).is_some()
 	}
 }
 
@@ -49,10 +84,12 @@ struct Space {
 	ty: String,
 }
 
-impl Space {
-	fn subscription_type(&self) -> String {
-		format!("{}{SUBSCRIPTION}", self.ty)
-	}
+fn object_type_names(ty: &str) -> [String; 4] {
+	[ty.to_string(), format!("{ty}Where"), format!("{ty}OrderBy"), change_type_name(ty)]
+}
+
+fn space_type_names(ty: &str) -> [String; 2] {
+	[ty.to_string(), format!("{ty}{SUBSCRIPTION}")]
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -67,12 +104,27 @@ enum Member {
 	Object(usize),
 }
 
-pub(crate) fn build(catalog: &Catalog, tx: &mut Transaction<'_>, visibility: Visibility) -> Result<Schema, ValueError> {
+pub(crate) fn build(
+	catalog: &Catalog,
+	tx: &mut Transaction<'_>,
+	visibility: Visibility,
+	start: NamespaceId,
+) -> Result<Schema, ValueError> {
 	let mut left_out = Vec::new();
 	let mut namespaces = catalog.list_namespaces_all(tx)?;
 	namespaces.sort_by_key(|namespace| namespace.id());
+	let start = Start {
+		id: start,
+		path: match start {
+			NamespaceId::ROOT => String::new(),
+			_ => catalog.get_namespace(tx, start)?.name().to_string(),
+		},
+	};
 	if visibility == Visibility::Everything {
-		left_out.extend(namespaces.iter().filter(|namespace| namespace.is_remote()).map(|namespace| LeftOut {
+		let remote = namespaces
+			.iter()
+			.filter(|namespace| namespace.is_remote() && start.below(namespace.name()).is_some());
+		left_out.extend(remote.map(|namespace| LeftOut {
 			object: namespace.name().to_string(),
 			reason: LeftOutReason::RemoteNamespace,
 		}));
@@ -84,14 +136,19 @@ pub(crate) fn build(catalog: &Catalog, tx: &mut Transaction<'_>, visibility: Vis
 		.map(|namespace| (namespace.id(), namespace.name().to_string()))
 		.collect::<HashMap<_, _>>();
 	let visible = candidates(catalog, tx, visibility, &paths)?;
-	let mut objects = visible.clone();
+	let mut objects = visible.iter().filter(|object| object.is_below(&start)).cloned().collect::<Vec<_>>();
+	for object in &mut objects {
+		object.ttl_is_silent = ttl_is_silent(catalog, tx, object.id.into())?;
+	}
+	namespaces.retain(|namespace| namespace.id() != start.id && start.below(namespace.name()).is_some());
 	let mut spaces = spaces_with_objects(namespaces, &objects);
-	let ambiguous = choose_field_names(&mut spaces, &mut objects, &mut left_out);
-	let names = choose_type_names(&mut spaces, &mut objects, &mut left_out);
+	let ambiguous = choose_field_names(&start, &mut spaces, &mut objects, &mut left_out);
+	let names = choose_type_names(&start, &mut spaces, &mut objects, &mut left_out);
 	drop_empty(&mut spaces, &objects);
 
-	let mut types = level_types(Root::Query, &spaces, &objects, &ambiguous);
+	let mut types = level_types(Root::Query, start.id, &spaces, &objects, &ambiguous);
 	let content = Objects {
+		start: &start,
 		visible: &visible,
 		objects: &objects,
 		paths: &paths,
@@ -99,7 +156,7 @@ pub(crate) fn build(catalog: &Catalog, tx: &mut Transaction<'_>, visibility: Vis
 	let entries = content.build(catalog, tx, names, &mut types, &mut left_out)?;
 	let subscription = (!objects.is_empty()).then(|| SUBSCRIPTION.to_string());
 	if subscription.is_some() {
-		types.extend(level_types(Root::Subscription, &spaces, &objects, &ambiguous));
+		types.extend(level_types(Root::Subscription, start.id, &spaces, &objects, &ambiguous));
 		types.extend(objects.iter().map(change_type));
 		types.push(change_op_type());
 	}
@@ -118,27 +175,21 @@ fn candidates(
 	visibility: Visibility,
 	paths: &HashMap<NamespaceId, String>,
 ) -> Result<Vec<Candidate>, ValueError> {
-	let tables = catalog.list_tables(tx)?.into_iter().map(|table| Candidate {
-		id: table.id.into(),
-		namespace: table.namespace,
-		path: String::new(),
-		name: table.name.clone(),
-		partition: table.partition_by.first().map(|column| column.name.clone()),
-		columns: table.columns,
-		field: String::new(),
-		ty: String::new(),
-	});
-	let views = catalog.list_views_all(tx)?.into_iter().map(|view| Candidate {
-		id: view.id().into(),
-		namespace: view.namespace(),
-		path: String::new(),
-		name: view.name().to_string(),
-		partition: view.partition_by().first().map(|column| column.name.clone()),
-		columns: view.columns().to_vec(),
-		field: String::new(),
-		ty: String::new(),
-	});
-	let mut objects = tables.chain(views).collect::<Vec<_>>();
+	let mut objects = Vec::new();
+	objects.extend(catalog.list_tables(tx)?.into_iter().map(|table| {
+		Candidate::new(table.id, table.namespace, &table.name, table.columns, &table.partition_by)
+	}));
+	objects.extend(catalog.list_views_all(tx)?.into_iter().map(|view| {
+		Candidate::new(view.id(), view.namespace(), view.name(), view.columns().to_vec(), view.partition_by())
+	}));
+	objects.extend(catalog.list_series(tx)?.into_iter().map(|series| {
+		let columns = series.columns.into_iter().chain(series.tag.map(tag_column)).collect();
+		Candidate::new(series.id, series.namespace, &series.name, columns, &series.partition_by)
+	}));
+	objects.extend(catalog.list_ringbuffers(tx)?.into_iter().map(|ringbuffer| {
+		let columns = ringbuffer.columns;
+		Candidate::new(ringbuffer.id, ringbuffer.namespace, &ringbuffer.name, columns, &ringbuffer.partition_by)
+	}));
 	objects.retain(|object| paths.contains_key(&object.namespace));
 	for object in &mut objects {
 		object.path = paths[&object.namespace].clone();
@@ -149,12 +200,33 @@ fn candidates(
 			let target = match object.id {
 				RelationshipObject::Table(_) => PolicyTargetType::Table,
 				RelationshipObject::View(_) => PolicyTargetType::View,
+				RelationshipObject::Series(_) => PolicyTargetType::Series,
+				RelationshipObject::RingBuffer(_) => PolicyTargetType::RingBuffer,
 			};
 			policies.opens(target, &object.path, &object.name)
 		});
 	}
 	objects.sort_by_key(|object| object.id.number());
 	Ok(objects)
+}
+
+fn ttl_is_silent(catalog: &Catalog, tx: &mut Transaction<'_>, storage: StorageId) -> Result<bool, ValueError> {
+	let settings = catalog.find_row_settings(tx, storage)?;
+	if settings.is_none_or(|settings| settings.ttl.is_none()) {
+		return Ok(false);
+	}
+	Ok(catalog.find_ttl_eviction(tx, storage)? == EvictionVisibility::Silent)
+}
+
+fn tag_column(tag: SumTypeId) -> Column {
+	Column {
+		id: ColumnId(0),
+		name: SERIES_TAG.to_string(),
+		constraint: TypeConstraint::with_constraint(ValueType::Uint8, Constraint::SumType(tag)),
+		properties: Vec::new(),
+		auto_increment: false,
+		dictionary_id: None,
+	}
 }
 
 fn spaces_with_objects(namespaces: Vec<Namespace>, objects: &[Candidate]) -> Vec<Space> {
@@ -171,6 +243,7 @@ fn spaces_with_objects(namespaces: Vec<Namespace>, objects: &[Candidate]) -> Vec
 }
 
 fn choose_field_names(
+	start: &Start,
 	spaces: &mut Vec<Space>,
 	objects: &mut Vec<Candidate>,
 	left_out: &mut Vec<LeftOut>,
@@ -234,7 +307,7 @@ fn choose_field_names(
 	for (index, object) in objects.iter_mut().enumerate() {
 		object.field = chosen.remove(&Member::Object(index)).unwrap_or_default();
 	}
-	drop_unreachable(spaces, objects);
+	drop_unreachable(start, spaces, objects);
 	ambiguous.sort();
 	ambiguous
 }
@@ -268,8 +341,11 @@ pub(crate) fn unique_fields<'a>(
 	(fields, lost)
 }
 
-fn drop_unreachable(spaces: &mut Vec<Space>, objects: &mut Vec<Candidate>) {
-	let mut reachable = HashSet::from([NamespaceId::ROOT, NamespaceId::DEFAULT]);
+fn drop_unreachable(start: &Start, spaces: &mut Vec<Space>, objects: &mut Vec<Candidate>) {
+	let mut reachable = HashSet::from([start.id]);
+	if start.id == NamespaceId::ROOT {
+		reachable.insert(NamespaceId::DEFAULT);
+	}
 	let mut waiting = spaces.iter().filter(|space| !space.field.is_empty()).collect::<Vec<_>>();
 	loop {
 		let before = waiting.len();
@@ -305,13 +381,17 @@ fn drop_empty(spaces: &mut Vec<Space>, objects: &[Candidate]) {
 	spaces.retain(|space| used.contains(&space.namespace.id()));
 }
 
-fn choose_type_names(spaces: &mut Vec<Space>, objects: &mut Vec<Candidate>, left_out: &mut Vec<LeftOut>) -> TypeNames {
-	let mut names = TypeNames::default();
-	let own = OWN_SCALARS.iter().map(|(name, _)| *name).chain([QUERY, ORDER_DIRECTION, SUBSCRIPTION, CHANGE_OP]);
-	names.take(&own.map(String::from).collect::<Vec<_>>());
+fn choose_type_names(
+	start: &Start,
+	spaces: &mut Vec<Space>,
+	objects: &mut Vec<Candidate>,
+	left_out: &mut Vec<LeftOut>,
+) -> TypeNames {
+	let own = [QUERY, ORDER_DIRECTION, SUBSCRIPTION, CHANGE_OP].map(String::from);
+	let mut names = TypeNames::new(own_scalars().map(|(name, _)| name).chain(own));
 	for space in spaces.iter_mut() {
-		space.ty = type_name(space.namespace.name(), "");
-		let own = [space.ty.clone(), space.subscription_type()];
+		space.ty = names.choose(start, space.namespace.name(), "", space_type_names);
+		let own = space_type_names(&space.ty);
 		if let Some(taken) = names.find_taken(&own) {
 			space.field.clear();
 			left_out.push(LeftOut {
@@ -322,14 +402,14 @@ fn choose_type_names(spaces: &mut Vec<Space>, objects: &mut Vec<Candidate>, left
 			names.take(&own);
 		}
 	}
-	drop_unreachable(spaces, objects);
+	drop_unreachable(start, spaces, objects);
 	for object in objects.iter_mut() {
 		let namespace = match object.namespace {
 			NamespaceId::DEFAULT => "",
 			_ => &object.path,
 		};
-		object.ty = type_name(namespace, &object.name);
-		let own = object.own_type_names();
+		object.ty = names.choose(start, namespace, &object.name, object_type_names);
+		let own = object_type_names(&object.ty);
 		if let Some(taken) = names.find_taken(&own) {
 			object.field.clear();
 			left_out.push(LeftOut {
@@ -344,12 +424,18 @@ fn choose_type_names(spaces: &mut Vec<Space>, objects: &mut Vec<Candidate>, left
 	names
 }
 
-fn level_types(root: Root, spaces: &[Space], objects: &[Candidate], ambiguous: &[String]) -> Vec<TypeEntry> {
+fn level_types(
+	root: Root,
+	start: NamespaceId,
+	spaces: &[Space],
+	objects: &[Candidate],
+	ambiguous: &[String],
+) -> Vec<TypeEntry> {
 	let name = match root {
 		Root::Query => QUERY,
 		Root::Subscription => SUBSCRIPTION,
 	};
-	let mut types = vec![level_type(root, name, NamespaceId::ROOT, spaces, objects, ambiguous)];
+	let mut types = vec![level_type(root, name, start, spaces, objects, ambiguous)];
 	types.extend(spaces
 		.iter()
 		.map(|space| level_type(root, &space_type(root, space), space.namespace.id(), spaces, objects, &[])));
@@ -359,7 +445,7 @@ fn level_types(root: Root, spaces: &[Space], objects: &[Candidate], ambiguous: &
 fn space_type(root: Root, space: &Space) -> String {
 	match root {
 		Root::Query => space.ty.clone(),
-		Root::Subscription => space.subscription_type(),
+		Root::Subscription => format!("{}{SUBSCRIPTION}", space.ty),
 	}
 }
 

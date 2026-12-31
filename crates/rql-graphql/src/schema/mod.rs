@@ -9,10 +9,12 @@ use crate::schema::{
 	types::{DirectiveEntry, FieldEntry, InputEntry, ObjectEntry, ObjectId, TypeEntry, TypeShape, TypeSystem},
 };
 
+pub mod address;
 mod build;
 mod builtin;
 pub mod catalog;
 mod changes;
+mod inputs;
 mod names;
 mod objects;
 pub mod types;
@@ -56,6 +58,10 @@ impl Schema {
 
 	pub fn system(&self) -> &TypeSystem {
 		&self.system
+	}
+
+	pub fn is_empty(&self) -> bool {
+		self.objects.is_empty()
 	}
 
 	pub fn left_out(&self) -> &[LeftOut] {

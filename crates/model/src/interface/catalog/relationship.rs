@@ -3,9 +3,13 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::interface::catalog::id::{
-	column::ColumnId,
-	object::{NamespaceId, RelationshipId, TableId, ViewId},
+use crate::interface::catalog::{
+	id::{
+		buffer::{RingBufferId, SeriesId},
+		column::ColumnId,
+		object::{NamespaceId, RelationshipId, TableId, ViewId},
+	},
+	storage::StorageId,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -58,6 +62,8 @@ impl RelationshipCardinality {
 pub enum RelationshipObject {
 	Table(TableId),
 	View(ViewId),
+	Series(SeriesId),
+	RingBuffer(RingBufferId),
 }
 
 impl RelationshipObject {
@@ -65,6 +71,8 @@ impl RelationshipObject {
 		match self {
 			RelationshipObject::Table(id) => id.number(),
 			RelationshipObject::View(id) => id.0,
+			RelationshipObject::Series(id) => id.number(),
+			RelationshipObject::RingBuffer(id) => id.number(),
 		}
 	}
 }
@@ -78,6 +86,29 @@ impl From<TableId> for RelationshipObject {
 impl From<ViewId> for RelationshipObject {
 	fn from(id: ViewId) -> Self {
 		RelationshipObject::View(id)
+	}
+}
+
+impl From<SeriesId> for RelationshipObject {
+	fn from(id: SeriesId) -> Self {
+		RelationshipObject::Series(id)
+	}
+}
+
+impl From<RingBufferId> for RelationshipObject {
+	fn from(id: RingBufferId) -> Self {
+		RelationshipObject::RingBuffer(id)
+	}
+}
+
+impl From<RelationshipObject> for StorageId {
+	fn from(object: RelationshipObject) -> Self {
+		match object {
+			RelationshipObject::Table(id) => StorageId::Table(id),
+			RelationshipObject::View(id) => StorageId::View(id),
+			RelationshipObject::Series(id) => StorageId::Series(id),
+			RelationshipObject::RingBuffer(id) => StorageId::RingBuffer(id),
+		}
 	}
 }
 

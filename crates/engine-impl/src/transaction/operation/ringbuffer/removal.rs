@@ -76,7 +76,7 @@ impl RingRemoval<'_> {
 
 	fn build_diffs(&self, removed: &[EncodedBytes]) -> Diffs {
 		let shape = row_shape_from_columns(RowFamily::RingBuffer, &self.ringbuffer.columns);
-		smallvec![Diff::remove(lifted_rows(&shape, self.ids, removed, CommitVersion(0), false))]
+		smallvec![Diff::remove(lifted_rows(&shape, self.ids, removed, CommitVersion(0)))]
 	}
 }
 

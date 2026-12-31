@@ -23,31 +23,24 @@ use crate::{
 	compiler::compiler::plan::EnumNames,
 	schema::{
 		build::{Candidate, ORDER_DIRECTION, unique_fields},
-		builtin::{OWN_SCALARS, type_of},
+		builtin::type_of,
 		catalog::{LeftOut, LeftOutReason},
 		changes::{ROW_NUMBER, row_number_column},
-		names::{TypeNames, enum_value_name, field_name, type_name},
+		inputs::{direction_type, input, order_type, where_type},
+		names::{Start, TypeNames, enum_value_name, field_name},
 		types::{
-			ColumnEntry, EnumEntry, EnumOrigin, FieldEntry, FieldOrigin, Filter, InputEntry, JunctionEntry,
-			LinkEntry, ObjectEntry, ObjectId, Operator, TypeEntry, TypeShape,
+			ColumnEntry, EnumEntry, EnumOrigin, FieldEntry, FieldOrigin, JunctionEntry, LinkEntry,
+			ObjectEntry, ObjectId, TypeEntry, TypeShape,
 		},
 	},
-	values::scalar::scalar_of,
+	values::scalar::shown_type,
 };
 
 const TAG_ENDING: &str = "_tag";
-
-const OPERATORS: [(&str, Operator); 7] = [
-	("", Operator::Equal),
-	("_not", Operator::NotEqual),
-	("_gt", Operator::Greater),
-	("_gte", Operator::GreaterOrEqual),
-	("_lt", Operator::Less),
-	("_lte", Operator::LessOrEqual),
-	("_in", Operator::In),
-];
+const KEY_ENDING: &str = "_key";
 
 pub(crate) struct Objects<'a> {
+	pub start: &'a Start,
 	pub visible: &'a [Candidate],
 	pub objects: &'a [Candidate],
 	pub paths: &'a HashMap<NamespaceId, String>,
@@ -60,11 +53,11 @@ struct EnumType {
 	all_named: bool,
 }
 
-struct Shown {
-	column: usize,
-	field: String,
-	ty: String,
-	is_enum: bool,
+pub(crate) struct Shown {
+	pub column: usize,
+	pub field: String,
+	pub ty: String,
+	pub is_enum: bool,
 	required: bool,
 }
 
@@ -84,8 +77,8 @@ impl Objects<'_> {
 		let mut entries = Vec::with_capacity(self.objects.len());
 		for object in self.objects {
 			let shown = shown_columns(object, &enums, left_out);
-			let mut fields = shown.iter().map(column_field).collect::<Vec<_>>();
 			let (links, link_fields) = self.links(object, &relationships, &shown, left_out)?;
+			let mut fields = column_fields(object, &shown, &link_fields, left_out);
 			fields.extend(link_fields);
 			types.push(TypeEntry {
 				name: object.ty.clone(),
@@ -134,7 +127,7 @@ impl Objects<'_> {
 				NamespaceId::DEFAULT => "",
 				namespace => &self.paths[&namespace],
 			};
-			let name = type_name(namespace, &sumtype.name);
+			let name = names.choose(self.start, namespace, &sumtype.name, |name| [name.to_string()]);
 			let taken = !names.take(&[name.clone()]);
 			let mut value_names = HashMap::new();
 			if !taken {
@@ -193,9 +186,20 @@ impl Objects<'_> {
 		shown: &[Shown],
 		left_out: &mut Vec<LeftOut>,
 	) -> Result<(Vec<LinkEntry>, Vec<FieldEntry>), ValueError> {
-		let (on_enums, own) = relationships
+		let leaves = |relationship: &Relationship| {
+			find(self.visible, relationship.target)
+				.is_some_and(|target| self.start.below(&target.path).is_none())
+		};
+		let (outside, inside) = relationships
 			.iter()
 			.filter(|relationship| relationship.source == object.id)
+			.partition::<Vec<_>, _>(|relationship| leaves(relationship));
+		left_out.extend(outside.into_iter().map(|relationship| LeftOut {
+			object: format!("{}::{}.{}", object.path, object.name, relationship.name),
+			reason: LeftOutReason::OutsideAddress,
+		}));
+		let (on_enums, own) = inside
+			.into_iter()
 			.filter_map(|relationship| {
 				let target = self.objects.iter().position(|other| other.id == relationship.target)?;
 				let junction = match &relationship.junction {
@@ -219,20 +223,36 @@ impl Objects<'_> {
 			object: format!("{}::{}.{}", object.path, object.name, relationship.name),
 			reason: LeftOutReason::EnumRelationship,
 		}));
-		let taken = shown.iter().map(|shown| shown.field.clone()).collect::<HashSet<_>>();
-		let (names, lost) = unique_fields(
-			own.iter().map(|(relationship, _, _)| relationship.name.as_str()),
-			&taken,
-			field_name,
-		);
-		left_out.extend(lost.into_iter().map(|(index, reason)| LeftOut {
-			object: format!("{}::{}.{}", object.path, object.name, own[index].0.name),
-			reason,
-		}));
+		let takes_key = |relationship: &Relationship| {
+			let column = column_index(object, relationship.source_column, relationship);
+			let key = shown.iter().find(|shown| shown.column == column);
+			!relationship.cardinality.is_list()
+				&& key.is_some_and(|key| field_name(&relationship.name).as_ref() == Some(&key.field))
+		};
+		let (keyed, others) =
+			own.into_iter().partition::<Vec<_>, _>(|(relationship, _, _)| takes_key(relationship));
+		let keys = keyed
+			.iter()
+			.filter_map(|(relationship, _, _)| Some(key_field(&field_name(&relationship.name)?)));
+		let taken = shown.iter().map(|shown| shown.field.clone()).chain(keys).collect();
+		let mut own = Vec::new();
+		for (group, taken) in [(keyed, HashSet::new()), (others, taken)] {
+			let (names, lost) = unique_fields(
+				group.iter().map(|(relationship, _, _)| relationship.name.as_str()),
+				&taken,
+				field_name,
+			);
+			left_out.extend(lost.into_iter().map(|(index, reason)| LeftOut {
+				object: format!("{}::{}.{}", object.path, object.name, group[index].0.name),
+				reason,
+			}));
+			own.extend(group.into_iter().zip(names));
+		}
+		own.sort_by_key(|((relationship, _, _), _)| relationship.id);
 
 		let mut links = Vec::new();
 		let mut fields = Vec::new();
-		for ((relationship, target, junction), name) in own.into_iter().zip(names) {
+		for ((relationship, target, junction), name) in own {
 			let Some(name) = name else {
 				continue;
 			};
@@ -318,10 +338,9 @@ fn shown_columns(object: &Candidate, enums: &HashMap<SumTypeId, EnumType>, left_
 				continue;
 			}
 			Some(own) => (own.name.clone(), true, !own.all_named),
-			None => match scalar_of(&ty) {
-				Some(scalar) => {
-					let (name, _) = OWN_SCALARS.iter().find(|(_, own)| *own == scalar).unwrap();
-					(name.to_string(), false, matches!(ty, ValueType::Float32 | ValueType::Float64))
+			None => match shown_type(&ty) {
+				Some(own) => {
+					(own.to_string(), false, matches!(ty, ValueType::Float32 | ValueType::Float64))
 				}
 				None => {
 					lost.push((index, LeftOutReason::NoType(ty)));
@@ -341,7 +360,7 @@ fn shown_columns(object: &Candidate, enums: &HashMap<SumTypeId, EnumType>, left_
 		shown.push(Shown {
 			column: object.columns.len(),
 			field: ROW_NUMBER.to_string(),
-			ty: "BigInt".to_string(),
+			ty: ValueType::Uint64.to_string(),
 			is_enum: false,
 			required: true,
 		});
@@ -354,14 +373,44 @@ fn shown_columns(object: &Candidate, enums: &HashMap<SumTypeId, EnumType>, left_
 	shown
 }
 
-fn column_field(shown: &Shown) -> FieldEntry {
+fn key_field(link: &str) -> String {
+	format!("{link}{KEY_ENDING}")
+}
+
+fn column_fields(
+	object: &Candidate,
+	shown: &[Shown],
+	links: &[FieldEntry],
+	left_out: &mut Vec<LeftOut>,
+) -> Vec<FieldEntry> {
+	let is_link = |name: &str| links.iter().any(|link| link.name == name);
+	let mut fields = Vec::with_capacity(shown.len());
+	for own in shown {
+		if !is_link(&own.field) {
+			fields.push(column_field(own, own.field.clone()));
+			continue;
+		}
+		let name = key_field(&own.field);
+		if is_link(&name) || shown.iter().any(|other| other.field == name) {
+			left_out.push(LeftOut {
+				object: format!("{}::{}.{}", object.path, object.name, object.columns[own.column].name),
+				reason: LeftOutReason::FieldNameTaken(name),
+			});
+			continue;
+		}
+		fields.push(column_field(own, name));
+	}
+	fields
+}
+
+fn column_field(shown: &Shown, name: String) -> FieldEntry {
 	let end = if shown.required {
 		"!"
 	} else {
 		""
 	};
 	FieldEntry {
-		name: shown.field.clone(),
+		name,
 		description: None,
 		arguments: Vec::new(),
 		ty: type_of(&format!("{}{end}", shown.ty)),
@@ -379,8 +428,8 @@ pub(crate) fn read_field(name: &str, ty: &str, is_list: bool, origin: FieldOrigi
 			argument("where", &format!("{ty}Where")),
 			argument("orderBy", &format!("{ty}OrderBy")),
 			argument("orderDirection", ORDER_DIRECTION),
-			argument("skip", "Int"),
-			argument("first", "Int"),
+			argument("skip", "Int32"),
+			argument("first", "Int32"),
 		],
 		ty: match is_list {
 			true => type_of(&format!("[{ty}!]")),
@@ -388,93 +437,6 @@ pub(crate) fn read_field(name: &str, ty: &str, is_list: bool, origin: FieldOrigi
 		},
 		deprecated: None,
 		origin,
-	}
-}
-
-fn input(name: String, ty: &str, filter: Option<Filter>) -> InputEntry {
-	InputEntry {
-		name,
-		description: None,
-		ty: type_of(ty),
-		value_by_default: None,
-		deprecated: None,
-		filter,
-	}
-}
-
-fn where_type(object: &Candidate, shown: &[Shown]) -> TypeEntry {
-	let mut taken = shown.iter().map(|shown| shown.field.clone()).collect::<HashSet<_>>();
-	let mut fields = Vec::new();
-	for own in shown {
-		for (ending, operator) in OPERATORS {
-			let equality = matches!(operator, Operator::Equal | Operator::NotEqual | Operator::In);
-			let name = format!("{}{ending}", own.field);
-			if (own.is_enum && !equality) || (!ending.is_empty() && !taken.insert(name.clone())) {
-				continue;
-			}
-			let ty = match operator {
-				Operator::In => format!("[{}]", own.ty),
-				_ => own.ty.clone(),
-			};
-			let filter = Filter {
-				column: own.column,
-				operator,
-			};
-			fields.push(input(name, &ty, Some(filter)));
-		}
-	}
-	let list = format!("[{}Where!]", object.ty);
-	fields.extend(["and", "or"]
-		.into_iter()
-		.filter(|name| !taken.contains(*name))
-		.map(|name| input(name.to_string(), &list, None)));
-	TypeEntry {
-		name: format!("{}Where", object.ty),
-		description: None,
-		kind: TypeShape::InputObject {
-			one_of: false,
-			fields,
-		},
-	}
-}
-
-fn order_type(object: &Candidate, shown: &[Shown], left_out: &mut Vec<LeftOut>) -> TypeEntry {
-	let (names, lost) =
-		unique_fields(shown.iter().map(|shown| shown.field.as_str()), &HashSet::new(), enum_value_name);
-	left_out.extend(lost.into_iter().map(|(index, reason)| LeftOut {
-		object: format!("{}::{}.{}", object.path, object.name, object.columns[shown[index].column].name),
-		reason,
-	}));
-	let values = shown.iter().zip(names).filter_map(|(shown, name)| {
-		Some(EnumEntry {
-			name: name?,
-			description: None,
-			deprecated: None,
-			origin: EnumOrigin::SortColumn(shown.column),
-		})
-	});
-	TypeEntry {
-		name: format!("{}OrderBy", object.ty),
-		description: None,
-		kind: TypeShape::Enum {
-			values: values.collect(),
-		},
-	}
-}
-
-fn direction_type() -> TypeEntry {
-	let values = ["asc", "desc"].map(|name| EnumEntry {
-		name: name.to_string(),
-		description: None,
-		deprecated: None,
-		origin: EnumOrigin::None,
-	});
-	TypeEntry {
-		name: ORDER_DIRECTION.to_string(),
-		description: None,
-		kind: TypeShape::Enum {
-			values: values.to_vec(),
-		},
 	}
 }
 

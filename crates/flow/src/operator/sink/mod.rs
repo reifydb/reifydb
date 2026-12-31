@@ -21,7 +21,10 @@ use reifydb_codec::{
 	},
 };
 use reifydb_model::{
-	interface::{catalog::column::Column as CatalogColumn, evaluate::TargetColumn},
+	interface::{
+		catalog::column::{Column as CatalogColumn, shown_name},
+		evaluate::TargetColumn,
+	},
 	value::{
 		cast::{cast_none, cast_scalar},
 		write::check_digest_write_type,
@@ -46,7 +49,7 @@ use reifydb_value::{
 };
 use smallvec::SmallVec;
 
-use crate::{error::FlowSinkError, txn::FlowGet};
+use crate::{error::FlowSinkError, operator::sink::enums::declared_enum, txn::FlowGet};
 
 static EMPTY_PARAMS: Params = Params::None;
 
@@ -252,7 +255,16 @@ impl SinkPlan {
 	fn new(layout: RowLayout, columns: &[CatalogColumn]) -> Self {
 		let sources = columns
 			.iter()
-			.map(|column| layout.last_user_column(&column.name).map(|input| input.slot))
+			.map(|column| {
+				let shown = shown_name(&column.name, &column.constraint);
+				let declared = declared_enum(&column.constraint);
+				layout.last_user_column(&column.name)
+					.or_else(|| {
+						layout.last_user_column(shown)
+							.filter(|input| input.field_type.sumtype == declared)
+					})
+					.map(|input| input.slot)
+			})
 			.collect();
 		let stamps = SystemColumn::ALL
 			.iter()

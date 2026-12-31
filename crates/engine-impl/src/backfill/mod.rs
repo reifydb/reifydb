@@ -180,12 +180,11 @@ pub struct TransactionScan<'a> {
 struct Opened {
 	node: Box<dyn QueryNode>,
 	context: QueryContext,
-	tagged_series: bool,
 	source: RowLayout,
 	layout: RowLayout,
 }
 
-type SourceNode = (Box<dyn QueryNode>, bool, RowLayout);
+type SourceNode = (Box<dyn QueryNode>, RowLayout);
 
 impl<'a> TransactionScan<'a> {
 	pub fn transaction(&mut self) -> &mut Transaction<'a> {
@@ -239,7 +238,7 @@ impl<'a> TransactionScan<'a> {
 					ScanOrder::OldestFirst => node.oldest_first(),
 					ScanOrder::NewestFirst => node,
 				};
-				Ok((Box::new(node), false, layout))
+				Ok((Box::new(node), layout))
 			}
 			ObjectId::View(id) => {
 				let view = catalog.resolve_view(tx, id)?;
@@ -261,7 +260,7 @@ impl<'a> TransactionScan<'a> {
 					} else {
 						node
 					};
-					return Ok((Box::new(node), false, layout));
+					return Ok((Box::new(node), layout));
 				}
 				let node = ViewScanNode::new(view, partition, Arc::clone(context), tx)?
 					.keep_dictionary_ids();
@@ -274,7 +273,7 @@ impl<'a> TransactionScan<'a> {
 				} else {
 					node
 				};
-				Ok((Box::new(node), false, layout))
+				Ok((Box::new(node), layout))
 			}
 			ObjectId::RingBuffer(id) => {
 				let ringbuffer = catalog.resolve_ringbuffer(tx, id)?;
@@ -285,13 +284,12 @@ impl<'a> TransactionScan<'a> {
 					ScanOrder::OldestFirst => node.oldest_first(),
 					ScanOrder::NewestFirst => node,
 				};
-				Ok((Box::new(node), false, layout))
+				Ok((Box::new(node), layout))
 			}
 			ObjectId::Series(id) => {
 				let series = catalog.get_series(tx, id)?;
 				let layout = series_layout(&series)?;
 				let namespace = catalog.resolve_namespace(tx, series.namespace)?;
-				let tagged = series.tag.is_some();
 				let series =
 					ResolvedSeries::new(Fragment::internal(series.name.clone()), namespace, series);
 				let node = SeriesScanNode::new(series, None, None, None, None, Arc::clone(context))?
@@ -300,7 +298,7 @@ impl<'a> TransactionScan<'a> {
 					ScanOrder::OldestFirst => node.oldest_first(),
 					ScanOrder::NewestFirst => node,
 				};
-				Ok((Box::new(TieredSeriesScanNode::new(node)), tagged, layout))
+				Ok((Box::new(TieredSeriesScanNode::new(node)), layout))
 			}
 			ObjectId::TableVirtual(_) | ObjectId::Dictionary(_) | ObjectId::Queue(_) => {
 				internal_err!("backfill cannot scan source {:?}: it has no row scan node", source)
@@ -309,11 +307,10 @@ impl<'a> TransactionScan<'a> {
 	}
 
 	fn open_node(&mut self, source_node: SourceNode, context: &QueryContext) -> Result<(), ValueError> {
-		let (node, tagged_series, layout) = source_node;
+		let (node, layout) = source_node;
 		self.opened = Some(Opened {
 			node,
 			context: context.clone(),
-			tagged_series,
 			layout: border_layout(&layout)?,
 			source: layout,
 		});
@@ -361,9 +358,6 @@ impl Scan for TransactionScan<'_> {
 		let scanned_layout = opened.node.layout();
 		let user: Vec<&LayoutColumn> = scanned_layout
 			.user_columns()
-			.enumerate()
-			.filter(|(index, _)| !(opened.tagged_series && *index == 1))
-			.map(|(_, column)| column)
 			.chain(scanned_layout
 				.columns()
 				.iter()

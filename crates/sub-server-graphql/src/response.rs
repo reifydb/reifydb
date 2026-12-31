@@ -3,7 +3,9 @@
 
 use std::fmt::Write;
 
-use reifydb_rql_graphql::{RqlGraphqlError, document::position::Pos, parse::error::ParseError};
+use reifydb_rql_graphql::{
+	RqlGraphqlError, document::position::Pos, parse::error::ParseError, schema::address::AddressError,
+};
 use reifydb_sub_server::auth::AuthError;
 use reifydb_value::value::Value;
 use serde_json::to_string;
@@ -36,6 +38,7 @@ pub enum Outcome {
 	NotReadable,
 	Refused,
 	Denied,
+	NotFound,
 	Unidentified(AuthError),
 	TimedOut,
 	Unavailable,
@@ -138,6 +141,12 @@ impl From<BodyError> for GraphqlResponse {
 			} => Outcome::Refused,
 		};
 		Self::without_data(outcome, error.to_string(), Vec::new())
+	}
+}
+
+impl From<AddressError> for GraphqlResponse {
+	fn from(error: AddressError) -> Self {
+		Self::without_data(Outcome::NotFound, error.to_string(), Vec::new())
 	}
 }
 

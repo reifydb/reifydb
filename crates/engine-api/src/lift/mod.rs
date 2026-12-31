@@ -117,14 +117,13 @@ impl EntryLift<'_, '_> {
 struct RowLift<'a> {
 	shape: &'a RowShape,
 	commit: CommitVersion,
-	keyed: bool,
 }
 
 impl RowLift<'_> {
 	fn lift(&self, id: RowNumber, bytes: &EncodedBytes) -> Row {
 		let shape = self.shape.clone();
 		let bytes = bytes.clone();
-		lifted_row(shape, id, bytes, self.commit, self.keyed)
+		lifted_row(shape, id, bytes, self.commit)
 	}
 }
 
@@ -262,34 +261,58 @@ fn change_bytes(change: &Change) -> u64 {
 	(size_of::<Change>() + rows) as u64
 }
 
-pub fn lifted_rows(
-	shape: &RowShape,
-	ids: &[RowNumber],
-	rows: &[EncodedBytes],
-	commit: CommitVersion,
-	keyed: bool,
-) -> Vec<Row> {
+pub fn lifted_rows(shape: &RowShape, ids: &[RowNumber], rows: &[EncodedBytes], commit: CommitVersion) -> Vec<Row> {
 	let lift = RowLift {
 		shape,
 		commit,
-		keyed,
 	};
 	ids.iter().zip(rows).map(|(id, bytes)| lift.lift(*id, bytes)).collect()
 }
 
-pub fn lifted_row(shape: RowShape, id: RowNumber, bytes: EncodedBytes, commit: CommitVersion, keyed: bool) -> Row {
+pub fn lifted_row(shape: RowShape, id: RowNumber, bytes: EncodedBytes, commit: CommitVersion) -> Row {
 	let mut row = Row::single(RowBase::new(bytes, shape, id), Default::default());
-	let stamps = [Value::Uint64(id.0), Value::Uint64(commit.0)];
-	if !keyed {
-		row.extend_overlay(stamps);
-		return row;
-	}
+	row.extend_overlay([Value::Uint64(id.0), Value::Uint64(commit.0)]);
+	row
+}
+
+pub fn lifted_series_rows(
+	shape: &RowShape,
+	ids: &[RowNumber],
+	tags: &[Option<u8>],
+	rows: &[EncodedBytes],
+	commit: CommitVersion,
+) -> Vec<Row> {
+	assert_eq!(tags.len(), rows.len(), "tags/rows length mismatch");
+	ids.iter()
+		.zip(tags)
+		.zip(rows)
+		.map(|((id, tag), bytes)| lifted_series_row(shape.clone(), *id, *tag, bytes.clone(), commit))
+		.collect()
+}
+
+pub fn lifted_series_row(
+	shape: RowShape,
+	id: RowNumber,
+	tag: Option<u8>,
+	bytes: EncodedBytes,
+	commit: CommitVersion,
+) -> Row {
+	let mut row = Row::single(RowBase::new(bytes, shape, id), Default::default());
 	let key = row.value(RowSlot::Base {
 		base: 0,
 		index: 0,
 	});
-	row.extend_overlay([key].into_iter().chain(stamps));
+	let stamps = [Value::Uint64(id.0), Value::Uint64(commit.0)];
+	row.extend_overlay([key].into_iter().chain(tag.map(Value::Uint8)).chain(stamps));
 	row
+}
+
+pub fn series_tag(key: &TaggedKey) -> Option<u8> {
+	match key {
+		TaggedKey::SeriesRow(key) => key.variant_tag,
+		TaggedKey::PartitionedSeriesRow(key) => key.variant_tag,
+		_ => None,
+	}
 }
 
 #[cfg(test)]

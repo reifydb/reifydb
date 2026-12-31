@@ -25,7 +25,7 @@ use reifydb_value::{
 	value::{datetime::DateTime, row_number::RowNumber},
 };
 
-use crate::lift::{RowTarget, lifted_rows};
+use crate::lift::{RowTarget, lifted_row, lifted_series_row, series_tag};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum LiftedKind {
@@ -41,17 +41,22 @@ struct BucketKey {
 	pre_shape: RowShapeId,
 }
 
+struct StoredRow {
+	bytes: EncodedBytes,
+	tag: Option<u8>,
+}
+
 pub(crate) struct LiftedRow {
 	target: RowTarget,
-	pre: Option<EncodedBytes>,
-	post: Option<EncodedBytes>,
+	pre: Option<StoredRow>,
+	post: Option<StoredRow>,
 }
 
 #[derive(Default)]
 struct Bucket {
 	ids: Vec<RowNumber>,
-	pre: Vec<EncodedBytes>,
-	post: Vec<EncodedBytes>,
+	pre: Vec<StoredRow>,
+	post: Vec<StoredRow>,
 }
 
 pub(crate) struct LayerLift<'a, 't> {
@@ -69,17 +74,22 @@ pub(crate) fn rows_by_source(
 ) -> BTreeMap<SourceVersion, Vec<LiftedRow>> {
 	let mut layers: BTreeMap<SourceVersion, Vec<LiftedRow>> = BTreeMap::new();
 	for (index, row) in indexed {
-		let (pre, post) = match &entry.deltas[*index] {
+		let delta = &entry.deltas[*index];
+		let stored = |bytes: &EncodedBytes| StoredRow {
+			bytes: bytes.clone(),
+			tag: series_tag(delta.key()),
+		};
+		let (pre, post) = match delta {
 			Delta::Set {
 				bytes,
 				pre: SetPre::Absent,
 				..
-			} => (None, Some(bytes.clone())),
+			} => (None, Some(stored(bytes))),
 			Delta::Set {
 				bytes,
 				pre: SetPre::Present(pre),
 				..
-			} => (Some(pre.clone()), Some(bytes.clone())),
+			} => (Some(stored(pre)), Some(stored(bytes))),
 			Delta::Set {
 				key,
 				pre: SetPre::Unknown,
@@ -93,7 +103,7 @@ pub(crate) fn rows_by_source(
 					pre,
 				},
 				..
-			} => (Some(pre.clone()), None),
+			} => (Some(stored(pre)), None),
 			Delta::Remove {
 				key,
 				..
@@ -151,7 +161,7 @@ impl LayerLift<'_, '_> {
 
 	fn build_insert(&mut self, post_shape: RowShapeId, bucket: &Bucket) -> Result<Diff, ValueError> {
 		let shape = self.load_shape(post_shape)?;
-		let post = self.lift_bytes(&shape, &bucket.ids, &bucket.post);
+		let post = self.lift_stored(&shape, &bucket.ids, &bucket.post);
 		let diff = Diff::insert(post);
 		Ok(diff)
 	}
@@ -159,15 +169,15 @@ impl LayerLift<'_, '_> {
 	fn build_update(&mut self, key: BucketKey, bucket: &Bucket) -> Result<Diff, ValueError> {
 		let pre_shape = self.load_shape(key.pre_shape)?;
 		let post_shape = self.load_shape(key.post_shape)?;
-		let pre = self.lift_bytes(&pre_shape, &bucket.ids, &bucket.pre);
-		let post = self.lift_bytes(&post_shape, &bucket.ids, &bucket.post);
+		let pre = self.lift_stored(&pre_shape, &bucket.ids, &bucket.pre);
+		let post = self.lift_stored(&post_shape, &bucket.ids, &bucket.post);
 		let diff = Diff::update(pre, post);
 		Ok(diff)
 	}
 
 	fn build_remove(&mut self, pre_shape: RowShapeId, bucket: &Bucket) -> Result<Diff, ValueError> {
 		let shape = self.load_shape(pre_shape)?;
-		let pre = self.lift_bytes(&shape, &bucket.ids, &bucket.pre);
+		let pre = self.lift_stored(&shape, &bucket.ids, &bucket.pre);
 		let diff = Diff::remove(pre);
 		Ok(diff)
 	}
@@ -178,9 +188,16 @@ impl LayerLift<'_, '_> {
 		})
 	}
 
-	fn lift_bytes(&self, shape: &RowShape, ids: &[RowNumber], rows: &[EncodedBytes]) -> Vec<Row> {
-		let keyed = matches!(self.object, ObjectId::Series(_));
-		lifted_rows(shape, ids, rows, self.version.commit, keyed)
+	fn lift_stored(&self, shape: &RowShape, ids: &[RowNumber], rows: &[StoredRow]) -> Vec<Row> {
+		let commit = self.version.commit;
+		let is_series = matches!(self.object, ObjectId::Series(_));
+		ids.iter()
+			.zip(rows)
+			.map(|(id, row)| match is_series {
+				true => lifted_series_row(shape.clone(), *id, row.tag, row.bytes.clone(), commit),
+				false => lifted_row(shape.clone(), *id, row.bytes.clone(), commit),
+			})
+			.collect()
 	}
 
 	fn build_change(&self, diffs: Diffs) -> Change {
@@ -216,7 +233,7 @@ fn bucket_rows(rows: Vec<LiftedRow>) -> BTreeMap<BucketKey, Bucket> {
 	for row in rows {
 		let key = match (&row.pre, &row.post) {
 			(None, Some(post)) => {
-				let shape_id = read_shape_id(post);
+				let shape_id = read_shape_id(&post.bytes);
 				BucketKey {
 					kind: LiftedKind::Insert,
 					post_shape: shape_id,
@@ -225,11 +242,11 @@ fn bucket_rows(rows: Vec<LiftedRow>) -> BTreeMap<BucketKey, Bucket> {
 			}
 			(Some(pre), Some(post)) => BucketKey {
 				kind: LiftedKind::Update,
-				post_shape: read_shape_id(post),
-				pre_shape: read_shape_id(pre),
+				post_shape: read_shape_id(&post.bytes),
+				pre_shape: read_shape_id(&pre.bytes),
 			},
 			(Some(pre), None) => {
-				let shape_id = read_shape_id(pre);
+				let shape_id = read_shape_id(&pre.bytes);
 				BucketKey {
 					kind: LiftedKind::Remove,
 					post_shape: shape_id,

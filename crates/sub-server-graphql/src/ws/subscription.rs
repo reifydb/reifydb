@@ -16,7 +16,7 @@ use reifydb_rql_graphql::{
 	document::{Definition, Document, executable::OperationType},
 	parse::parse_document,
 	plan_operation,
-	schema::Schema,
+	schema::{Schema, address::Address},
 };
 use reifydb_sub_core::{
 	cleanup::cleanup_ephemeral_subscription_sync,
@@ -45,7 +45,7 @@ use crate::{
 	state::GraphqlServerState,
 	ws::{
 		changes::{end_error, read_changes},
-		message::ServerMessage,
+		message::{Outgoing, ServerMessage},
 		queue::{ChangeQueue, Queued, SubscriptionEnd},
 		sink::{Commits, GraphqlWireSink},
 	},
@@ -57,6 +57,7 @@ pub struct LiveSubscription {
 	pub id: String,
 	pub connection: ConnectionId,
 	pub identity: IdentityId,
+	pub address: Address,
 	pub schema: Arc<Schema>,
 	pub plan: SubscriptionPlan,
 	pub queue: ChangeQueue,
@@ -96,7 +97,7 @@ impl LiveSubscription {
 		self,
 		state: GraphqlServerState,
 		metadata: RequestMetadata,
-		out: mpsc::Sender<ServerMessage>,
+		out: mpsc::Sender<Outgoing>,
 		shutdown: watch::Receiver<bool>,
 	) {
 		let registered = Registered {
@@ -112,7 +113,7 @@ impl LiveSubscription {
 		};
 		drop(registered);
 		if let Some(last) = last {
-			let _ = out.send(last).await;
+			let _ = out.send(last.into()).await;
 		}
 	}
 
@@ -151,7 +152,7 @@ impl LiveSubscription {
 		.map_err(|error| self.not_subscribed(error))
 	}
 
-	async fn follow(&self, state: &GraphqlServerState, out: &mpsc::Sender<ServerMessage>) -> Option<ServerMessage> {
+	async fn follow(&self, state: &GraphqlServerState, out: &mpsc::Sender<Outgoing>) -> Option<ServerMessage> {
 		loop {
 			let commit = match self.queue.next().await {
 				Queued::Commit(commit) => commit,
@@ -174,7 +175,7 @@ impl LiveSubscription {
 	async fn send(
 		&self,
 		state: &GraphqlServerState,
-		out: &mpsc::Sender<ServerMessage>,
+		out: &mpsc::Sender<Outgoing>,
 		response: GraphqlResponse,
 	) -> bool {
 		let mut checks = interval(state.limits.queue.wait_max.to_std() / CHECKS_PER_WAIT);
@@ -188,7 +189,8 @@ impl LiveSubscription {
 					permit.send(ServerMessage::Next {
 						id: self.id.clone(),
 						response,
-					});
+					}
+					.into());
 					return true;
 				}
 				_ = checks.tick() => {
@@ -207,7 +209,7 @@ impl LiveSubscription {
 		commit: StagedCommit,
 	) -> Result<GraphqlResponse, Vec<GraphqlError>> {
 		let (state, identity) = (state.clone(), self.identity);
-		let (schema, plan) = (self.schema.clone(), self.plan.clone());
+		let (address, schema, plan) = (self.address.clone(), self.schema.clone(), self.plan.clone());
 		let read = move || {
 			let engine = state.state.engine();
 			let lease = commit.iter().find_map(|batch| batch.lease.as_ref());
@@ -227,7 +229,7 @@ impl LiveSubscription {
 					stop @ ReadStop::Unexpected {
 						..
 					},
-				) if schema_changed(&state, identity, &schema)? => {
+				) if schema_changed(&state, identity, &address, &schema)? => {
 					error!("a graphql subscription ended with its old schema: {stop}");
 					let reason = ephemeral_subscription_catalog_changed();
 					let mut changed = GraphqlResponse::unavailable();
@@ -319,17 +321,19 @@ impl LiveSubscription {
 fn schema_changed(
 	state: &GraphqlServerState,
 	identity: IdentityId,
+	address: &Address,
 	schema: &Arc<Schema>,
 ) -> Result<bool, GraphqlResponse> {
 	let engine = state.state.engine();
 	let mut tx = engine.begin_query(identity).map_err(without_data)?;
-	let current = state.schemas.get(&engine.catalog(), &mut tx).map_err(without_data)?;
-	Ok(!Arc::ptr_eq(&current, schema))
+	let current = state.schemas.get(&engine.catalog(), &mut tx, address).map_err(without_data)?;
+	Ok(!current.is_ok_and(|current| Arc::ptr_eq(&current, schema)))
 }
 
 pub(crate) fn plan_subscription(
 	state: &GraphqlServerState,
 	identity: IdentityId,
+	address: &Address,
 	request: &GraphqlRequest,
 ) -> Result<Option<(Arc<Schema>, SubscriptionPlan)>, GraphqlResponse> {
 	let operation = request.operation.as_deref();
@@ -346,7 +350,7 @@ pub(crate) fn plan_subscription(
 	}
 	let mut tx = engine.begin_query(identity).map_err(without_data)?;
 	engine.check_session(&mut tx, SessionOp::EphemeralSubscription).map_err(session_refused)?;
-	let schema = state.schemas.get(&engine.catalog(), &mut tx).map_err(without_data)?;
+	let schema = state.schemas.get(&engine.catalog(), &mut tx, address).map_err(without_data)??;
 	match plan_operation(&schema, &document, operation, &request.variables, state.limits.plan)? {
 		OperationPlan::Subscription(plan) => Ok(Some((schema, plan))),
 		OperationPlan::Query(_) => Ok(None),

@@ -15,6 +15,7 @@ use tower_http::{
 };
 
 use crate::{
+	address::GRAPHQL_PATH,
 	handler::{handle_asset, handle_health, handle_query},
 	state::GraphqlServerState,
 	ws::upgrade::handle_upgrade,
@@ -24,12 +25,13 @@ pub const BODY_BYTES_MAX: usize = 2_000_000;
 
 pub fn router(state: GraphqlServerState) -> Router {
 	let connections_max = state.state.connections_max().connections();
-	let app = match state.graphiql {
-		true => Router::new()
-			.route("/graphql", post(handle_query).get(handle_upgrade))
-			.route("/graphql/assets/{*file}", get(handle_asset)),
-		false => Router::new().route("/graphql", post(handle_query).get(handle_upgrade)),
-	};
+	let graphql = || post(handle_query).get(handle_upgrade);
+	let mut app = Router::new()
+		.route(GRAPHQL_PATH, graphql())
+		.route(&format!("{GRAPHQL_PATH}/{{*namespace}}"), graphql());
+	if state.graphiql {
+		app = app.route("/graphiql/assets/{*file}", get(handle_asset));
+	}
 	let cors = cors(&state.origins);
 	app.route("/health", get(handle_health))
 		.route("/v1/authenticate", post(handle_authenticate))

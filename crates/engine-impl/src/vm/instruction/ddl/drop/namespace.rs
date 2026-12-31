@@ -205,7 +205,9 @@ pub(crate) fn drop_namespace(
 	dependents.extend(find_relationship_dependents(&services.catalog, txn, |relationship| {
 		outside(relationship.namespace)
 			&& (table_ids.iter().any(|table| relationship.joins(*table))
-				|| view_ids.iter().any(|view| relationship.joins(*view)))
+				|| view_ids.iter().any(|view| relationship.joins(*view))
+				|| series_ids.iter().any(|series| relationship.joins(*series))
+				|| ringbuffer_ids.iter().any(|ringbuffer| relationship.joins(*ringbuffer)))
 	})?);
 	dependents.extend(find_connector_dependents(&services.catalog, txn, |connection| {
 		outside(connection.owner) && inside(connection.namespace)

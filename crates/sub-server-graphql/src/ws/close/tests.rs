@@ -28,3 +28,10 @@ fn a_long_text_is_cut_at_a_character_to_fit_a_close_frame() {
 	assert!(long.reason.len() <= 123, "{}", long.reason.len());
 	assert!(long.reason.starts_with("Subscriber for \u{e4}"));
 }
+
+#[test]
+fn an_address_with_nothing_to_read_has_its_own_code() {
+	// With the code of a wrong login, a client asks its user for a new password again and again.
+	let frame = CloseReason::NotFound("nothing here".to_string()).frame();
+	assert_eq!((u16::from(frame.code), frame.reason.as_str()), (4404, "nothing here"));
+}

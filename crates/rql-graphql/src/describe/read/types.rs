@@ -11,33 +11,8 @@ use crate::{
 		read::source::Source,
 	},
 	document::Document,
+	values::scalar::COLUMN_TYPES,
 };
-
-const COLUMN_TYPES: [ValueType; 23] = [
-	ValueType::Bool,
-	ValueType::Float32,
-	ValueType::Float64,
-	ValueType::Int8,
-	ValueType::Int16,
-	ValueType::Int32,
-	ValueType::Int64,
-	ValueType::Int128,
-	ValueType::Uint8,
-	ValueType::Uint16,
-	ValueType::Uint32,
-	ValueType::Uint64,
-	ValueType::Uint128,
-	ValueType::Utf8,
-	ValueType::Date,
-	ValueType::DateTime,
-	ValueType::Time,
-	ValueType::Duration,
-	ValueType::Uuid4,
-	ValueType::Uuid7,
-	ValueType::IdentityId,
-	ValueType::Blob,
-	ValueType::DECIMAL,
-];
 
 const STANDARD_ALIASES: [(&str, ValueType); 5] = [
 	("Int", ValueType::Int32),

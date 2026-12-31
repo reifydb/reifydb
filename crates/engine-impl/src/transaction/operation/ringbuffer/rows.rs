@@ -182,10 +182,10 @@ impl RingWrite<'_> {
 	) -> Diffs {
 		let mut diffs = Diffs::new();
 		if !victim_ids.is_empty() {
-			let victims = lifted_rows(self.shape, victim_ids, victim_rows, CommitVersion(0), false);
+			let victims = lifted_rows(self.shape, victim_ids, victim_rows, CommitVersion(0));
 			diffs.push(Diff::remove(victims));
 		}
-		diffs.push(Diff::insert(lifted_rows(self.shape, self.ids, written, CommitVersion(0), false)));
+		diffs.push(Diff::insert(lifted_rows(self.shape, self.ids, written, CommitVersion(0))));
 		diffs
 	}
 }
@@ -297,8 +297,8 @@ impl RingUpdate<'_> {
 
 	fn build_diffs(&self, posts: &[EncodedBytes]) -> Diffs {
 		smallvec![Diff::update(
-			lifted_rows(self.shape, self.ids, self.pres, CommitVersion(0), false),
-			lifted_rows(self.shape, self.ids, posts, CommitVersion(0), false)
+			lifted_rows(self.shape, self.ids, self.pres, CommitVersion(0)),
+			lifted_rows(self.shape, self.ids, posts, CommitVersion(0))
 		)]
 	}
 }

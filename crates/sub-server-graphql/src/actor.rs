@@ -3,7 +3,7 @@
 
 use reifydb_engine_api::engine::StandardEngine;
 use reifydb_model::{interface::catalog::policy::SessionOp, metrics::execution::ExecutionMetrics};
-use reifydb_rql_graphql::{parse::parse_document, plan_query};
+use reifydb_rql_graphql::{document::Document, parse::parse_document, plan_query, schema::address::Address};
 use reifydb_runtime::{
 	actor::{
 		context::Context,
@@ -30,6 +30,7 @@ use crate::{
 pub enum GraphqlMessage {
 	Execute {
 		identity: IdentityId,
+		address: Address,
 		request: GraphqlRequest,
 		reply: Reply<Measured<GraphqlResponse>>,
 	},
@@ -45,9 +46,14 @@ pub struct GraphqlActor {
 }
 
 impl GraphqlActor {
-	pub fn execute(&self, identity: IdentityId, request: &GraphqlRequest) -> Measured<GraphqlResponse> {
+	pub fn execute(
+		&self,
+		identity: IdentityId,
+		address: &Address,
+		request: &GraphqlRequest,
+	) -> Measured<GraphqlResponse> {
 		let started = self.clock.instant();
-		let mut measured = match self.answer(identity, request, started.clone()) {
+		let mut measured = match self.answer(identity, address, request, started.clone()) {
 			Ok(answered) => Measured {
 				result: GraphqlResponse::answer(answered.node),
 				metrics: answered.metrics,
@@ -66,16 +72,21 @@ impl GraphqlActor {
 	fn answer(
 		&self,
 		identity: IdentityId,
+		address: &Address,
 		request: &GraphqlRequest,
 		started: Instant,
 	) -> Result<Answered, GraphqlResponse> {
-		let document = parse_document(&request.query, self.limits.parse)?;
+		let mut parsed = self.parse(request);
+		if *address == Address::Everything {
+			parsed = Ok(parsed?);
+		}
 		if self.engine.is_shutting_down() {
 			return Err(GraphqlResponse::unavailable());
 		}
 		let mut tx = self.engine.begin_query(identity).map_err(without_data)?;
 		self.engine.check_session(&mut tx, SessionOp::Query).map_err(session_refused)?;
-		let schema = self.schemas.get(&self.engine.catalog(), &mut tx).map_err(without_data)?;
+		let schema = self.schemas.get(&self.engine.catalog(), &mut tx, address).map_err(without_data)??;
+		let document = parsed?;
 		let operation = request.operation.as_deref();
 		let plan = plan_query(&schema, &document, operation, &request.variables, self.limits.plan)?;
 		let limits = ReadLimits {
@@ -87,6 +98,14 @@ impl GraphqlActor {
 			}),
 		};
 		Ok(read(&mut tx, &schema, &plan, &limits)?)
+	}
+
+	fn parse(&self, request: &GraphqlRequest) -> Result<Document, GraphqlResponse> {
+		let bytes_max = self.limits.query_bytes_max;
+		if request.query.len() > bytes_max {
+			return Err(GraphqlResponse::too_long(bytes_max));
+		}
+		Ok(parse_document(&request.query, self.limits.parse)?)
 	}
 }
 
@@ -100,10 +119,11 @@ impl Actor for GraphqlActor {
 		match message {
 			GraphqlMessage::Execute {
 				identity,
+				address,
 				request,
 				reply,
 			} => {
-				reply.send(self.execute(identity, &request));
+				reply.send(self.execute(identity, &address, &request));
 				Directive::Continue
 			}
 			GraphqlMessage::Stop => Directive::Stop,

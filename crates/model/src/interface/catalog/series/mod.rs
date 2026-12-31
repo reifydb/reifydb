@@ -252,6 +252,15 @@ impl Series {
 		)
 	}
 
+	pub fn tag_field(&self) -> Option<(String, FieldType)> {
+		let sumtype = self.tag?;
+		let field_type = FieldType {
+			sumtype: Some(sumtype),
+			..FieldType::from(ValueType::Uint8)
+		};
+		Some(("tag".to_string(), field_type))
+	}
+
 	pub fn data_columns(&self) -> DataColumns<'_> {
 		let key_column = self.key.column().to_string();
 		DataColumns {

@@ -43,14 +43,14 @@ const ASSETS: &[Asset] = &[
 		gzip: include_bytes!("../assets/graphql.worker-BSQqfXkz.js.gz"),
 	},
 	Asset {
-		name: "graphqlMode-CcUqXmxq.js",
+		name: "graphqlMode-Bd9ObEOM.js",
 		content_type: "text/javascript; charset=utf-8",
-		gzip: include_bytes!("../assets/graphqlMode-CcUqXmxq.js.gz"),
+		gzip: include_bytes!("../assets/graphqlMode-Bd9ObEOM.js.gz"),
 	},
 	Asset {
-		name: "index-CXDCXFJ_.js",
+		name: "index-BklmvDIy.js",
 		content_type: "text/javascript; charset=utf-8",
-		gzip: include_bytes!("../assets/index-CXDCXFJ_.js.gz"),
+		gzip: include_bytes!("../assets/index-BklmvDIy.js.gz"),
 	},
 	Asset {
 		name: "index-DEGWWABC.css",
@@ -63,24 +63,24 @@ const ASSETS: &[Asset] = &[
 		gzip: include_bytes!("../assets/json.worker-CkwOTR90.js.gz"),
 	},
 	Asset {
-		name: "jsonMode-BMftN2Hn.js",
+		name: "jsonMode-os6q7IUM.js",
 		content_type: "text/javascript; charset=utf-8",
-		gzip: include_bytes!("../assets/jsonMode-BMftN2Hn.js.gz"),
+		gzip: include_bytes!("../assets/jsonMode-os6q7IUM.js.gz"),
 	},
 	Asset {
-		name: "lite-CYhnKCOO.js",
+		name: "lite-BdQnKZNr.js",
 		content_type: "text/javascript; charset=utf-8",
-		gzip: include_bytes!("../assets/lite-CYhnKCOO.js.gz"),
+		gzip: include_bytes!("../assets/lite-BdQnKZNr.js.gz"),
 	},
 	Asset {
-		name: "monaco-editor-D3y5XVt9.js",
+		name: "monaco-editor-CSrAqhXX.js",
 		content_type: "text/javascript; charset=utf-8",
-		gzip: include_bytes!("../assets/monaco-editor-D3y5XVt9.js.gz"),
+		gzip: include_bytes!("../assets/monaco-editor-CSrAqhXX.js.gz"),
 	},
 	Asset {
-		name: "mouseTarget-BMQyEYrx.js",
+		name: "mouseTarget-eVpeucdd.js",
 		content_type: "text/javascript; charset=utf-8",
-		gzip: include_bytes!("../assets/mouseTarget-BMQyEYrx.js.gz"),
+		gzip: include_bytes!("../assets/mouseTarget-eVpeucdd.js.gz"),
 	},
 	Asset {
 		name: "register-BYXSDgw0.css",
@@ -88,9 +88,9 @@ const ASSETS: &[Asset] = &[
 		gzip: include_bytes!("../assets/register-BYXSDgw0.css.gz"),
 	},
 	Asset {
-		name: "register-BzDuDl1f.js",
+		name: "register-Cv8ItQGG.js",
 		content_type: "text/javascript; charset=utf-8",
-		gzip: include_bytes!("../assets/register-BzDuDl1f.js.gz"),
+		gzip: include_bytes!("../assets/register-Cv8ItQGG.js.gz"),
 	},
 	Asset {
 		name: "standalone-BpxxLjOF.js",
@@ -98,14 +98,14 @@ const ASSETS: &[Asset] = &[
 		gzip: include_bytes!("../assets/standalone-BpxxLjOF.js.gz"),
 	},
 	Asset {
-		name: "wordPartOperations-BZDdSgZx.css",
+		name: "wordPartOperations-DITq6I2y.css",
 		content_type: "text/css; charset=utf-8",
-		gzip: include_bytes!("../assets/wordPartOperations-BZDdSgZx.css.gz"),
+		gzip: include_bytes!("../assets/wordPartOperations-DITq6I2y.css.gz"),
 	},
 	Asset {
-		name: "wordPartOperations-DZlNXnA8.js",
+		name: "wordPartOperations-DshvqQ6T.js",
 		content_type: "text/javascript; charset=utf-8",
-		gzip: include_bytes!("../assets/wordPartOperations-DZlNXnA8.js.gz"),
+		gzip: include_bytes!("../assets/wordPartOperations-DshvqQ6T.js.gz"),
 	},
 ];
 

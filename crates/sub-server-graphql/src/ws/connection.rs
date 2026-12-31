@@ -9,7 +9,10 @@ use std::{
 };
 
 use futures_util::{Sink, SinkExt, Stream, StreamExt};
-use reifydb_rql_graphql::{compiler::compiler::plan::SubscriptionPlan, schema::Schema};
+use reifydb_rql_graphql::{
+	compiler::compiler::plan::SubscriptionPlan,
+	schema::{Schema, address::Address},
+};
 use reifydb_sub_server::interceptor::RequestMetadata;
 use reifydb_value::value::{identity::IdentityId, uuid::Uuid7};
 use tokio::{
@@ -28,13 +31,13 @@ use tracing::debug;
 use crate::{
 	handler::run_query,
 	request::GraphqlRequest,
-	response::GraphqlResponse,
+	response::{GraphqlResponse, Outcome},
 	routes::BODY_BYTES_MAX,
 	state::GraphqlServerState,
 	ws::{
 		close::CloseReason,
 		login::Login,
-		message::{ClientMessage, ServerMessage},
+		message::{ClientMessage, Outgoing, ServerMessage},
 		queue::ChangeQueue,
 		subscription::{LiveSubscription, plan_subscription},
 	},
@@ -46,10 +49,11 @@ const OUT_MESSAGES_MAX: usize = 16;
 
 pub struct Connection {
 	state: GraphqlServerState,
+	address: Address,
 	metadata: RequestMetadata,
 	login: Option<Login>,
 	running: HashMap<String, JoinHandle<()>>,
-	out: mpsc::Sender<ServerMessage>,
+	out: mpsc::Sender<Outgoing>,
 	shutdown: watch::Receiver<bool>,
 }
 
@@ -57,6 +61,7 @@ impl Connection {
 	pub async fn serve<S>(
 		stream: WebSocketStream<S>,
 		state: GraphqlServerState,
+		address: Address,
 		metadata: RequestMetadata,
 		shutdown: watch::Receiver<bool>,
 	) where
@@ -65,6 +70,7 @@ impl Connection {
 		let (out, waiting) = mpsc::channel(OUT_MESSAGES_MAX);
 		let mut connection = Self {
 			state,
+			address,
 			metadata,
 			login: None,
 			running: HashMap::new(),
@@ -91,7 +97,7 @@ impl Connection {
 		&mut self,
 		sender: &mut (impl Sink<Message, Error = Error> + Unpin),
 		receiver: &mut (impl Stream<Item = Result<Message, Error>> + Unpin),
-		mut waiting: mpsc::Receiver<ServerMessage>,
+		mut waiting: mpsc::Receiver<Outgoing>,
 	) -> Result<(), Option<CloseReason>> {
 		let mut shutdown = self.shutdown.clone();
 		let period = self.state.state.keepalive_interval().to_std();
@@ -100,13 +106,17 @@ impl Connection {
 		let init = sleep(INIT_WAIT);
 		let idle = sleep(idle_limit);
 		pin!(init, idle);
-		let mut next: VecDeque<ServerMessage> = VecDeque::new();
+		let mut next: VecDeque<Outgoing> = VecDeque::new();
 
 		loop {
 			if *shutdown.borrow() {
 				return Err(Some(CloseReason::GoingAway));
 			}
 			while let Some(message) = next.pop_front() {
+				let message = match message {
+					Outgoing::Message(message) => message,
+					Outgoing::Close(reason) => return Err(Some(reason)),
+				};
 				self.write(sender, Message::text(message.to_json())).await?;
 				self.forget(&message);
 			}
@@ -217,7 +227,7 @@ impl Connection {
 					return Err(CloseReason::SecondInit);
 				}
 				self.login = Some(Login::new(self.state.state.auth_service(), token)?);
-				let _ = self.out.send(ServerMessage::Ack).await;
+				let _ = self.out.send(ServerMessage::Ack.into()).await;
 			}
 			ClientMessage::Ping {
 				payload,
@@ -225,8 +235,9 @@ impl Connection {
 				let _ =
 					self.out.send(ServerMessage::Pong {
 						payload,
-					})
-					.await;
+					}
+					.into())
+						.await;
 			}
 			ClientMessage::Pong => {}
 			ClientMessage::Subscribe {
@@ -243,13 +254,14 @@ impl Connection {
 						id,
 						errors: GraphqlResponse::too_many_operations(operations_max).errors,
 					};
-					let _ = self.out.send(refused).await;
+					let _ = self.out.send(refused.into()).await;
 					return Ok(());
 				}
 				let operation = Operation {
 					id: id.clone(),
 					identity: login.identity,
 					state: self.state.clone(),
+					address: self.address.clone(),
 					metadata: self.metadata.clone(),
 					out: self.out.clone(),
 					shutdown: self.shutdown.clone(),
@@ -279,15 +291,17 @@ struct Operation {
 	id: String,
 	identity: IdentityId,
 	state: GraphqlServerState,
+	address: Address,
 	metadata: RequestMetadata,
-	out: mpsc::Sender<ServerMessage>,
+	out: mpsc::Sender<Outgoing>,
 	shutdown: watch::Receiver<bool>,
 }
 
 impl Operation {
 	async fn run(self, request: GraphqlRequest) {
-		let (state, identity) = (self.state.clone(), self.identity);
-		let plan = spawn_blocking(move || (plan_subscription(&state, identity, &request), request)).await;
+		let (state, identity, address) = (self.state.clone(), self.identity, self.address.clone());
+		let plan = spawn_blocking(move || (plan_subscription(&state, identity, &address, &request), request))
+			.await;
 		let (planned, request) = match plan {
 			Ok(plan) => plan,
 			Err(error) if error.is_cancelled() => return,
@@ -295,28 +309,34 @@ impl Operation {
 		};
 		let response = match planned {
 			Ok(Some((schema, plan))) => return self.follow(schema, plan).await,
-			Ok(None) => run_query(&self.state, identity, request, self.metadata).await,
+			Ok(None) => run_query(&self.state, identity, self.address, request, self.metadata).await,
 			Err(refused) => refused,
 		};
 		let id = self.id;
+		if response.outcome == Outcome::NotFound {
+			let text = response.errors.into_iter().map(|error| error.message).collect();
+			let _ = self.out.send(Outgoing::Close(CloseReason::NotFound(text))).await;
+			return;
+		}
 		if response.data.is_none() {
 			let refused = ServerMessage::Error {
 				id,
 				errors: response.errors,
 			};
-			let _ = self.out.send(refused).await;
+			let _ = self.out.send(refused.into()).await;
 			return;
 		}
 		let next = ServerMessage::Next {
 			id: id.clone(),
 			response,
 		};
-		if self.out.send(next).await.is_ok() {
+		if self.out.send(next.into()).await.is_ok() {
 			let _ =
 				self.out.send(ServerMessage::Complete {
 					id,
-				})
-				.await;
+				}
+				.into())
+					.await;
 		}
 	}
 
@@ -326,6 +346,7 @@ impl Operation {
 			id: self.id,
 			connection: Uuid7::generate(app.clock(), app.rng()),
 			identity: self.identity,
+			address: self.address,
 			schema,
 			plan,
 			queue: ChangeQueue::new(self.state.limits.queue, app.clock().clone()),

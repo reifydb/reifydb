@@ -12,7 +12,10 @@ use reifydb_codec::row::{
 	shape::{RowShape, id::RowShapeId},
 	view::Row,
 };
-use reifydb_engine_api::{error::EngineError, lift::lifted_row};
+use reifydb_engine_api::{
+	error::EngineError,
+	lift::{lifted_series_row, series_tag},
+};
 use reifydb_flow::writer::series::{SeriesDeleteTally, SeriesRowAddress};
 use reifydb_model::{
 	common::CommitVersion,
@@ -47,7 +50,7 @@ use tracing::instrument;
 use super::{
 	context::{SeriesTarget, WriteExecCtx},
 	input::{DmlInput, RowAddress},
-	returning::{PreImage, image_rows, run_returning, same_shape_images, series_tag},
+	returning::{PreImage, image_rows, run_returning, same_shape_images},
 	series_delete::metadata::{delete_series_result, write_deleted_metadata},
 	series_update::keys::series_tag_slot,
 };
@@ -388,6 +391,7 @@ impl SeriesDelete<'_> {
 				.record(candidate.key_value);
 			removal.removed.row_numbers.push(candidate.row_number);
 			if self.wants_diff {
+				removal.removed.tags.push(series_tag(&candidate.key));
 				removal.removed.pres.push(logged.clone());
 			}
 			removal.entries.push((candidate.key, logged));
@@ -448,6 +452,7 @@ fn series_delete_keys(series: &Series, layout: &RowLayout, rows: &[Row]) -> Resu
 #[derive(Default)]
 struct SeriesRemovedRows {
 	row_numbers: Vec<RowNumber>,
+	tags: Vec<Option<u8>>,
 	pres: Vec<EncodedBytes>,
 }
 
@@ -459,8 +464,9 @@ fn removed_rows(
 	let mut shapes: HashMap<RowShapeId, RowShape> = HashMap::new();
 	removed.row_numbers
 		.iter()
+		.zip(removed.tags)
 		.zip(removed.pres)
-		.map(|(row_number, bytes)| {
+		.map(|((row_number, tag), bytes)| {
 			let shape_id = read_shape_id(&bytes);
 			let shape = match shapes.get(&shape_id) {
 				Some(shape) => shape.clone(),
@@ -475,7 +481,7 @@ fn removed_rows(
 					shape
 				}
 			};
-			Ok(lifted_row(shape, *row_number, bytes, CommitVersion(0), true))
+			Ok(lifted_series_row(shape, *row_number, tag, bytes, CommitVersion(0)))
 		})
 		.collect()
 }

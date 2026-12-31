@@ -61,7 +61,7 @@ pub enum ReadError {
 		field: String,
 		pos: Pos,
 	},
-	#[error("'{field}' is infinite, which a Float cannot be")]
+	#[error("'{field}' is infinite, which a number in JSON cannot be")]
 	Infinite {
 		field: String,
 		pos: Pos,

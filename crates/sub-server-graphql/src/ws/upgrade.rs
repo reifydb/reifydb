@@ -26,6 +26,7 @@ use tokio_tungstenite::{
 use tracing::debug;
 
 use crate::{
+	address::address_of,
 	handler::{handle_page, metadata},
 	routes::BODY_BYTES_MAX,
 	state::GraphqlServerState,
@@ -90,6 +91,7 @@ pub async fn handle_upgrade(State(state): State<GraphqlServerState>, mut request
 		}
 	};
 	let metadata = metadata(headers);
+	let address = address_of(request.uri().path());
 	let upgraded = on(&mut request);
 	spawn(async move {
 		let stream = match upgraded.await {
@@ -104,7 +106,7 @@ pub async fn handle_upgrade(State(state): State<GraphqlServerState>, mut request
 			.max_frame_size(Some(BODY_BYTES_MAX));
 		let stream = WebSocketStream::from_raw_socket(stream, Role::Server, Some(config)).await;
 		let shutdown = state.shutdown.clone();
-		Connection::serve(stream, state, metadata, shutdown).await;
+		Connection::serve(stream, state, address, metadata, shutdown).await;
 	});
 	let accepted = [
 		(UPGRADE, "websocket"),

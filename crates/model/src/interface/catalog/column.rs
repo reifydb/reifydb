@@ -57,7 +57,7 @@ pub fn shown_name<'a>(name: &'a str, constraint: &TypeConstraint) -> &'a str {
 }
 
 pub fn columns_layout(columns: &[Column], family: RowFamily) -> Result<RowLayout, ValueError> {
-	source_layout(None, columns, &source_system_columns(family))
+	source_layout(None, None, columns, &source_system_columns(family))
 }
 
 pub fn view_layout(view: &View) -> Result<RowLayout, ValueError> {
@@ -76,13 +76,14 @@ pub fn source_system_columns(family: RowFamily) -> Vec<SystemColumn> {
 
 pub fn source_layout(
 	key: Option<(String, FieldType)>,
+	tag: Option<(String, FieldType)>,
 	columns: &[Column],
 	system: &[SystemColumn],
 ) -> Result<RowLayout, ValueError> {
-	let mut layout = Vec::with_capacity(columns.len() + system.len() + 1);
+	let mut layout = Vec::with_capacity(columns.len() + system.len() + 2);
 	let first_field = usize::from(key.is_some());
 	let mut stamp = 0;
-	if let Some((name, field_type)) = key {
+	for (name, field_type) in key.into_iter().chain(tag) {
 		layout.push(LayoutColumn {
 			name,
 			field_type,

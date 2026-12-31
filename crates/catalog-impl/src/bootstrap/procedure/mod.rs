@@ -306,10 +306,16 @@ pub fn bootstrap_system_procedures(
 		EphemeralProcedureDescriptor::InProcess {
 			namespace: graphql_namespace,
 			name: "explain".to_string(),
-			params: vec![ProcedureParam {
-				name: "query".to_string(),
-				param_type: TypeConstraint::of(ValueType::Utf8),
-			}],
+			params: vec![
+				ProcedureParam {
+					name: "query".to_string(),
+					param_type: TypeConstraint::of(ValueType::Utf8),
+				},
+				ProcedureParam {
+					name: "namespace".to_string(),
+					param_type: TypeConstraint::optional_of(ValueType::Utf8),
+				},
+			],
 			return_type: None,
 			handler_name: "graphql::explain".to_string(),
 		},

@@ -47,7 +47,7 @@ pub fn check_enum_columns(
 	Ok(())
 }
 
-fn declared_enum(constraint: &TypeConstraint) -> Option<SumTypeId> {
+pub(crate) fn declared_enum(constraint: &TypeConstraint) -> Option<SumTypeId> {
 	match constraint.constraint() {
 		Some(Constraint::SumType(id)) => Some(*id),
 		_ => None,
@@ -65,6 +65,6 @@ fn mismatched_column<'a>(
 	};
 	match input.position(stored) {
 		Some(index) => Some(&input.columns()[index]).filter(|given| given.field_type.sumtype != Some(declared)),
-		None => input.position(shown).map(|index| &input.columns()[index]),
+		None => input.last_user_column(shown).filter(|given| given.field_type.sumtype != Some(declared)),
 	}
 }

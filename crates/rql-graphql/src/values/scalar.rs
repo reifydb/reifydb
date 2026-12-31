@@ -28,36 +28,47 @@ use crate::{
 
 const DIGITS_LIMIT: i64 = 1_000;
 
-pub(crate) fn scalar_of(ty: &ValueType) -> Option<Scalar> {
-	match ty {
-		ValueType::Bool => Some(Scalar::Boolean),
-		ValueType::Int8 | ValueType::Int16 | ValueType::Int32 | ValueType::Uint8 | ValueType::Uint16 => {
-			Some(Scalar::Int)
-		}
-		ValueType::Int64 | ValueType::Int128 | ValueType::Uint32 | ValueType::Uint64 | ValueType::Uint128 => {
-			Some(Scalar::BigInt)
-		}
-		ValueType::Float32 | ValueType::Float64 => Some(Scalar::Float),
+pub(crate) const COLUMN_TYPES: [ValueType; 23] = [
+	ValueType::Bool,
+	ValueType::Float32,
+	ValueType::Float64,
+	ValueType::Int8,
+	ValueType::Int16,
+	ValueType::Int32,
+	ValueType::Int64,
+	ValueType::Int128,
+	ValueType::Uint8,
+	ValueType::Uint16,
+	ValueType::Uint32,
+	ValueType::Uint64,
+	ValueType::Uint128,
+	ValueType::Utf8,
+	ValueType::Date,
+	ValueType::DateTime,
+	ValueType::Time,
+	ValueType::Duration,
+	ValueType::Uuid4,
+	ValueType::Uuid7,
+	ValueType::IdentityId,
+	ValueType::Blob,
+	ValueType::DECIMAL,
+];
+
+pub(crate) fn shown_type(ty: &ValueType) -> Option<&ValueType> {
+	let ty = match ty {
 		ValueType::Decimal {
 			..
-		} => Some(Scalar::BigDecimal),
-		ValueType::Utf8 | ValueType::DictionaryId(_) => Some(Scalar::String),
-		ValueType::Blob => Some(Scalar::Bytes),
-		ValueType::Date => Some(Scalar::Date),
-		ValueType::Time => Some(Scalar::Time),
-		ValueType::DateTime => Some(Scalar::DateTime),
-		ValueType::Duration => Some(Scalar::Duration),
-		ValueType::Uuid4 | ValueType::Uuid7 | ValueType::IdentityId => Some(Scalar::Uuid),
-		_ => None,
-	}
+		} => &ValueType::DECIMAL,
+		ValueType::DictionaryId(_) => &ValueType::Utf8,
+		ty => ty,
+	};
+	COLUMN_TYPES.contains(ty).then_some(ty)
 }
 
 pub(crate) fn accepts_literal(scalar: &Scalar, value: &GraphqlValue) -> bool {
 	let value = match value {
-		GraphqlValue::Number(number) => match scalar {
-			Scalar::Int | Scalar::Id | Scalar::BigInt if !is_whole(number) => return false,
-			_ => InputValue::Number(number.clone()),
-		},
+		GraphqlValue::Number(number) if is_whole_type(scalar) && !is_whole(number) => return false,
+		GraphqlValue::Number(number) => InputValue::Number(number.clone()),
 		GraphqlValue::String(text) => InputValue::String(text.clone()),
 		GraphqlValue::Boolean(boolean) => InputValue::Boolean(*boolean),
 		_ => {
@@ -68,55 +79,65 @@ pub(crate) fn accepts_literal(scalar: &Scalar, value: &GraphqlValue) -> bool {
 }
 
 pub(crate) fn coerce_scalar(scalar: &Scalar, value: &InputValue) -> Option<InputValue> {
-	let accepted = match (scalar, value) {
+	match (scalar, value) {
 		(
 			Scalar::Custom {
 				..
 			},
 			_,
-		) => true,
+		)
+		| (Scalar::String | Scalar::Id, InputValue::String(_))
+		| (Scalar::Boolean, InputValue::Boolean(_)) => Some(value.clone()),
 		(Scalar::Int, InputValue::Number(number)) => {
 			let number = whole_number(number)?;
-			return number.parse::<i32>().is_ok().then_some(InputValue::Number(number));
+			number.parse::<i32>().is_ok().then_some(InputValue::Number(number))
 		}
-		(Scalar::BigInt, InputValue::Number(number)) => {
-			let number = whole_number(number)?;
-			return fits_big_int(&number).then_some(InputValue::Number(number));
+		(Scalar::Id, InputValue::Number(number)) => whole_number(number).map(InputValue::String),
+		(Scalar::Float, InputValue::Number(number)) => float_number(number).map(InputValue::Number),
+		(Scalar::Column(ty), _) => coerce_column(ty, value),
+		_ => None,
+	}
+}
+
+fn coerce_column(ty: &ValueType, value: &InputValue) -> Option<InputValue> {
+	let value = match (ty, value) {
+		(ValueType::Bool, InputValue::Boolean(_)) => return Some(value.clone()),
+		(ty, InputValue::Number(number)) if ty.is_integer() => InputValue::Number(whole_number(number)?),
+		(ValueType::Float32 | ValueType::Float64, InputValue::Number(number)) => {
+			InputValue::Number(float_number(number)?)
 		}
-		(Scalar::Id, InputValue::Number(number)) => return whole_number(number).map(InputValue::String),
-		(Scalar::BigInt, InputValue::String(text)) => is_whole(text) && fits_big_int(text),
-		(Scalar::Float, InputValue::Number(number)) => {
-			let float = number.parse::<f64>().ok().filter(|float| float.is_finite())?;
-			return Some(InputValue::Number(format!("{float:?}")));
+		(
+			ValueType::Decimal {
+				..
+			},
+			InputValue::Number(_),
+		) => value.clone(),
+		(ty, InputValue::String(text)) if !is_json_number(ty) && *ty != ValueType::Bool => {
+			match ty.is_integer() {
+				true if !is_whole(text) => return None,
+				_ => value.clone(),
+			}
 		}
-		(Scalar::String | Scalar::Id, InputValue::String(_)) => true,
-		(Scalar::Boolean, InputValue::Boolean(_)) => true,
-		(Scalar::BigDecimal, InputValue::Number(text) | InputValue::String(text)) => {
-			parse_decimal(Fragment::internal(text)).is_ok()
-		}
-		(Scalar::Bytes, InputValue::String(text)) => bytes(text).is_some(),
-		(Scalar::Date, InputValue::String(text)) => parse_date(Fragment::internal(text)).is_ok(),
-		(Scalar::Time, InputValue::String(text)) => parse_time(Fragment::internal(text)).is_ok(),
-		(Scalar::DateTime, InputValue::String(text)) => parse_datetime(Fragment::internal(text)).is_ok(),
-		(Scalar::Duration, InputValue::String(text)) => parse_duration(Fragment::internal(text)).is_ok(),
-		(Scalar::Uuid, InputValue::String(text)) => {
-			parse_uuid4(Fragment::internal(text)).is_ok() || parse_uuid7(Fragment::internal(text)).is_ok()
-		}
-		_ => false,
+		_ => return None,
 	};
-	accepted.then(|| value.clone())
+	let (InputValue::Number(text) | InputValue::String(text)) = &value else {
+		return None;
+	};
+	parse_column(ty, text)?;
+	Some(value)
 }
 
 pub(crate) fn column_value(ty: &ValueType, value: &Given<'_>) -> Option<Value> {
-	let text = match value.node {
+	match value.node {
 		GivenNode::Written(GraphqlValue::Boolean(boolean))
-		| GivenNode::Passed(InputValue::Boolean(boolean)) => {
-			return (*ty == ValueType::Bool).then_some(Value::Bool(*boolean));
-		}
+		| GivenNode::Passed(InputValue::Boolean(boolean)) => (*ty == ValueType::Bool).then_some(Value::Bool(*boolean)),
 		GivenNode::Written(GraphqlValue::Number(text) | GraphqlValue::String(text))
-		| GivenNode::Passed(InputValue::Number(text) | InputValue::String(text)) => text,
-		_ => return None,
-	};
+		| GivenNode::Passed(InputValue::Number(text) | InputValue::String(text)) => parse_column(ty, text),
+		_ => None,
+	}
+}
+
+fn parse_column(ty: &ValueType, text: &str) -> Option<Value> {
 	let fragment = || Fragment::internal(text);
 	match ty {
 		ValueType::Int8 => text.parse().ok().map(Value::Int8),
@@ -140,7 +161,7 @@ pub(crate) fn column_value(ty: &ValueType, value: &Given<'_>) -> Option<Value> {
 		ValueType::Decimal {
 			..
 		} => parse_decimal(fragment()).ok().map(Value::Decimal),
-		ValueType::Utf8 | ValueType::DictionaryId(_) => Some(Value::Utf8(text.clone())),
+		ValueType::Utf8 | ValueType::DictionaryId(_) => Some(Value::Utf8(text.to_string())),
 		ValueType::Blob => bytes(text).map(Value::Blob),
 		ValueType::Date => parse_date(fragment()).ok().map(Value::Date),
 		ValueType::Time => parse_time(fragment()).ok().map(Value::Time),
@@ -151,6 +172,29 @@ pub(crate) fn column_value(ty: &ValueType, value: &Given<'_>) -> Option<Value> {
 		ValueType::IdentityId => parse_identity_id(fragment()).ok().map(Value::IdentityId),
 		_ => None,
 	}
+}
+
+fn is_whole_type(scalar: &Scalar) -> bool {
+	match scalar {
+		Scalar::Int | Scalar::Id => true,
+		Scalar::Column(ty) => ty.is_integer(),
+		_ => false,
+	}
+}
+
+fn is_json_number(ty: &ValueType) -> bool {
+	matches!(
+		ty,
+		ValueType::Int8
+			| ValueType::Int16 | ValueType::Int32
+			| ValueType::Uint8 | ValueType::Uint16
+			| ValueType::Float32 | ValueType::Float64
+	)
+}
+
+fn float_number(text: &str) -> Option<String> {
+	let float = text.parse::<f64>().ok().filter(|float| float.is_finite())?;
+	Some(format!("{float:?}"))
 }
 
 fn is_whole(text: &str) -> bool {
@@ -180,10 +224,6 @@ fn whole_number(text: &str) -> Option<String> {
 	let zeros = usize::try_from(length.checked_sub(significant.len() as i64)?).ok()?;
 	let number = format!("{significant}{}", "0".repeat(zeros));
 	Some(format!("{sign}{}", number.trim_start_matches('0')))
-}
-
-fn fits_big_int(text: &str) -> bool {
-	text.parse::<i128>().is_ok() || text.parse::<u128>().is_ok()
 }
 
 fn bytes(text: &str) -> Option<Blob> {

@@ -3,12 +3,53 @@
 
 use std::collections::HashSet;
 
-#[derive(Debug, Default)]
+use reifydb_model::interface::catalog::id::object::NamespaceId;
+
+#[derive(Debug)]
 pub(crate) struct TypeNames {
+	fixed: HashSet<String>,
 	taken: HashSet<String>,
 }
 
+pub(crate) struct Start {
+	pub id: NamespaceId,
+	pub path: String,
+}
+
+impl Start {
+	pub(crate) fn below<'a>(&self, path: &'a str) -> Option<&'a str> {
+		if self.path.is_empty() {
+			return Some(path);
+		}
+		let rest = path.strip_prefix(self.path.as_str())?;
+		match rest.is_empty() {
+			true => Some(rest),
+			false => rest.strip_prefix("::"),
+		}
+	}
+}
+
 impl TypeNames {
+	pub(crate) fn new(fixed: impl Iterator<Item = String>) -> Self {
+		let fixed = fixed.collect::<HashSet<_>>();
+		Self {
+			taken: fixed.clone(),
+			fixed,
+		}
+	}
+
+	pub(crate) fn choose<const N: usize>(
+		&self,
+		start: &Start,
+		path: &str,
+		name: &str,
+		own: impl Fn(&str) -> [String; N],
+	) -> String {
+		let short = start.below(path).map(|below| type_name(below, name));
+		short.filter(|short| !own(short).iter().any(|own| self.fixed.contains(own)))
+			.unwrap_or_else(|| type_name(path, name))
+	}
+
 	pub(crate) fn take(&mut self, names: &[String]) -> bool {
 		if names.iter().any(|name| self.taken.contains(name)) {
 			return false;

@@ -173,12 +173,16 @@ impl<'a> FilterReader<'a> {
 	}
 
 	fn condition(&mut self, field: &InputEntry, filter: Filter, value: Given<'a>) -> Result<String, CompilerError> {
-		let ident = quoted(&self.object.columns[filter.column].filter_as);
+		let column = &self.object.columns[filter.column];
+		let ident = quoted(&column.filter_as);
+		let is_series_tag = column.is_series_tag();
 		let operator = match filter.operator {
 			Operator::Equal if value.is_null() => return Ok(format!("is::none({ident})")),
 			Operator::NotEqual if value.is_null() => return Ok(format!("(not is::none({ident}))")),
 			Operator::In if value.is_null() => return Err(wrong_value("a list of values", &value)),
 			Operator::In => return self.one_of(field, filter, &ident, value),
+			Operator::Equal if is_series_tag => "in",
+			Operator::NotEqual if is_series_tag => "not in",
 			Operator::Equal => "==",
 			Operator::NotEqual => "!=",
 			Operator::Greater => ">",
@@ -187,6 +191,10 @@ impl<'a> FilterReader<'a> {
 			Operator::LessOrEqual => "<=",
 		};
 		let value = self.value(field, filter, &value)?;
+		let value = match is_series_tag {
+			true => Value::list_literal(vec![value]),
+			false => value,
+		};
 		Ok(format!("{ident} {operator} {}", self.params.push(value)))
 	}
 

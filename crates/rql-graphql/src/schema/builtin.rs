@@ -9,24 +9,23 @@ use crate::{
 		DirectiveEntry, EnumEntry, EnumOrigin, FieldEntry, FieldOrigin, InputEntry, Scalar, TypeEntry,
 		TypeShape,
 	},
-	values::InputValue,
+	values::{InputValue, scalar::COLUMN_TYPES},
 };
 
-pub(crate) const OWN_SCALARS: [(&str, Scalar); 13] = [
+const STANDARD_SCALARS: [(&str, Scalar); 5] = [
 	("Int", Scalar::Int),
 	("Float", Scalar::Float),
 	("String", Scalar::String),
 	("Boolean", Scalar::Boolean),
 	("ID", Scalar::Id),
-	("BigInt", Scalar::BigInt),
-	("BigDecimal", Scalar::BigDecimal),
-	("Bytes", Scalar::Bytes),
-	("Date", Scalar::Date),
-	("Time", Scalar::Time),
-	("DateTime", Scalar::DateTime),
-	("Duration", Scalar::Duration),
-	("UUID", Scalar::Uuid),
 ];
+
+pub(crate) fn own_scalars() -> impl Iterator<Item = (String, Scalar)> {
+	STANDARD_SCALARS
+		.into_iter()
+		.map(|(name, scalar)| (name.to_string(), scalar))
+		.chain(COLUMN_TYPES.into_iter().map(|ty| (ty.to_string(), Scalar::Column(ty))))
+}
 
 pub(crate) struct OwnFields {
 	pub typename: FieldEntry,
@@ -47,7 +46,7 @@ pub(crate) fn own_fields() -> &'static OwnFields {
 }
 
 pub(crate) fn own_types() -> Vec<TypeEntry> {
-	let scalars = OWN_SCALARS.map(|(name, scalar)| entry(name, TypeShape::Scalar(scalar)));
+	let scalars = own_scalars().map(|(name, scalar)| entry(&name, TypeShape::Scalar(scalar)));
 	let introspection = [
 		object(
 			"__Schema",
@@ -149,7 +148,7 @@ pub(crate) fn own_types() -> Vec<TypeEntry> {
 			],
 		),
 	];
-	scalars.into_iter().chain(introspection).collect()
+	scalars.chain(introspection).collect()
 }
 
 pub(crate) fn own_directives() -> Vec<DirectiveEntry> {

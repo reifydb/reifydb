@@ -14,6 +14,7 @@ use crate::schema::{
 pub(crate) const SUBSCRIPTION: &str = "Subscription";
 pub(crate) const CHANGE_OP: &str = "ChangeOp";
 pub(crate) const ROW_NUMBER: &str = "_rownum";
+const SILENT_TTL: &str = "Rows removed by ttl are not reported.";
 
 pub(crate) fn change_op_type() -> TypeEntry {
 	let values = ["INSERT", "UPDATE", "REMOVE", "ENTER", "LEAVE"].map(|name| EnumEntry {
@@ -33,13 +34,13 @@ pub(crate) fn change_op_type() -> TypeEntry {
 
 pub(crate) fn change_type(object: &Candidate) -> TypeEntry {
 	TypeEntry {
-		name: change_type_name(object),
+		name: change_type_name(&object.ty),
 		description: None,
 		kind: TypeShape::Object {
 			implements: Vec::new(),
 			fields: vec![
 				field("op", &format!("{CHANGE_OP}!"), FieldOrigin::ChangeOp),
-				field("id", "ID!", FieldOrigin::ChangeId),
+				field("id", "Uint64!", FieldOrigin::ChangeId),
 				field("row", &object.ty, FieldOrigin::ChangeRow),
 			],
 		},
@@ -48,19 +49,20 @@ pub(crate) fn change_type(object: &Candidate) -> TypeEntry {
 
 pub(crate) fn changes_field(object: &Candidate, id: ObjectId) -> FieldEntry {
 	FieldEntry {
+		description: object.ttl_is_silent.then(|| SILENT_TTL.to_string()),
 		arguments: vec![
 			argument("where", &format!("{}Where", object.ty)),
-			argument("hydrate", "Int"),
-			argument("maxRows", "Int"),
+			argument("hydrate", "Int32"),
+			argument("maxRows", "Int32"),
 			argument("throttle", "Duration"),
 			argument("linger", "Duration"),
 		],
-		..field(&object.field, &format!("[{}!]!", change_type_name(object)), FieldOrigin::Changes(id))
+		..field(&object.field, &format!("[{}!]!", change_type_name(&object.ty)), FieldOrigin::Changes(id))
 	}
 }
 
-pub(crate) fn change_type_name(object: &Candidate) -> String {
-	format!("{}Change", object.ty)
+pub(crate) fn change_type_name(ty: &str) -> String {
+	format!("{ty}Change")
 }
 
 pub(crate) fn row_number_column() -> ColumnEntry {

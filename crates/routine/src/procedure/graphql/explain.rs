@@ -5,17 +5,18 @@ use std::{collections::HashMap, sync::LazyLock};
 
 use reifydb_codec::row::view::Row;
 use reifydb_routine_abi::{
-	Procedure, Routine, RoutineInfo,
-	context::ProcedureContext,
-	error::{ArgumentType, RoutineError},
-	output::ProcedureOutput,
+	Procedure, Routine, RoutineInfo, context::ProcedureContext, error::RoutineError, output::ProcedureOutput,
 };
 use reifydb_rql_graphql::{
 	RqlGraphqlError,
 	compiler::compiler::plan::{KEYS_PARAM, PlanLimits, ReadPlan},
 	document::{Definition, Document},
 	plan_query,
-	schema::{Schema, catalog::Visibility},
+	schema::{
+		Schema,
+		address::{Address, AddressError},
+		catalog::Visibility,
+	},
 	values::RequestError,
 };
 use reifydb_value::{
@@ -28,13 +29,14 @@ use reifydb_value::{
 };
 
 use crate::procedure::{
-	graphql::{read_document, wrong},
+	graphql::{read_document, text, wrong},
 	named_columns, overlay_row,
 };
 
 const WHOLE_TABLE_NOTE: &str = "reads the whole table";
+const PROCEDURE: &str = "graphql::explain";
 
-static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new("graphql::explain"));
+static INFO: LazyLock<RoutineInfo> = LazyLock::new(|| RoutineInfo::new(PROCEDURE));
 
 pub struct GraphqlExplain;
 
@@ -68,45 +70,38 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 		ctx: &mut ProcedureContext<'a, 'tx>,
 		_args: &[Value],
 	) -> Result<ProcedureOutput, RoutineError> {
-		let query = match ctx.params {
-			Params::Ordinal(args) if args.len() == 1 => match &args[0] {
-				Value::Utf8(s) => s.as_str().to_string(),
-				other => {
-					return Err(RoutineError::ProcedureInvalidArgumentType {
-						procedure: Fragment::internal("graphql::explain"),
-						argument_index: 0,
-						expected: vec![ValueType::Utf8],
-						actual: ArgumentType::of(other),
-					});
-				}
-			},
-			Params::Ordinal(args) => {
-				return Err(RoutineError::ProcedureArityMismatch {
-					procedure: Fragment::internal("graphql::explain"),
-					expected: 1,
-					actual: args.len(),
-				});
+		let args = match ctx.params {
+			Params::Ordinal(args) => args.as_slice(),
+			_ => &[],
+		};
+		let (query, address) = match args {
+			[query] => (text(query, 0, PROCEDURE)?, Address::Everything),
+			[query, namespace] => {
+				let namespace = text(namespace, 1, PROCEDURE)?;
+				(text(query, 0, PROCEDURE)?, Address::Namespace(namespace.to_string()))
 			}
 			_ => {
 				return Err(RoutineError::ProcedureArityMismatch {
-					procedure: Fragment::internal("graphql::explain"),
-					expected: 1,
-					actual: 0,
+					procedure: Fragment::internal(PROCEDURE),
+					expected: args.len().clamp(1, 2),
+					actual: args.len(),
 				});
 			}
 		};
 
-		let document = read_document(&query, "graphql::explain")?;
 		let visibility = match ctx.identity.is_privileged() {
 			true => Visibility::Everything,
 			false => Visibility::WithReadPolicy,
 		};
-		let schema = Schema::from_catalog(ctx.catalog, ctx.tx, visibility)?;
+		let start = address.start(ctx.catalog, ctx.tx)?.map_err(unreadable)?;
+		let schema = Schema::from_catalog(ctx.catalog, ctx.tx, visibility, start)?;
+		address.check(&schema).map_err(unreadable)?;
+		let document = read_document(query, PROCEDURE)?;
 		let plan = plan_query(&schema, &document, None, &HashMap::new(), PlanLimits::default())
-			.map_err(|error| wrong(&query, error.to_string(), &error.faults()))?;
+			.map_err(|error| wrong(query, error.to_string(), &error.faults()))?;
 
 		if let Some(error) = missing_variable(&document).map(RqlGraphqlError::from) {
-			return Err(wrong(&query, error.to_string(), &error.faults()));
+			return Err(wrong(query, error.to_string(), &error.faults()));
 		}
 
 		let rows = explain_rows(&plan);
@@ -121,6 +116,13 @@ impl<'a, 'tx> Routine<ProcedureContext<'a, 'tx>> for GraphqlExplain {
 impl Procedure for GraphqlExplain {
 	fn output(&self) -> Option<Vec<(String, TypeSpec)>> {
 		Some(explain_columns())
+	}
+}
+
+fn unreadable(error: AddressError) -> RoutineError {
+	RoutineError::ProcedureExecutionFailed {
+		procedure: Fragment::internal(PROCEDURE),
+		reason: error.to_string(),
 	}
 }
 

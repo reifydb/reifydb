@@ -10,7 +10,7 @@ use reifydb_codec::row::{
 	shape::{RowShape, registered::RegisteredRowShape},
 	view::Row,
 };
-use reifydb_engine_api::{error::EngineError, lift::lifted_rows};
+use reifydb_engine_api::{error::EngineError, lift::lifted_series_rows};
 use reifydb_flow::writer::series::{SeriesRowAddress, SeriesWriter};
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
@@ -458,8 +458,8 @@ fn track_series_update_flow_change(
 	shape: &RegisteredRowShape,
 	updated: &UpdatedSeriesRows,
 ) {
-	let pre = lifted_rows(shape, &updated.row_numbers, &updated.pres, CommitVersion(0), true);
-	let post = lifted_rows(shape, &updated.row_numbers, &updated.posts, CommitVersion(0), true);
+	let pre = lifted_series_rows(shape, &updated.row_numbers, &updated.tags, &updated.pres, CommitVersion(0));
+	let post = lifted_series_rows(shape, &updated.row_numbers, &updated.tags, &updated.posts, CommitVersion(0));
 	let changed_at = txn.context().statement.time;
 	txn.track_flow_change(Change {
 		origin: ChangeOrigin::Object(ObjectId::series(series.id)),

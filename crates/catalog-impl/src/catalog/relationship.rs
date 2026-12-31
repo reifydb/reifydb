@@ -11,7 +11,11 @@ use reifydb_model::{
 		id::object::NamespaceId,
 		relationship::{Relationship, RelationshipObject},
 	},
-	key::catalog::object::{TableKey, ViewKey},
+	key::{
+		catalog::object::{TableKey, ViewKey},
+		ringbuffer::RingBufferKey,
+		series::SeriesKey,
+	},
 };
 use reifydb_transaction_api::{
 	change::relationship::TransactionalRelationshipChanges,
@@ -53,6 +57,8 @@ impl CatalogImpl {
 			match object {
 				RelationshipObject::Table(id) => txn.mark_read(&TableKey::new(id).into())?,
 				RelationshipObject::View(id) => txn.mark_read(&ViewKey::new(id).into())?,
+				RelationshipObject::Series(id) => txn.mark_read(&SeriesKey::new(id).into())?,
+				RelationshipObject::RingBuffer(id) => txn.mark_read(&RingBufferKey::new(id).into())?,
 			}
 		}
 		let rel = CatalogStore::create_relationship(txn, to_create.into())?;

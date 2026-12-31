@@ -67,14 +67,7 @@ pub enum Scalar {
 	String,
 	Boolean,
 	Id,
-	BigInt,
-	BigDecimal,
-	Bytes,
-	Date,
-	Time,
-	DateTime,
-	Duration,
-	Uuid,
+	Column(ValueType),
 	Custom {
 		specified_by: Option<String>,
 	},
@@ -174,6 +167,12 @@ pub struct ColumnEntry {
 	pub enum_names: Option<EnumNames>,
 	pub ty: ValueType,
 	pub required: bool,
+}
+
+impl ColumnEntry {
+	pub(crate) fn is_series_tag(&self) -> bool {
+		self.enum_names.is_some() && self.read_as == self.filter_as
+	}
 }
 
 #[derive(Debug, Clone, PartialEq)]

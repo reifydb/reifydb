@@ -23,7 +23,6 @@ use reifydb_model::{
 		table::Table,
 	},
 	internal_err, internal_error,
-	key::any::TaggedKey,
 };
 use reifydb_rql_evaluate::stack::{SymbolTable, Variable};
 use reifydb_rql_plan::query::QueryPlan;
@@ -241,14 +240,6 @@ impl ImageRows {
 			images.pre = Some(RowLayout::new(columns));
 		}
 		Ok(images)
-	}
-}
-
-pub(crate) fn series_tag(key: &TaggedKey) -> Option<u8> {
-	match key {
-		TaggedKey::SeriesRow(key) => key.variant_tag,
-		TaggedKey::PartitionedSeriesRow(key) => key.variant_tag,
-		_ => None,
 	}
 }
 

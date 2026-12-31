@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use reifydb_catalog_api::catalog::Catalog;
 use reifydb_codec::row::{bytes::EncodedBytes, shape::RowShape};
-use reifydb_engine_api::lift::lifted_rows;
+use reifydb_engine_api::lift::lifted_series_rows;
 use reifydb_flow::writer::series::{SeriesInsertTally, apply_series_metadata_after_insert};
 use reifydb_model::{
 	common::{ChangeVersion, CommitVersion},
@@ -32,12 +32,13 @@ pub(crate) fn track_series_insert_flow_change(
 	series: &Series,
 	shape: &RowShape,
 	row_numbers: &[RowNumber],
+	tags: &[Option<u8>],
 	rows: &[EncodedBytes],
 ) {
 	if rows.is_empty() {
 		return;
 	}
-	let post = lifted_rows(shape, row_numbers, rows, CommitVersion(0), true);
+	let post = lifted_series_rows(shape, row_numbers, tags, rows, CommitVersion(0));
 	let changed_at = txn.context().statement.time;
 	txn.track_flow_change(Change {
 		origin: ChangeOrigin::Object(ObjectId::series(series.id)),
