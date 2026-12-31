@@ -273,6 +273,9 @@ impl DeferredFlowCommitImpl {
 			panic!("post-commit hook failed for committed version {}: {err}", version.0);
 		}
 		drop(self_lease);
+		oracle.wal.relieve().unwrap_or_else(|err| {
+			panic!("commit {} failed to write the queued commit log: {err}", version.0)
+		});
 		Ok(Committed {
 			version,
 			lsn: Some(lsn),

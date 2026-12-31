@@ -299,6 +299,9 @@ impl MultiWriteTransactionImpl {
 		}
 		before_publish(commit_version);
 		self.publish(commit_version, lsn, at, deltas);
+		self.oracle.wal.relieve().unwrap_or_else(|err| {
+			panic!("commit {} failed to write the queued commit log: {err}", commit_version.0)
+		});
 		Ok(commit_version)
 	}
 

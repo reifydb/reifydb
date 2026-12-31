@@ -17,7 +17,7 @@ use reifydb_runtime::{
 	sync::{Arc, mutex::Mutex},
 };
 use reifydb_store_log::{error::StoreLogError, segment::Scan};
-use reifydb_value::{reifydb_assertions, value::datetime::DateTime};
+use reifydb_value::{byte_size::ByteSize, reifydb_assertions, value::datetime::DateTime};
 
 use crate::{
 	body::Body,
@@ -32,12 +32,14 @@ use crate::{
 	write::{WriteActor, WriteMessage},
 };
 
+pub const QUEUE_LIMIT: ByteSize = ByteSize::from_mib(64);
+
 pub struct Wal<T, L>(Arc<Inner<T, L>>);
 
 struct Inner<T, L> {
 	device: L,
 	appender: Mutex<Appender>,
-	pending: Mutex<VecDeque<Record>>,
+	pending: Mutex<Pending>,
 	drain: Mutex<()>,
 	progress: Mutex<Progress>,
 	held: Mutex<BTreeSet<String>>,
@@ -45,6 +47,12 @@ struct Inner<T, L> {
 	write: Mutex<Option<(ActorRef<WriteMessage>, ActorSpawner)>>,
 	mode: WalMode,
 	body: PhantomData<T>,
+}
+
+#[derive(Default)]
+struct Pending {
+	records: VecDeque<Record>,
+	bytes: ByteSize,
 }
 
 struct Appender {
@@ -87,7 +95,7 @@ impl<T: Body, L: Append + Flush + ReadFrom + Reclaim + Mark> Wal<T, L> {
 			appender: Mutex::new(Appender {
 				last: head,
 			}),
-			pending: Mutex::new(VecDeque::new()),
+			pending: Mutex::new(Pending::default()),
 			drain: Mutex::new(()),
 			progress: Mutex::new(Progress {
 				durable,
@@ -199,7 +207,7 @@ impl<T: Body, L: Append + Roll> Wal<T, L> {
 	pub(crate) fn drain(&self) -> Result<Option<Lsn>, WalError> {
 		let draining = self.0.drain.lock();
 		let mut written = self.check_failed()?;
-		let batch = take(&mut *self.0.pending.lock());
+		let batch = take(&mut *self.0.pending.lock()).records;
 		if batch.is_empty() {
 			return Ok(written);
 		}
@@ -213,6 +221,14 @@ impl<T: Body, L: Append + Roll> Wal<T, L> {
 			self.switched();
 		}
 		Ok(written)
+	}
+
+	pub fn relieve(&self) -> Result<(), WalError> {
+		let queued = self.0.pending.lock().bytes;
+		if queued > QUEUE_LIMIT {
+			self.drain()?;
+		}
+		Ok(())
 	}
 }
 
@@ -338,7 +354,9 @@ impl<T: Body, L: Append + Flush + Roll> Wal<T, L> {
 				self.0.device.append(&record)?;
 				self.raise_written(lsn);
 			} else {
-				self.0.pending.lock().push_back(record);
+				let mut pending = self.0.pending.lock();
+				pending.bytes = pending.bytes + ByteSize::from_bytes(record.encoded_len() as u64);
+				pending.records.push_back(record);
 			}
 			appender.last = Some(lsn);
 			lsn

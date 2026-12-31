@@ -96,6 +96,9 @@ impl SingleTransactionApi for SingleTransactionImpl {
 				panic!("single commit at lsn {} failed to flush the commit log: {err}", lsn.as_u64())
 			});
 		}
+		self.wal.relieve().unwrap_or_else(|err| {
+			panic!("single commit at lsn {} failed to write the queued commit log: {err}", lsn.as_u64())
+		});
 		Ok(lsn)
 	}
 
