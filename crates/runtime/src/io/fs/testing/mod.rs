@@ -18,6 +18,8 @@ use crate::{
 	sync::mutex::Mutex,
 };
 
+mod reserve;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FileId(pub u64);
 
@@ -93,6 +95,8 @@ pub trait TestingHooks: Send + Sync {
 	}
 
 	fn on_create(&self, _path: &Path) {}
+
+	fn on_reserve(&self, _file: FileId, _len: u64) {}
 
 	fn on_rename(&self, _from: &Path, _to: &Path) -> MetaOutcome {
 		MetaOutcome::Durable

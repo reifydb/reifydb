@@ -163,6 +163,9 @@ fn encode_dispatch_result(
 			let meta = ResponseMeta {
 				fingerprint: metrics.fingerprint.to_hex(),
 				duration: metrics.total.to_string(),
+				commit_version: metrics.commit_version.map(|version| version.0.to_string()),
+				written_version: metrics.written_version.0.to_string(),
+				durable_version: metrics.durable_version.0.to_string(),
 			};
 
 			match format {

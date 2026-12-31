@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use reifydb_model::{execution::ExecutionResult, interface::catalog::policy::SessionOp};
+use reifydb_model::{common::CommitVersion, execution::ExecutionResult, interface::catalog::policy::SessionOp};
 use reifydb_transaction_api::transaction::{
 	Transaction, admin::AdminTransaction, command::CommandTransaction, query::QueryTransaction,
 };
@@ -39,16 +39,26 @@ impl RunTransaction {
 
 	pub fn finish(&mut self, outcome: &mut ExecutionResult, rql: &str) {
 		let committed = match self {
-			RunTransaction::Query(_) => {
-				attach_rql(outcome, rql);
-				return;
-			}
+			RunTransaction::Query(_) => None,
 			RunTransaction::Command(txn) => outcome.is_ok().then(|| txn.commit()),
 			RunTransaction::Admin(txn) => outcome.is_ok().then(|| txn.commit()),
 		};
-		if let Some(Err(mut e)) = committed {
-			e.with_rql(rql.to_string());
-			outcome.error = Some(e);
+		let progress = match self {
+			RunTransaction::Query(txn) => txn.commit_progress(),
+			RunTransaction::Command(txn) => txn.multi.commit_progress(),
+			RunTransaction::Admin(txn) => txn.multi.commit_progress(),
+		}
+		.unwrap_or_else(|err| panic!("commit progress failed to read after the transaction finished: {err}"));
+		outcome.metrics.written_version = progress.written;
+		outcome.metrics.durable_version = progress.durable;
+		match committed {
+			Some(Ok(CommitVersion(0))) => {}
+			Some(Ok(version)) => outcome.metrics.commit_version = Some(version),
+			Some(Err(mut e)) => {
+				e.with_rql(rql.to_string());
+				outcome.error = Some(e);
+			}
+			None => {}
 		}
 		annotate_rql(outcome, rql);
 	}

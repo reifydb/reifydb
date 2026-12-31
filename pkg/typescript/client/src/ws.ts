@@ -48,6 +48,7 @@ import {encodeParams} from "./encoder";
 import {rbcf} from "./rbcf";
 import {CONTENT_TYPE_RBCF} from "./content-types";
 import {toCamelCaseKeys, toSnakeCaseKeys, WIRE_PASSTHROUGH_KEYS} from "./case";
+import {readMeta, type WireMeta} from "./meta";
 import {BinaryKind, decodeChangeListEnvelope, decodeEnvelope, dispatchChange, envelopeIdOf, reportEphemeralSubscriptionError} from "./ephemeral-subscription-decode";
 
 export interface WsClientOptions {
@@ -585,7 +586,11 @@ export class WsClient {
             throw new Error(`Unexpected response type: ${response.type}`);
         }
 
-        const meta = (response.payload as any).meta as ResponseMeta | undefined;
+        const contentType = (response.payload as any).contentType;
+        const carried = (response.payload as any).meta as ResponseMeta | WireMeta | undefined;
+        const meta = contentType === CONTENT_TYPE_RBCF
+            ? carried as ResponseMeta | undefined
+            : carried && readMeta(carried as WireMeta);
 
         if (this.wireFormat() === "json") {
             return { result: jsonResponseToRows(response.payload.body ?? [], shapes), meta };
@@ -596,7 +601,6 @@ export class WsClient {
         if (!Array.isArray(raw)) {
             throw new Error(`A results response must carry a list of result sets, got ${JSON.stringify(response.payload.body)}`);
         }
-        const contentType = (response.payload as any).contentType;
         const results = contentType === CONTENT_TYPE_RBCF ? raw : resultsFromWire(raw);
         if (shapes) checkResults(results, shapes);
         return {

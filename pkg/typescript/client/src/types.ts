@@ -21,6 +21,9 @@ export interface AdminRequest {
 export interface ResponseMeta {
     fingerprint: string;
     duration: string;
+    commit_version?: bigint;
+    written_version: bigint;
+    durable_version: bigint;
 }
 
 export interface AdminResponse {

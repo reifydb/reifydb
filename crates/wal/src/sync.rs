@@ -11,7 +11,7 @@ use reifydb_value::value::duration::Duration;
 
 use crate::{
 	body::Body,
-	device::{Append, Flush},
+	device::{Append, Flush, Roll},
 	wal::Wal,
 };
 
@@ -38,7 +38,7 @@ impl<T, L> SyncActor<T, L> {
 	}
 }
 
-impl<T: Body + Send + Sync + 'static, L: Append + Flush> Actor for SyncActor<T, L> {
+impl<T: Body + Send + Sync + 'static, L: Append + Flush + Roll> Actor for SyncActor<T, L> {
 	type State = SyncState;
 
 	type Message = SyncMessage;

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-export const WIRE_PASSTHROUGH_KEYS = ['body', 'params', 'credentials'] as const;
+export const WIRE_PASSTHROUGH_KEYS = ['body', 'params', 'credentials', 'meta'] as const;
 
 function snakeToCamel(key: string): string {
     return key.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());

@@ -41,7 +41,7 @@ use crate::{
 	multi::{
 		conflict::ConflictManager,
 		done_until::done_until::DoneUntil,
-		transaction::{version::VersionProvider, write::merge::PendingMerge},
+		transaction::{version::CommitProgressProvider, write::merge::PendingMerge},
 	},
 	wal::CommitWalImpl,
 };
@@ -163,7 +163,7 @@ pub(crate) enum CreateCommitResult {
 
 pub(crate) struct CommitShared<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	pub(crate) versions: L,
 	pub(crate) inner: OracleLock,
@@ -180,7 +180,7 @@ where
 
 pub(crate) struct Oracle<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	shared: Arc<CommitShared<L>>,
 	#[cfg(not(reifydb_single_threaded))]
@@ -193,7 +193,7 @@ where
 
 impl<L> Deref for Oracle<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	type Target = CommitShared<L>;
 
@@ -204,7 +204,7 @@ where
 
 impl<L> Oracle<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	#[allow(clippy::too_many_arguments)]
 	pub fn new(
@@ -390,7 +390,7 @@ pub(crate) fn note_lsn(lsns: &mut VecDeque<(CommitVersion, Lsn)>, version: Commi
 
 impl<L> Drop for Oracle<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	fn drop(&mut self) {
 		self.stop();

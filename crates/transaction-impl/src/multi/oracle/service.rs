@@ -31,14 +31,14 @@ use crate::{
 			CommitShared, CommittedWindow, CreateCommitResult, MergeOutcome, OracleState, Prepared,
 			PreparedRecord, SpanTiming, cleanup::cleanup_old_windows,
 		},
-		transaction::{version::VersionProvider, write::merge::PendingMerge},
+		transaction::{version::CommitProgressProvider, write::merge::PendingMerge},
 	},
 	wal::check_record_size,
 };
 
 impl<L> CommitShared<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	pub(crate) fn service(
 		&self,
@@ -297,6 +297,7 @@ where
 		if let Some(before_visible) = before_visible {
 			before_visible(commit_version);
 		}
+		self.versions.track(commit_version, lsn);
 		self.versions.publish(commit_version);
 		timing.record_micros(clock_start, "clock_next_us");
 

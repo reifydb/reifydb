@@ -12,7 +12,10 @@ use reifydb_value::{
 	params::Params,
 	value::{duration::Duration, temporal::parse::duration::parse_duration},
 };
-use reqwest::{Client as ReqwestClient, Error as ReqwestError, header::HeaderMap};
+use reqwest::{
+	Client as ReqwestClient, Error as ReqwestError,
+	header::{HeaderMap, HeaderValue},
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{from_str, json};
 
@@ -57,12 +60,29 @@ impl HttpResultSetResponse {
 	}
 }
 
-fn extract_meta(headers: &HeaderMap) -> Option<ResponseMeta> {
-	let fingerprint = headers.get("x-fingerprint").and_then(|v| v.to_str().ok())?;
-	let duration = headers.get("x-duration").and_then(|v| v.to_str().ok())?;
-	Some(ResponseMeta {
+fn extract_meta(headers: &HeaderMap) -> Result<Option<ResponseMeta>, ValueError> {
+	let fingerprint = headers.get("x-fingerprint").and_then(|v| v.to_str().ok());
+	let duration = headers.get("x-duration").and_then(|v| v.to_str().ok());
+	let (Some(fingerprint), Some(duration)) = (fingerprint, duration) else {
+		return Ok(None);
+	};
+	Ok(Some(ResponseMeta {
 		fingerprint: fingerprint.to_string(),
 		duration: duration.to_string(),
+		commit_version: headers
+			.get("x-commit-version")
+			.map(|value| read_version("x-commit-version", Some(value)))
+			.transpose()?,
+		written_version: read_version("x-written-version", headers.get("x-written-version"))?,
+		durable_version: read_version("x-durable-version", headers.get("x-durable-version"))?,
+	}))
+}
+
+fn read_version(name: &str, value: Option<&HeaderValue>) -> Result<u64, ClientError> {
+	let value =
+		value.ok_or_else(|| ClientError::Decode(format!("the reply could not be read: {name} is missing")))?;
+	value.to_str().ok().and_then(|text| text.parse().ok()).ok_or_else(|| {
+		ClientError::Decode(format!("the reply could not be read: {name} is not a version, got {value:?}"))
 	})
 }
 
@@ -330,7 +350,7 @@ impl HttpClient {
 			return Err(self.parse_error_response(&body));
 		}
 
-		let meta = extract_meta(response.headers());
+		let meta = extract_meta(response.headers())?;
 		Ok((response.bytes().await.map_err(transport)?.to_vec(), meta))
 	}
 
@@ -358,7 +378,7 @@ impl HttpClient {
 		}
 
 		let response = request.send().await.map_err(transport)?;
-		let meta = extract_meta(response.headers());
+		let meta = extract_meta(response.headers())?;
 		Ok((response.text().await.map_err(transport)?, meta))
 	}
 
@@ -380,7 +400,7 @@ impl HttpClient {
 			return Err(self.parse_error_response(&body));
 		}
 
-		let meta = extract_meta(response.headers());
+		let meta = extract_meta(response.headers())?;
 		Ok((response.bytes().await.map_err(transport)?.to_vec(), meta))
 	}
 

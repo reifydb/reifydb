@@ -7,7 +7,8 @@ use super::*;
 
 #[test]
 fn test_concurrent_version_allocation() {
-	let provider = Arc::new(StandardVersionProvider::new(CommitVersion(0)));
+	let provider =
+		Arc::new(StandardVersionProvider::new(CommitVersion(0), nop_wal(ByteSize::from_bytes(4096)).unwrap()));
 
 	let mut handles = vec![];
 

@@ -102,3 +102,35 @@ pub struct WireDurableSubscriptionClosedPayload {
 	#[serde(default, skip_serializing_if = "Option::is_none")]
 	pub reason: Option<WithSources<Diagnostic>>,
 }
+
+pub(crate) mod version_text {
+	use serde::{Deserialize, Deserializer, Serializer, de::Error};
+
+	pub(crate) fn serialize<S: Serializer>(version: &u64, serializer: S) -> Result<S::Ok, S::Error> {
+		serializer.collect_str(version)
+	}
+
+	pub(crate) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
+		String::deserialize(deserializer)?.parse().map_err(D::Error::custom)
+	}
+
+	pub(crate) mod optional {
+		use serde::{Deserializer, Serializer};
+
+		use super::{deserialize as read_text, serialize as write_text};
+
+		pub(crate) fn serialize<S: Serializer>(
+			version: &Option<u64>,
+			serializer: S,
+		) -> Result<S::Ok, S::Error> {
+			match version {
+				Some(version) => write_text(version, serializer),
+				None => serializer.serialize_none(),
+			}
+		}
+
+		pub(crate) fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<u64>, D::Error> {
+			read_text(deserializer).map(Some)
+		}
+	}
+}

@@ -13,7 +13,7 @@ use crate::wal::{CommitCursor, CommitDevice};
 impl CommitDevice {
 	pub(crate) fn record_limit(&self) -> Result<ByteSize, WalError> {
 		match self {
-			CommitDevice::Log(log) => Ok(log.segment_bytes(0)?),
+			CommitDevice::Log(log) => Ok(log.meta().segment_bytes),
 			CommitDevice::Nop(_, limit) => Ok(*limit),
 		}
 	}

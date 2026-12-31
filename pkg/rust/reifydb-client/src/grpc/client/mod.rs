@@ -17,7 +17,7 @@ use tokio::{
 use tonic::{
 	Request,
 	codec::Streaming,
-	metadata::{Ascii, MetadataMap, MetadataValue},
+	metadata::{Ascii, MetadataValue},
 	transport::Channel,
 };
 
@@ -32,12 +32,13 @@ use super::generated::{
 	reify_db_client::ReifyDbClient,
 };
 use crate::{
-	AdminResult, CommandResult, LoginResult, QueryResult, QueueClaimRequest, ReconnectOptions, ResponseMeta,
-	ResultSetChange, WireFormat,
+	AdminResult, CommandResult, LoginResult, QueryResult, QueueClaimRequest, ReconnectOptions, ResultSetChange,
+	WireFormat,
 	changes::result_sets_to_changes,
 	ephemeral_subscription::EphemeralSubscribeItem,
 	error::ClientError,
 	grpc::client::{
+		meta::extract_meta,
 		proto::{decode_rbcf, ephemeral_subscription_options_to_proto, params_to_proto, status_to_error},
 		stream::{StreamReader, StreamTask},
 	},
@@ -45,6 +46,7 @@ use crate::{
 
 mod client_trait;
 pub(crate) mod durable_consume;
+mod meta;
 mod proto;
 mod stream;
 
@@ -56,15 +58,6 @@ struct Route {
 }
 
 type Routes = Arc<Mutex<HashMap<String, Route>>>;
-
-fn extract_meta(metadata: &MetadataMap) -> Option<ResponseMeta> {
-	let fingerprint = metadata.get("x-fingerprint").and_then(|v| v.to_str().ok())?;
-	let duration = metadata.get("x-duration").and_then(|v| v.to_str().ok())?;
-	Some(ResponseMeta {
-		fingerprint: fingerprint.to_string(),
-		duration: duration.to_string(),
-	})
-}
 
 #[derive(Debug, Clone)]
 pub struct GrpcChange {
@@ -215,7 +208,7 @@ impl GrpcClient {
 		self.attach_auth(&mut req);
 
 		let response = client.admin(req).await.map_err(status_to_error)?;
-		let meta = extract_meta(response.metadata());
+		let meta = extract_meta(response.metadata())?;
 		let result_sets = decode_rbcf(&response.into_inner().rbcf)?;
 		Ok(AdminResult {
 			result_sets,
@@ -238,7 +231,7 @@ impl GrpcClient {
 		self.attach_auth(&mut req);
 
 		let response = client.command(req).await.map_err(status_to_error)?;
-		let meta = extract_meta(response.metadata());
+		let meta = extract_meta(response.metadata())?;
 		let result_sets = decode_rbcf(&response.into_inner().rbcf)?;
 		Ok(CommandResult {
 			result_sets,
@@ -261,7 +254,7 @@ impl GrpcClient {
 		self.attach_auth(&mut req);
 
 		let response = client.query(req).await.map_err(status_to_error)?;
-		let meta = extract_meta(response.metadata());
+		let meta = extract_meta(response.metadata())?;
 		let result_sets = decode_rbcf(&response.into_inner().rbcf)?;
 		Ok(QueryResult {
 			result_sets,
@@ -284,7 +277,7 @@ impl GrpcClient {
 		self.attach_auth(&mut req);
 
 		let response = client.call(req).await.map_err(status_to_error)?;
-		let meta = extract_meta(response.metadata());
+		let meta = extract_meta(response.metadata())?;
 		let result_sets = decode_rbcf(&response.into_inner().rbcf)?;
 		Ok(CommandResult {
 			result_sets,

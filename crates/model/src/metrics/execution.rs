@@ -6,7 +6,13 @@ use std::sync::Arc;
 use reifydb_value::value::duration::Duration;
 use serde::{Deserialize, Serialize};
 
-use crate::fingerprint::{RequestFingerprint, StatementFingerprint};
+use crate::{
+	common::{
+		CommitVersion,
+		progress::{DurableVersion, WrittenVersion},
+	},
+	fingerprint::{RequestFingerprint, StatementFingerprint},
+};
 
 pub const NORMALIZED_RQL_BYTES_MAX: usize = 4 * 1024;
 
@@ -20,6 +26,9 @@ pub struct ExecutionMetrics {
 	pub statements: Vec<StatementMetrics>,
 	pub total: Duration,
 	pub compute: Duration,
+	pub commit_version: Option<CommitVersion>,
+	pub written_version: WrittenVersion,
+	pub durable_version: DurableVersion,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

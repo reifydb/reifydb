@@ -80,7 +80,7 @@ impl StdError for FsError {}
 
 pub trait Filesystem {
 	type File: Pread + Len;
-	type FileMut: Pread + Pwrite + SyncData + Truncate + Len;
+	type FileMut: Pread + Pwrite + SyncData + Truncate + Reserve + Len;
 }
 
 pub trait Mkdir: Filesystem {
@@ -133,6 +133,10 @@ pub trait SyncData {
 
 pub trait Truncate {
 	fn truncate(&self, len: u64) -> Result<(), FsError>;
+}
+
+pub trait Reserve {
+	fn reserve(&self, len: u64) -> Result<(), FsError>;
 }
 
 pub trait Len {
@@ -349,6 +353,18 @@ impl Truncate for FileMut {
 			FileMut::Memory(file) => file.truncate(len),
 			#[cfg(feature = "testing")]
 			FileMut::Testing(file) => file.truncate(len),
+		}
+	}
+}
+
+impl Reserve for FileMut {
+	fn reserve(&self, len: u64) -> Result<(), FsError> {
+		match self {
+			#[cfg(reifydb_target = "host")]
+			FileMut::Host(file) => file.reserve(len),
+			FileMut::Memory(file) => file.reserve(len),
+			#[cfg(feature = "testing")]
+			FileMut::Testing(file) => file.reserve(len),
 		}
 	}
 }

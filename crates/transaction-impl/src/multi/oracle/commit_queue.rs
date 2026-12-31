@@ -15,7 +15,7 @@ use super::{CommitShared, CommittedWindow, CreateCommitResult, OracleState, Prep
 use crate::multi::{
 	combining::{CombiningQueue, Servicer},
 	conflict::ConflictManager,
-	transaction::version::VersionProvider,
+	transaction::version::CommitProgressProvider,
 };
 
 pub(crate) struct CommitPayload {
@@ -34,7 +34,7 @@ pub(crate) type CommitQueue = CombiningQueue<CommitPayload>;
 #[cfg(not(reifydb_single_threaded))]
 pub(crate) fn spawn_sequencer<L>(shared: &Arc<CommitShared<L>>) -> JoinHandle<()>
 where
-	L: VersionProvider + 'static,
+	L: CommitProgressProvider + 'static,
 {
 	let shared = Arc::clone(shared);
 	Builder::new()
@@ -45,7 +45,7 @@ where
 
 impl<L> CommitShared<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	pub(crate) fn commit(
 		&self,
@@ -75,7 +75,7 @@ where
 
 impl<L> Servicer for CommitShared<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	type State = OracleState;
 	type Payload = CommitPayload;

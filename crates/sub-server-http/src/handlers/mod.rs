@@ -232,6 +232,11 @@ pub async fn handle_binding(
 fn insert_meta_headers(headers: &mut HeaderMap, metrics: &ExecutionMetrics) {
 	headers.insert("x-fingerprint", HeaderValue::from_str(&metrics.fingerprint.to_hex()).unwrap());
 	headers.insert("x-duration", HeaderValue::from_str(&metrics.total.to_string()).unwrap());
+	if let Some(version) = metrics.commit_version {
+		headers.insert("x-commit-version", HeaderValue::from(version.0));
+	}
+	headers.insert("x-written-version", HeaderValue::from(metrics.written_version.0));
+	headers.insert("x-durable-version", HeaderValue::from(metrics.durable_version.0));
 }
 #[cfg(test)]
 pub mod tests;

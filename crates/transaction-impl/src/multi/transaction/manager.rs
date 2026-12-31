@@ -4,7 +4,7 @@
 use reifydb_model::common::CommitVersion;
 use reifydb_transaction_api::TransactionId;
 
-use crate::multi::transaction::{version::VersionProvider, *};
+use crate::multi::transaction::{version::CommitProgressProvider, *};
 
 #[derive(Clone)]
 pub enum TransactionKind {
@@ -14,7 +14,7 @@ pub enum TransactionKind {
 
 pub struct TransactionManagerQuery<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	id: TransactionId,
 	engine: TransactionManager<L>,
@@ -24,7 +24,7 @@ where
 
 impl<L> Clone for TransactionManagerQuery<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	fn clone(&self) -> Self {
 		Self {
@@ -38,7 +38,7 @@ where
 
 impl<L> TransactionManagerQuery<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	pub fn new_current(id: TransactionId, engine: TransactionManager<L>, version: CommitVersion) -> Self {
 		Self {
@@ -76,7 +76,7 @@ where
 
 impl<L> Drop for TransactionManagerQuery<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	fn drop(&mut self) {
 		if let Some(version) = self.registered.take() {

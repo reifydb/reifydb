@@ -11,7 +11,7 @@ use reifydb_core::{
 };
 use reifydb_model::{
 	commit::position::ReaderPosition,
-	common::CommitVersion,
+	common::{CommitVersion, progress::CommitProgress},
 	error::diagnostic::engine::read_only_rejection,
 	flow::{dag::FlowDag, operator::OperatorDef},
 };
@@ -137,6 +137,11 @@ impl StandardEngine {
 	#[inline]
 	pub fn current_version(&self) -> Result<CommitVersion, ValueError> {
 		self.multi.current_version()
+	}
+
+	#[inline]
+	pub fn commit_progress(&self) -> Result<CommitProgress, ValueError> {
+		self.multi.commit_progress()
 	}
 
 	#[inline]

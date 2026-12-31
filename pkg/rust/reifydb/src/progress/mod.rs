@@ -7,7 +7,7 @@ use std::thread;
 
 use reifydb_model::{
 	commit::position::FlowCaughtUpPosition,
-	common::CommitVersion,
+	common::{CommitVersion, progress::CommitProgress},
 	interface::{
 		catalog::flow::FlowId,
 		ephemeral_subscription::{EphemeralSubscriptionPositionRow, EphemeralSubscriptionPositionSampler},
@@ -109,6 +109,10 @@ impl TxProgress<'_> {
 	/// Highest committed version on the engine. Advances on every successful commit.
 	pub fn current(&self) -> Result<CommitVersion, ValueError> {
 		self.db.engine().current_version()
+	}
+
+	pub fn commit_progress(&self) -> Result<CommitProgress, ValueError> {
+		self.db.engine().commit_progress()
 	}
 
 	/// Largest version V such that every commit `<= V` has finished. Safe

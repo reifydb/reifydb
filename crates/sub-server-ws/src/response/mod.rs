@@ -65,6 +65,10 @@ pub struct ErrResponse {
 pub struct ResponseMeta {
 	pub fingerprint: String,
 	pub duration: String,
+	#[serde(skip_serializing_if = "Option::is_none")]
+	pub commit_version: Option<String>,
+	pub written_version: String,
+	pub durable_version: String,
 }
 
 #[derive(Debug, Serialize)]

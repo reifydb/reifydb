@@ -24,3 +24,4 @@ pub mod sync;
 #[cfg(feature = "testing")]
 pub mod testing;
 pub mod wal;
+pub mod write;

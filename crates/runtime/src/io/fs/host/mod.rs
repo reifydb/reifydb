@@ -4,13 +4,16 @@
 use std::{
 	fs,
 	fs::{File, OpenOptions},
-	os::unix::fs::FileExt,
+	io,
+	os::{fd::AsRawFd, unix::fs::FileExt},
 	path::{Path, PathBuf},
 };
 
+use libc::{fallocate, off_t};
+
 use crate::io::fs::{
-	Create, Filesystem, FsError, Len, Mkdir, Open, OpenMut, Pread, Pwrite, ReadDir, RemoveDir, Rename, SyncData,
-	SyncDir, Truncate, Unlink,
+	Create, Filesystem, FsError, Len, Mkdir, Open, OpenMut, Pread, Pwrite, ReadDir, RemoveDir, Rename, Reserve,
+	SyncData, SyncDir, Truncate, Unlink,
 };
 
 #[derive(Debug, Clone, Default)]
@@ -154,6 +157,24 @@ impl SyncData for HostFileMut {
 impl Truncate for HostFileMut {
 	fn truncate(&self, len: u64) -> Result<(), FsError> {
 		self.file.set_len(len).map_err(|err| FsError::from_io(&self.path, err))
+	}
+}
+
+impl Reserve for HostFileMut {
+	fn reserve(&self, len: u64) -> Result<(), FsError> {
+		if len == 0 {
+			return Ok(());
+		}
+		loop {
+			// SAFETY: the descriptor belongs to self.file, which stays open for the whole call
+			if unsafe { fallocate(self.file.as_raw_fd(), 0, 0, len as off_t) } == 0 {
+				return Ok(());
+			}
+			let error = io::Error::last_os_error();
+			if error.kind() != io::ErrorKind::Interrupted {
+				return Err(FsError::from_io(&self.path, error));
+			}
+		}
 	}
 }
 

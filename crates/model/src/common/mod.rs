@@ -13,6 +13,8 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Visitor};
 
 use crate::{error::CoreError, operator_with::ApplyWith};
 
+pub mod progress;
+
 const WINDOW_KIND_NAMES: [&str; 4] = ["tumbling", "sliding", "session", "rolling"];
 const WINDOW_KIND_SETS: [&[&str]; 16] = [
 	&[],

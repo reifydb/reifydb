@@ -9,7 +9,7 @@ use std::{
 
 use reifydb_core::interface::store::{MultiVersionBatch, MultiVersionRow};
 use reifydb_model::{
-	common::CommitVersion,
+	common::{CommitVersion, progress::CommitProgress},
 	interface::catalog::storage::StorageId,
 	key::{
 		any::TaggedKey,
@@ -32,6 +32,8 @@ pub trait MultiReadApi: Any + Send + Sync {
 	fn id(&self) -> TransactionId;
 
 	fn version(&self) -> CommitVersion;
+
+	fn commit_progress(&self) -> Result<CommitProgress, ValueError>;
 
 	fn read_as_of_version_exclusive(&mut self, version: CommitVersion);
 

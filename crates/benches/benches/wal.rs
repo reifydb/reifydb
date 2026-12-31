@@ -45,6 +45,7 @@ fn build_wal(dir: &Path, closed: usize) -> CommitWalImpl {
 	for _ in 0..=closed {
 		append(&wal, vec![0; FILL_PAYLOAD_BYTES]);
 	}
+	wal.sync().expect("bench sync must succeed");
 	assert_eq!(closed_segments(&wal), closed, "each fill record must close the segment before it");
 	wal
 }
@@ -84,6 +85,9 @@ fn measure_append(report: &mut BenchReport, wal: &CommitWalImpl, phase: &str, cl
 		histogram.record(append_started.elapsed().as_nanos() as u64).expect("latency is within bounds");
 	}
 	report.record(&format!("wal phase={phase} closed={closed}"), appends, started.elapsed(), &histogram);
+	let drain_started = Clock::Real.instant();
+	wal.sync().expect("bench sync must succeed");
+	report.record_throughput(&format!("wal phase={phase}_drain closed={closed}"), appends, drain_started.elapsed());
 }
 
 fn measure_append_with_cursors(report: &mut BenchReport, wal: &CommitWalImpl, closed: usize, appends: u64) {

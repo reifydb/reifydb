@@ -129,6 +129,7 @@ impl DatabaseBuilder {
 		let clock = runtime.clock().clone();
 		let rng = runtime.rng().clone();
 		let runtime_handle = runtime.handle();
+		multi.wal().spawn_write(&spawner);
 		multi.wal().spawn_sync(&spawner);
 		if multi.wal().spawn_roll(&spawner).is_some() {
 			multi.wal().device().prepare().unwrap_or_else(|err| {

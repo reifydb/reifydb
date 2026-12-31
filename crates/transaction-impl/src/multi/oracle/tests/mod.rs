@@ -17,6 +17,7 @@ use reifydb_core::{
 	wal::{CommitRecord, WalRecord, sync::WalMode},
 };
 use reifydb_model::{
+	common::progress::{CommitProgress, DurableVersion, WrittenVersion},
 	default,
 	delta::SetPre,
 	interface::catalog::{
@@ -42,7 +43,10 @@ use reifydb_value::{
 
 use super::*;
 use crate::{
-	multi::{oracle::cleanup::cleanup_old_windows, transaction::version::VersionProvider},
+	multi::{
+		oracle::cleanup::cleanup_old_windows,
+		transaction::version::{CommitProgressProvider, VersionProvider},
+	},
 	wal::{memory_wal, nop_wal},
 };
 
@@ -86,6 +90,19 @@ impl VersionProvider for MockVersionProvider {
 
 	fn current(&self) -> Result<CommitVersion, ValueError> {
 		Ok(CommitVersion(self.current.load(Ordering::Relaxed)))
+	}
+}
+
+impl CommitProgressProvider for MockVersionProvider {
+	fn track(&self, _version: CommitVersion, _lsn: Lsn) {}
+
+	fn progress(&self) -> Result<CommitProgress, ValueError> {
+		let current = self.current()?;
+		Ok(CommitProgress {
+			committed: current,
+			written: WrittenVersion(current.0),
+			durable: DurableVersion(current.0),
+		})
 	}
 }
 

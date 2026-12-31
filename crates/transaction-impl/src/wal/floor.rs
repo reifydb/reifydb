@@ -8,7 +8,7 @@ use std::sync::{
 
 use reifydb_core::{
 	interface::{commit::CommitFloor, store::WalFloorCheckpoint},
-	wal::{WalRecord, lsn::Lsn},
+	wal::{WalRecord, lsn::Lsn, sync::WalMode},
 };
 use reifydb_runtime::actor::{
 	context::Context,
@@ -28,13 +28,20 @@ impl WalFloorCheckpoint for WalFloorCheckpointer {
 		if self.wal.durable() >= Some(through) {
 			return Ok(());
 		}
-		self.wal.sync().unwrap_or_else(|err| {
+		let durable = self.wal.sync().unwrap_or_else(|err| {
 			panic!(
 				"commit log failed to flush for the {} checkpoint at lsn {}: {err}",
 				self.floor.name(),
 				through.as_u64()
 			)
 		});
+		assert!(
+			self.wal.mode() == WalMode::Off || durable >= Some(through),
+			"the commit log is synced only through {durable:?} but the {} checkpoint needs lsn {}, so the store \
+			 would save records a crash takes out of the log",
+			self.floor.name(),
+			through.as_u64()
+		);
 		Ok(())
 	}
 

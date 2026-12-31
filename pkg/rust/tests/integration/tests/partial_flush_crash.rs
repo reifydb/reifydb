@@ -7,6 +7,8 @@ use std::{
 	ops::RangeInclusive,
 	panic::{self, AssertUnwindSafe},
 	path::Path,
+	thread,
+	time::{Duration as StdDuration, Instant},
 };
 
 use reifydb::{
@@ -221,7 +223,13 @@ fn views_equal_their_queries_after_a_crash_with_multi_and_the_operator_store_flu
 }
 
 fn logged_bytes(db: &TestDb) -> u64 {
-	db.engine().multi().wal().cursors().unwrap().bytes.as_bytes()
+	let wal = db.engine().multi().wal();
+	let deadline = Instant::now() + SETTLE.to_std();
+	while wal.written() < wal.appended() {
+		assert!(Instant::now() < deadline, "the write actor must write every record");
+		thread::sleep(StdDuration::from_millis(1));
+	}
+	wal.cursors().unwrap().bytes.as_bytes()
 }
 
 #[test]

@@ -6,7 +6,7 @@ use std::{ops::Bound, sync::Arc};
 use reifydb_codec::key::encoded::EncodedKey;
 use reifydb_core::interface::store::MultiVersionRow;
 use reifydb_model::{
-	common::CommitVersion,
+	common::{CommitVersion, progress::CommitProgress},
 	execution::ExecutionResult,
 	interface::catalog::storage::StorageId,
 	key::{
@@ -85,6 +85,10 @@ impl QueryTransaction {
 	#[inline]
 	pub fn version(&self) -> CommitVersion {
 		self.multi.version()
+	}
+
+	pub fn commit_progress(&self) -> Result<CommitProgress, ValueError> {
+		self.multi.commit_progress()
 	}
 
 	#[inline]

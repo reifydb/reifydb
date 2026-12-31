@@ -47,6 +47,7 @@ impl Database {
 		if drain {
 			self.flush_stores(&mut errors);
 		}
+		self.engine.multi().sync_commit_log();
 		if let Some(runtime) = self.owned_runtime.take() {
 			errors.step("runtime", runtime.shutdown());
 		}

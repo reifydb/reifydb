@@ -9,7 +9,7 @@ use reifydb_core::{
 	util::ioc::IocContainer,
 };
 use reifydb_model::{
-	common::CommitVersion,
+	common::{CommitVersion, progress::CommitProgress},
 	interface::catalog::{config::GetConfig, storage::StorageId},
 	key::{
 		any::TaggedKey,
@@ -57,6 +57,14 @@ impl MultiTransactionApi for MultiTransactionInner {
 
 	fn current_version(&self) -> Result<CommitVersion, ValueError> {
 		MultiTransactionInner::current_version(self)
+	}
+
+	fn commit_progress(&self) -> Result<CommitProgress, ValueError> {
+		MultiTransactionInner::commit_progress(self)
+	}
+
+	fn sync_commit_log(&self) {
+		MultiTransactionInner::sync_commit_log(self)
 	}
 
 	fn done_until(&self) -> CommitVersion {
@@ -206,6 +214,10 @@ impl MultiReadApi for MultiReadTransactionImpl {
 
 	fn version(&self) -> CommitVersion {
 		MultiReadTransactionImpl::version(self)
+	}
+
+	fn commit_progress(&self) -> Result<CommitProgress, ValueError> {
+		self.engine.commit_progress()
 	}
 
 	fn read_as_of_version_exclusive(&mut self, version: CommitVersion) {

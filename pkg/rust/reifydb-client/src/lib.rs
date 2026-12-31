@@ -107,6 +107,15 @@ pub use ws::{WsClient, WsClientOptions, WsDurableConsumer, WsEphemeralSubscripti
 pub struct ResponseMeta {
 	pub fingerprint: String,
 	pub duration: String,
+	#[cfg_attr(
+		any(feature = "http", feature = "ws"),
+		serde(default, with = "wire::version_text::optional", skip_serializing_if = "Option::is_none")
+	)]
+	pub commit_version: Option<u64>,
+	#[cfg_attr(any(feature = "http", feature = "ws"), serde(with = "wire::version_text"))]
+	pub written_version: u64,
+	#[cfg_attr(any(feature = "http", feature = "ws"), serde(with = "wire::version_text"))]
+	pub durable_version: u64,
 }
 
 #[derive(Debug)]

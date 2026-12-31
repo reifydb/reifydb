@@ -8,7 +8,8 @@ use reifydb_codec::log::{
 	record::{HEADER_BYTES, Header, RESERVED, Record},
 };
 use reifydb_runtime::io::fs::{
-	Create, Filesystem, FsError, Len, Open, OpenMut, Pread, Pwrite, Rename, SyncData, SyncDir, Truncate, Unlink,
+	Create, Filesystem, FsError, Len, Open, OpenMut, Pread, Pwrite, Rename, Reserve, SyncData, SyncDir, Truncate,
+	Unlink,
 };
 use reifydb_value::byte_size::ByteSize;
 
@@ -61,6 +62,7 @@ impl<F: Filesystem> Segment<F> {
 		let staging = staging(path);
 		discard(fs, &staging)?;
 		let file = fs.create(&staging, capacity.as_bytes())?;
+		file.reserve(capacity.as_bytes())?;
 		file.sync_data()?;
 		fs.rename(&staging, path)?;
 		fs.sync_dir(parent(path))?;
@@ -183,6 +185,7 @@ impl<F: Filesystem> Spare<F> {
 	{
 		let path = dir.join(SPARE_NAME);
 		let file = fs.create(&path, capacity.as_bytes())?;
+		file.reserve(capacity.as_bytes())?;
 		file.sync_data()?;
 		Ok(Self {
 			path,

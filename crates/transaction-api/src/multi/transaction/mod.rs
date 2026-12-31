@@ -8,7 +8,11 @@ use reifydb_core::{
 	interface::{WithEventBus, store::WalCheckpoint},
 	util::ioc::IocContainer,
 };
-use reifydb_model::{common::CommitVersion, interface::catalog::config::GetConfig, key::any::TaggedKey};
+use reifydb_model::{
+	common::{CommitVersion, progress::CommitProgress},
+	interface::catalog::config::GetConfig,
+	key::any::TaggedKey,
+};
 use reifydb_runtime::{
 	actor::system::ActorSpawner,
 	context::{RuntimeContext, clock::Clock, transaction::TransactionContext},
@@ -34,6 +38,10 @@ pub trait MultiTransactionApi: Any + Send + Sync {
 	fn event_bus(&self) -> &EventBus;
 
 	fn current_version(&self) -> Result<CommitVersion, ValueError>;
+
+	fn commit_progress(&self) -> Result<CommitProgress, ValueError>;
+
+	fn sync_commit_log(&self);
 
 	fn done_until(&self) -> CommitVersion;
 

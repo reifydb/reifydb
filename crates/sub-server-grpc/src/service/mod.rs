@@ -426,6 +426,11 @@ fn encode_rbcf(result_sets: Vec<ResultSet>) -> Result<Vec<u8>, Status> {
 fn insert_meta_headers(metadata: &mut MetadataMap, metrics: &ExecutionMetrics) {
 	metadata.insert("x-fingerprint", metrics.fingerprint.to_hex().parse().unwrap());
 	metadata.insert("x-duration", metrics.total.to_string().parse().unwrap());
+	if let Some(version) = metrics.commit_version {
+		metadata.insert("x-commit-version", version.0.into());
+	}
+	metadata.insert("x-written-version", metrics.written_version.0.into());
+	metadata.insert("x-durable-version", metrics.durable_version.0.into());
 }
 
 fn ephemeral_subscribe_error_to_status(err: EphemeralSubscribeError<ExecuteError>) -> Status {

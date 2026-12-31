@@ -11,6 +11,7 @@ import {
 import {encodeParams} from "./encoder";
 import {CONTENT_TYPE_JSON} from "./content-types";
 import {toCamelCaseKeys, toSnakeCaseKeys, WIRE_PASSTHROUGH_KEYS} from "./case";
+import {readMeta} from "./meta";
 import {decodeJsonResponse, decodeUnwrappedJsonResponse} from "./json-decode";
 import type {ShapeNode} from "@reifydb/core";
 
@@ -371,7 +372,13 @@ function extractMeta(headers: Headers | undefined): ResponseMeta | undefined {
     const fingerprint = headers?.get?.('x-fingerprint');
     const duration = headers?.get?.('x-duration');
     if (!fingerprint || !duration) return undefined;
-    return { fingerprint, duration };
+    return readMeta({
+        fingerprint,
+        duration,
+        commit_version: headers?.get?.('x-commit-version') ?? undefined,
+        written_version: headers?.get?.('x-written-version') ?? undefined,
+        durable_version: headers?.get?.('x-durable-version') ?? undefined,
+    });
 }
 
 function throwIfMethodNotEnabled(body: any): void {

@@ -20,6 +20,7 @@ import type {
     EphemeralSubscriptionCallbacks
 } from "./types";
 import {CONTENT_TYPE_RESULTS} from "./content-types";
+import {parseMeta, type WireMeta} from "./meta";
 
 export enum BinaryKind {
     Response = 0x00,
@@ -69,18 +70,18 @@ export function decodeEnvelope(bytes: Uint8Array): BinaryEnvelope {
         throw new Error(`A binary envelope declares ${metaLen} bytes of metadata that run past its ${bytes.length} bytes`);
     }
 
-    let meta: ResponseMeta | undefined;
+    let wireMeta: WireMeta | undefined;
     if (metaLen > 0) {
         const metaJson = decoder.decode(bytes.subarray(5 + idLen + 4, 5 + idLen + 4 + metaLen));
         try {
-            meta = JSON.parse(metaJson);
+            wireMeta = JSON.parse(metaJson);
         } catch (error) {
             throw new Error(`Binary envelope ${id} carries metadata that is not JSON: ${error}`);
         }
     }
 
     const rbcfBytes = bytes.subarray(5 + idLen + 4 + metaLen);
-    return {kind, id, meta, rbcf: rbcfBytes};
+    return {kind, id, meta: wireMeta && parseMeta(wireMeta), rbcf: rbcfBytes};
 }
 
 export interface ChangeListEnvelope {

@@ -14,7 +14,10 @@ use std::{collections::VecDeque, ops::Deref, sync::Arc};
 use reifydb_codec::{key::encoded::EncodedKey, row::bytes::EncodedBytes};
 use reifydb_core::{event::EventBus, interface::store::WalCheckpoint, wal::lsn::Lsn};
 use reifydb_model::{
-	common::CommitVersion, interface::catalog::config::GetConfig, key::any::TaggedKey, testing::ProfileConfig,
+	common::{CommitVersion, progress::CommitProgress},
+	interface::catalog::config::GetConfig,
+	key::any::TaggedKey,
+	testing::ProfileConfig,
 };
 use reifydb_runtime::{
 	actor::system::{ActorSpawner, ActorSystem},
@@ -40,7 +43,7 @@ use reifydb_transaction_api::{
 };
 use reifydb_value::value::duration::Duration;
 use tracing::{instrument, warn};
-use version::{StandardVersionProvider, VersionProvider};
+use version::{CommitProgressProvider, StandardVersionProvider};
 
 pub(crate) use crate::multi::oracle::Oracle;
 use crate::wal::{CommitWalAccess, CommitWalImpl, Recovery, StoreCheckpoint, memory_wal, replay};
@@ -48,7 +51,7 @@ use crate::wal::{CommitWalAccess, CommitWalImpl, Recovery, StoreCheckpoint, memo
 pub mod api;
 pub mod manager;
 pub mod read;
-pub(crate) mod version;
+pub mod version;
 pub mod write;
 
 use reifydb_transaction_api::multi::lease::{VersionLeaseGuard, VersionLeases};
@@ -60,14 +63,14 @@ use crate::multi::{
 
 pub struct TransactionManager<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	inner: Arc<Oracle<L>>,
 }
 
 impl<L> Clone for TransactionManager<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	fn clone(&self) -> Self {
 		Self {
@@ -78,7 +81,7 @@ where
 
 impl<L> TransactionManager<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	#[allow(clippy::too_many_arguments)]
 	#[instrument(
@@ -129,11 +132,15 @@ where
 	pub fn version(&self) -> Result<CommitVersion, ValueError> {
 		self.inner.version()
 	}
+
+	pub fn progress(&self) -> Result<CommitProgress, ValueError> {
+		self.inner.versions.progress()
+	}
 }
 
 impl<L> TransactionManager<L>
 where
-	L: VersionProvider,
+	L: CommitProgressProvider,
 {
 	#[instrument(name = "transaction::manager::query", level = "trace", skip(self), fields(as_of_version = ?version))]
 	pub fn query(
@@ -248,7 +255,7 @@ impl MultiTransactionInner {
 		recovery: Recovery,
 	) -> Result<Self, ValueError> {
 		let commit_wal = CommitWal::new(Arc::new(CommitWalAccess::new(wal.clone())));
-		let version_provider = StandardVersionProvider::new(recovery.last);
+		let version_provider = StandardVersionProvider::new(recovery.last, wal.clone());
 		let tm = TransactionManager::new(
 			version_provider,
 			spawner,

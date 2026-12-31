@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
-use std::{collections::BTreeSet, marker::PhantomData};
+use std::{
+	collections::{BTreeSet, VecDeque},
+	marker::PhantomData,
+	mem::take,
+};
 
 use reifydb_codec::log::{LogIndex, RecordKind, Term, record::Record};
 use reifydb_core::wal::{lsn::Lsn, sync::WalMode};
@@ -25,6 +29,7 @@ use crate::{
 	replay::Replay,
 	roll::{RollActor, RollMessage},
 	sync::{SyncActor, SyncMessage},
+	write::{WriteActor, WriteMessage},
 };
 
 pub struct Wal<T, L>(Arc<Inner<T, L>>);
@@ -32,9 +37,12 @@ pub struct Wal<T, L>(Arc<Inner<T, L>>);
 struct Inner<T, L> {
 	device: L,
 	appender: Mutex<Appender>,
+	pending: Mutex<VecDeque<Record>>,
+	drain: Mutex<()>,
 	progress: Mutex<Progress>,
 	held: Mutex<BTreeSet<String>>,
 	roll: Mutex<Option<(ActorRef<RollMessage>, ActorSpawner)>>,
+	write: Mutex<Option<(ActorRef<WriteMessage>, ActorSpawner)>>,
 	mode: WalMode,
 	body: PhantomData<T>,
 }
@@ -45,6 +53,7 @@ struct Appender {
 
 struct Progress {
 	durable: Option<Lsn>,
+	written: Option<Lsn>,
 	failed: Option<WalError>,
 }
 
@@ -78,12 +87,16 @@ impl<T: Body, L: Append + Flush + ReadFrom + Reclaim + Mark> Wal<T, L> {
 			appender: Mutex::new(Appender {
 				last: head,
 			}),
+			pending: Mutex::new(VecDeque::new()),
+			drain: Mutex::new(()),
 			progress: Mutex::new(Progress {
 				durable,
+				written: head,
 				failed: None,
 			}),
 			held: Mutex::new(BTreeSet::new()),
 			roll: Mutex::new(None),
+			write: Mutex::new(None),
 			mode,
 			body: PhantomData,
 		}));
@@ -119,6 +132,87 @@ impl<T, L> Wal<T, L> {
 
 	pub fn appended(&self) -> Option<Lsn> {
 		self.0.appender.lock().last
+	}
+
+	pub fn written(&self) -> Option<Lsn> {
+		self.0.progress.lock().written
+	}
+
+	fn check_failed(&self) -> Result<Option<Lsn>, WalError> {
+		let progress = self.0.progress.lock();
+		match &progress.failed {
+			Some(failed) => Err(failed.clone()),
+			None => Ok(progress.written),
+		}
+	}
+
+	fn raise_written(&self, lsn: Lsn) -> Option<Lsn> {
+		let mut progress = self.0.progress.lock();
+		progress.written = progress.written.max(Some(lsn));
+		progress.written
+	}
+
+	fn fail(&self, error: WalError) -> WalError {
+		self.0.progress.lock().failed.get_or_insert(error).clone()
+	}
+
+	fn wake(&self) {
+		let write = self.0.write.lock();
+		let Some((actor, spawner)) = write.as_ref() else {
+			return;
+		};
+		match actor.send(WriteMessage::Appended) {
+			Ok(()) | Err(SendError::Full(_)) => {}
+			Err(SendError::Closed(_)) => {
+				let shutting_down =
+					spawner.cancellation_token().is_none_or(|token| token.is_cancelled());
+				assert!(
+					shutting_down,
+					"the wal write actor is gone while the system is running, so appended records stay in \
+					 memory until the next sync and a crash loses them"
+				);
+			}
+		}
+	}
+
+	fn switched(&self) {
+		let roll = self.0.roll.lock();
+		let Some((actor, spawner)) = roll.as_ref() else {
+			return;
+		};
+		match actor.send(RollMessage::Switched) {
+			Ok(()) | Err(SendError::Full(_)) => {}
+			Err(SendError::Closed(_)) => {
+				let shutting_down =
+					spawner.cancellation_token().is_none_or(|token| token.is_cancelled());
+				assert!(
+					shutting_down,
+					"the wal roll actor is gone while the system is running, so no log file gets a spare \
+					 and every file switch syncs to disk while all commits wait"
+				);
+			}
+		}
+	}
+}
+
+impl<T: Body, L: Append + Roll> Wal<T, L> {
+	pub(crate) fn drain(&self) -> Result<Option<Lsn>, WalError> {
+		let draining = self.0.drain.lock();
+		let mut written = self.check_failed()?;
+		let batch = take(&mut *self.0.pending.lock());
+		if batch.is_empty() {
+			return Ok(written);
+		}
+		for record in &batch {
+			self.0.device.append(record).map_err(|error| self.fail(error))?;
+			written = self.raise_written(Lsn::new(record.version.as_u64()));
+		}
+		let switched = self.0.device.take_switched().map_err(|error| self.fail(error))?;
+		drop(draining);
+		if switched {
+			self.switched();
+		}
+		Ok(written)
 	}
 }
 
@@ -186,12 +280,20 @@ impl<T, L: Reclaim + Mark> Wal<T, L> {
 	}
 
 	fn start(&self) -> Result<Option<Lsn>, WalError> {
-		Ok(self.0.device.start()?.and_then(Lsn::from_version))
+		let stored = || Ok(self.0.device.start()?.and_then(Lsn::from_version));
+		if let Some(start) = stored()? {
+			return Ok(Some(start));
+		}
+		if self.0.mode == WalMode::Off || self.written().is_some() {
+			return stored();
+		}
+		Ok(self.appended().map(|_| Lsn::FIRST))
 	}
 }
 
-impl<T: Body, L: ReadFrom> Wal<T, L> {
+impl<T: Body, L: ReadFrom + Append + Roll> Wal<T, L> {
 	pub fn replay(&self, from: Lsn) -> Result<Replay<'_, T, L>, WalError> {
+		self.drain()?;
 		match self.0.device.read_from(from.into()) {
 			Ok(cursor) => Ok(Replay::new(cursor)),
 			Err(WalError::Log(StoreLogError::Purged {
@@ -214,9 +316,7 @@ impl<T: Body, L: Append + Flush + Roll> Wal<T, L> {
 	}
 
 	pub fn append_encoded(&self, at: DateTime, kind: u32, payload: Vec<u8>) -> Result<Lsn, WalError> {
-		if let Some(failed) = &self.0.progress.lock().failed {
-			return Err(failed.clone());
-		}
+		self.check_failed()?;
 		let lsn = {
 			let mut appender = self.0.appender.lock();
 			let lsn = match appender.last {
@@ -234,48 +334,27 @@ impl<T: Body, L: Append + Flush + Roll> Wal<T, L> {
 			}
 			let record =
 				Record::new(lsn.into(), lsn.into(), Term::new(0), at, RecordKind::new(kind), payload);
-			self.0.device.append(&record)?;
+			if self.0.mode == WalMode::Off {
+				self.0.device.append(&record)?;
+				self.raise_written(lsn);
+			} else {
+				self.0.pending.lock().push_back(record);
+			}
 			appender.last = Some(lsn);
 			lsn
 		};
-		if self.0.device.take_switched()? {
-			self.switched();
-		}
+		self.wake();
 		Ok(lsn)
-	}
-
-	fn switched(&self) {
-		let roll = self.0.roll.lock();
-		let Some((actor, spawner)) = roll.as_ref() else {
-			return;
-		};
-		match actor.send(RollMessage::Switched) {
-			Ok(()) | Err(SendError::Full(_)) => {}
-			Err(SendError::Closed(_)) => {
-				let shutting_down =
-					spawner.cancellation_token().is_none_or(|token| token.is_cancelled());
-				assert!(
-					shutting_down,
-					"the wal roll actor is gone while the system is running, so no log file gets a spare \
-					 and every file switch syncs to disk while all commits wait"
-				);
-			}
-		}
 	}
 }
 
-impl<T: Body, L: Append + Flush> Wal<T, L> {
+impl<T: Body, L: Append + Flush + Roll> Wal<T, L> {
 	pub fn sync(&self) -> Result<Option<Lsn>, WalError> {
-		if let Some(failed) = &self.0.progress.lock().failed {
-			return Err(failed.clone());
-		}
+		self.drain()?;
 		let outcome = self.0.device.flush().and_then(|()| self.0.device.durable());
 		let found = match outcome {
 			Ok(found) => found.and_then(Lsn::from_version),
-			Err(error) => {
-				self.0.progress.lock().failed = Some(error.clone());
-				return Err(error);
-			}
+			Err(error) => return Err(self.fail(error)),
 		};
 		reifydb_assertions! {
 			let appended = self.0.appender.lock().last;
@@ -287,6 +366,7 @@ impl<T: Body, L: Append + Flush> Wal<T, L> {
 		}
 		let mut progress = self.0.progress.lock();
 		progress.durable = progress.durable.max(found);
+		progress.written = progress.written.max(found);
 		Ok(progress.durable)
 	}
 
@@ -295,7 +375,7 @@ impl<T: Body, L: Append + Flush> Wal<T, L> {
 	}
 }
 
-impl<T: Body + Send + Sync + 'static, L: Append + Flush> Wal<T, L> {
+impl<T: Body + Send + Sync + 'static, L: Append + Flush + Roll> Wal<T, L> {
 	pub fn spawn_sync(&self, spawner: &ActorSpawner) -> Option<ActorHandle<SyncMessage>> {
 		match self.mode() {
 			WalMode::Async {
@@ -318,6 +398,24 @@ impl<T: Body + Send + Sync + 'static, L: Append + Flush + Roll> Wal<T, L> {
 				Some(handle)
 			}
 			WalMode::CheckpointSync | WalMode::Off => None,
+		}
+	}
+}
+
+impl<T: Body + Send + Sync + 'static, L: Append + Flush + Roll> Wal<T, L> {
+	pub fn spawn_write(&self, spawner: &ActorSpawner) -> Option<ActorHandle<WriteMessage>> {
+		match self.mode() {
+			WalMode::Async {
+				..
+			}
+			| WalMode::Sync
+			| WalMode::CheckpointSync => {
+				let handle = spawner.spawn_wal("wal-write", WriteActor::new(self.clone()));
+				*self.0.write.lock() = Some((handle.actor_ref().clone(), spawner.clone()));
+				self.wake();
+				Some(handle)
+			}
+			WalMode::Off => None,
 		}
 	}
 }

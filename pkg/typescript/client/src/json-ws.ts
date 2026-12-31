@@ -23,6 +23,7 @@ import {
 } from "./types";
 import {encodeParams} from "./encoder";
 import {toCamelCaseKeys, toSnakeCaseKeys, WIRE_PASSTHROUGH_KEYS} from "./case";
+import {readMeta, type WireMeta} from "./meta";
 import {decodeJsonResponse, decodeUnwrappedJsonResponse} from "./json-decode";
 import type {ShapeNode} from "@reifydb/core";
 
@@ -330,7 +331,8 @@ export class JsonWsClient {
             throw new Error(`Unexpected response type: ${response.type}`);
         }
 
-        const meta = (response.payload as any).meta as ResponseMeta | undefined;
+        const wireMeta = (response.payload as any).meta as WireMeta | undefined;
+        const meta = wireMeta && readMeta(wireMeta);
         return { data: response.payload.body, meta };
     }
 

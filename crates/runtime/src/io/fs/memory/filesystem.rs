@@ -7,8 +7,8 @@ use std::{
 };
 
 use crate::io::fs::{
-	Create, Filesystem, FsError, Len, Mkdir, Open, OpenMut, Pread, Pwrite, ReadDir, RemoveDir, Rename, SyncData,
-	SyncDir, Truncate, Unlink,
+	Create, Filesystem, FsError, Len, Mkdir, Open, OpenMut, Pread, Pwrite, ReadDir, RemoveDir, Rename, Reserve,
+	SyncData, SyncDir, Truncate, Unlink,
 	memory::{MemoryFile, MemoryFileMut, MemoryFileState, MemoryFs, SectorMask, sector_span},
 };
 
@@ -177,6 +177,12 @@ impl SyncData for MemoryFileMut {
 impl Truncate for MemoryFileMut {
 	fn truncate(&self, len: u64) -> Result<(), FsError> {
 		self.state.truncate(len)
+	}
+}
+
+impl Reserve for MemoryFileMut {
+	fn reserve(&self, _len: u64) -> Result<(), FsError> {
+		Ok(())
 	}
 }
 

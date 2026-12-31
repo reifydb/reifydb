@@ -40,6 +40,7 @@ parking_lot = { workspace = true }
 dashmap = { workspace = true }
 moka = { workspace = true }
 rustls = { workspace = true }
+libc = { workspace = true }
 
 [dev-dependencies]
 reifydb-testing-core = { workspace = true }
