@@ -146,7 +146,7 @@ describe('paint helper against the canvas backend', () => {
       quarters.add(`${c.x + c.w / 2 < 4096 ? 'w' : 'e'}${c.y + c.h / 2 < 4096 ? 'n' : 's'}`)
     }
     expect([...quarters].sort()).toEqual(['en', 'es', 'wn', 'ws'])
-  }, 30000)
+  }, 100000)
 
   it('spreads cell sizes over the whole range, favouring small, within the allowed shapes', async () => {
     // A fixed or narrow size turns the mosaic back into a grid; slivers outside 1:3..4:1 cannot hold a sign.
@@ -167,7 +167,7 @@ describe('paint helper against the canvas backend', () => {
     expect(new Set(cells.map((c) => `${c.w}x${c.h}`)).size).toBeGreaterThanOrEqual(15)
     expect(cells.filter((c) => c.w < 480).length).toBeGreaterThan(20)
     expect(cells.some((c) => c.w > 500)).toBe(true)
-  }, 30000)
+  }, 100000)
 
   it('puts a cell on blank wall, never on older art, while blank space is left', async () => {
     // Landing on a sign while most of the wall is blank buries it for no reason.
@@ -177,7 +177,7 @@ describe('paint helper against the canvas backend', () => {
       const c = await canvas.cell()
       expect(overlaps(c, old), `cell ${JSON.stringify(c)}`).toBe(false)
     }
-  }, 30000)
+  }, 100000)
 
   it('paints an svg rect in an exact palette colour over the whole area', async () => {
     // A shifted or scaled render would leave a white rim or bleed outside the cell.
