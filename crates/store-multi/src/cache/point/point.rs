@@ -83,6 +83,10 @@ impl<D: PointDomain> PointTier<D> {
 	}
 
 	pub fn invalidate_dimensions_where(&self, victim: impl Fn(&D::Dimension) -> bool) {
+		self.invalidate_where(|dimension, _| victim(dimension));
+	}
+
+	pub fn invalidate_where(&self, victim: impl Fn(&D::Dimension, &D::Key) -> bool) {
 		for shard in self.all_shards() {
 			let mut shard = shard.lock();
 			let mut released = 0usize;
@@ -94,7 +98,7 @@ impl<D: PointDomain> PointTier<D> {
 					..
 				} = &mut *shard;
 				entries.retain(|entry| {
-					if !victim(&entry.key.dimension) {
+					if !victim(&entry.key.dimension, &entry.key.key) {
 						return true;
 					}
 					let footprint = entry_footprint::<D>(&entry.key, &entry.row);

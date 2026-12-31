@@ -28,12 +28,15 @@ use reifydb_store_commit::RangeBatch;
 use reifydb_value::{byte_size::ByteSize, reifydb_assertions, util::cowvec::CowVec, value::row_number::RowNumber};
 use tracing::instrument;
 
-use crate::cache::{
-	coverage::plan::gap_guard::GapGuard,
-	range::{
-		RangeConfig, RangeDomain, RangeMetrics, RangeShardMetrics, RangeTier, RowBytes,
-		coverage_intervals::CoverageIntervals,
+use crate::{
+	cache::{
+		coverage::plan::gap_guard::GapGuard,
+		range::{
+			RangeConfig, RangeDomain, RangeMetrics, RangeShardMetrics, RangeTier, RowBytes,
+			coverage_intervals::CoverageIntervals,
+		},
 	},
+	store::StandardMultiStore,
 };
 
 const ROW_BUCKET_SHIFT: u32 = 16;
@@ -304,6 +307,10 @@ impl MultiRangeTier {
 				value,
 			},
 		);
+	}
+
+	pub fn invalidate_storage(&self, storage: StorageId) {
+		self.tier.invalidate_dimensions_where(|table| StandardMultiStore::storage_of(*table) == Some(storage));
 	}
 
 	pub fn relieve(&self) {

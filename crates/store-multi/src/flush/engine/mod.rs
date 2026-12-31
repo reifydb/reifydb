@@ -194,6 +194,12 @@ impl FlushEngine {
 				self.commit.remove_kind(kind);
 			}
 		}
+		if let Some(point) = &self.point {
+			point.invalidate_storage(storage);
+		}
+		if let Some(range) = &self.range {
+			range.invalidate_storage(storage);
+		}
 		Ok(Progress::Exhausted)
 	}
 

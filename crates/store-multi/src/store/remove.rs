@@ -8,6 +8,7 @@ use reifydb_core::interface::store::EntryKind;
 use reifydb_model::{
 	interface::catalog::{object::ObjectId, storage::StorageId},
 	key::{
+		any::TaggedKey,
 		bound::{TaggedKeyBoundRange, object_fields},
 		queue::{QueueAttemptKey, QueueDeduplicationKey},
 		row::meta::{RowShapeFieldKey, RowShapeKey},
@@ -97,6 +98,15 @@ impl StandardMultiStore {
 			EntryKind::Source(storage, _)
 			| EntryKind::PartitionedSource(storage, _)
 			| EntryKind::VolatileState(storage) => Some(storage),
+		}
+	}
+
+	pub(crate) fn is_helper_of(key: &TaggedKey, storage: StorageId) -> bool {
+		match key {
+			TaggedKey::IndexEntry(entry) => entry.object == ObjectId::from(storage),
+			TaggedKey::QueueAttempt(attempt) => storage == StorageId::Queue(attempt.queue),
+			TaggedKey::QueueDeduplication(entry) => storage == StorageId::Queue(entry.queue),
+			_ => false,
 		}
 	}
 

@@ -13,6 +13,7 @@ use reifydb_core::interface::store::{EntryKind, StorageKey, storage_key};
 use reifydb_model::{
 	common::CommitVersion,
 	default,
+	interface::catalog::storage::StorageId,
 	key::any::TaggedKey,
 	metrics::{collect::MetricsCollector, sample::MetricsSample},
 };
@@ -20,9 +21,12 @@ use reifydb_store_commit::VersionedGetResult;
 use reifydb_value::{byte_size::ByteSize, reifydb_assertions, util::cowvec::CowVec};
 use tracing::instrument;
 
-use crate::cache::{
-	point::{PointConfig, PointMetrics, PointTier, pool::shard_budgets},
-	range::RowBytes,
+use crate::{
+	cache::{
+		point::{PointConfig, PointMetrics, PointTier, pool::shard_budgets},
+		range::RowBytes,
+	},
+	store::StandardMultiStore,
 };
 
 #[derive(Clone, Copy, Debug)]
@@ -260,6 +264,15 @@ impl MultiPointTier {
 			})
 			.collect();
 		self.blob.remove(table, &keys);
+	}
+
+	pub fn invalidate_storage(&self, storage: StorageId) {
+		let owned = |table: &EntryKind| StandardMultiStore::storage_of(*table) == Some(storage);
+		self.row.invalidate_dimensions_where(owned);
+		self.partitioned.invalidate_dimensions_where(owned);
+		self.series.invalidate_dimensions_where(owned);
+		self.partitioned_series.invalidate_dimensions_where(owned);
+		self.blob.invalidate_where(|table, key| owned(table) || StandardMultiStore::is_helper_of(key, storage));
 	}
 
 	pub fn read_metrics(&self) -> Vec<MultiReadMetrics> {
