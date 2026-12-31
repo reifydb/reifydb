@@ -83,7 +83,9 @@ pub struct TestEngine {
 
 impl Drop for TestEngine {
 	fn drop(&mut self) {
-		if let Err(err) = self.engine.operator_state().shutdown() {
+		let stopped = self.runtime.shutdown();
+		let closed = self.engine.operator_state().shutdown();
+		if let Err(err) = stopped.and(closed) {
 			if thread::panicking() {
 				eprintln!("test engine shutdown failed during unwind: {err}");
 			} else {
