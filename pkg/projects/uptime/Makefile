@@ -22,9 +22,9 @@ help:
 	@echo "Run 'make service' first, then 'make probe-a' and 'make probe-b' in"
 	@echo "separate terminals. Tokens are hardcoded to match PROBES in backend/src/main.rs."
 
-ifdef WORKSPACE_TEST_SET
-BACKEND_TEST := cargo nextest run --cargo-profile gate $(WORKSPACE_TEST_SET) -E 'package($(PKG))'
-BRIDGE_BUILD := cargo build --profile gate -p reifydb-canvas-bridge -p reifydb-uptime-bridge
+ifdef WORKSPACE_TEST_LIST
+BACKEND_TEST := cargo nextest run --binaries-metadata $(WORKSPACE_TEST_LIST) -E 'package($(PKG))'
+BRIDGE_BUILD := cargo build --profile gate --workspace --exclude reifydb-webassembly --lib
 else
 BACKEND_TEST := cargo test --profile gate -p $(PKG)
 BRIDGE_BUILD := cargo build --profile gate -p reifydb-uptime-bridge

@@ -74,7 +74,7 @@ set-version:
 	@$(SCRIPTS_DIR)/update-version.sh $(VERSION)
 	@for dir in $(TEST_SUITE_DIR) $(TEST_CRATE_DIR) $(TEST_CHAOS_DIR) $(TEST_QUERY_DIR) $(TEST_GRAPHQL_DIR) $(TEST_SIM_DIR) $(TEST_REGRESSION_DIR) $(TEST_FUZZ_DIR); do \
 		echo "$(BLUE)  Updating $$dir to $(VERSION)...$(NC)"; \
-		sed -i -e 's/^package\.version = ".*"/package.version = "$(VERSION)"/' \
+		sed -i -e 's/^package\.version = "[^"+]*/package.version = "$(VERSION)/' \
 			-e '/^\[workspace\.package\]/,/^\[/ s/^version = ".*"/version = "$(VERSION)"/' $$dir/Cargo.toml || exit 1; \
 		files=Cargo.toml; \
 		if git -C $$dir ls-files --error-unmatch Cargo.lock >/dev/null 2>&1; then \

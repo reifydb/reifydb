@@ -8,11 +8,11 @@
 .PHONY: test-projects
 
 # Run 'make test' in every pkg/projects/* directory that defines one
-test-projects:
+test-projects: workspace-test-list
 	@for dir in pkg/projects/*/; do \
 		if [ -f "$$dir/Makefile" ]; then \
 			echo "🧪 Running tests in $$dir..."; \
-			$(MAKE) -C "$$dir" test WORKSPACE_TEST_SET='$(WORKSPACE_TEST_SET)' || exit 1; \
+			$(MAKE) -C "$$dir" test WORKSPACE_TEST_LIST='$(WORKSPACE_TEST_LIST)' || exit 1; \
 		fi; \
 	done
 	@echo "✅ All pkg/projects tests completed!"

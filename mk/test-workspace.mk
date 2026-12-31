@@ -11,8 +11,26 @@ REPEAT ?= 1
 
 WORKSPACE_TEST_SET = --workspace --features "reifydb-testing/column" $(TEST_DYLIB_FLAGS)
 
+WORKSPACE_TEST_LIST := $(CARGO_TARGET_DIR)/workspace-binaries.json
+WORKSPACE_TEST_RUN := MAKEFLAGS= cargo nextest run --binaries-metadata $(WORKSPACE_TEST_LIST)
+
+# Two lanes write this list at the same time, so it must appear whole or not at all.
+WORKSPACE_TEST_PART := $(WORKSPACE_TEST_LIST).$(firstword $(MAKECMDGOALS))
+
+.PHONY: workspace-test-list
+workspace-test-list:
+	@echo "🔨 Building workspace tests and examples..."
+	@mkdir -p $(CARGO_TARGET_DIR)
+	@MAKEFLAGS= cargo nextest list --cargo-profile $(PROFILE) $(WORKSPACE_TEST_SET) $(CARGO_OFFLINE) --list-type binaries-only --message-format json > $(WORKSPACE_TEST_PART)
+	@mv $(WORKSPACE_TEST_PART) $(WORKSPACE_TEST_LIST)
+
+.PHONY: workspace-examples
+workspace-examples:
+	@echo "🔨 Building examples..."
+	@MAKEFLAGS= cargo build --profile $(PROFILE) $(WORKSPACE_TEST_SET) --examples $(CARGO_OFFLINE)
+
 .PHONY: test-workspace
-test-workspace:
+test-workspace: $(if $(SUITE),workspace-examples,workspace-test-list)
 	@total_start=$$(date +%s); \
 	for i in $$(seq 1 $(REPEAT)); do \
 		iter_start=$$(date +%s); \
@@ -20,17 +38,8 @@ test-workspace:
 			echo ""; \
 			echo "==> [iter $$i/$(REPEAT)] starting at $$(date -Iseconds)"; \
 		fi; \
-		echo "🔨 Building examples..."; \
-		MAKEFLAGS= cargo build --profile $(PROFILE) $(WORKSPACE_TEST_SET) --examples $(CARGO_OFFLINE) || { \
-			rc=$$?; \
-			iter_end=$$(date +%s); \
-			total_end=$$(date +%s); \
-			echo ""; \
-			echo "==> FAILED at iteration $$i/$(REPEAT) (exit=$$rc, iter=$$((iter_end - iter_start))s, elapsed=$$((total_end - total_start))s)"; \
-			exit $$rc; \
-		}; \
 		echo "🧪 Running workspace tests..."; \
-		MAKEFLAGS= cargo nextest run --cargo-profile $(PROFILE) $(if $(SUITE),-p reifydb-$(SUITE),$(WORKSPACE_TEST_SET)) --no-fail-fast --status-level fail --final-status-level fail $(CARGO_OFFLINE) || { \
+		$(if $(SUITE),MAKEFLAGS= cargo nextest run --cargo-profile $(PROFILE) -p reifydb-$(SUITE) $(CARGO_OFFLINE),$(WORKSPACE_TEST_RUN)) --no-fail-fast --status-level fail --final-status-level fail || { \
 			rc=$$?; \
 			iter_end=$$(date +%s); \
 			total_end=$$(date +%s); \
