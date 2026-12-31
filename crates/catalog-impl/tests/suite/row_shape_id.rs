@@ -2,34 +2,44 @@
 // Copyright (c) 2026 ReifyDB
 
 use reifydb_catalog_impl::{cache::CatalogCache, catalog::CatalogImpl};
-use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField};
-use reifydb_model::interface::catalog::{id::object::TableId, storage::StorageId};
+use reifydb_codec::row::shape::{RowFamily, registered::RegisteredRowShape};
+use reifydb_model::interface::catalog::table::Table;
 use reifydb_testing::engine::TestEngine;
 use reifydb_transaction_api::transaction::Transaction;
-use reifydb_value::value::{identity::IdentityId, value_type::ValueType};
+use reifydb_value::value::identity::IdentityId;
 
-const OWNER: StorageId = StorageId::Table(TableId::persistent(1));
+fn table(t: &TestEngine, name: &str) -> Table {
+	let catalog = t.catalog();
+	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+	let mut txn = Transaction::Admin(&mut txn);
+	let namespace = catalog.find_namespace_by_name(&mut txn, "ids").unwrap().unwrap().id();
+	catalog.find_table_by_name(&mut txn, namespace, name).unwrap().unwrap()
+}
 
-fn fields(name: &str) -> Vec<RowShapeField> {
-	vec![RowShapeField::of(name, ValueType::Int64), RowShapeField::of("payload", ValueType::Utf8)]
+fn table_shape(t: &TestEngine, name: &str) -> RegisteredRowShape {
+	let def = table(t, name);
+	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+	t.catalog().find_table_shape(&mut Transaction::Admin(&mut txn), &def).unwrap()
 }
 
 #[test]
 fn different_shapes_get_different_ids() {
 	// a shared id would decode a series row with a table's layout, or one table version with another's
 	let t = TestEngine::new();
-	let catalog = t.catalog();
-	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-
-	let table = catalog
-		.register_row_shape(&mut Transaction::Admin(&mut txn), OWNER, RowFamily::Table, fields("id"))
-		.unwrap();
-	let series = catalog
-		.register_row_shape(&mut Transaction::Admin(&mut txn), OWNER, RowFamily::Series, fields("id"))
-		.unwrap();
-	let renamed = catalog
-		.register_row_shape(&mut Transaction::Admin(&mut txn), OWNER, RowFamily::Table, fields("key"))
-		.unwrap();
+	t.admin("CREATE NAMESPACE ids");
+	t.admin("CREATE TABLE ids::t { id: int64, payload: utf8 }");
+	t.admin("CREATE SERIES ids::s { id: int64, payload: utf8 } WITH { key: id }");
+	let table = table_shape(&t, "t");
+	let series = {
+		let catalog = t.catalog();
+		let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+		let mut txn = Transaction::Admin(&mut txn);
+		let namespace = catalog.find_namespace_by_name(&mut txn, "ids").unwrap().unwrap().id();
+		let series = catalog.find_series_by_name(&mut txn, namespace, "s").unwrap().unwrap();
+		catalog.find_series_shape(&mut txn, &series).unwrap()
+	};
+	t.admin("ALTER TABLE ids::t RENAME COLUMN id TO key");
+	let renamed = table_shape(&t, "t");
 
 	assert_ne!(table.id(), series.id(), "two families over the same fields are two shapes");
 	assert_ne!(table.id(), renamed.id(), "a renamed field is a new shape");
@@ -40,20 +50,22 @@ fn different_shapes_get_different_ids() {
 fn a_write_never_registers_a_shape() {
 	// a command that minted ids would race its own ddl and leave rows under a shape no admin ever committed
 	let t = TestEngine::new();
+	t.admin("CREATE NAMESPACE ids");
+	t.admin("CREATE TABLE ids::t { id: int64, payload: utf8 }");
 	let catalog = t.catalog();
+	let mut changed = table(&t, "t");
+	changed.columns[0].name = "refused".to_string();
 
 	let mut txn = t.begin_command(IdentityId::system()).unwrap();
-	let created =
-		catalog.register_row_shape(&mut Transaction::Command(&mut txn), OWNER, RowFamily::Table, fields("id"));
+	let created = catalog.get_or_create_table_shape(&mut Transaction::Command(&mut txn), &changed);
 	assert!(created.is_err(), "a command transaction must refuse to register a shape");
 	drop(txn);
 
-	let refused = RowShape::new(RowFamily::Table, fields("id"));
 	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
 	assert!(
 		catalog.list_row_shapes(&mut Transaction::Admin(&mut txn))
 			.iter()
-			.all(|shape| *shape.shape() != refused),
+			.all(|shape| shape.fields().iter().all(|field| field.name != "refused")),
 		"the refused command must not have left a registered shape behind"
 	);
 }
@@ -62,13 +74,16 @@ fn a_write_never_registers_a_shape() {
 fn a_shape_reloads_by_id_after_the_cache_is_cleared() {
 	// a restart starts from an empty cache, so a stored row's id must resolve from the store alone
 	let t = TestEngine::new();
-	let catalog = t.catalog();
-
-	let mut txn = t.begin_admin(IdentityId::system()).unwrap();
-	let registered = catalog
-		.register_row_shape(&mut Transaction::Admin(&mut txn), OWNER, RowFamily::RingBuffer, fields("id"))
-		.unwrap();
-	txn.commit().unwrap();
+	t.admin("CREATE NAMESPACE ids");
+	t.admin("CREATE RINGBUFFER ids::r { id: int64, payload: utf8 } WITH { capacity: 8 }");
+	let registered = {
+		let catalog = t.catalog();
+		let mut txn = t.begin_admin(IdentityId::system()).unwrap();
+		let mut txn = Transaction::Admin(&mut txn);
+		let namespace = catalog.find_namespace_by_name(&mut txn, "ids").unwrap().unwrap().id();
+		let ringbuffer = catalog.find_ringbuffer_by_name(&mut txn, namespace, "r").unwrap().unwrap();
+		catalog.find_ringbuffer_shape(&mut txn, &ringbuffer).unwrap()
+	};
 
 	let cold = CatalogImpl::new(CatalogCache::new());
 	let mut query = t.begin_query(IdentityId::system()).unwrap();

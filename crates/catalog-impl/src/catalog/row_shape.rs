@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use reifydb_codec::row::shape::{RowFamily, RowShape, RowShapeField, id::RowShapeId, registered::RegisteredRowShape};
+use reifydb_codec::row::shape::{RowShape, id::RowShapeId, registered::RegisteredRowShape};
 use reifydb_model::{
 	interface::catalog::{row_shape::OwnedRowShape, storage::StorageId, table::Table},
 	internal_err,
@@ -16,16 +16,6 @@ use tracing::{Span, field, instrument};
 use crate::{CatalogStore, catalog::CatalogImpl, store::row_shape::find::find_row_shape_by_id};
 
 impl CatalogImpl {
-	pub fn register_row_shape(
-		&self,
-		txn: &mut Transaction<'_>,
-		owner: StorageId,
-		family: RowFamily,
-		fields: Vec<RowShapeField>,
-	) -> Result<RegisteredRowShape, ValueError> {
-		CatalogStore::register_row_shape(txn, owner, family, fields)
-	}
-
 	pub fn find_table_shape(
 		&self,
 		txn: &mut Transaction<'_>,
