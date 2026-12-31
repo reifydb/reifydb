@@ -12,7 +12,7 @@
     "test:unit:watch": "vitest --config vitest.unit.config.ts",
     "test:integration": "vitest run --config vitest.config.ts",
     "test:integration:watch": "vitest --config vitest.config.ts",
-    "pretest:integration": "pnpm build",
+    "pretest:integration": "[ -n \"$REIFYDB_TYPESCRIPT_BUILT\" ] || pnpm build",
     "prepublishOnly": "pnpm build",
     "publish:npm": "pnpm publish --access public --no-git-checks"
   },

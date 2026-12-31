@@ -326,7 +326,7 @@ test: sweep-live
 	@$(MAKE) --no-print-directory sweep-green
 else
 test: sweep-live .WAIT build-workspace
-	@./scripts/check-leftover-test-databases.sh ./scripts/run-lanes.sh $(MAKE) test-lane-one test-lane-two test-lane-three test-lane-four
+	@./scripts/check-leftover-test-databases.sh ./scripts/run-lanes.sh $(MAKE) test-lane-one test-lane-two test-lane-three test-lane-four test-lane-five
 	@$(MAKE) --no-print-directory sweep-auto
 	@$(MAKE) --no-print-directory sweep-green
 	@echo "✅ All tests completed successfully!"
@@ -339,10 +339,21 @@ test-lane-one: test-sim test-workspace test-pkg-rust test-examples test-crate te
 test-lane-two: test-regression test-suite
 
 .PHONY: test-lane-three
-test-lane-three: build-wasm build-pkg-typescript test-pkg-typescript-run test-projects test-external
+test-lane-three:
+	@./scripts/run-parallel.sh \
+		"$(MAKE) --no-print-directory build-wasm" \
+		"$(MAKE) --no-print-directory build-pkg-typescript-js"
+	@./scripts/run-parallel.sh \
+		"$(MAKE) --no-print-directory test-pkg-typescript-unit" \
+		"$(MAKE) --no-print-directory test-pkg-typescript-integration" \
+		"$(MAKE) --no-print-directory build-pkg-typescript-native test-pkg-typescript-native test-projects"
+	@$(MAKE) --no-print-directory test-external
 
 .PHONY: test-lane-four
-test-lane-four: test-chaos test-fuzz test-query
+test-lane-four: test-chaos test-fuzz-suites test-query
+
+.PHONY: test-lane-five
+test-lane-five: build-crate-guests test-fuzz-replay
 
 test-full: test-workspace test-sim test-pkg-rust test-examples test-suite test-crate test-regression test-query test-graphql test-chaos test-external test-pkg-typescript test-projects test-fuzz
 	@echo "✅ All tests completed successfully!"

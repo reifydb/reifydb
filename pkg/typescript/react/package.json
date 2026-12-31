@@ -15,7 +15,7 @@
     "test:integration:watch": "vitest --config vitest.config.ts",
     "test:integration:coverage": "vitest run --coverage --config vitest.config.ts",
     "test:coverage": "pnpm test:integration:coverage",
-    "pretest:integration": "pnpm build",
+    "pretest:integration": "[ -n \"$REIFYDB_TYPESCRIPT_BUILT\" ] || pnpm build",
     "prepublishOnly": "pnpm build",
     "publish:npm": "pnpm publish --access public --no-git-checks"
   },

@@ -5,7 +5,7 @@
 # Build Targets - Build all packages
 # =============================================================================
 
-.PHONY: build build-workspace build-pkg-typescript build-wasm build-wasm-release check check-value-no-features check-guest-sdk
+.PHONY: build build-workspace build-pkg-typescript build-pkg-typescript-js build-pkg-typescript-native build-wasm build-wasm-release check check-value-no-features check-guest-sdk
 
 # Main build target - builds everything
 build: build-workspace build-wasm build-pkg-typescript
@@ -61,14 +61,25 @@ check-dst:
 	MAKEFLAGS= REIFYDB_DST=1 cargo check --profile gate-dst --workspace \
 		$(DST_EXCLUDES) $(CARGO_OFFLINE)
 
+TYPESCRIPT_JS := --filter '!reifydb' --filter '!@reifydb/wasm' --filter '!@reifydb/reifydb'
+TYPESCRIPT_NATIVE := --filter '@reifydb/wasm' --filter '@reifydb/reifydb'
+
 # Build pkg/typescript packages
-build-pkg-typescript:
+build-pkg-typescript: build-pkg-typescript-js build-pkg-typescript-native
+
+build-pkg-typescript-js:
 	@echo "🏗️ Building pkg/typescript packages..."
 	@set -e; if [ -d "pkg/typescript" ]; then \
 		echo "  Installing dependencies..."; \
 		pnpm -C pkg/typescript install; \
 		echo "  Building TypeScript packages..."; \
-		REIFYDB_NAPI_BUILD_FLAGS="--profile $(PROFILE)" pnpm -C pkg/typescript build; \
+		pnpm -C pkg/typescript -r $(TYPESCRIPT_JS) build; \
+	fi
+
+build-pkg-typescript-native:
+	@set -e; if [ -d "pkg/typescript" ]; then \
+		echo "  Building TypeScript packages with a Rust part..."; \
+		REIFYDB_NAPI_BUILD_FLAGS="--profile $(PROFILE)" pnpm -C pkg/typescript -r $(TYPESCRIPT_NATIVE) build; \
 	fi
 
 # Build with vendored dependencies

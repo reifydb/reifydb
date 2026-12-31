@@ -5,19 +5,25 @@
 # TypeScript Package Testing
 # =============================================================================
 
-.PHONY: test-pkg-typescript test-pkg-typescript-run
+.PHONY: test-pkg-typescript test-pkg-typescript-run test-pkg-typescript-unit test-pkg-typescript-native test-pkg-typescript-integration
 
 # Run TypeScript tests against a testcontainer built from this workspace
 test-pkg-typescript: build-workspace build-wasm build-pkg-typescript test-pkg-typescript-run
 
-test-pkg-typescript-run:
-	@echo "🧪 Running TypeScript tests..."
-	@if [ -d "pkg/typescript" ]; then \
-		./scripts/test-pkg-typescript.sh; \
-	else \
-		echo "⚠️ Skipping TypeScript tests – directory pkg/typescript not found"; \
-	fi
+test-pkg-typescript-run: test-pkg-typescript-unit test-pkg-typescript-native test-pkg-typescript-integration
 	@$(MAKE) --no-print-directory sweep-auto
+
+test-pkg-typescript-unit:
+	@echo "🧪 Running TypeScript unit tests..."
+	@./scripts/test-pkg-typescript.sh test $(TYPESCRIPT_JS)
+
+test-pkg-typescript-native:
+	@echo "🧪 Running TypeScript tests of the packages with a Rust part..."
+	@./scripts/test-pkg-typescript.sh test $(TYPESCRIPT_NATIVE)
+
+test-pkg-typescript-integration:
+	@echo "🧪 Running TypeScript integration tests..."
+	@./scripts/test-pkg-typescript.sh test:integration
 
 # Alias for backward compatibility
 .PHONY: testpkg

@@ -4,7 +4,24 @@
 
 set -euo pipefail
 
+usage="usage: test-pkg-typescript.sh test|test:integration [pnpm filter]..."
+script=${1:?$usage}
+shift
+
 cd "$(dirname "$0")/.."
+
+if [ ! -d pkg/typescript ]; then
+	echo "Skipping TypeScript tests, directory pkg/typescript not found"
+	exit 0
+fi
+
+limit=(systemd-run --user --scope --quiet -p MemoryHigh=24G -p MemoryMax=32G -p MemorySwapMax=0)
+
+if [ "$script" = test ]; then
+	cd pkg/typescript
+	exec "${limit[@]}" pnpm -r "$@" --if-present --stream test
+fi
+[ "$script" = test:integration ] || { echo "$usage"; exit 1; }
 
 log=target/testcontainer-ts.log
 
@@ -21,8 +38,5 @@ until (echo > /dev/tcp/127.0.0.1/18090) 2>/dev/null; do
 	sleep 1
 done
 
-limit=(systemd-run --user --scope --quiet -p MemoryHigh=24G -p MemoryMax=32G -p MemorySwapMax=0)
-
 cd pkg/typescript
-"${limit[@]}" pnpm -r --if-present --stream test
-"${limit[@]}" pnpm -r --stream test:integration
+REIFYDB_TYPESCRIPT_BUILT=1 "${limit[@]}" pnpm -r "$@" --stream test:integration

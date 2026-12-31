@@ -14,7 +14,7 @@
     "test:integration:coverage": "vitest run --coverage --config vitest.config.ts",
     "typecheck": "tsc --noEmit -p tsconfig.types.json",
     "test:coverage": "pnpm test:integration:coverage",
-    "pretest:integration": "pnpm build",
+    "pretest:integration": "[ -n \"$REIFYDB_TYPESCRIPT_BUILT\" ] || pnpm build",
     "prepublishOnly": "pnpm build",
     "publish:npm": "pnpm publish --access public --no-git-checks"
   },
