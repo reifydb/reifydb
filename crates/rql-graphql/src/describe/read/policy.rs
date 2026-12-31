@@ -88,7 +88,7 @@ impl<'a> Reader<'a> {
 			};
 			return Err(self.source.error(fault, field.at));
 		}
-		let expression = field.expression.ok_or_else(|| {
+		let calculation = field.calculation.ok_or_else(|| {
 			self.source.error(
 				DescribeFault::MissingExpression {
 					field: name.clone(),
@@ -98,7 +98,10 @@ impl<'a> Reader<'a> {
 		})?;
 		Ok(PolicyOperation {
 			kind,
-			condition: self.calculation(expression, ExpressionPlace::Policy)?,
+			condition: match calculation.word {
+				None => self.calculation(calculation.directive, ExpressionPlace::Policy)?,
+				Some(_) => return Err(self.source.stray(calculation.directive)),
+			},
 		})
 	}
 }

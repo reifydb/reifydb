@@ -93,7 +93,15 @@ pub enum DescribeFault {
 	},
 	NeedlessExpression {
 		field: String,
+		annotation: String,
 	},
+	SeveralCalculations {
+		field: String,
+	},
+	MissingGroup {
+		annotation: String,
+	},
+	MissingWindowStart,
 	MaybeNone {
 		field: String,
 		column: String,
@@ -237,8 +245,23 @@ impl Display for DescribeFault {
 			} => write!(f, "the field '{field}' needs @expr"),
 			DescribeFault::NeedlessExpression {
 				field,
+				annotation,
 			} => {
-				write!(f, "the field '{field}' is written by the application and takes no @expr")
+				write!(
+					f,
+					"the field '{field}' is written by the application and takes no @{annotation}"
+				)
+			}
+			DescribeFault::SeveralCalculations {
+				field,
+			} => write!(f, "the field '{field}' takes only one calculation"),
+			DescribeFault::MissingGroup {
+				annotation,
+			} => {
+				write!(f, "'@{annotation}' needs @window or @aggregate on the type")
+			}
+			DescribeFault::MissingWindowStart => {
+				write!(f, "'@windowStart' needs a tumbling, sliding or session window")
 			}
 			DescribeFault::MaybeNone {
 				field,

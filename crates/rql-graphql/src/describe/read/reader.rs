@@ -14,6 +14,7 @@ use crate::{
 		name::{ObjectPath, ParentNamespace, object_name},
 		read::{
 			settings::{A_TEXT, Columns, Located, Settings, fields_of, storage, window_kind},
+			short::ShortWord,
 			source::Source,
 			types::ColumnTypes,
 		},
@@ -39,7 +40,13 @@ struct Annotations<'a> {
 pub(crate) struct ReadField<'a> {
 	pub(crate) column: Column,
 	pub(crate) at: Pos,
-	pub(crate) expression: Option<&'a Positioned<Directive>>,
+	pub(crate) calculation: Option<Calculation<'a>>,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Calculation<'a> {
+	pub(crate) word: Option<ShortWord>,
+	pub(crate) directive: &'a Positioned<Directive>,
 }
 
 pub(crate) struct Reader<'a> {
@@ -184,7 +191,7 @@ impl<'a> Reader<'a> {
 			read.push(ReadField {
 				column: self.column(&field.node)?,
 				at: name.pos,
-				expression: self.expression(&field.node)?,
+				calculation: self.field_calculation(&field.node)?,
 			});
 		}
 		Ok(read)
@@ -216,17 +223,37 @@ impl<'a> Reader<'a> {
 		})
 	}
 
-	fn expression(&self, field: &'a FieldDefinition) -> Result<Option<&'a Positioned<Directive>>, DescribeError> {
-		let mut expression = None;
+	fn field_calculation(&self, field: &'a FieldDefinition) -> Result<Option<Calculation<'a>>, DescribeError> {
+		let mut calculation: Option<Calculation<'a>> = None;
 		for directive in &field.directives {
-			if directive.node.name.node.0 != "expr" {
-				return Err(self.source.stray(directive));
-			}
-			if expression.replace(directive).is_some() {
-				return Err(self.source.repeated_annotation(directive));
+			let word = match directive.node.name.node.0.as_str() {
+				"expr" => None,
+				name => match ShortWord::parse(name) {
+					None => return Err(self.source.stray(directive)),
+					word => word,
+				},
+			};
+			let read = Calculation {
+				word,
+				directive,
+			};
+			match calculation.replace(read) {
+				None => {}
+				Some(earlier) if earlier.word == word => {
+					return Err(self.source.repeated_annotation(directive));
+				}
+				Some(_) => {
+					let field = field.name.node.0.clone();
+					return Err(self.source.error(
+						DescribeFault::SeveralCalculations {
+							field,
+						},
+						directive.pos,
+					));
+				}
 			}
 		}
-		Ok(expression)
+		Ok(calculation)
 	}
 
 	pub(crate) fn calculation(
@@ -244,15 +271,17 @@ impl<'a> Reader<'a> {
 		columns: &Columns<'_>,
 		fields: Vec<ReadField<'a>>,
 	) -> Result<Written, DescribeError> {
-		if let Some((field, expression)) =
-			fields.iter().find_map(|field| field.expression.map(|expression| (field, expression)))
+		if let Some((field, calculation)) =
+			fields.iter().find_map(|field| field.calculation.map(|calculation| (field, calculation)))
 		{
 			let field = field.column.name.clone();
+			let annotation = calculation.directive.node.name.node.0.clone();
 			return Err(self.source.error(
 				DescribeFault::NeedlessExpression {
 					field,
+					annotation,
 				},
-				expression.pos,
+				calculation.directive.pos,
 			));
 		}
 		Ok(Written {
@@ -298,10 +327,11 @@ impl<'a> Reader<'a> {
 		source: &Columns<'_>,
 	) -> Result<ComputedColumn, DescribeError> {
 		let name = &field.column.name;
-		let value = match (field.expression, window) {
-			(Some(expression), _) => {
-				ColumnValue::Expression(self.calculation(expression, ExpressionPlace::View)?)
-			}
+		let value = match (field.calculation, window) {
+			(Some(calculation), _) => ColumnValue::Expression(match calculation.word {
+				None => self.calculation(calculation.directive, ExpressionPlace::View)?,
+				Some(word) => self.short_calculation(word, calculation.directive, window, source)?,
+			}),
 			(None, Some(window)) if !window.by.contains(name) => {
 				let field_name = name.clone();
 				return Err(self.source.error(

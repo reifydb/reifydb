@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (c) 2026 ReifyDB
+
+use crate::{
+	describe::{
+		error::{DescribeError, DescribeFault},
+		expression::{Expression, ExpressionPlace},
+		model::{Window, WindowKind},
+		name::quoted_name,
+		read::{
+			reader::Reader,
+			settings::{Columns, Settings},
+		},
+	},
+	document::{Directive, position::Positioned},
+};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ShortWord {
+	First,
+	Last,
+	Min,
+	Max,
+	Sum,
+	Count,
+	WindowStart,
+}
+
+impl ShortWord {
+	pub(crate) fn parse(name: &str) -> Option<Self> {
+		match name {
+			"first" => Some(ShortWord::First),
+			"last" => Some(ShortWord::Last),
+			"min" => Some(ShortWord::Min),
+			"max" => Some(ShortWord::Max),
+			"sum" => Some(ShortWord::Sum),
+			"count" => Some(ShortWord::Count),
+			"windowStart" => Some(ShortWord::WindowStart),
+			_ => None,
+		}
+	}
+
+	fn function(self) -> &'static str {
+		match self {
+			ShortWord::First => "window::first_value",
+			ShortWord::Last => "window::last_value",
+			ShortWord::Min => "math::min",
+			ShortWord::Max => "math::max",
+			ShortWord::Sum => "math::sum",
+			ShortWord::Count => "math::count",
+			ShortWord::WindowStart => "window::start",
+		}
+	}
+}
+
+impl<'a> Reader<'a> {
+	pub(crate) fn short_calculation(
+		&self,
+		word: ShortWord,
+		directive: &'a Positioned<Directive>,
+		window: Option<&Window>,
+		source: &Columns<'_>,
+	) -> Result<Expression, DescribeError> {
+		let missing = match (word, window.map(|window| &window.kind)) {
+			(
+				ShortWord::WindowStart,
+				None
+				| Some(WindowKind::Rolling {
+					..
+				}),
+			) => Some(DescribeFault::MissingWindowStart),
+			(_, None) => Some(DescribeFault::MissingGroup {
+				annotation: directive.node.name.node.0.clone(),
+			}),
+			_ => None,
+		};
+		if let Some(fault) = missing {
+			return Err(self.source.error(fault, directive.pos));
+		}
+		let allowed: &[&str] = match word {
+			ShortWord::WindowStart => &[],
+			_ => &["of"],
+		};
+		let settings = Settings::of(self.source, directive, allowed)?;
+		let column = settings.column("of", source)?;
+		let column = match word {
+			ShortWord::Count | ShortWord::WindowStart => column,
+			_ => Some(settings.required("of", column)?),
+		};
+		let argument = column.map(|column| quoted_name(&column)).unwrap_or_default();
+		let text = format!("{}({argument})", word.function());
+		Expression::parse(&text, ExpressionPlace::View).map_err(|fault| self.source.error(fault, directive.pos))
+	}
+}

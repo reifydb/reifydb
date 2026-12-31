@@ -19,6 +19,7 @@ use crate::{
 mod policy;
 mod reader;
 mod settings;
+mod short;
 mod source;
 pub(crate) mod types;
 

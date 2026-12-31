@@ -19,7 +19,23 @@ use crate::{
 	},
 };
 
-const ANNOTATIONS: [&str; 8] = ["table", "series", "ringbuffer", "from", "window", "expr", "policy", "alias"];
+const ANNOTATIONS: [&str; 15] = [
+	"table",
+	"series",
+	"ringbuffer",
+	"from",
+	"window",
+	"expr",
+	"policy",
+	"alias",
+	"first",
+	"last",
+	"min",
+	"max",
+	"sum",
+	"count",
+	"windowStart",
+];
 
 #[derive(Clone, Copy)]
 pub(crate) struct Source<'a> {
