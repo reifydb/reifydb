@@ -332,13 +332,16 @@ push: check-workspace
 # Testing Targets
 # =============================================================================
 
-.PHONY: test test-full test-dev
+.PHONY: test test-unlocked test-full test-dev
+test:
+	@./scripts/run-exclusive.sh $(MAKE) --no-print-directory test-unlocked
+
 ifeq ($(LANES),1)
-test: sweep-live
+test-unlocked: sweep-live
 	@./scripts/check-leftover-test-databases.sh $(MAKE) --no-print-directory test-full WASM=skip DST=skip
 	@$(MAKE) --no-print-directory sweep-green
 else
-test: sweep-live .WAIT build-workspace
+test-unlocked: sweep-live .WAIT build-workspace
 	@./scripts/check-leftover-test-databases.sh ./scripts/run-lanes.sh "$(MAKE) WASM=skip DST=skip" test-lane-one test-lane-two test-lane-three test-lane-four test-lane-five
 	@$(MAKE) --no-print-directory sweep-auto
 	@$(MAKE) --no-print-directory sweep-green
