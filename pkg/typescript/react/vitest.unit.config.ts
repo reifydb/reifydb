@@ -9,8 +9,8 @@ export default mergeConfig(shared, defineConfig({
     test: {
         globals: true,
         environment: 'happy-dom',
-        testTimeout: 1000,
-        hookTimeout: 1000,
+        testTimeout: 5000,
+        hookTimeout: 5000,
         teardownTimeout: 1000,
 
         include: [

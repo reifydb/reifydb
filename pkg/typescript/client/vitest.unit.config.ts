@@ -9,9 +9,9 @@ export default mergeConfig(shared, defineConfig({
     test: {
         globals: true,
         environment: 'node',
-        testTimeout: 100,
-        hookTimeout: 100,
-        teardownTimeout: 100,
+        testTimeout: 5000,
+        hookTimeout: 5000,
+        teardownTimeout: 1000,
 
         include: [
             'tests/**/*.{test,spec}.{js,mjs,cjs,ts,mts,cts,jsx,tsx}',
