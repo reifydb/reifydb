@@ -41,6 +41,10 @@ export CARGO_TARGET_DIR := $(CURDIR)/target
 PROFILE := gate
 WASM :=
 DST :=
+SERVER :=
+ifneq ($(filter-out skip only,$(SERVER)),)
+$(error SERVER must be skip or only, got $(SERVER))
+endif
 ifdef REIFYDB_TEST_DYLIB
 TEST_DYLIB_FLAGS := --target x86_64-unknown-linux-gnu --target-dir $(CURDIR)/target/test-dylib --config $(CURDIR)/.cargo/test-dylib.toml
 endif
@@ -68,9 +72,9 @@ help:
 	@echo "  🧪 Testing"
 	@echo "  ───────────────────────────────────────────────────────────────"
 	@printf "  %-25s %s\n" "test-dev" "Fast development tests (db + embedded_blocking only)"
-	@printf "  %-25s %s\n" "test" "Full test suite (db + all test-suites + test clients), without test-wasm and test-dst"
+	@printf "  %-25s %s\n" "test" "Full test suite (db + all test-suites + test clients), without test-wasm, test-dst and test-server"
 	@printf "  %-25s %s\n" "test-all" "Every test here, slow ones included, then test-all in every sibling repo, in one lane"
-	@printf "  %-25s %s\n" "test-full" "Same as 'make test' plus test-wasm and test-dst, in one lane"
+	@printf "  %-25s %s\n" "test-full" "Same as 'make test' plus test-wasm, test-dst and test-server, in one lane"
 	@printf "  %-25s %s\n" "test-workspace" "Run only workspace tests (REPEAT=K to repeat K times; SUITE=x to narrow)"
 	@printf "  %-25s %s\n" "test-mutant" "Mutate a crate against its own workspace tests (SUITE=x)"
 	@printf "  %-25s %s\n" "test-sim" "Run deterministic simulation tests (../testsim)"
@@ -101,6 +105,7 @@ help:
 	@printf "  %-25s %s\n" "test-pkg-rust" "Run test packages (rust)"
 	@printf "  %-25s %s\n" "test-pkg-typescript" "Run test packages (typescript)"
 	@printf "  %-25s %s\n" "test-dst" "Run only the tests built with REIFYDB_DST=1 in the sibling repos, which test skips"
+	@printf "  %-25s %s\n" "test-server" "Run only the server tests over http, websocket or grpc that test skips; test keeps the graphql ones"
 	@printf "  %-25s %s\n" "test-wasm" "Run only the wasm builds and tests of reifydb and the sibling repos, which test skips"
 	@printf "  %-25s %s\n" "test-wasm-node" "Run reifydb-webassembly tests in Node.js (requires wasm-pack)"
 	@printf "  %-25s %s\n" "test-projects" "Run 'make test' in every pkg/projects/* directory"
@@ -172,10 +177,11 @@ LANES ?= 2
 
 .PHONY: all
 ifeq ($(LANES),1)
-all: pull-siblings precheck precheck-all build test-full-local test-loom test-slow all-siblings push
+all: pull-siblings precheck precheck-all build test-full-local test-loom test-server test-slow all-siblings push
 else ifeq ($(LANES),2)
 all: pull-siblings format-check check-workspace check-code-quality precheck-all build
 	@./scripts/run-lanes.sh $(MAKE) lane-one lane-two
+	@$(MAKE) --no-print-directory test-server
 	@$(MAKE) --no-print-directory test-slow
 	@$(MAKE) --no-print-directory sweep-auto
 	@$(MAKE) --no-print-directory push-siblings
@@ -339,11 +345,11 @@ test:
 
 ifeq ($(LANES),1)
 test-unlocked: sweep-live
-	@./scripts/check-leftover-test-databases.sh $(MAKE) --no-print-directory test-full WASM=skip DST=skip
+	@./scripts/check-leftover-test-databases.sh $(MAKE) --no-print-directory test-full WASM=skip DST=skip SERVER=skip
 	@$(MAKE) --no-print-directory sweep-green
 else
 test-unlocked: sweep-live .WAIT build-workspace
-	@./scripts/check-leftover-test-databases.sh ./scripts/run-lanes.sh "$(MAKE) WASM=skip DST=skip" test-lane-one test-lane-two test-lane-three test-lane-four test-lane-five
+	@./scripts/check-leftover-test-databases.sh ./scripts/run-lanes.sh "$(MAKE) WASM=skip DST=skip SERVER=skip" test-lane-one test-lane-two test-lane-three test-lane-four test-lane-five
 	@$(MAKE) --no-print-directory sweep-auto
 	@$(MAKE) --no-print-directory sweep-green
 	@echo "✅ All tests completed successfully!"
@@ -403,6 +409,7 @@ include mk/test-pkg-rust.mk
 include mk/test-pkg-typescript.mk
 include mk/test-wasm.mk
 include mk/test-dst.mk
+include mk/test-server.mk
 include mk/test-projects.mk
 include mk/test-examples.mk
 include mk/test-chaos.mk

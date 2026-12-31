@@ -11,6 +11,11 @@ REPEAT ?= 1
 
 WORKSPACE_TEST_SET = --workspace --features "reifydb-testing/column" $(TEST_DYLIB_FLAGS)
 
+SERVER_TESTS := (package(=reifydb-client) and kind(test) and not test(/^wire_format_(conformance|validation)::/)) or (package(=reifydb) and test(/^ws_(keepalive|stream_acceptor)::/)) or (package(=tests-regression) and test(/^(http|grpc|ws|authz_revoked|ws_auth_identity)::/)) or (package(=reifydb-uptime-backend) and test(/^probe_wire::/))
+SERVER_FILTER_skip := not ($(SERVER_TESTS))
+SERVER_FILTER_only := ($(SERVER_TESTS))
+SERVER_FILTER := $(if $(SERVER), and $(SERVER_FILTER_$(SERVER)),)
+
 WORKSPACE_TEST_LIST := $(CARGO_TARGET_DIR)/workspace-binaries.json
 WORKSPACE_TEST_RUN := MAKEFLAGS= cargo nextest run --binaries-metadata $(WORKSPACE_TEST_LIST)
 
@@ -39,7 +44,7 @@ test-workspace: $(if $(SUITE),workspace-examples,workspace-test-list)
 			echo "==> [iter $$i/$(REPEAT)] starting at $$(date -Iseconds)"; \
 		fi; \
 		echo "🧪 Running workspace tests..."; \
-		$(if $(SUITE),MAKEFLAGS= cargo nextest run --cargo-profile $(PROFILE) -p reifydb-$(SUITE) $(CARGO_OFFLINE),$(WORKSPACE_TEST_RUN)) --no-fail-fast --status-level fail --final-status-level fail || { \
+		$(if $(SUITE),MAKEFLAGS= cargo nextest run --cargo-profile $(PROFILE) -p reifydb-$(SUITE) $(CARGO_OFFLINE),$(WORKSPACE_TEST_RUN) $(if $(SERVER),-E 'all()$(SERVER_FILTER)',)) --no-fail-fast --status-level fail --final-status-level fail || { \
 			rc=$$?; \
 			iter_end=$$(date +%s); \
 			total_end=$$(date +%s); \

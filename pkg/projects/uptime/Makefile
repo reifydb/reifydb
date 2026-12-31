@@ -8,7 +8,7 @@ REIFYDB_WS := ws://127.0.0.1:8091
 PROBE_A_TOKEN := probe-a-dev-token
 PROBE_B_TOKEN := probe-b-dev-token
 
-.PHONY: help service probe-a probe-b test
+.PHONY: help service probe-a probe-b test test-backend
 
 help:
 	@echo "Targets:"
@@ -23,15 +23,17 @@ help:
 	@echo "separate terminals. Tokens are hardcoded to match PROBES in backend/src/main.rs."
 
 ifdef WORKSPACE_TEST_LIST
-BACKEND_TEST := cargo nextest run --binaries-metadata $(WORKSPACE_TEST_LIST) -E 'package($(PKG))'
+BACKEND_TEST := cargo nextest run --binaries-metadata $(WORKSPACE_TEST_LIST) -E 'package($(PKG)) $(SERVER_FILTER)'
 BRIDGE_BUILD := cargo build --profile gate --workspace --exclude reifydb-webassembly --lib
 else
 BACKEND_TEST := cargo test --profile gate -p $(PKG)
 BRIDGE_BUILD := cargo build --profile gate -p reifydb-uptime-bridge
 endif
 
-test:
+test-backend:
 	$(BACKEND_TEST)
+
+test: test-backend
 	$(BRIDGE_BUILD)
 	cd web && pnpm install --frozen-lockfile && pnpm test
 
