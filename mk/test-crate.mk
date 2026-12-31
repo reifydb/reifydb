@@ -10,7 +10,7 @@ test-crate:
 
 build-crate-guests:
 	@echo "🔨 Building the guests of the crate mirror tests..."
-	cd $(TEST_CRATE_DIR) && $(MAKE) wasm-guests native-guests
+	cd $(TEST_CRATE_DIR) && $(MAKE) $(if $(filter skip,$(WASM)),,wasm-guests) native-guests
 
 test-crate-dev:
 	@echo "🚀 Running fast crate mirror tests..."

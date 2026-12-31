@@ -20,6 +20,7 @@ export default mergeConfig(shared, defineConfig({
             'node_modules/**',
             'dist/**',
             'tests/integration/**',
+            ...(process.env.REIFYDB_TEST_WASM === 'skip' ? ['tests/conformance.test.ts'] : []),
         ],
 
         reporters: process.env.CI ? ['junit', 'github-actions'] : ['verbose'],

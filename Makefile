@@ -39,6 +39,7 @@ endif
 export CARGO_TARGET_DIR := $(CURDIR)/target
 
 PROFILE := gate
+WASM :=
 ifdef REIFYDB_TEST_DYLIB
 TEST_DYLIB_FLAGS := --target x86_64-unknown-linux-gnu --target-dir $(CURDIR)/target/test-dylib --config $(CURDIR)/.cargo/test-dylib.toml
 endif
@@ -66,8 +67,8 @@ help:
 	@echo "  🧪 Testing"
 	@echo "  ───────────────────────────────────────────────────────────────"
 	@printf "  %-25s %s\n" "test-dev" "Fast development tests (db + embedded_blocking only)"
-	@printf "  %-25s %s\n" "test" "Full test suite (db + all test-suites + test clients)"
-	@printf "  %-25s %s\n" "test-full" "Same as 'make test'"
+	@printf "  %-25s %s\n" "test" "Full test suite (db + all test-suites + test clients), without test-wasm"
+	@printf "  %-25s %s\n" "test-full" "Same as 'make test' plus test-wasm, in one lane"
 	@printf "  %-25s %s\n" "test-workspace" "Run only workspace tests (REPEAT=K to repeat K times; SUITE=x to narrow)"
 	@printf "  %-25s %s\n" "test-mutant" "Mutate a crate against its own workspace tests (SUITE=x)"
 	@printf "  %-25s %s\n" "test-sim" "Run deterministic simulation tests (../testsim)"
@@ -97,6 +98,7 @@ help:
 	@printf "  %-25s %s\n" "test-reference-dev" "Run fast reference conformance tests"
 	@printf "  %-25s %s\n" "test-pkg-rust" "Run test packages (rust)"
 	@printf "  %-25s %s\n" "test-pkg-typescript" "Run test packages (typescript)"
+	@printf "  %-25s %s\n" "test-wasm" "Run only the wasm builds and tests of reifydb and the sibling repos, which test skips"
 	@printf "  %-25s %s\n" "test-wasm-node" "Run reifydb-webassembly tests in Node.js (requires wasm-pack)"
 	@printf "  %-25s %s\n" "test-projects" "Run 'make test' in every pkg/projects/* directory"
 	@printf "  %-25s %s\n" "test-examples" "Build and run all examples"
@@ -322,11 +324,11 @@ push: check-workspace
 .PHONY: test test-full test-dev
 ifeq ($(LANES),1)
 test: sweep-live
-	@./scripts/check-leftover-test-databases.sh $(MAKE) --no-print-directory test-full
+	@./scripts/check-leftover-test-databases.sh $(MAKE) --no-print-directory test-full WASM=skip
 	@$(MAKE) --no-print-directory sweep-green
 else
 test: sweep-live .WAIT build-workspace
-	@./scripts/check-leftover-test-databases.sh ./scripts/run-lanes.sh $(MAKE) test-lane-one test-lane-two test-lane-three test-lane-four test-lane-five
+	@./scripts/check-leftover-test-databases.sh ./scripts/run-lanes.sh "$(MAKE) WASM=skip" test-lane-one test-lane-two test-lane-three test-lane-four test-lane-five
 	@$(MAKE) --no-print-directory sweep-auto
 	@$(MAKE) --no-print-directory sweep-green
 	@echo "✅ All tests completed successfully!"
@@ -339,10 +341,7 @@ test-lane-one: test-sim test-workspace test-pkg-rust test-examples test-crate te
 test-lane-two: test-regression test-suite
 
 .PHONY: test-lane-three
-test-lane-three:
-	@./scripts/run-parallel.sh \
-		"$(MAKE) --no-print-directory build-wasm" \
-		"$(MAKE) --no-print-directory build-pkg-typescript-js"
+test-lane-three: build-pkg-typescript-js
 	@./scripts/run-parallel.sh \
 		"$(MAKE) --no-print-directory test-pkg-typescript-unit" \
 		"$(MAKE) --no-print-directory test-pkg-typescript-integration" \

@@ -62,7 +62,7 @@ check-dst:
 		$(DST_EXCLUDES) $(CARGO_OFFLINE)
 
 TYPESCRIPT_JS := --filter '!reifydb' --filter '!@reifydb/wasm' --filter '!@reifydb/reifydb'
-TYPESCRIPT_NATIVE := --filter '@reifydb/wasm' --filter '@reifydb/reifydb'
+TYPESCRIPT_NATIVE := $(if $(filter skip,$(WASM)),,--filter '@reifydb/wasm' )--filter '@reifydb/reifydb'
 
 # Build pkg/typescript packages
 build-pkg-typescript: build-pkg-typescript-js build-pkg-typescript-native
