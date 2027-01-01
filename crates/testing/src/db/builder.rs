@@ -52,6 +52,7 @@ pub struct TestDbBuilder {
 	schedule: Option<u64>,
 	fatal_armed: bool,
 	lifecycle_manual: bool,
+	test_pool: Option<usize>,
 	options: DatabaseOptions,
 }
 
@@ -65,6 +66,7 @@ impl TestDbBuilder {
 			schedule: None,
 			fatal_armed: false,
 			lifecycle_manual: true,
+			test_pool: Some(1),
 			options,
 		}
 	}
@@ -101,6 +103,16 @@ impl TestDbBuilder {
 
 	pub fn fatal_armed(mut self) -> Self {
 		self.fatal_armed = true;
+		self
+	}
+
+	pub fn test_pool(mut self, threads: usize) -> Self {
+		self.test_pool = Some(threads);
+		self
+	}
+
+	pub fn normal_pools(mut self) -> Self {
+		self.test_pool = None;
 		self
 	}
 
@@ -268,6 +280,10 @@ impl TestDbBuilder {
 			TestClock::Real => config.clock(Clock::Real),
 			#[cfg(reifydb_dst)]
 			TestClock::Real => config.clock(Clock::Mock(MockClock::new(MOCK_EPOCH_NANOS as u64))),
+		};
+		let config = match self.test_pool {
+			Some(threads) => config.test_pool(threads),
+			None => config,
 		};
 		match self.schedule {
 			Some(seed) => config.schedule(seed),

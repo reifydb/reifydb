@@ -95,14 +95,17 @@ pub(crate) struct Pin {
 #[cfg(not(reifydb_loom))]
 impl Pin {
 	fn push(&self, item: Arc<dyn Runnable>) {
-		if let Err(refused) = self.worker.push(item, &self.shutdown) {
+		if let Err(refused) = self.try_push(item) {
 			refused.abandon();
-			return;
 		}
-		if self.worker.is_sleeping() {
-			return;
+	}
+
+	pub(crate) fn try_push(&self, item: Arc<dyn Runnable>) -> Result<(), Arc<dyn Runnable>> {
+		self.worker.push(item, &self.shutdown)?;
+		if !self.worker.is_sleeping() {
+			wake_one_sleeping(self.group.iter().filter(|worker| !Arc::ptr_eq(worker, &self.worker)));
 		}
-		wake_one_sleeping(self.group.iter().filter(|worker| !Arc::ptr_eq(worker, &self.worker)));
+		Ok(())
 	}
 }
 
@@ -132,9 +135,10 @@ impl Schedule {
 pub(crate) struct WorkerGroup {
 	workers: Arc<[Arc<Worker>]>,
 	#[cfg_attr(reifydb_loom, allow(dead_code))]
-	next: AtomicUsize,
+	next: Arc<AtomicUsize>,
 	shutdown: Arc<AtomicBool>,
-	joins: Mutex<Vec<thread::JoinHandle<()>>>,
+	joins: Arc<Mutex<Vec<thread::JoinHandle<()>>>>,
+	threads: usize,
 	#[cfg_attr(reifydb_loom, allow(dead_code))]
 	batch_size: usize,
 	#[cfg(not(reifydb_loom))]
@@ -146,9 +150,10 @@ impl WorkerGroup {
 	fn manual(queue: Arc<ManualQueue>, batch_size: usize) -> Self {
 		Self {
 			workers: Vec::new().into(),
-			next: AtomicUsize::new(0),
+			next: Arc::new(AtomicUsize::new(0)),
 			shutdown: Arc::new(AtomicBool::new(false)),
-			joins: Mutex::new(Vec::new()),
+			joins: Arc::new(Mutex::new(Vec::new())),
+			threads: 1,
 			batch_size,
 			manual: Some(queue),
 		}
@@ -188,11 +193,25 @@ impl WorkerGroup {
 
 		Self {
 			workers,
-			next: AtomicUsize::new(0),
+			next: Arc::new(AtomicUsize::new(0)),
 			shutdown,
-			joins: Mutex::new(joins),
+			joins: Arc::new(Mutex::new(joins)),
+			threads,
 			batch_size,
 			#[cfg(not(reifydb_loom))]
+			manual: None,
+		}
+	}
+
+	#[cfg(not(reifydb_loom))]
+	fn on_same_workers(&self, threads: usize, batch_size: usize) -> Self {
+		Self {
+			workers: Arc::clone(&self.workers),
+			next: Arc::clone(&self.next),
+			shutdown: Arc::clone(&self.shutdown),
+			joins: Arc::clone(&self.joins),
+			threads,
+			batch_size,
 			manual: None,
 		}
 	}
@@ -218,11 +237,7 @@ impl WorkerGroup {
 	}
 
 	pub(crate) fn thread_count(&self) -> usize {
-		#[cfg(not(reifydb_loom))]
-		if self.manual.is_some() {
-			return 1;
-		}
-		self.workers.len()
+		self.threads
 	}
 
 	fn shutdown_and_join(&self) {
@@ -264,6 +279,20 @@ impl ActorPool {
 			flow: WorkerGroup::manual(Arc::clone(&queue), FLOW_BATCH_SIZE),
 			subscription: WorkerGroup::manual(Arc::clone(&queue), SUBSCRIPTION_BATCH_SIZE),
 			maintenance: WorkerGroup::manual(queue, MAINTENANCE_BATCH_SIZE),
+		}
+	}
+
+	#[cfg(not(reifydb_loom))]
+	pub(crate) fn shared(config: &PoolConfig, threads: usize) -> Self {
+		let workers = WorkerGroup::new(threads, "shared", SIGNAL_BATCH_SIZE);
+		Self {
+			signal: workers.on_same_workers(config.signal_threads.max(1), SIGNAL_BATCH_SIZE),
+			wal: workers.on_same_workers(1, WAL_BATCH_SIZE),
+			storage: workers.on_same_workers(config.storage_threads.max(1), STORAGE_BATCH_SIZE),
+			relief: workers.on_same_workers(config.relief_threads.max(1), RELIEF_BATCH_SIZE),
+			flow: workers.on_same_workers(config.flow_threads, FLOW_BATCH_SIZE),
+			subscription: workers.on_same_workers(config.subscription_threads, SUBSCRIPTION_BATCH_SIZE),
+			maintenance: workers.on_same_workers(config.maintenance_threads.max(1), MAINTENANCE_BATCH_SIZE),
 		}
 	}
 

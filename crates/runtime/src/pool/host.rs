@@ -82,6 +82,24 @@ impl Pools {
 		self.inner.manual.as_ref()
 	}
 
+	#[cfg(not(reifydb_loom))]
+	pub fn shared(config: PoolConfig, threads: usize) -> Self {
+		let actors = ActorPool::shared(&config, threads);
+		let task = TaskPool::shared(config.task_threads, actors.signal());
+		let (tokio_handle, tokio) = Self::build_async_runtime(config.async_threads);
+
+		Self {
+			inner: Arc::new(PoolsInner {
+				actors,
+				task,
+				compute: ComputePool::without_threads(),
+				tokio_handle,
+				tokio,
+				manual: None,
+			}),
+		}
+	}
+
 	pub fn new(config: PoolConfig) -> Self {
 		let actors = ActorPool::new(&config);
 		let task = TaskPool::new(config.task_threads, "task");

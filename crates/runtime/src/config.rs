@@ -18,6 +18,7 @@ pub struct RuntimeConfig<K> {
 	pub rng: Rng,
 	pub fatal: FatalConfig,
 	pub schedule: Option<u64>,
+	pub test_pool: Option<usize>,
 	#[cfg(not(target_arch = "wasm32"))]
 	pub tls: TlsConfig,
 	kind: PhantomData<fn() -> K>,
@@ -30,6 +31,7 @@ impl<K> Clone for RuntimeConfig<K> {
 			rng: self.rng.clone(),
 			fatal: self.fatal.clone(),
 			schedule: self.schedule,
+			test_pool: self.test_pool,
 			#[cfg(not(target_arch = "wasm32"))]
 			tls: self.tls.clone(),
 			kind: PhantomData,
@@ -47,6 +49,7 @@ impl<K> Default for RuntimeConfig<K> {
 			rng: Rng::default(),
 			fatal: FatalConfig::default(),
 			schedule: None,
+			test_pool: None,
 			#[cfg(not(target_arch = "wasm32"))]
 			tls: TlsConfig::default(),
 			kind: PhantomData,
@@ -73,6 +76,11 @@ impl<K> RuntimeConfig<K> {
 
 	pub fn schedule(mut self, seed: u64) -> Self {
 		self.schedule = Some(seed);
+		self
+	}
+
+	pub fn test_pool(mut self, threads: usize) -> Self {
+		self.test_pool = Some(threads);
 		self
 	}
 

@@ -99,6 +99,11 @@ impl TestEngineBuilder {
 		self
 	}
 
+	pub fn normal_pools(mut self) -> Self {
+		self.normal_pools = true;
+		self
+	}
+
 	pub fn without_threads(mut self) -> Self {
 		self.without_threads = true;
 		self
@@ -106,7 +111,7 @@ impl TestEngineBuilder {
 
 	pub fn build(self) -> TestEngine {
 		let mock_clock = MockClock::from_millis(1000);
-		let runtime = make_test_runtime(&mock_clock, self.without_threads);
+		let runtime = make_test_runtime(&mock_clock, self.without_threads, self.normal_pools);
 		let spawner = runtime.spawner();
 		let clock = runtime.clock().clone();
 		let rng = runtime.rng().clone();
@@ -292,11 +297,15 @@ fn memory_stores(spawner: &ActorSpawner, clock: &Clock) -> (MultiStore, SingleSt
 }
 
 #[inline]
-fn make_test_runtime(mock_clock: &MockClock, without_threads: bool) -> Runtime {
+fn make_test_runtime(mock_clock: &MockClock, without_threads: bool, normal_pools: bool) -> Runtime {
 	let config = TestRuntimeConfig::default().seeded(1000).clock(Clock::Mock(mock_clock.clone()));
 	if without_threads {
 		return Runtime::without_threads(config, mock_clock.clone());
 	}
+	let config = match normal_pools {
+		true => config,
+		false => config.test_pool(1),
+	};
 	let pools = PoolConfig {
 		signal_threads: 2,
 		storage_threads: 1,

@@ -9,7 +9,7 @@ use crossbeam_channel::{Receiver, Sender, select, unbounded};
 
 #[cfg(not(reifydb_loom))]
 use crate::pool::{
-	actor_pool::{Runnable, Schedule},
+	actor_pool::{Pin, Runnable, Schedule, WorkerGroup},
 	manual::ManualQueue,
 };
 use crate::{
@@ -44,6 +44,21 @@ impl TaskQueue {
 	}
 }
 
+#[cfg(not(reifydb_loom))]
+struct SharedJob(Mutex<Option<Box<dyn FnOnce() + Send + 'static>>>);
+
+#[cfg(not(reifydb_loom))]
+impl Runnable for SharedJob {
+	fn run(self: Arc<Self>) {
+		let job = self.0.lock().take();
+		if let Some(job) = job {
+			job();
+		}
+	}
+
+	fn abandon(self: Arc<Self>) {}
+}
+
 pub(crate) struct TaskPool {
 	queue: Arc<TaskQueue>,
 	shutdown_tx: Mutex<Option<Sender<()>>>,
@@ -51,9 +66,27 @@ pub(crate) struct TaskPool {
 	threads: usize,
 	#[cfg(not(reifydb_loom))]
 	manual: Option<Arc<ManualQueue>>,
+	#[cfg(not(reifydb_loom))]
+	shared: Option<Pin>,
 }
 
 impl TaskPool {
+	#[cfg(not(reifydb_loom))]
+	pub(crate) fn shared(threads: usize, workers: &WorkerGroup) -> Self {
+		let (tx, _) = unbounded::<TaskItem>();
+		Self {
+			queue: Arc::new(TaskQueue {
+				tx,
+				closed: RwLock::new(false),
+			}),
+			shutdown_tx: Mutex::new(None),
+			joins: Mutex::new(Vec::new()),
+			threads,
+			manual: None,
+			shared: Some(workers.assign()),
+		}
+	}
+
 	#[cfg(not(reifydb_loom))]
 	pub(crate) fn manual(queue: Arc<ManualQueue>) -> Self {
 		let (tx, _) = unbounded::<TaskItem>();
@@ -66,14 +99,16 @@ impl TaskPool {
 			joins: Mutex::new(Vec::new()),
 			threads: 1,
 			manual: Some(queue),
+			shared: None,
 		}
 	}
 
 	#[cfg(not(reifydb_loom))]
 	pub(crate) fn schedule(&self) -> Schedule {
-		match &self.manual {
-			Some(queue) => Schedule::Manual(Arc::clone(queue)),
-			None => Schedule::Injector(self.injector()),
+		match (&self.manual, &self.shared) {
+			(Some(queue), _) => Schedule::Manual(Arc::clone(queue)),
+			(None, Some(pin)) => Schedule::Pinned(pin.clone()),
+			(None, None) => Schedule::Injector(self.injector()),
 		}
 	}
 
@@ -103,6 +138,8 @@ impl TaskPool {
 			threads,
 			#[cfg(not(reifydb_loom))]
 			manual: None,
+			#[cfg(not(reifydb_loom))]
+			shared: None,
 		}
 	}
 
@@ -114,6 +151,11 @@ impl TaskPool {
 			}
 			job();
 			return Ok(());
+		}
+		#[cfg(not(reifydb_loom))]
+		if let Some(pin) = &self.shared {
+			let job = Arc::new(SharedJob(Mutex::new(Some(Box::new(job)))));
+			return pin.try_push(job).map_err(|_| TaskError::Shutdown);
 		}
 		self.queue.send(TaskItem::Job(Box::new(job))).map_err(|_| TaskError::Shutdown)
 	}

@@ -97,7 +97,7 @@ impl UnmanagedOperator for SlowCounter {
 }
 
 fn setup() -> TestDb {
-	TestDb::builder().running_clock().with_flow(|f| f.register_operator::<SlowCounter>()).memory()
+	TestDb::builder().test_pool(2).running_clock().with_flow(|f| f.register_operator::<SlowCounter>()).memory()
 }
 
 #[test]

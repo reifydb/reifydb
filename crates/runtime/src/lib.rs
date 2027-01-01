@@ -111,6 +111,12 @@ pub struct Runtime {
 
 impl Runtime {
 	pub fn from_config<K>(config: RuntimeConfig<K>, pools: PoolConfig) -> Self {
+		#[cfg(all(not(reifydb_single_threaded), not(reifydb_dst), not(reifydb_loom)))]
+		let pools = match config.test_pool {
+			Some(threads) => Pools::shared(pools, threads),
+			None => Pools::new(pools),
+		};
+		#[cfg(any(reifydb_single_threaded, reifydb_dst, reifydb_loom))]
 		let pools = Pools::new(pools);
 		let system = ActorSystem::new(pools.clone(), config.clock.clone());
 		#[cfg(reifydb_dst)]

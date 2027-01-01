@@ -154,6 +154,7 @@ fn run_stall_child() -> ! {
 		latch: latch.clone(),
 	});
 	let db = TestDb::builder()
+		.test_pool(2)
 		.running_clock()
 		.with_routines(move |routines| routines.register_function(function))
 		.with_config(ConfigKey::ThreadsSubscription, Value::Uint16(2))

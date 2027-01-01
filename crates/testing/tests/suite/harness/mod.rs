@@ -4,3 +4,5 @@
 mod assertions;
 mod auth_harness;
 mod fixtures;
+#[cfg(not(reifydb_dst))]
+mod test_pool;

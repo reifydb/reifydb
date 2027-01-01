@@ -286,6 +286,7 @@ pub struct TestEngineBuilder {
 	wal: Option<Box<dyn FnOnce(WalConfigurator) -> WalConfigurator>>,
 	github_client_secret: Option<String>,
 	without_threads: bool,
+	normal_pools: bool,
 }
 
 pub struct TestAdminTransaction {
