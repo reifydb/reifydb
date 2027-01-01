@@ -69,6 +69,7 @@ help:
 	@echo "  ───────────────────────────────────────────────────────────────"
 	@printf "  %-25s %s\n" "test-dev" "Fast development tests (db + embedded_blocking only)"
 	@printf "  %-25s %s\n" "test" "Full test suite (db + all test-suites + test clients), without test-wasm and test-dst"
+	@printf "  %-25s %s\n" "test-all" "Everything test runs plus test-dst, test-loom, test-wasm and test-slow"
 	@printf "  %-25s %s\n" "test-full" "Same as 'make test' plus test-wasm and test-dst, in one lane"
 	@printf "  %-25s %s\n" "test-workspace" "Run only workspace tests (REPEAT=K to repeat K times; SUITE=x to narrow)"
 	@printf "  %-25s %s\n" "test-mutant" "Mutate a crate against its own workspace tests (SUITE=x)"
@@ -89,7 +90,7 @@ help:
 	@printf "  %-25s %s\n" "test-suite-dev" "Run fast development tests for all test suites"
 	@printf "  %-25s %s\n" "test-crate" "Run the crate mirror tests (../testcrate; REPEAT=K to repeat K times)"
 	@printf "  %-25s %s\n" "test-crate-dev" "Run fast crate mirror tests, loom excluded"
-	@printf "  %-25s %s\n" "test-crate-loom" "Run crate mirror loom tests (part of all)"
+	@printf "  %-25s %s\n" "test-loom" "Run crate mirror loom tests (part of all)"
 	@printf "  %-25s %s\n" "test-slow" "Run only the slow tests of reifydb and the sibling repos, which test skips"
 	@printf "  %-25s %s\n" "test-regression" "Run the fixed bug regression tests (../testregression)"
 	@printf "  %-25s %s\n" "test-query" "Run the query layout tests (../testquery; MATRIX=full, FILTER=, CONFIG=)"
@@ -171,7 +172,7 @@ LANES ?= 2
 
 .PHONY: all
 ifeq ($(LANES),1)
-all: pull-siblings precheck precheck-all build test-full-local test-crate-loom test-slow all-siblings push
+all: pull-siblings precheck precheck-all build test-full-local test-loom test-slow all-siblings push
 else ifeq ($(LANES),2)
 all: pull-siblings format-check check-workspace check-code-quality precheck-all build
 	@./scripts/run-lanes.sh $(MAKE) lane-one lane-two
@@ -184,7 +185,7 @@ $(error LANES must be 1 or 2, got $(LANES))
 endif
 
 .PHONY: lane-one
-lane-one: test-workspace test-pkg-rust test-external test-crate-loom test-siblings
+lane-one: test-workspace test-pkg-rust test-external test-loom test-siblings
 
 .PHONY: lane-two
 lane-two: test-fuzz test-pkg-typescript-run test-projects test-examples
@@ -347,6 +348,14 @@ test-unlocked: sweep-live .WAIT build-workspace
 	@$(MAKE) --no-print-directory sweep-green
 	@echo "✅ All tests completed successfully!"
 endif
+
+.PHONY: test-all
+test-all:
+	@$(MAKE) --no-print-directory test
+	@$(MAKE) --no-print-directory test-dst
+	@$(MAKE) --no-print-directory test-loom
+	@$(MAKE) --no-print-directory test-wasm
+	@$(MAKE) --no-print-directory test-slow
 
 .PHONY: test-lane-one
 test-lane-one: test-workspace test-pkg-rust test-examples test-crate test-graphql
