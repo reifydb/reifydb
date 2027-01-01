@@ -70,6 +70,10 @@ impl DurableSubscriptionDelivery for FakeDelivery {
 		self.closed.lock().unwrap().push((consumer, reason));
 		DurableDelivery::Delivered
 	}
+
+	fn is_busy(&self) -> bool {
+		false
+	}
 }
 
 impl FakeDelivery {

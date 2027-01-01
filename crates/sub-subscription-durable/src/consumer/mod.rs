@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+#[cfg(not(reifydb_single_threaded))]
+pub mod callback;
 mod connect;
 mod park;
 mod run;
@@ -27,6 +29,8 @@ use reifydb_model::{
 	},
 	internal_error,
 };
+#[cfg(not(reifydb_single_threaded))]
+use reifydb_runtime::shutdown::ShutdownErrors;
 use reifydb_runtime::sync::mutex::Mutex;
 use reifydb_subscription::delivery::{DurableConsumerId, DurableSubscriptionDelivery};
 use reifydb_value::{
@@ -35,6 +39,8 @@ use reifydb_value::{
 };
 use tokio::task::{JoinHandle, spawn_blocking};
 
+#[cfg(not(reifydb_single_threaded))]
+use self::callback::CallbackThreads;
 #[cfg(feature = "testing")]
 use self::testing::{ConsumerPoint, Continue, InstalledConsumerHooks};
 use self::{
@@ -55,6 +61,8 @@ struct Inner {
 	engine: StandardEngine,
 	connections: Mutex<HashMap<Uuid7, ConnectionConsumers>>,
 	subscriptions: Mutex<BTreeMap<DurableSubscriptionId, Arc<ConsumerShared>>>,
+	#[cfg(not(reifydb_single_threaded))]
+	callbacks: CallbackThreads,
 }
 
 #[derive(Default)]
@@ -88,6 +96,8 @@ impl DurableSubscriptionConsumers {
 			engine,
 			connections: Mutex::new(HashMap::new()),
 			subscriptions: Mutex::new(BTreeMap::new()),
+			#[cfg(not(reifydb_single_threaded))]
+			callbacks: CallbackThreads::default(),
 		}))
 	}
 
@@ -222,6 +232,20 @@ impl DurableSubscriptionConsumers {
 		for shared in live {
 			shared.close(CloseCause::Disconnected);
 		}
+	}
+
+	#[cfg(not(reifydb_single_threaded))]
+	pub(crate) fn callback_done(&self, connection: Uuid7, consumer: DurableConsumerId) {
+		if let Some(shared) = self.find(connection, consumer) {
+			shared.settled();
+		}
+	}
+
+	#[cfg(not(reifydb_single_threaded))]
+	pub(crate) fn join_callbacks(&self) -> Result<(), ValueError> {
+		let mut errors = ShutdownErrors::new("durable subscription");
+		self.0.callbacks.join(&mut errors);
+		errors.finish()
 	}
 
 	pub fn consumer_stats(&self) -> Vec<DurableSubscriptionConsumerStats> {

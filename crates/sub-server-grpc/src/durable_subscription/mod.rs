@@ -143,6 +143,10 @@ impl DurableSubscriptionDelivery for GrpcDurableDelivery {
 		self.done.notify_one();
 		delivered
 	}
+
+	fn is_busy(&self) -> bool {
+		false
+	}
 }
 
 #[derive(Clone)]

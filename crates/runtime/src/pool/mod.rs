@@ -25,7 +25,7 @@ pub use host::Pools;
 pub use wasm::Pools;
 
 #[cfg(all(not(reifydb_single_threaded), not(reifydb_dst)))]
-pub(crate) const WORKER_STACK_BYTES: usize = 32 * 1024 * 1024;
+pub const WORKER_STACK_BYTES: usize = 32 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct PoolConfig {

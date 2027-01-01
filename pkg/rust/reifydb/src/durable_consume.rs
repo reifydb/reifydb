@@ -8,6 +8,8 @@ use std::{
 
 use reifydb_codec::row::{layout::RowLayout, view::Row};
 use reifydb_model::internal_error;
+#[cfg(not(reifydb_single_threaded))]
+use reifydb_sub_subscription_durable::consumer::callback::CallbackThread;
 use reifydb_sub_subscription_durable::consumer::{
 	DurableSubscriptionConsumers,
 	request::{Acknowledgement, ConsumeOptions, ConsumeRequest},
@@ -79,13 +81,15 @@ impl DurableConsumer {
 		F: Fn(&DurableRecord) -> DurableMark + Send + Sync + 'static,
 	{
 		let state = Arc::new(ConsumerState::default());
-		let delivery = Arc::new(CallbackDelivery {
+		let delivery: Arc<dyn DurableSubscriptionDelivery> = Arc::new(CallbackDelivery {
 			consumers: consumers.clone(),
 			connection,
 			acknowledge: options.acknowledge,
 			callback,
 			state: state.clone(),
 		});
+		#[cfg(not(reifydb_single_threaded))]
+		let delivery = CallbackThread::start(&consumers, connection, subscription, delivery)?;
 		let request = ConsumeRequest {
 			subscription: subscription.to_string(),
 			worker: worker.to_string(),
@@ -180,6 +184,10 @@ where
 		}
 		self.consumers.close_connection(self.connection);
 		DurableDelivery::Delivered
+	}
+
+	fn is_busy(&self) -> bool {
+		false
 	}
 }
 

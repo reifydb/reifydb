@@ -82,4 +82,6 @@ pub trait DurableSubscriptionDelivery: Send + Sync {
 	) -> DurableDelivery;
 
 	fn deliver_closed(&self, consumer: DurableConsumerId, reason: Option<Diagnostic>) -> DurableDelivery;
+
+	fn is_busy(&self) -> bool;
 }

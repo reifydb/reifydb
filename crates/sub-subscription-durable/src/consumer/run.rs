@@ -66,6 +66,7 @@ pub(crate) enum ConsumerMessage {
 }
 
 enum Turn {
+	Busy,
 	Wait(Wait),
 	Again,
 	Close(CloseCause),
@@ -103,8 +104,8 @@ impl ConsumerActor {
 			return Ok(Turn::Close(cause));
 		}
 
-		if let Some(wait) = self.wait_for_settle(ctx) {
-			return Ok(Turn::Wait(wait));
+		if let Some(turn) = self.unfinished(ctx) {
+			return Ok(turn);
 		}
 
 		if let Some(refusal) = authorize(engine, shared)? {
@@ -125,7 +126,7 @@ impl ConsumerActor {
 			if let Some(cause) = deliver(shared, records)? {
 				return Ok(Turn::Close(cause));
 			}
-			return Ok(self.wait_for_settle(ctx).map_or(Turn::Again, Turn::Wait));
+			return Ok(self.unfinished(ctx).unwrap_or(Turn::Again));
 		}
 
 		Ok(match idle_check(engine, shared)? {
@@ -138,6 +139,13 @@ impl ConsumerActor {
 			}),
 			Idle::Recheck => Turn::Again,
 		})
+	}
+
+	fn unfinished(&self, ctx: &Context<ConsumerMessage>) -> Option<Turn> {
+		if self.shared.delivery.is_busy() {
+			return Some(Turn::Busy);
+		}
+		self.wait_for_settle(ctx).map(Turn::Wait)
 	}
 
 	fn wait_for_settle(&self, ctx: &Context<ConsumerMessage>) -> Option<Wait> {
@@ -183,6 +191,7 @@ impl Actor for ConsumerActor {
 		});
 
 		match turn {
+			Turn::Busy => Directive::Continue,
 			Turn::Wait(wait) => {
 				*state = Some(wait);
 				Directive::Continue

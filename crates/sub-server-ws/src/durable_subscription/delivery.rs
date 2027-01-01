@@ -69,6 +69,10 @@ impl DurableSubscriptionDelivery for WsDurableDelivery {
 			DurableDelivery::Disconnected
 		}
 	}
+
+	fn is_busy(&self) -> bool {
+		false
+	}
 }
 
 pub fn encode_records(

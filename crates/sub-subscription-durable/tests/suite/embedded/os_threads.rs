@@ -43,8 +43,8 @@ impl Gate {
 }
 
 #[test]
-fn the_callback_runs_on_a_subscription_thread() {
-	// User code must never run outside the subscription pool, otherwise it can block the pool it lands on.
+fn the_callback_runs_on_a_thread_of_its_own() {
+	// User code must never run on a pool thread, otherwise a stuck callback takes that thread from everyone else.
 	for acknowledge in [DurableAcknowledge::PerBatch, DurableAcknowledge::PerRecord] {
 		let h = harness();
 		let threads = Arc::new(Mutex::new(Vec::new()));
@@ -61,7 +61,7 @@ fn the_callback_runs_on_a_subscription_thread() {
 		h.await_counters("feed", |counters| counters.done == 8);
 		let threads = threads.lock().unwrap();
 		assert_eq!(threads.len(), 8, "{acknowledge:?}");
-		assert!(threads.iter().all(|name| name.starts_with("subscription")), "{threads:?}");
+		assert!(threads.iter().all(|name| *name == format!("durable-callback {FEED}")), "{threads:?}");
 	}
 }
 

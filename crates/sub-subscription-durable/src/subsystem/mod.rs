@@ -35,6 +35,8 @@ impl Shutdown for DurableSubscriptionSubsystem {
 			return Ok(());
 		}
 		self.consumers.close_all();
+		#[cfg(not(reifydb_single_threaded))]
+		self.consumers.join_callbacks()?;
 		Ok(())
 	}
 }
