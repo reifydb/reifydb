@@ -56,6 +56,27 @@ pub fn bootstrap_system_objects(
 	eventbus: &EventBus,
 	runtime: &RuntimeContext,
 ) -> Result<(), ValueError> {
+	bootstrap_objects(multi, single, catalog, eventbus, runtime, true)
+}
+
+pub fn bootstrap_system_objects_without_metrics(
+	multi: &MultiTransaction,
+	single: &SingleTransaction,
+	catalog: &CatalogCache,
+	eventbus: &EventBus,
+	runtime: &RuntimeContext,
+) -> Result<(), ValueError> {
+	bootstrap_objects(multi, single, catalog, eventbus, runtime, false)
+}
+
+fn bootstrap_objects(
+	multi: &MultiTransaction,
+	single: &SingleTransaction,
+	catalog: &CatalogCache,
+	eventbus: &EventBus,
+	runtime: &RuntimeContext,
+	metrics: bool,
+) -> Result<(), ValueError> {
 	bootstrap_root_namespaces(multi, single, catalog, eventbus, runtime)?;
 	identity::bootstrap_identities(multi, single, catalog, eventbus, runtime)?;
 	token::bootstrap_token_value_keys(multi, single, eventbus, runtime)?;
@@ -69,15 +90,20 @@ pub fn bootstrap_system_objects(
 	);
 	binding::bootstrap_system_bindings(catalog, &mut admin)?;
 	authentication::bootstrap_system_authentication(catalog, &mut admin)?;
-	metric::bootstrap_metric_ringbuffers(catalog, &mut admin)?;
-	profiler::bootstrap_profiler(catalog, &mut admin)?;
-	runtime::bootstrap_runtime(catalog, &mut admin)?;
-	proc::bootstrap_proc(catalog, &mut admin)?;
-	store::bootstrap_store(catalog, &mut admin)?;
-	instruments::bootstrap_instruments(catalog, &mut admin)?;
-	epoch::bootstrap_epoch(catalog, &mut admin)?;
-	lifecycle::bootstrap_lifecycle(catalog, &mut admin)?;
+	if metrics {
+		metric::bootstrap_metric_ringbuffers(catalog, &mut admin)?;
+		profiler::bootstrap_profiler(catalog, &mut admin)?;
+		runtime::bootstrap_runtime(catalog, &mut admin)?;
+		proc::bootstrap_proc(catalog, &mut admin)?;
+		store::bootstrap_store(catalog, &mut admin)?;
+		instruments::bootstrap_instruments(catalog, &mut admin)?;
+		epoch::bootstrap_epoch(catalog, &mut admin)?;
+		lifecycle::bootstrap_lifecycle(catalog, &mut admin)?;
+	}
 	flow::bootstrap_flow(catalog, &mut admin)?;
+	if metrics {
+		flow::bootstrap_flow_latency(catalog, &mut admin)?;
+	}
 	completeness::bootstrap_completeness(catalog, &mut admin)?;
 	admin.commit()?;
 	policy::bootstrap_call_policies(multi, single, eventbus, runtime)?;

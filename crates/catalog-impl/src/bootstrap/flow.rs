@@ -36,6 +36,12 @@ pub fn bootstrap_flow(catalog: &CatalogCache, admin: &mut AdminTransaction) -> R
 		"library",
 		NamespaceId::SYSTEM_FLOW_OPERATOR,
 	)?;
+
+	Ok(())
+}
+
+pub fn bootstrap_flow_latency(catalog: &CatalogCache, admin: &mut AdminTransaction) -> Result<(), ValueError> {
+	let catalog_api = CatalogImpl::new(catalog.clone());
 	ensure_namespace(
 		&catalog_api,
 		&mut *admin,

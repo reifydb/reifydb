@@ -145,6 +145,11 @@ impl<E: Engine> ServerBuilder<E> {
 			database_builder = database_builder.with_fast_shutdown();
 		}
 
+		#[cfg(feature = "sub_metric_profiler")]
+		let profiler = self.profiler_configurator.is_some();
+		#[cfg(not(feature = "sub_metric_profiler"))]
+		let profiler = false;
+
 		#[cfg(all(feature = "sub_server", not(reifydb_single_threaded)))]
 		{
 			let accumulator = Arc::new(StatementMetricsAccumulator::new());
@@ -317,6 +322,9 @@ impl<E: Engine> ServerBuilder<E> {
 
 		if self.metrics_offline {
 			database_builder = database_builder.without_metrics();
+			if !profiler {
+				database_builder = database_builder.without_metric_objects();
+			}
 		}
 
 		for factory in self.subsystem_factories {

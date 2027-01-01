@@ -48,6 +48,7 @@ pub struct DatabaseOptions {
 	#[cfg(feature = "sub_flow")]
 	pub(crate) flow: bool,
 	pub(crate) metrics: bool,
+	pub(crate) profiler: bool,
 	pub(crate) auth_configurator: Option<Box<dyn FnOnce(AuthConfigurator) -> AuthConfigurator + Send + 'static>>,
 	pub(crate) wal_configurator: Option<Box<dyn FnOnce(WalConfigurator) -> WalConfigurator + Send + 'static>>,
 	pub(crate) auth_providers: Vec<Box<dyn AuthenticationProvider>>,
@@ -78,6 +79,7 @@ impl Default for DatabaseOptions {
 			#[cfg(feature = "sub_flow")]
 			flow: true,
 			metrics: true,
+			profiler: false,
 			auth_configurator: None,
 			wal_configurator: None,
 			auth_providers: Vec::new(),
@@ -221,6 +223,7 @@ impl DatabaseOptions {
 	where
 		F: FnOnce(ProfilerConfigurator) -> ProfilerConfigurator + Send + 'static,
 	{
+		self.profiler = true;
 		self.subsystem_factories.push(Box::new(ProfilerSubsystemFactory::with_configurator(configurator)));
 	}
 
@@ -292,6 +295,9 @@ impl DatabaseOptions {
 
 		if !self.metrics {
 			builder = builder.without_metrics();
+			if !self.profiler {
+				builder = builder.without_metric_objects();
+			}
 		}
 
 		for factory in self.subsystem_factories {

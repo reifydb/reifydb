@@ -10,7 +10,10 @@ use reifydb_auth::{
 };
 use reifydb_catalog_impl::{
 	CatalogVersion,
-	bootstrap::{apply_bootstrap_configs, bootstrap_system_objects, load_catalog_cache, seed_bootstrap_configs},
+	bootstrap::{
+		apply_bootstrap_configs, bootstrap_system_objects, bootstrap_system_objects_without_metrics,
+		load_catalog_cache, seed_bootstrap_configs,
+	},
 	cache::CatalogCache,
 	new_catalog,
 	system::SystemCatalog,
@@ -284,7 +287,16 @@ impl DatabaseBuilder {
 
 		eventbus.register::<PostCommitEvent, _>(commit_queue);
 
-		bootstrap_system_objects(&multi, &single, &catalog, &eventbus, &runtime_context)?;
+		match self.metric_objects {
+			true => bootstrap_system_objects(&multi, &single, &catalog, &eventbus, &runtime_context)?,
+			false => bootstrap_system_objects_without_metrics(
+				&multi,
+				&single,
+				&catalog,
+				&eventbus,
+				&runtime_context,
+			)?,
+		}
 		apply_bootstrap_configs(
 			&multi,
 			&single,

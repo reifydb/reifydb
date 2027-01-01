@@ -68,6 +68,7 @@ pub struct DatabaseBuilder {
 	flow_factory: Option<Box<dyn SubsystemFactory>>,
 	flow_offline: bool,
 	metrics_offline: bool,
+	metric_objects: bool,
 	#[cfg(not(reifydb_single_threaded))]
 	task_factory: Option<Box<dyn SubsystemFactory>>,
 	auth_configurator: Option<Box<dyn FnOnce(AuthConfigurator) -> AuthConfigurator + Send + 'static>>,
@@ -125,6 +126,7 @@ impl DatabaseBuilder {
 			flow_factory: None,
 			flow_offline: false,
 			metrics_offline: false,
+			metric_objects: true,
 			#[cfg(not(reifydb_single_threaded))]
 			task_factory: None,
 			auth_configurator: None,
@@ -207,6 +209,11 @@ impl DatabaseBuilder {
 
 	pub fn without_metrics(mut self) -> Self {
 		self.metrics_offline = true;
+		self
+	}
+
+	pub fn without_metric_objects(mut self) -> Self {
+		self.metric_objects = false;
 		self
 	}
 
