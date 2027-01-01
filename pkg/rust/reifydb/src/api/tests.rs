@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (c) 2026 ReifyDB
 
+use std::{
+	fs,
+	os::unix::fs::MetadataExt,
+	path::{Path, PathBuf},
+};
+
 use reifydb_sqlite::{DbPath, SqliteConfig, SynchronousMode};
 use reifydb_value::byte_size::ByteSize;
 
-use crate::api::{multi_sqlite_config, operator_sqlite_config, single_sqlite_config};
+use crate::api::{embedded, multi_sqlite_config, operator_sqlite_config, single_sqlite_config, wal_dir};
 
 #[test]
 fn every_store_that_moves_a_commit_log_position_syncs_each_commit() {
@@ -54,4 +60,45 @@ fn only_operator_db_gets_small_pages() {
 	assert_eq!(operator_sqlite_config(&user).page_size, Some(ByteSize::from_kib(1)));
 	assert_eq!(multi_sqlite_config(&user).page_size, Some(ByteSize::from_kib(8)));
 	assert_eq!(single_sqlite_config(&user).page_size, Some(ByteSize::from_kib(8)));
+}
+
+#[test]
+fn only_a_database_on_a_real_disk_reserves_its_commit_log_files() {
+	// In memory the reserve zeroes every block at each start; on disk, skipping it lets a full disk fail a commit.
+	let reserves: [(fn(PathBuf) -> DbPath, bool); 3] =
+		[(DbPath::File, true), (DbPath::Memory, false), (DbPath::Tmpfs, false)];
+	for (place, expected) in reserves {
+		let (config, _guard) = SqliteConfig::test();
+		let DbPath::Memory(path) = config.path.clone() else {
+			panic!("a test database must live in memory");
+		};
+		let config = SqliteConfig {
+			path: place(path),
+			..config
+		};
+		let dir = wal_dir(&config);
+		let name = format!("{:?}", config.path);
+		let mut db = embedded::sqlite(config).build().unwrap();
+
+		let logs = log_files(&dir);
+		assert!(!logs.is_empty(), "{name} has no commit log file");
+		for log in logs {
+			let meta = fs::metadata(&log).unwrap();
+			assert!(meta.len() > 0);
+			assert_eq!(meta.blocks() * 512 >= meta.len(), expected, "{name}: {}", log.display());
+		}
+		db.stop().unwrap();
+	}
+}
+
+fn log_files(dir: &Path) -> Vec<PathBuf> {
+	fs::read_dir(dir)
+		.unwrap()
+		.map(|entry| entry.unwrap().path())
+		.flat_map(|path| match path.is_dir() {
+			true => log_files(&path),
+			false => vec![path],
+		})
+		.filter(|path| path.extension().is_some_and(|extension| extension == "log"))
+		.collect()
 }

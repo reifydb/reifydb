@@ -41,7 +41,7 @@ fn closed_segments(wal: &CommitWalImpl) -> usize {
 
 fn build_wal(dir: &Path, closed: usize) -> CommitWalImpl {
 	let config = WalConfigurator::new().segment_bytes(ByteSize::from_mib(SEGMENT_MIB)).configure();
-	let wal = open_wal(Fs::Host(HostFs), Clock::Real, dir, config).expect("bench wal must open");
+	let wal = open_wal(Fs::Host(HostFs::new()), Clock::Real, dir, config).expect("bench wal must open");
 	for _ in 0..=closed {
 		append(&wal, vec![0; FILL_PAYLOAD_BYTES]);
 	}

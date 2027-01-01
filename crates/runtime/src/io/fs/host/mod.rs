@@ -16,12 +16,28 @@ use crate::io::fs::{
 	SyncData, SyncDir, Truncate, Unlink,
 };
 
-#[derive(Debug, Clone, Default)]
-pub struct HostFs;
+#[derive(Debug, Clone)]
+pub struct HostFs {
+	reserve: bool,
+}
 
 impl HostFs {
 	pub fn new() -> Self {
-		Self
+		Self {
+			reserve: true,
+		}
+	}
+
+	pub fn without_reserve() -> Self {
+		Self {
+			reserve: false,
+		}
+	}
+}
+
+impl Default for HostFs {
+	fn default() -> Self {
+		Self::new()
 	}
 }
 
@@ -35,6 +51,7 @@ pub struct HostFile {
 pub struct HostFileMut {
 	path: PathBuf,
 	file: File,
+	reserve: bool,
 }
 
 impl Filesystem for HostFs {
@@ -60,6 +77,7 @@ impl Create for HostFs {
 		Ok(HostFileMut {
 			path: path.to_path_buf(),
 			file,
+			reserve: self.reserve,
 		})
 	}
 }
@@ -84,6 +102,7 @@ impl OpenMut for HostFs {
 		Ok(HostFileMut {
 			path: path.to_path_buf(),
 			file,
+			reserve: self.reserve,
 		})
 	}
 }
@@ -162,7 +181,7 @@ impl Truncate for HostFileMut {
 
 impl Reserve for HostFileMut {
 	fn reserve(&self, len: u64) -> Result<(), FsError> {
-		if len == 0 {
+		if !self.reserve || len == 0 {
 			return Ok(());
 		}
 		loop {

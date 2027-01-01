@@ -8,7 +8,7 @@ use reifydb_model::{default::store::operator_page_size, interface::catalog::conf
 use reifydb_runtime::{
 	actor::system::ActorSpawner,
 	context::{clock::Clock, rng::Rng},
-	io::fs::Fs,
+	io::fs::{Fs, host::HostFs},
 	version_epoch::VersionEpoch,
 };
 use reifydb_sqlite::{DbPath, SqliteConfig, SynchronousMode};
@@ -112,6 +112,13 @@ pub(crate) fn wal_dir(config: &SqliteConfig) -> PathBuf {
 	match &config.path {
 		DbPath::File(p) | DbPath::Memory(p) | DbPath::Tmpfs(p) => p.with_extension("").join("wal"),
 	}
+}
+
+pub(crate) fn wal_fs(config: &SqliteConfig) -> Fs {
+	Fs::Host(match &config.path {
+		DbPath::File(_) => HostFs::new(),
+		DbPath::Memory(_) | DbPath::Tmpfs(_) => HostFs::without_reserve(),
+	})
 }
 
 pub(crate) fn commit_wal<E: Engine>(

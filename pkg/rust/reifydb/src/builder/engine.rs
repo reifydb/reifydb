@@ -27,7 +27,7 @@ use reifydb_value::value::duration::Duration;
 
 #[cfg(all(feature = "column", reifydb_target = "host"))]
 use crate::api::column_dir;
-use crate::api::{create_memory_store_with, create_sqlite_store_with, multi_sqlite_config, wal_dir};
+use crate::api::{create_memory_store_with, create_sqlite_store_with, multi_sqlite_config, wal_dir, wal_fs};
 
 mod sealed {
 	#[cfg(all(feature = "column", reifydb_target = "host"))]
@@ -167,7 +167,7 @@ impl sealed::Sealed for Sqlite {
 
 	fn open_commit_wal(&self, clock: &Clock, wal_config: WalConfig) -> CommitWalImpl {
 		let dir = wal_dir(&self.config);
-		open_wal(Fs::Host(HostFs::new()), clock.clone(), &dir, wal_config)
+		open_wal(wal_fs(&self.config), clock.clone(), &dir, wal_config)
 			.unwrap_or_else(|err| panic!("commit log at {} failed to open: {err}", dir.display()))
 	}
 
