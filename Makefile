@@ -69,7 +69,7 @@ help:
 	@echo "  ───────────────────────────────────────────────────────────────"
 	@printf "  %-25s %s\n" "test-dev" "Fast development tests (db + embedded_blocking only)"
 	@printf "  %-25s %s\n" "test" "Full test suite (db + all test-suites + test clients), without test-wasm and test-dst"
-	@printf "  %-25s %s\n" "test-all" "Everything test runs plus test-dst, test-loom, test-wasm and test-slow"
+	@printf "  %-25s %s\n" "test-all" "Every test here, slow ones included, then test-all in every sibling repo, in one lane"
 	@printf "  %-25s %s\n" "test-full" "Same as 'make test' plus test-wasm and test-dst, in one lane"
 	@printf "  %-25s %s\n" "test-workspace" "Run only workspace tests (REPEAT=K to repeat K times; SUITE=x to narrow)"
 	@printf "  %-25s %s\n" "test-mutant" "Mutate a crate against its own workspace tests (SUITE=x)"
@@ -350,12 +350,16 @@ test-unlocked: sweep-live .WAIT build-workspace
 endif
 
 .PHONY: test-all
-test-all:
-	@$(MAKE) --no-print-directory test
-	@$(MAKE) --no-print-directory test-dst
-	@$(MAKE) --no-print-directory test-loom
-	@$(MAKE) --no-print-directory test-wasm
-	@$(MAKE) --no-print-directory test-slow
+test-all: test-full-local
+	@MAKEFLAGS= cargo nextest run --cargo-profile $(PROFILE) $(WORKSPACE_TEST_SET) --no-fail-fast --status-level fail --final-status-level fail $(CARGO_OFFLINE) --ignore-default-filter -E 'test(/(^|::)slow_tests::/)'
+	cd $(TEST_SUITE_DIR) && $(MAKE) test-all
+	cd $(TEST_CRATE_DIR) && $(MAKE) test-all
+	cd $(TEST_CHAOS_DIR) && $(MAKE) test-all
+	cd $(TEST_QUERY_DIR) && $(MAKE) test-all
+	cd $(TEST_GRAPHQL_DIR) && $(MAKE) test-all
+	cd $(TEST_SIM_DIR) && $(MAKE) test-all
+	cd $(TEST_REGRESSION_DIR) && $(MAKE) test-all
+	cd $(TEST_FUZZ_DIR) && $(MAKE) test-all
 
 .PHONY: test-lane-one
 test-lane-one: test-workspace test-pkg-rust test-examples test-crate test-graphql
