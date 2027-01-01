@@ -355,27 +355,21 @@ impl Evictor {
 		batch_size: usize,
 	) -> Result<(Vec<TaggedKey>, bool), ValueError> {
 		if let (Some(persistent), Some(kind)) = (self.store.persistent(), classify_range(&keyspace.encode())) {
-			let scan = scan::scan_expired_indexed(
-				txn,
-				persistent,
-				kind,
-				family,
-				expiry_floor,
-				state.expiry_cursors.get(cursor_key),
-				batch_size,
-			)?;
-			let drained = match scan.next_cursor {
-				Some(cursor) => {
+			if !state.resident_cursors.contains_key(cursor_key) {
+				let scan = scan::scan_expired_indexed(
+					txn,
+					persistent,
+					kind,
+					family,
+					expiry_floor,
+					state.expiry_cursors.get(cursor_key),
+					batch_size,
+				)?;
+				if let Some(cursor) = scan.next_cursor {
 					state.expiry_cursors.insert(cursor_key.clone(), cursor);
-					false
+					return Ok((scan.expired, false));
 				}
-				None => {
-					state.expiry_cursors.remove(cursor_key);
-					true
-				}
-			};
-			if !drained {
-				return Ok((scan.expired, false));
+				state.expiry_cursors.remove(cursor_key);
 			}
 			let mut cursor = state.resident_cursors.remove(cursor_key).unwrap_or_default();
 			let resident = scan::scan_expired_resident(
@@ -391,13 +385,7 @@ impl Evictor {
 			if !drained {
 				state.resident_cursors.insert(cursor_key.clone(), cursor);
 			}
-			let mut expired = scan.expired;
-			for key in resident.expired {
-				if !expired.contains(&key) {
-					expired.push(key);
-				}
-			}
-			return Ok((expired, drained));
+			return Ok((resident.expired, drained));
 		}
 
 		let range = scan::resume_range(keyspace, state.cursors.get(cursor_key));
