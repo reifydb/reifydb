@@ -3,11 +3,11 @@
 
 use std::{
 	mem,
+	panic::{AssertUnwindSafe, catch_unwind, resume_unwind},
 	sync::{
 		Arc,
 		atomic::{AtomicU8, Ordering, fence},
 	},
-	thread,
 };
 
 use crossbeam_channel::{Receiver, Sender, TryRecvError as CcTryRecvError, bounded};
@@ -47,7 +47,7 @@ struct ActorCell<A: Actor> {
 	ctx: Context<A::Message>,
 	cancel: CancellationToken,
 	schedule_state: AtomicU8,
-	completion_tx: Sender<()>,
+	completion_tx: Sender<Result<(), String>>,
 	done_tx: Sender<Result<(), String>>,
 	schedule: Schedule,
 	batch_size: usize,
@@ -58,7 +58,13 @@ where
 	A::State: Send,
 {
 	fn run(self: Arc<Self>) {
-		run_batch(self)
+		let Err(panic) = catch_unwind(AssertUnwindSafe(|| run_batch(Arc::clone(&self)))) else {
+			return;
+		};
+		crash_cell(&self);
+		if !self.ctx.system().has_threads() {
+			resume_unwind(panic);
+		}
 	}
 
 	fn abandon(self: Arc<Self>) {
@@ -79,8 +85,20 @@ where
 	*guard = CellState::Stopped;
 	cell.schedule_state.store(IDLE, Ordering::Release);
 	cell.ctx.system().release(cell.id);
-	let _ = cell.completion_tx.send(());
+	let _ = cell.completion_tx.send(Ok(()));
 	let _ = cell.done_tx.send(Ok(()));
+}
+
+fn crash_cell<A: Actor>(cell: &Arc<ActorCell<A>>)
+where
+	A::State: Send,
+{
+	let broken = mem::replace(&mut *cell.state.lock(), CellState::Stopped);
+	cell.schedule_state.store(IDLE, Ordering::Release);
+	cell.ctx.system().release_crashed(cell.id);
+	drop(broken);
+	let _ = cell.completion_tx.try_send(Err(cell.name.clone()));
+	let _ = cell.done_tx.try_send(Err(cell.name.clone()));
 }
 
 fn notify<A: Actor>(cell: &Arc<ActorCell<A>>)
@@ -106,10 +124,6 @@ where
 		);
 	}
 
-	let _crash = CrashSignal {
-		done_tx: &cell.done_tx,
-		name: &cell.name,
-	};
 	let mut guard = match lock_state_or_bail(&cell) {
 		Some(guard) => guard,
 		None => return,
@@ -124,19 +138,6 @@ where
 	let flow = process_message_batch(&cell, state, rx);
 
 	dispatch_directive(&cell, guard, flow);
-}
-
-struct CrashSignal<'a> {
-	done_tx: &'a Sender<Result<(), String>>,
-	name: &'a str,
-}
-
-impl Drop for CrashSignal<'_> {
-	fn drop(&mut self) {
-		if thread::panicking() {
-			let _ = self.done_tx.try_send(Err(self.name.to_string()));
-		}
-	}
 }
 
 #[inline]
@@ -276,7 +277,7 @@ fn dispatch_directive<A: Actor>(
 
 pub struct PoolActorHandle<M> {
 	pub actor_ref: ActorRef<M>,
-	completion_rx: Receiver<()>,
+	completion_rx: Receiver<Result<(), String>>,
 }
 
 impl<M> PoolActorHandle<M> {
@@ -285,7 +286,11 @@ impl<M> PoolActorHandle<M> {
 	}
 
 	pub fn join(self) -> Result<(), JoinError> {
-		self.completion_rx.recv().map_err(|_| JoinError::new("actor completion channel disconnected"))
+		match self.completion_rx.recv() {
+			Ok(Ok(())) => Ok(()),
+			Ok(Err(name)) => Err(JoinError::new(format!("actor {name} panicked"))),
+			Err(_) => Err(JoinError::new("actor completion channel disconnected")),
+		}
 	}
 }
 

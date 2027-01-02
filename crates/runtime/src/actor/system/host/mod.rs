@@ -204,6 +204,13 @@ impl ActorSystem {
 		drop((waker, cell, done_rx, probe));
 	}
 
+	pub(crate) fn release_crashed(&self, id: ActorId) {
+		let waker = self.inner.wakers.lock().remove(&id);
+		let cell = self.inner.keepalive.lock().remove(&id);
+		let probe = self.inner.probes.lock().remove(&id);
+		drop((waker, cell, probe));
+	}
+
 	pub fn join(&self) -> Result<(), JoinError> {
 		self.join_timeout(Duration::from_secs(5))
 	}
