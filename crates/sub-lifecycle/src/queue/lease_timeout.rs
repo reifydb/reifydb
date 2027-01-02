@@ -144,35 +144,29 @@ impl<E: LifecycleEngine> QueueLeaseTimeoutTask<E> {
 		Ok(candidates)
 	}
 
-	fn attempt_record(
-		&self,
-		queue: QueueId,
-		row: RowNumber,
-		attempt: u32,
-	) -> Result<Option<QueueAttemptRecord>, ValueError> {
-		let mut query_txn = self.engine.begin_query(IdentityId::system())?;
-		Ok(query_txn
-			.get(&[QueueAttemptKey::new(queue, row, attempt).into()])?
-			.pop()
-			.flatten()
-			.and_then(|stored| decode_queue_attempt(EncodedQueueAttemptRow::view(&stored.bytes))))
-	}
-
-	fn write_lost_attempt(
+	fn settle_attempt(
 		&self,
 		queue: QueueId,
 		row: RowNumber,
 		attempt: u32,
 		now: DateTime,
-	) -> Result<(), ValueError> {
+	) -> Result<Option<QueueAttemptRecord>, ValueError> {
 		let mut txn = self.engine.begin_command(IdentityId::system())?;
 		let key = QueueAttemptKey::new(queue, row, attempt);
-		if txn.get(&[key.clone().into()])?.pop().flatten().is_some() {
-			return Ok(());
+		if let Some(stored) = txn.get(&[key.clone().into()])?.pop().flatten() {
+			let Some(record) = decode_queue_attempt(EncodedQueueAttemptRow::view(&stored.bytes)) else {
+				return_internal_error!(
+					"queue {} item {} attempt {} holds an answer that does not decode",
+					queue.0,
+					row.0,
+					attempt
+				);
+			};
+			return Ok(Some(record));
 		}
 
 		txn.set(vec![(
-			key.clone().into(),
+			key.into(),
 			encode_queue_attempt(&QueueAttemptRecord {
 				worker: String::new(),
 				outcome: AttemptOutcome::Err,
@@ -185,7 +179,7 @@ impl<E: LifecycleEngine> QueueLeaseTimeoutTask<E> {
 		)])?;
 		txn.commit()?;
 
-		Ok(())
+		Ok(None)
 	}
 
 	fn failure_transition(&self, queue: &Queue, state: &QueueItemState, now: DateTime) -> QueueAckTransition {
@@ -206,8 +200,7 @@ impl<E: LifecycleEngine> QueueLeaseTimeoutTask<E> {
 		now: DateTime,
 	) -> Result<QueueAckTransition, ValueError> {
 		let attempt = candidate.state.attempt;
-		let Some(record) = self.attempt_record(queue.id, candidate.row, attempt)? else {
-			self.write_lost_attempt(queue.id, candidate.row, attempt, now)?;
+		let Some(record) = self.settle_attempt(queue.id, candidate.row, attempt, now)? else {
 			return Ok(self.failure_transition(queue, &candidate.state, now));
 		};
 
