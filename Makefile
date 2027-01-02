@@ -368,7 +368,7 @@ test-all: test-full-local
 	cd $(TEST_FUZZ_DIR) && $(MAKE) test-all
 
 .PHONY: test-lane-one
-test-lane-one: test-workspace test-pkg-rust test-examples test-crate test-graphql
+test-lane-one: test-workspace test-pkg-rust test-examples
 
 .PHONY: test-lane-two
 test-lane-two: test-regression test-suite
@@ -382,7 +382,7 @@ test-lane-three: build-pkg-typescript-js
 	@$(MAKE) --no-print-directory test-external
 
 .PHONY: test-lane-four
-test-lane-four: test-chaos test-fuzz-suites
+test-lane-four: test-chaos test-fuzz-suites test-crate test-graphql
 
 .PHONY: test-lane-five
 test-lane-five: build-crate-guests test-fuzz-replay
