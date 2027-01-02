@@ -14,5 +14,7 @@ mod gate;
 mod layers;
 #[path = "sub-flow/lookup.rs"]
 mod lookup;
+#[path = "sub-flow/stop_while_a_flow_works.rs"]
+mod stop_while_a_flow_works;
 #[path = "sub-flow/window_behind_a_backlog.rs"]
 mod window_behind_a_backlog;
