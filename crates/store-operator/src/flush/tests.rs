@@ -4,7 +4,9 @@
 use std::{
 	panic::{AssertUnwindSafe, catch_unwind},
 	slice::from_ref,
-	sync::Arc,
+	sync::{Arc, mpsc::channel},
+	thread::{self, JoinHandle},
+	time::Duration,
 };
 
 use reifydb_core::{interface::store::WalFloorCheckpoint, wal::lsn::Lsn};
@@ -258,4 +260,73 @@ fn a_group_written_again_after_its_forget_was_flushed_is_stored() {
 	store.flush_all();
 
 	assert_eq!(store.persistent.get(OP, from_ref(&key)).unwrap(), vec![Some(row("again"))]);
+}
+
+struct FlushInTheGap {
+	saved: Mutex<Vec<Lsn>>,
+	gap: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+}
+
+impl WalFloorCheckpoint for FlushInTheGap {
+	fn make_durable(&self, _through: Lsn) -> Result<(), ValueError> {
+		Ok(())
+	}
+
+	fn saved_through(&self, through: Lsn) -> Result<(), ValueError> {
+		self.saved.lock().push(through);
+		Ok(())
+	}
+
+	fn durable_head(&self) -> Result<Option<Lsn>, ValueError> {
+		Ok(None)
+	}
+
+	fn appended_head(&self) -> Result<Option<Lsn>, ValueError> {
+		// The gap runs after the head is read, otherwise the starting commit would already see the newer
+		// record.
+		let head = Lsn::new(4);
+		let gap = self.gap.lock().take();
+		if let Some(gap) = gap {
+			gap();
+		}
+		Ok(Some(head))
+	}
+}
+
+#[test]
+fn a_commit_that_starts_during_a_flush_never_moves_the_saved_position_back() {
+	// A head read before a flush but noted after it must never lower the next flush below the last one.
+	let floor = Arc::new(FlushInTheGap {
+		saved: Mutex::new(Vec::new()),
+		gap: Mutex::new(None),
+	});
+	let checkpoint: Arc<dyn WalFloorCheckpoint> = floor.clone();
+	let (store, _guard) = buffered_disk(BufferLimits::default(), FlushProbe::Off, move |tier| {
+		OperatorPersistentConfig::opened_with_checkpoint(tier, checkpoint)
+	});
+	let other = store.clone();
+	let flusher: Arc<Mutex<Option<JoinHandle<()>>>> = Arc::new(Mutex::new(None));
+	let started = flusher.clone();
+	*floor.gap.lock() = Some(Box::new(move || {
+		let (flushed, wait) = channel();
+		*started.lock() = Some(thread::spawn(move || {
+			other.apply_batch_with_checkpoints(&[insert(OP, 1, "a")], &[], &[], &[], Some(Lsn::new(5)))
+				.unwrap();
+			other.flush_all();
+			let _ = flushed.send(());
+		}));
+		// A flush that has to wait for the starting commit never answers here, so this wait must end on its
+		// own.
+		let _ = wait.recv_timeout(Duration::from_secs(1));
+	}));
+
+	let _running = store.begin_commit();
+	let flusher = flusher.lock().take().expect("the other commit flushes in the gap");
+	flusher.join().expect("the flush in the gap must not fail");
+	store.apply_batch_with_checkpoints(&[insert(OP, 2, "b")], &[], &[], &[], Some(Lsn::new(6))).unwrap();
+	store.flush_all();
+
+	let saved = floor.saved.lock().clone();
+	assert_eq!(saved.len(), 2, "precondition: both flushes save a position");
+	assert!(saved.is_sorted(), "the saved position moved back: {saved:?}");
 }

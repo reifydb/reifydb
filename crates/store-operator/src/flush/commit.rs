@@ -16,13 +16,14 @@ use crate::{actor::flush::FlushMessage, buffer::WriteBuffer, flush::FlushCoordin
 impl FlushCoordinator {
 	pub(crate) fn begin_commit(&self) -> u64 {
 		self.in_flight.fetch_add(1, Ordering::SeqCst);
+		let mut live_heads = self.live_heads.lock();
 		let head = self.checkpoint().and_then(|checkpoint| {
 			checkpoint.appended_head().unwrap_or_else(|err| {
 				panic!("operator commit could not read the commit log appended head: {err}")
 			})
 		});
 		let id = self.next_guard.fetch_add(1, Ordering::Relaxed);
-		self.live_heads.lock().insert(id, head);
+		live_heads.insert(id, head);
 		id
 	}
 
