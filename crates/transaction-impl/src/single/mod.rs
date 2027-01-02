@@ -17,7 +17,10 @@ use reifydb_runtime::{
 	sync::rwlock::{ArcRwLock, RwLock},
 };
 use reifydb_store_single::SingleStore;
-use reifydb_transaction_api::single::{SingleStoreRead, SingleTransaction, SingleTransactionApi};
+use reifydb_transaction_api::{
+	error::TransactionError,
+	single::{SingleStoreRead, SingleTransaction, SingleTransactionApi},
+};
 use reifydb_value::{error::ValueError, util::cowvec::CowVec};
 
 use crate::wal::{CommitWalImpl, check_record_size, memory_wal};
@@ -29,6 +32,7 @@ pub struct SingleTransactionImpl {
 	wal: CommitWalImpl,
 	clock: Clock,
 	key_locks: SkipMap<EncodedKey, ArcRwLock<()>>,
+	commits_stopped: RwLock<bool>,
 }
 
 impl SingleTransactionImpl {
@@ -40,6 +44,7 @@ impl SingleTransactionImpl {
 			wal,
 			clock,
 			key_locks: SkipMap::new(),
+			commits_stopped: RwLock::new(false),
 		}
 	}
 
@@ -75,6 +80,10 @@ impl SingleTransactionApi for SingleTransactionImpl {
 		SingleRecord::encode_deltas(&deltas, &mut encoded);
 		check_record_size(&self.wal, &encoded)?;
 		let lsn = {
+			let commits_stopped = self.commits_stopped.read();
+			if *commits_stopped {
+				return Err(TransactionError::ShuttingDown.into());
+			}
 			let store = self.store.write();
 			let _in_flight = store.begin_commit();
 			let lsn = self
@@ -119,6 +128,10 @@ impl SingleTransactionApi for SingleTransactionImpl {
 				}
 			}
 			WalMode::Off => {
+				let commits_stopped = self.commits_stopped.read();
+				if *commits_stopped {
+					return Err(TransactionError::ShuttingDown.into());
+				}
 				let store = self.store.read().clone();
 				if !store.flush_pending_blocking() {
 					return_internal_error!(
@@ -143,6 +156,10 @@ impl SingleTransactionApi for SingleTransactionImpl {
 		{
 			self.wal.sync().unwrap_or_else(|err| panic!("single commit log failed to sync: {err}"));
 		}
+	}
+
+	fn stop_commits(&self) {
+		*self.commits_stopped.write() = true;
 	}
 
 	fn read_store(&self) -> SingleStoreRead {

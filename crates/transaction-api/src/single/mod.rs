@@ -97,6 +97,8 @@ pub trait SingleTransactionApi: Any + Send + Sync {
 
 	fn sync_commit_log(&self);
 
+	fn stop_commits(&self);
+
 	fn read_store(&self) -> SingleStoreRead;
 }
 
@@ -138,6 +140,10 @@ impl SingleTransaction {
 
 	pub fn sync_commit_log(&self) {
 		self.inner.sync_commit_log()
+	}
+
+	pub fn stop_commits(&self) {
+		self.inner.stop_commits()
 	}
 
 	pub fn read_store(&self) -> SingleStoreRead {

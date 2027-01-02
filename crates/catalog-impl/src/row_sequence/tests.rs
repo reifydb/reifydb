@@ -3,18 +3,20 @@
 
 use std::{
 	collections::BTreeMap,
-	sync::{Arc, Mutex},
+	sync::{Arc, Mutex, mpsc::channel},
 	thread::{sleep, spawn},
 	time::Duration,
 };
 
 use reifydb_model::interface::catalog::{id::object::TableId, storage::StorageId};
+use reifydb_transaction_api::error::TransactionError;
 use reifydb_value::error::ValueError;
 
 use super::{ROW_BLOCK, Refill, RowSequenceBlocks, RowSequenceStorage};
 
 const PAST_HALF: u64 = ROW_BLOCK / 2 + 1;
 const SETTLE: Duration = Duration::from_millis(100);
+const ANSWER: Duration = Duration::from_secs(5);
 
 #[derive(Default)]
 struct Recorded {
@@ -360,4 +362,63 @@ fn forget_waits_for_the_refill_so_the_stored_value_stays_removed() {
 	forgetting.join().unwrap();
 	assert_eq!(store.stored(table(1)), None);
 	assert!(blocks.snapshot().is_empty());
+}
+
+#[derive(Clone, Default)]
+struct Stopped {
+	refusing: Arc<Mutex<bool>>,
+}
+
+impl Stopped {
+	fn answer(&self) -> Result<(), ValueError> {
+		match *self.refusing.lock().unwrap() {
+			true => Err(TransactionError::ShuttingDown.into()),
+			false => Ok(()),
+		}
+	}
+}
+
+impl RowSequenceStorage for Stopped {
+	fn load(&mut self, _storage: StorageId) -> Result<Option<u64>, ValueError> {
+		Ok(None)
+	}
+
+	fn persist_durable(&mut self, _storage: StorageId, _value: u64) -> Result<(), ValueError> {
+		self.answer()
+	}
+
+	fn persist(&mut self, _storage: StorageId, _value: u64) -> Result<(), ValueError> {
+		self.answer()
+	}
+
+	fn remove(&mut self, _storage: StorageId) -> Result<(), ValueError> {
+		self.answer()
+	}
+
+	fn refiller(&mut self) -> Option<Refill> {
+		let store = self.clone();
+		Some(Box::new(move |_, _| store.answer()))
+	}
+}
+
+#[test]
+fn a_refill_refused_by_a_stop_hands_out_no_number_of_its_block_and_leaves_nobody_waiting() {
+	// A refused refill must never count as stored, and must free its waiters, otherwise a late writer hangs.
+	let blocks = Arc::new(RowSequenceBlocks::new());
+	let mut store = Stopped::default();
+	blocks.reserve(&mut store, table(1), 1).unwrap();
+	*store.refusing.lock().unwrap() = true;
+	blocks.reserve(&mut store, table(1), PAST_HALF).unwrap();
+	let (answered, answer) = channel();
+	spawn({
+		let blocks = blocks.clone();
+		move || answered.send(blocks.reserve(&mut store, table(1), ROW_BLOCK)).unwrap()
+	});
+
+	let refused = answer
+		.recv_timeout(ANSWER)
+		.expect("a writer waits forever for the refused refill")
+		.expect_err("a number past the stored end was handed out");
+
+	assert!(TransactionError::is_shutting_down(&refused), "expected TXN_014, got {refused:?}");
 }

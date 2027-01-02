@@ -56,6 +56,7 @@ impl Database {
 		if let Some(runtime) = self.owned_runtime.take() {
 			errors.step("runtime", runtime.shutdown());
 		}
+		self.engine.single().stop_commits();
 		self.shutdown_stores(&mut errors);
 		errors.step("engine", self.engine.shutdown());
 		self.mark_stopped();
@@ -78,6 +79,7 @@ impl Database {
 			"row sequences",
 			self.engine.catalog().write_back_row_sequences(self.engine.single(), &ctx),
 		);
+		self.engine.single().stop_commits();
 
 		if let Some(multi_store) = self.engine.ioc().try_resolve::<MultiStore>() {
 			match self.engine.saved_lookup_floor() {

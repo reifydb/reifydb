@@ -12,6 +12,8 @@ use reifydb_runtime::sync::{
 	condvar::Condvar,
 	mutex::{Mutex, MutexGuard},
 };
+#[cfg(not(any(target_arch = "wasm32", reifydb_dst)))]
+use reifydb_transaction_api::error::TransactionError;
 use reifydb_value::{error::ValueError, value::value_type::ValueType};
 
 pub const ROW_BLOCK: u64 = 100_000;
@@ -179,11 +181,17 @@ fn refill_ahead<S: RowSequenceStorage>(store: &mut S, storage: StorageId, slot: 
 	Builder::new()
 		.name("row-sequence-refill".to_string())
 		.spawn(move || {
-			refill(storage, target).unwrap_or_else(|e| {
-				panic!("row sequence refill of {storage:?} to {target} could not be persisted: {e}")
-			});
+			let refilled = match refill(storage, target) {
+				Ok(()) => true,
+				Err(e) if TransactionError::is_shutting_down(&e) => false,
+				Err(e) => panic!(
+					"row sequence refill of {storage:?} to {target} could not be persisted: {e}"
+				),
+			};
 			let mut block = slot.block.lock();
-			block.end = block.end.max(target);
+			if refilled {
+				block.end = block.end.max(target);
+			}
 			block.refilling = false;
 			slot.refilled.notify_all();
 		})
